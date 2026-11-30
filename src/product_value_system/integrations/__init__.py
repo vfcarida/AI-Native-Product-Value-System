@@ -16,6 +16,11 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from product_value_system.integrations.github_app import (
+        DraftPRResult,
+        GitHubAppClient,
+        GitHubAppConfig,
+    )
     from product_value_system.integrations.github_pr_triage import (
         GitHubAPIClient,
         PreHumanPRTriageEngine,
@@ -38,17 +43,22 @@ if TYPE_CHECKING:
     from product_value_system.integrations.slack_hitl import (
         SlackHITLHandler,
         build_approval_block_kit,
+        build_finops_alert_block_kit,
         sign_slack_request,
         verify_slack_signature,
     )
     from product_value_system.integrations.work_tracking import (
         BidirectionalWorkSync,
         GitHubIssuesWorkTracker,
+        JiraRunTrigger,
         JiraWorkTracker,
         LinearWorkTracker,
         SyncSummary,
         WorkItem,
         WorkTrackerClient,
+        parse_jira_trigger_event,
+        sign_jira_webhook,
+        verify_jira_signature,
     )
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
@@ -72,6 +82,10 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.integrations.product_analytics",
         "DiscoveryTriggerEvent",
     ),
+    "DraftPRResult": (
+        "product_value_system.integrations.github_app",
+        "DraftPRResult",
+    ),
     "FeedbackItem": (
         "product_value_system.integrations.product_analytics",
         "FeedbackItem",
@@ -80,9 +94,21 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.integrations.github_pr_triage",
         "GitHubAPIClient",
     ),
+    "GitHubAppClient": (
+        "product_value_system.integrations.github_app",
+        "GitHubAppClient",
+    ),
+    "GitHubAppConfig": (
+        "product_value_system.integrations.github_app",
+        "GitHubAppConfig",
+    ),
     "GitHubIssuesWorkTracker": (
         "product_value_system.integrations.work_tracking",
         "GitHubIssuesWorkTracker",
+    ),
+    "JiraRunTrigger": (
+        "product_value_system.integrations.work_tracking",
+        "JiraRunTrigger",
     ),
     "JiraWorkTracker": (
         "product_value_system.integrations.work_tracking",
@@ -136,6 +162,14 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.integrations.slack_hitl",
         "build_approval_block_kit",
     ),
+    "build_finops_alert_block_kit": (
+        "product_value_system.integrations.slack_hitl",
+        "build_finops_alert_block_kit",
+    ),
+    "parse_jira_trigger_event": (
+        "product_value_system.integrations.work_tracking",
+        "parse_jira_trigger_event",
+    ),
     "redact_feedback_pii": (
         "product_value_system.integrations.product_analytics",
         "redact_feedback_pii",
@@ -144,6 +178,10 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.integrations.github_pr_triage",
         "sign_github_payload",
     ),
+    "sign_jira_webhook": (
+        "product_value_system.integrations.work_tracking",
+        "sign_jira_webhook",
+    ),
     "sign_slack_request": (
         "product_value_system.integrations.slack_hitl",
         "sign_slack_request",
@@ -151,6 +189,10 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "verify_github_signature": (
         "product_value_system.integrations.github_pr_triage",
         "verify_github_signature",
+    ),
+    "verify_jira_signature": (
+        "product_value_system.integrations.work_tracking",
+        "verify_jira_signature",
     ),
     "verify_slack_signature": (
         "product_value_system.integrations.slack_hitl",
@@ -173,9 +215,13 @@ __all__ = [
     "BigQueryAnalyticsAdapter",
     "ContinuousDiscoveryPipeline",
     "DiscoveryTriggerEvent",
+    "DraftPRResult",
     "FeedbackItem",
     "GitHubAPIClient",
+    "GitHubAppClient",
+    "GitHubAppConfig",
     "GitHubIssuesWorkTracker",
+    "JiraRunTrigger",
     "JiraWorkTracker",
     "LinearWorkTracker",
     "PRFileChange",
@@ -189,9 +235,13 @@ __all__ = [
     "WorkItem",
     "WorkTrackerClient",
     "build_approval_block_kit",
+    "build_finops_alert_block_kit",
+    "parse_jira_trigger_event",
     "redact_feedback_pii",
     "sign_github_payload",
+    "sign_jira_webhook",
     "sign_slack_request",
     "verify_github_signature",
+    "verify_jira_signature",
     "verify_slack_signature",
 ]

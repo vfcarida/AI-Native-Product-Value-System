@@ -1,3 +1,17 @@
+# Release Notes: v3.4.0 (Internal Engineering Platform Sprint 4 — Closed-Loop GitHub App Draft PRs, Jira Webhook Sync & Slack Tier-1 Quorum)
+
+**Date**: 2026-11-30  
+**Status**: v3.4.0 Internal Platform (Closed-Loop Jira → Temporal/HITL → Sandbox → GitHub Draft PR → Jira Comment + Automated PR Triage Comments)
+
+## Highlights Since v3.3.0
+
+1. **Least-Privilege GitHub App Client (`integrations/github_app.py`)**:
+   - Mints RS256 App JWTs and 1h Installation Access Tokens without merge privilege, commits validated diffs to `pvs/<issue>-<run>`, opens **Draft PRs (`draft=True`)**, posts automated Pre-Human PR Triage comments, and publishes Check Runs.
+2. **Closed-Loop Jira Webhook & Slack Tier-1 Quorum**:
+   - Added signed `POST /api/v1/webhooks/jira` triggering runs on `pvs-ready` issues with squad/repo policy + FinOps 100% enforcement, `JiraWorkTracker.add_comment()`/`transition_issue()`, Tier-1 quorum progress in `SlackHITLHandler` + `build_approval_block_kit()`, and `build_finops_alert_block_kit()` for 80%/100% alerts.
+
+---
+
 # Release Notes: v3.3.0 (Internal Engineering Platform Sprint 3 — Temporal.io Durable Workflow Engine, Dedicated `pvs worker` CLI & Helm Sandbox Isolation)
 
 **Date**: 2026-11-30  

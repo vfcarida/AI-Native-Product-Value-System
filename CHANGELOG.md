@@ -5,6 +5,19 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-11-30
+
+### Added (Internal Engineering Platform — Sprint 4 Closed-Loop GitHub App, Jira & Slack)
+
+- **Least-Privilege GitHub App Client (`integrations/github_app.py`)**:
+  - Added `GitHubAppClient` with RS256 App JWT minting, cached 1h Installation Access Tokens scoped to `contents:write`, `pull_requests:write`, `checks:write` (zero merge privilege), path-traversal-guarded commits on `pvs/<issue>-<run>` branches, strictly **Draft Pull Request** creation (`draft=True`), automated PR triage review comments, and GitHub Check Runs.
+  - Added `ValueStreamActivities.publish_draft_pr_activity()` opening Draft PRs, emitting `github.draft_pr_opened` over SSE, and syncing PR links back to Jira issues.
+- **Signed Jira Webhook Trigger & Bidirectional Comments (`integrations/work_tracking.py`, `api/routes/integrations.py`)**:
+  - Added `POST /api/v1/webhooks/jira` with HMAC-SHA256 verification (`verify_jira_signature`), `1 MiB` DoS cap, `pvs-ready` label filtering, squad/repo policy resolution, FinOps hard-cap enforcement (`HTTP 402`), and `WorkflowEngine` launch, plus `JiraWorkTracker.add_comment()` and `transition_issue()`.
+- **Tier-1 Quorum Slack Block Kit & FinOps Alerts (`integrations/slack_hitl.py`)**:
+  - Upgraded `build_approval_block_kit` and `SlackHITLHandler` with repository tier/quorum progress (`1/2 — Missing roles: appsec`), `PlatformCatalogStore` vote recording, and `WorkflowEngine` signal propagation; added `build_finops_alert_block_kit()` for 80%/100% FinOps alerts.
+  - Upgraded `POST /api/v1/webhooks/github/pr-triage` to automatically post triage Markdown reviews onto the PR when `github_app_client` is configured.
+
 ## [3.3.0] - 2026-11-30
 
 ### Added (Internal Engineering Platform — Sprint 3 Temporal.io Engine & Decoupled Workers)

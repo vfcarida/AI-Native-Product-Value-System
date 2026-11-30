@@ -61,32 +61,51 @@ def verify_slack_signature(
     return hmac.compare_digest(signature_header.strip(), expected)
 
 
-def build_approval_block_kit(run: DurableRunRecord) -> dict[str, Any]:
+def build_approval_block_kit(
+    run: DurableRunRecord,
+    *,
+    quorum: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Generate an interactive Slack Block Kit message for a pending HITL approval gate."""
     title = str(run.problem_payload.get("title", run.problem_id))
     action_value = json.dumps({"run_id": run.run_id, "tenant_id": run.tenant_id})
+    repo_policy = run.problem_payload.get("repository_policy") or {}
+    tier = str(repo_policy.get("tier") or "standard")
+    req_approvals = int(
+        (quorum or {}).get("required_approvals")
+        or repo_policy.get("required_approvals")
+        or 1
+    )
+    received = int((quorum or {}).get("approvals_received") or 0)
+    missing_roles = list(
+        (quorum or {}).get("missing_roles") or repo_policy.get("required_roles") or []
+    )
+    quorum_text = (
+        f"*Quorum ({tier}):* `{received}/{req_approvals}`"
+        + (f" — Missing roles: `{', '.join(missing_roles)}`" if missing_roles else " — Ready")
+    )
     return {
-        "text": f"PVS HITL Approval Required: {title} ({run.run_id})",
+        "text": f"PVS HITL Approval Required: {title} ({run.run_id}) [{received}/{req_approvals}]",
         "blocks": [
             {
                 "type": "header",
                 "text": {
                     "type": "plain_text",
-                    "text": f"PVS Decision Gate — {run.problem_id}",
+                    "text": f"PVS Decision Gate — {run.problem_id} ({tier})",
                 },
             },
             {
                 "type": "section",
                 "fields": [
                     {"type": "mrkdwn", "text": f"*Run ID:*\n`{run.run_id}`"},
-                    {"type": "mrkdwn", "text": f"*Tenant:*\n`{run.tenant_id}`"},
+                    {"type": "mrkdwn", "text": f"*Squad:*\n`{run.tenant_id}`"},
                     {"type": "mrkdwn", "text": f"*Stage:*\n`{run.current_stage}`"},
                     {"type": "mrkdwn", "text": f"*Requested By:*\n`{run.created_by}`"},
                 ],
             },
             {
                 "type": "section",
-                "text": {"type": "mrkdwn", "text": f"*Problem:* {title}"},
+                "text": {"type": "mrkdwn", "text": f"*Problem:* {title}\n{quorum_text}"},
             },
             {
                 "type": "actions",
@@ -112,8 +131,59 @@ def build_approval_block_kit(run: DurableRunRecord) -> dict[str, Any]:
     }
 
 
+def build_finops_alert_block_kit(status: Any) -> dict[str, Any]:
+    """Generate a Slack Block Kit alert card for 80% FinOps soft alert or 100% hard cap."""
+    data = status.to_dict() if hasattr(status, "to_dict") else dict(status)
+    squad_id = str(data.get("squad_id", "unknown"))
+    hard_cap = bool(data.get("hard_cap_exceeded", False))
+    monthly_spent = float(data.get("monthly_spent_usd", 0.0))
+    monthly_limit = float(data.get("effective_monthly_limit_usd", 0.0))
+    util_pct = float(data.get("monthly_utilization_pct", 0.0)) * 100.0
+    severity = "HARD CAP REACHED (100%)" if hard_cap else "Soft Budget Alert (>= 80%)"
+    guidance = (
+        "New runs are paused. A `platform_admin` can grant a temporary audited override via "
+        f"`POST /api/v1/finops/squads/{squad_id}/overrides`."
+        if hard_cap
+        else "Monitor squad spend or request a proactive budget review before hitting 100%."
+    )
+    return {
+        "text": (
+            f"PVS FinOps {severity}: squad={squad_id} "
+            f"(${monthly_spent:.2f}/${monthly_limit:.2f})"
+        ),
+        "blocks": [
+            {
+                "type": "header",
+                "text": {
+                    "type": "plain_text",
+                    "text": f"FinOps {severity} — {squad_id}",
+                },
+            },
+            {
+                "type": "section",
+                "fields": [
+                    {"type": "mrkdwn", "text": f"*Squad:*\n`{squad_id}`"},
+                    {"type": "mrkdwn", "text": f"*Utilization:*\n`{util_pct:.1f}%`"},
+                    {
+                        "type": "mrkdwn",
+                        "text": f"*Monthly Spend:*\n`${monthly_spent:.2f} / ${monthly_limit:.2f}`",
+                    },
+                ],
+            },
+            {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": guidance},
+            },
+        ],
+    }
+
+
 class SlackHITLHandler:
-    """Handles verified Slack Block Kit approve/reject callbacks against ``DurableRunStore``."""
+    """
+    Handles verified Slack Block Kit approve/reject callbacks against
+    ``DurableRunStore``, ``PlatformCatalogStore`` (Tier-1 dual-approval quorum),
+    and ``WorkflowEngine`` (Temporal signals).
+    """
 
     def __init__(
         self,
@@ -123,12 +193,18 @@ class SlackHITLHandler:
         job_queue: Any | None = None,
         event_bus: Any | None = None,
         worker: Any | None = None,
+        platform_store: Any | None = None,
+        workflow_engine: Any | None = None,
+        user_roles: dict[str, str] | None = None,
     ) -> None:
         self.run_store = run_store
         self.audit_logger = audit_logger
         self.job_queue = job_queue
         self.event_bus = event_bus
         self.worker = worker
+        self.platform_store = platform_store
+        self.workflow_engine = workflow_engine
+        self.user_roles: dict[str, str] = dict(user_roles or {})
 
     async def handle_interaction(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Resolve a Slack ``block_actions`` approval click and return Block Kit confirmation."""
@@ -152,6 +228,11 @@ class SlackHITLHandler:
         slack_user = str(
             user_info.get("username") or user_info.get("id") or "slack-approver"
         )
+        actor_role = str(
+            user_info.get("role")
+            or self.user_roles.get(slack_user)
+            or "approver"
+        ).strip().lower()
         comment = f"Decided via Slack interactive HITL by {slack_user}"
 
         record = await self.run_store.get_run(run_id, tenant_id=tenant_id)
@@ -164,6 +245,84 @@ class SlackHITLHandler:
             }
 
         decision = "approved" if action_id == "pvs_approve_run" else "rejected"
+        is_async = record.problem_payload.get("execution_mode") == "async_worker"
+        repo_policy = record.problem_payload.get("repository_policy")
+        quorum_payload: dict[str, Any] | None = None
+
+        if (
+            decision == "approved"
+            and isinstance(repo_policy, dict)
+            and self.platform_store is not None
+        ):
+            req_approvals = max(1, int(repo_policy.get("required_approvals", 1)))
+            req_roles = tuple(str(r) for r in (repo_policy.get("required_roles") or ["approver"]))
+            block_self = bool(repo_policy.get("block_self_approval", False))
+            pending_apr = next((a for a in record.approvals if a.status == "pending"), None)
+            if pending_apr is not None and (
+                req_approvals > 1 or block_self or "appsec" in req_roles
+            ):
+                quorum = await self.platform_store.record_approval_vote(
+                    approval_id=pending_apr.approval_id,
+                    run_id=run_id,
+                    tenant_id=tenant_id,
+                    actor_user_id=f"slack:{slack_user}",
+                    actor_role=actor_role,
+                    decision="approved",
+                    comment=comment,
+                    required_approvals=req_approvals,
+                    required_roles=req_roles,
+                    run_created_by=record.created_by,
+                    block_self_approval=block_self,
+                )
+                quorum_payload = quorum.to_dict()
+                if not quorum.is_satisfied:
+                    now_partial = datetime.now(UTC)
+                    gate = dict(record.stages.get("decision_gate") or {})
+                    gate.update(
+                        {
+                            "status": "waiting_approval",
+                            "updated_at": now_partial.isoformat(),
+                            "quorum": quorum_payload,
+                        }
+                    )
+                    record.stages["decision_gate"] = gate
+                    await self.run_store.update_run(record)
+                    if self.event_bus is not None:
+                        await self.event_bus.publish(
+                            run_id=run_id,
+                            tenant_id=tenant_id,
+                            event_type="hitl.approval_progress",
+                            stage_name="decision_gate",
+                            payload={
+                                "approval_id": pending_apr.approval_id,
+                                "actor_user_id": f"slack:{slack_user}",
+                                "actor_role": actor_role,
+                                "approvals_received": quorum.approvals_received,
+                                "required_approvals": quorum.required_approvals,
+                                "missing_roles": list(quorum.missing_roles),
+                            },
+                        )
+                    if is_async and self.workflow_engine is not None:
+                        await self.workflow_engine.signal_approval(
+                            run_id,
+                            tenant_id=tenant_id,
+                            actor_user_id=f"slack:{slack_user}",
+                            actor_role=actor_role,
+                            comment=comment,
+                            quorum_satisfied=False,
+                        )
+                    return {
+                        "replace_original": False,
+                        "text": (
+                            f"Recorded approval `{quorum.approvals_received}/"
+                            f"{quorum.required_approvals}` for run `{run_id}` by `{slack_user}` "
+                            f"(missing roles: {', '.join(quorum.missing_roles)})."
+                        ),
+                        "run_id": run_id,
+                        "status": "waiting_approval",
+                        "quorum": quorum_payload,
+                    }
+
         resolved = await self.run_store.resolve_approval(
             run_id=run_id,
             tenant_id=tenant_id,
@@ -178,14 +337,16 @@ class SlackHITLHandler:
             }
 
         now = datetime.now(UTC)
-        is_async = record.problem_payload.get("execution_mode") == "async_worker"
         if decision == "approved":
-            record.stages["decision_gate"] = {
+            gate_done: dict[str, Any] = {
                 "status": "completed",
                 "approved_by": f"slack:{slack_user}",
                 "completed_at": now.isoformat(),
             }
-            if is_async and self.job_queue is not None:
+            if quorum_payload is not None:
+                gate_done["quorum"] = quorum_payload
+            record.stages["decision_gate"] = gate_done
+            if is_async and (self.workflow_engine is not None or self.job_queue is not None):
                 record.status = "running"
                 record.current_stage = "build"
                 record.completed_at = None
@@ -218,6 +379,7 @@ class SlackHITLHandler:
                     "decision": decision,
                     "decided_by": f"slack:{slack_user}",
                     "approval_id": resolved.approval_id,
+                    **({"quorum": quorum_payload} if quorum_payload is not None else {}),
                 },
             )
             if decision == "rejected":
@@ -228,7 +390,9 @@ class SlackHITLHandler:
                     stage_name="decision_gate",
                     payload={"reason": comment},
                 )
-            elif not (is_async and self.job_queue is not None):
+            elif not (
+                is_async and (self.workflow_engine is not None or self.job_queue is not None)
+            ):
                 await self.event_bus.publish(
                     run_id=run_id,
                     tenant_id=tenant_id,
@@ -237,15 +401,32 @@ class SlackHITLHandler:
                     payload={"approved_via": "slack"},
                 )
 
-        if decision == "approved" and is_async and self.job_queue is not None:
-            await self.job_queue.enqueue(
-                run_id=run_id,
+        if decision == "approved" and is_async:
+            if self.workflow_engine is not None:
+                await self.workflow_engine.signal_approval(
+                    run_id,
+                    tenant_id=tenant_id,
+                    actor_user_id=f"slack:{slack_user}",
+                    actor_role=actor_role,
+                    comment=comment,
+                    quorum_satisfied=True,
+                )
+            elif self.job_queue is not None:
+                await self.job_queue.enqueue(
+                    run_id=run_id,
+                    tenant_id=tenant_id,
+                    job_type="resume",
+                    payload={"approved_by": f"slack:{slack_user}"},
+                )
+                if self.worker is not None:
+                    self.worker.notify()
+        elif decision == "rejected" and is_async and self.workflow_engine is not None:
+            await self.workflow_engine.signal_rejection(
+                run_id,
                 tenant_id=tenant_id,
-                job_type="resume",
-                payload={"approved_by": f"slack:{slack_user}"},
+                actor_user_id=f"slack:{slack_user}",
+                comment=comment,
             )
-            if self.worker is not None:
-                self.worker.notify()
 
         if self.audit_logger is not None:
             await self.audit_logger.log(

@@ -6,6 +6,8 @@ synchronizing Kaizen backlog and blameless postmortem action items (EVO-P3-17).
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
@@ -13,6 +15,96 @@ from typing import Any, Protocol, runtime_checkable
 import httpx
 
 from product_value_system.secrets.vault_client import resolve_secret
+
+
+def sign_jira_webhook(body: bytes, secret: str) -> str:
+    """Compute ``sha256=<hex>`` HMAC-SHA256 signature for Jira webhook payloads."""
+    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return f"sha256={digest}"
+
+
+def verify_jira_signature(
+    body: bytes, signature_header: str | None, secret: str
+) -> bool:
+    """Verify Jira webhook HMAC-SHA256 signature in constant time."""
+    if not secret or not signature_header:
+        return False
+    provided = signature_header.strip()
+    if not provided.startswith("sha256="):
+        return False
+    expected = sign_jira_webhook(body, secret)
+    return hmac.compare_digest(provided, expected)
+
+
+@dataclass(frozen=True)
+class JiraRunTrigger:
+    """Normalized run trigger extracted from an incoming Jira webhook payload."""
+
+    issue_key: str
+    project_key: str
+    summary: str
+    description: str
+    reporter: str
+    labels: tuple[str, ...] = ()
+    squad_id: str | None = None
+    repo_id: str | None = None
+
+
+def parse_jira_trigger_event(
+    payload: dict[str, Any],
+    *,
+    trigger_label: str = "pvs-ready",
+) -> JiraRunTrigger | None:
+    """
+    Extract a ``JiraRunTrigger`` when the Jira webhook issue carries ``trigger_label``.
+    Returns ``None`` if the issue is not opted in for automated Value Stream delivery.
+    """
+    issue = payload.get("issue")
+    if not isinstance(issue, dict):
+        return None
+    fields = issue.get("fields") or {}
+    if not isinstance(fields, dict):
+        return None
+
+    labels_raw = fields.get("labels") or []
+    labels = tuple(str(lbl).strip() for lbl in labels_raw if str(lbl).strip())
+    if trigger_label and trigger_label.lower() not in {lbl.lower() for lbl in labels}:
+        return None
+
+    issue_key = str(issue.get("key") or "").strip()
+    if not issue_key:
+        return None
+    project_key = str((fields.get("project") or {}).get("key") or issue_key.split("-")[0]).strip()
+    summary = str(fields.get("summary") or issue_key).strip()
+    desc_raw = fields.get("description")
+    description = desc_raw if isinstance(desc_raw, str) else str(desc_raw or "")
+    reporter_obj = fields.get("reporter") or {}
+    reporter = str(
+        reporter_obj.get("emailAddress")
+        or reporter_obj.get("displayName")
+        or reporter_obj.get("accountId")
+        or "jira-user"
+    ).strip()
+
+    squad_id: str | None = None
+    repo_id: str | None = None
+    for lbl in labels:
+        low = lbl.lower()
+        if low.startswith("squad:"):
+            squad_id = lbl.split(":", 1)[1].strip() or None
+        elif low.startswith("repo:"):
+            repo_id = lbl.split(":", 1)[1].strip() or None
+
+    return JiraRunTrigger(
+        issue_key=issue_key,
+        project_key=project_key,
+        summary=summary,
+        description=description,
+        reporter=reporter,
+        labels=labels,
+        squad_id=squad_id,
+        repo_id=repo_id,
+    )
 
 
 @dataclass
@@ -163,6 +255,23 @@ class JiraWorkTracker:
             ((resp.json().get("fields") or {}).get("status") or {}).get("name", "")
         ).lower()
         return self._STATUS_MAP.get(raw_status, "open")
+
+    async def add_comment(self, issue_key: str, comment_body: str) -> dict[str, Any]:
+        """Post a comment (e.g. Draft PR link & governance summary) on a Jira issue."""
+        resp = await self._client.post(
+            f"/rest/api/3/issue/{issue_key}/comment",
+            json={"body": comment_body},
+        )
+        resp.raise_for_status()
+        return dict(resp.json()) if resp.content else {"issue_key": issue_key, "posted": True}
+
+    async def transition_issue(self, issue_key: str, transition_id: str) -> None:
+        """Transition a Jira issue workflow status (e.g. move to 'In Review')."""
+        resp = await self._client.post(
+            f"/rest/api/3/issue/{issue_key}/transitions",
+            json={"transition": {"id": transition_id}},
+        )
+        resp.raise_for_status()
 
     async def close(self) -> None:
         await self._client.aclose()

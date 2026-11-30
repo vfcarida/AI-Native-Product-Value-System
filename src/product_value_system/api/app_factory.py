@@ -108,6 +108,8 @@ class ProductionSettings:
     audit_signing_key: str = ""
     github_webhook_secret: str = ""
     slack_signing_secret: str = ""
+    jira_webhook_secret: str = ""
+    jira_trigger_label: str = "pvs-ready"
     enable_devx: bool = True
     enable_audit: bool = True
     enable_tracing: bool = True
@@ -208,6 +210,8 @@ class ProductionSettings:
             audit_signing_key=environ.get("PVS_AUDIT_SIGNING_KEY", ""),
             github_webhook_secret=environ.get("PVS_GITHUB_WEBHOOK_SECRET", ""),
             slack_signing_secret=environ.get("PVS_SLACK_SIGNING_SECRET", ""),
+            jira_webhook_secret=environ.get("PVS_JIRA_WEBHOOK_SECRET", ""),
+            jira_trigger_label=environ.get("PVS_JIRA_TRIGGER_LABEL", "pvs-ready"),
             enable_devx=_parse_bool(environ.get("PVS_ENABLE_DEVX"), True),
             enable_audit=_parse_bool(environ.get("PVS_ENABLE_AUDIT"), True),
             enable_tracing=_parse_bool(environ.get("PVS_ENABLE_TRACING"), True),
@@ -336,6 +340,7 @@ def create_production_app(
     platform_store: PlatformCatalogStore | None = None,
     finops_budget: DistributedFinOpsBudget | None = None,
     workflow_engine: Any | None = None,
+    github_app_client: Any | None = None,
     metrics: PVSMetrics | None = None,
     audit_logger: AuditLogger | None = None,
     gdpr_handler: GDPRHandler | None = None,
@@ -559,9 +564,15 @@ def create_production_app(
                 audit_logger=active_audit,
                 github_webhook_secret=cfg.github_webhook_secret,
                 slack_signing_secret=cfg.slack_signing_secret,
+                jira_webhook_secret=cfg.jira_webhook_secret,
+                jira_trigger_label=cfg.jira_trigger_label,
                 job_queue=active_job_queue,
                 event_bus=active_event_bus,
                 worker=active_worker,
+                platform_store=active_platform_store,
+                finops_budget=active_finops,
+                workflow_engine=active_workflow_engine,
+                github_app_client=github_app_client,
             )
         )
 

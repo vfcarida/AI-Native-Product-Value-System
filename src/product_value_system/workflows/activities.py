@@ -84,6 +84,8 @@ class ValueStreamActivities:
         event_bus: RunEventBus,
         stage_executor: StageExecutor | None = None,
         finops_budget: DistributedFinOpsBudget | None = None,
+        github_app_client: Any | None = None,
+        jira_client: Any | None = None,
     ) -> None:
         self.run_store = run_store
         self.event_bus = event_bus
@@ -91,6 +93,8 @@ class ValueStreamActivities:
             stage_executor or DurableRunWorker._default_stage_executor
         )
         self.finops_budget = finops_budget
+        self.github_app_client = github_app_client
+        self.jira_client = jira_client
 
     async def _require_run(self, run_id: str, tenant_id: str) -> DurableRunRecord:
         rec = await self.run_store.get_run(run_id, tenant_id=tenant_id)
@@ -334,6 +338,76 @@ class ValueStreamActivities:
             },
         )
         return rec.to_dict()
+
+    async def publish_draft_pr_activity(
+        self,
+        run_id: str,
+        tenant_id: str,
+        *,
+        files: dict[str, str],
+        repo_override: str | None = None,
+        base_branch_override: str | None = None,
+    ) -> dict[str, Any]:
+        """
+        Open a least-privilege **Draft Pull Request** via ``GitHubAppClient``,
+        emit ``github.draft_pr_opened`` over SSE, and comment the PR link back
+        onto the originating Jira issue when configured.
+        """
+        if self.github_app_client is None:
+            raise RuntimeError("GitHubAppClient is not configured for Draft PR publication")
+
+        rec = await self._require_run(run_id, tenant_id)
+        repo_policy = rec.problem_payload.get("repository_policy") or {}
+        repo = repo_override or str(repo_policy.get("github_full_name") or "").strip()
+        if not repo:
+            raise ValueError("Cannot publish Draft PR without repository 'github_full_name'")
+        base_branch = base_branch_override or str(repo_policy.get("default_branch") or "main")
+        issue_key = str(rec.problem_payload.get("jira_issue_key") or rec.problem_id)
+        title = str(rec.problem_payload.get("title") or issue_key)
+
+        pr_body = (
+            f"## Governed Draft PR — {issue_key}\n\n"
+            f"- **Run ID:** `{rec.run_id}`\n"
+            f"- **Squad:** `{rec.tenant_id}`\n"
+            f"- **Tier:** `{repo_policy.get('tier', 'standard')}`\n"
+            f"- **Total Cost (FinOps):** `${rec.total_cost_usd:.4f}`\n"
+            f"- **Merge Policy:** Draft PR opened by PVS; human review and merge required.\n"
+        )
+        pr_result = await self.github_app_client.create_branch_commit_and_open_draft_pr(
+            repo=repo,
+            base_branch=base_branch,
+            issue_key=issue_key,
+            run_id=rec.run_id,
+            title=f"[{issue_key}] {title}",
+            body=pr_body,
+            files=files,
+        )
+        pr_dict = pr_result.to_dict()
+        rec.artifacts["pull_request"] = pr_dict
+        await self.run_store.update_run(rec)
+
+        await self.event_bus.publish(
+            run_id=rec.run_id,
+            tenant_id=rec.tenant_id,
+            event_type="github.draft_pr_opened",
+            stage_name="build",
+            payload=pr_dict,
+        )
+
+        jira_synced = False
+        if self.jira_client is not None and rec.problem_payload.get("jira_issue_key"):
+            jira_key = str(rec.problem_payload["jira_issue_key"])
+            await self.jira_client.add_comment(
+                jira_key,
+                (
+                    f"PVS opened Draft PR #{pr_result.pr_number}: {pr_result.html_url} "
+                    f"(branch `{pr_result.branch_name}`, run `{rec.run_id}`, "
+                    f"cost `${rec.total_cost_usd:.4f}`). Human review & merge required."
+                ),
+            )
+            jira_synced = True
+
+        return {**pr_dict, "jira_synced": jira_synced}
 
 
 def bind_temporal_activities(activities: ValueStreamActivities) -> list[Any]:

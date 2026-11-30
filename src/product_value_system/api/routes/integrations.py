@@ -18,6 +18,7 @@ from product_value_system.compliance.audit_logger import (
     AuditEventType,
     AuditLogger,
 )
+from product_value_system.finops.distributed_budget import SquadBudgetExceededError
 from product_value_system.integrations.github_pr_triage import (
     PreHumanPRTriageEngine,
     PRFileChange,
@@ -27,8 +28,16 @@ from product_value_system.integrations.slack_hitl import (
     SlackHITLHandler,
     verify_slack_signature,
 )
+from product_value_system.integrations.work_tracking import (
+    parse_jira_trigger_event,
+    verify_jira_signature,
+)
 from product_value_system.metrics.devx_tracker import DevXTracker
-from product_value_system.persistence.run_store import DurableRunStore
+from product_value_system.persistence.run_store import (
+    DurableRunRecord,
+    DurableRunStore,
+    new_run_id,
+)
 
 MAX_WEBHOOK_BODY_BYTES = 1_048_576  # 1 MiB DoS cap before signature/JSON parsing
 
@@ -64,11 +73,17 @@ def create_integrations_router(
     audit_logger: AuditLogger | None = None,
     github_webhook_secret: str = "",
     slack_signing_secret: str = "",
+    jira_webhook_secret: str = "",
+    jira_trigger_label: str = "pvs-ready",
     job_queue: Any | None = None,
     event_bus: Any | None = None,
     worker: Any | None = None,
+    platform_store: Any | None = None,
+    finops_budget: Any | None = None,
+    workflow_engine: Any | None = None,
+    github_app_client: Any | None = None,
 ) -> APIRouter:
-    """Create cryptographically verified webhook router for GitHub PR Triage & Slack HITL."""
+    """Create cryptographically verified webhook router for GitHub, Slack HITL & Jira."""
     router = APIRouter(prefix="/api/v1/webhooks", tags=["integrations"])
     triage_engine = PreHumanPRTriageEngine()
     slack_handler = SlackHITLHandler(
@@ -77,6 +92,8 @@ def create_integrations_router(
         job_queue=job_queue,
         event_bus=event_bus,
         worker=worker,
+        platform_store=platform_store,
+        workflow_engine=workflow_engine,
     )
 
     @router.post("/github/pr-triage")
@@ -123,6 +140,16 @@ def create_integrations_router(
             labels=labels,
             pr_body=pr_body,
         )
+        markdown_review = report.render_markdown_review()
+
+        comment_posted = False
+        if github_app_client is not None and pr_number > 0 and repo != "unknown/repo":
+            await github_app_client.post_pr_comment(
+                repo=repo,
+                pr_number=pr_number,
+                body=markdown_review,
+            )
+            comment_posted = True
 
         if devx_tracker is not None and devx_tracker.enabled:
             devx_tracker.record_pr_first_pass(
@@ -145,13 +172,151 @@ def create_integrations_router(
                         "risk_score": report.risk_score,
                         "risk_level": report.risk_level,
                         "spec_drift_detected": report.spec_drift_detected,
+                        "comment_posted": comment_posted,
                     },
                 )
             )
 
         return {
             "report": report.to_dict(),
-            "markdown_review": report.render_markdown_review(),
+            "markdown_review": markdown_review,
+            "comment_posted": comment_posted,
+        }
+
+    @router.post("/jira")
+    async def jira_issue_trigger_webhook(request: Request) -> dict[str, Any]:
+        """Signed Jira webhook launching a governed Value Stream run for ``pvs-ready`` issues."""
+        raw_body = await _read_bounded_webhook_body(request)
+        sig = request.headers.get("x-hub-signature-256") or request.headers.get("x-jira-signature")
+        if not verify_jira_signature(raw_body, sig, jira_webhook_secret):
+            raise HTTPException(status_code=401, detail="Invalid Jira webhook signature")
+
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Malformed Jira webhook JSON") from exc
+
+        trigger = parse_jira_trigger_event(body, trigger_label=jira_trigger_label)
+        if trigger is None:
+            return {
+                "accepted": False,
+                "reason": f"Issue missing required trigger label '{jira_trigger_label}'",
+            }
+
+        squad_id = trigger.squad_id or trigger.project_key.lower()
+        repo_policy: dict[str, Any] | None = None
+        if platform_store is not None:
+            if not trigger.squad_id:
+                for sq in await platform_store.list_squads():
+                    if sq.jira_project_key.upper() == trigger.project_key.upper():
+                        squad_id = sq.squad_id
+                        break
+            if trigger.repo_id:
+                repo_rec = await platform_store.get_repository(trigger.repo_id, squad_id=squad_id)
+                if repo_rec is not None:
+                    repo_policy = {
+                        "repo_id": repo_rec.repo_id,
+                        "github_full_name": repo_rec.github_full_name,
+                        "default_branch": repo_rec.default_branch,
+                        "tier": repo_rec.tier,
+                        "required_approvals": int(repo_rec.required_approvals or 1),
+                        "required_roles": list(repo_rec.required_roles or ("approver",)),
+                        "block_self_approval": repo_rec.tier == "tier-1",
+                        "sandbox_image": repo_rec.sandbox_image,
+                    }
+
+        if finops_budget is not None:
+            try:
+                await finops_budget.check_can_start(squad_id)
+            except SquadBudgetExceededError as exc:
+                raise HTTPException(
+                    status_code=402,
+                    detail={
+                        "error_code": "budget_exceeded",
+                        "message": str(exc),
+                        "budget": exc.status.to_dict(),
+                    },
+                ) from exc
+
+        now = datetime.now(UTC)
+        run_id = new_run_id()
+        record = DurableRunRecord(
+            run_id=run_id,
+            tenant_id=squad_id,
+            problem_id=trigger.issue_key,
+            problem_payload={
+                "title": trigger.summary,
+                "description": trigger.description,
+                "jira_issue_key": trigger.issue_key,
+                "jira_project_key": trigger.project_key,
+                "labels": list(trigger.labels),
+                "execution_mode": "async_worker",
+                "require_human_approval": True,
+                **({"repo_id": trigger.repo_id} if trigger.repo_id else {}),
+                **({"repository_policy": repo_policy} if repo_policy is not None else {}),
+            },
+            status="pending",
+            current_stage="queued",
+            created_by=trigger.reporter,
+            created_at=now,
+            updated_at=now,
+            stages={"queued": {"status": "pending", "queued_at": now.isoformat()}},
+        )
+        await run_store.create_run(record)
+
+        wf_or_job_id = ""
+        if workflow_engine is not None:
+            wf_or_job_id = await workflow_engine.start_run(record, require_human_approval=True)
+        elif job_queue is not None:
+            job = await job_queue.enqueue(
+                run_id=run_id,
+                tenant_id=squad_id,
+                job_type="start",
+                payload={"require_human_approval": True},
+            )
+            wf_or_job_id = job.job_id
+            if worker is not None:
+                worker.notify()
+
+        if event_bus is not None:
+            await event_bus.publish(
+                run_id=run_id,
+                tenant_id=squad_id,
+                event_type="run.queued",
+                stage_name="queued",
+                payload={
+                    "source": "jira_webhook",
+                    "jira_issue_key": trigger.issue_key,
+                    "workflow_id": wf_or_job_id,
+                },
+            )
+
+        if audit_logger is not None:
+            await audit_logger.log(
+                AuditEvent(
+                    event_type=AuditEventType.AGENT_STARTED,
+                    timestamp=now,
+                    user_id=trigger.reporter,
+                    subject_id=None,
+                    action=f"Triggered run {run_id} from Jira issue {trigger.issue_key}",
+                    resource_type="jira_issue",
+                    resource_id=trigger.issue_key,
+                    result="success",
+                    metadata={
+                        "tenant_id": squad_id,
+                        "run_id": run_id,
+                        "workflow_id": wf_or_job_id,
+                    },
+                )
+            )
+
+        return {
+            "accepted": True,
+            "run_id": run_id,
+            "squad_id": squad_id,
+            "jira_issue_key": trigger.issue_key,
+            "workflow_id": wf_or_job_id,
+            "repository_policy": repo_policy,
         }
 
     @router.post("/slack/interactions")
@@ -177,6 +342,8 @@ def create_integrations_router(
 
         try:
             return await slack_handler.handle_interaction(payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
