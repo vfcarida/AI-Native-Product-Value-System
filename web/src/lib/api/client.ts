@@ -1,27 +1,75 @@
 import type {
   AuditSearchResponse,
+  AuditVerifyResponse,
   CreateRunPayload,
   DevXSummaryResponse,
   DurableRunRecord,
   FinOpsSummaryResponse,
   GrantOverridePayload,
+  HealthReadyResponse,
   RepositoryListResponse,
+  RepositoryRecord,
   RunListResponse,
   RunSSEEvent,
   SessionInfoResponse,
   SquadListResponse,
+  SquadRecord,
+  StreamConnectionState,
+  UpsertRepositoryPayload,
+  UpsertSquadPayload,
 } from "./types";
 
 export class PvsApiError extends Error {
   status: number;
   detail: string;
+  code?: string;
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, code?: string) {
     super(`PVS API HTTP ${status}: ${detail}`);
     this.name = "PvsApiError";
     this.status = status;
     this.detail = detail;
+    this.code = code;
   }
+}
+
+export function extractErrorDetail(body: unknown, fallback: string): {
+  detail: string;
+  code?: string;
+} {
+  if (!body || typeof body !== "object") return { detail: fallback };
+  const record = body as { detail?: unknown; error?: string; message?: string };
+
+  if (typeof record.detail === "string" && record.detail.trim()) {
+    return { detail: record.detail };
+  }
+  if (Array.isArray(record.detail)) {
+    const msgs = record.detail
+      .map((item) => {
+        if (!item || typeof item !== "object") return String(item);
+        const rec = item as { loc?: unknown[]; msg?: string };
+        const loc = Array.isArray(rec.loc)
+          ? rec.loc.filter((p) => p !== "body").join(".")
+          : "";
+        return loc ? `${loc}: ${rec.msg ?? "invalid"}` : (rec.msg ?? "invalid");
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return { detail: msgs.join("; "), code: "validation_error" };
+  }
+  if (record.detail && typeof record.detail === "object") {
+    const nested = record.detail as { message?: string; error_code?: string };
+    if (typeof nested.message === "string" && nested.message.trim()) {
+      return { detail: nested.message, code: nested.error_code };
+    }
+    return { detail: JSON.stringify(record.detail), code: nested.error_code };
+  }
+  if (typeof record.error === "string" && record.error.trim()) {
+    return { detail: record.error };
+  }
+  if (typeof record.message === "string" && record.message.trim()) {
+    return { detail: record.message };
+  }
+  return { detail: fallback };
 }
 
 async function requestJson<T>(
@@ -38,20 +86,16 @@ async function requestJson<T>(
   });
 
   if (!res.ok) {
-    let detail = res.statusText || "Request failed";
+    let parsed: { detail: string; code?: string } = {
+      detail: res.statusText || "Request failed",
+    };
     try {
-      const body = (await res.json()) as { detail?: unknown; error?: string };
-      if (typeof body.detail === "string") {
-        detail = body.detail;
-      } else if (body.detail && typeof body.detail === "object") {
-        detail = JSON.stringify(body.detail);
-      } else if (typeof body.error === "string") {
-        detail = body.error;
-      }
+      const body = (await res.json()) as unknown;
+      parsed = extractErrorDetail(body, parsed.detail);
     } catch {
       // keep statusText fallback
     }
-    throw new PvsApiError(res.status, detail);
+    throw new PvsApiError(res.status, parsed.detail, parsed.code);
   }
 
   return (await res.json()) as T;
@@ -79,6 +123,10 @@ export const pvsApi = {
     return requestJson<{ ok: boolean }>("/api/auth/logout", {
       method: "POST",
     });
+  },
+
+  getHealthReady(): Promise<HealthReadyResponse> {
+    return requestJson<HealthReadyResponse>("/api/proxy/health/ready");
   },
 
   listRuns(params?: { status?: string; limit?: number }): Promise<RunListResponse> {
@@ -126,8 +174,22 @@ export const pvsApi = {
     return requestJson<SquadListResponse>("/api/proxy/api/v1/squads");
   },
 
+  upsertSquad(payload: UpsertSquadPayload): Promise<SquadRecord> {
+    return requestJson<SquadRecord>("/api/proxy/api/v1/squads", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
   listRepositories(): Promise<RepositoryListResponse> {
     return requestJson<RepositoryListResponse>("/api/proxy/api/v1/repositories");
+  },
+
+  upsertRepository(payload: UpsertRepositoryPayload): Promise<RepositoryRecord> {
+    return requestJson<RepositoryRecord>("/api/proxy/api/v1/repositories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   getFinOpsSummary(squadId?: string, limit = 25): Promise<FinOpsSummaryResponse> {
@@ -166,13 +228,44 @@ export const pvsApi = {
     );
   },
 
+  verifyAuditIntegrity(limit = 500): Promise<AuditVerifyResponse> {
+    return requestJson<AuditVerifyResponse>(
+      `/api/proxy/api/v1/audit/verify?limit=${encodeURIComponent(String(limit))}`,
+      { method: "POST" }
+    );
+  },
+
+  getAuditExportUrl(format: "csv" | "json", resourceType?: string): string {
+    const qs = new URLSearchParams({ export_format: format });
+    if (resourceType) qs.set("resource_type", resourceType);
+    return `/api/proxy/api/v1/audit/export?${qs.toString()}`;
+  },
+
   getDevXSummary(): Promise<DevXSummaryResponse> {
     return requestJson<DevXSummaryResponse>("/api/proxy/devx");
   },
 };
 
+export const KNOWN_RUN_SSE_EVENT_TYPES: readonly string[] = [
+  "run.queued",
+  "run.started",
+  "stage.started",
+  "stage.completed",
+  "hitl.approval_requested",
+  "hitl.approval_progress",
+  "hitl.approval_resolved",
+  "github.draft_pr_opened",
+  "build.diff",
+  "finops.budget_soft_alert",
+  "finops.budget_exceeded",
+  "run.completed",
+  "run.failed",
+  "run.cancelled",
+];
+
 /**
  * Parse a raw SSE data payload into a typed RunSSEEvent.
+ * Supports both backend `created_at` (RunEvent.to_dict) and `timestamp`.
  */
 export function parseRunSsePayload(
   rawData: string,
@@ -180,6 +273,7 @@ export function parseRunSsePayload(
 ): RunSSEEvent | null {
   try {
     const parsed = JSON.parse(rawData) as Record<string, unknown>;
+    const rawTs = parsed.created_at ?? parsed.timestamp;
     return {
       seq:
         typeof parsed.seq === "number"
@@ -187,7 +281,10 @@ export function parseRunSsePayload(
           : Number.parseInt(fallbackId ?? "0", 10) || 0,
       event_type: String(parsed.event_type ?? "run.event"),
       stage_name: String(parsed.stage_name ?? "unknown"),
-      timestamp: String(parsed.timestamp ?? new Date().toISOString()),
+      timestamp:
+        typeof rawTs === "string" && rawTs
+          ? rawTs
+          : new Date().toISOString(),
       payload:
         parsed.payload && typeof parsed.payload === "object"
           ? (parsed.payload as Record<string, unknown>)
@@ -205,12 +302,17 @@ export function parseRunSsePayload(
 export function subscribeRunEvents(
   runId: string,
   onEvent: (event: RunSSEEvent) => void,
-  onError?: () => void
+  onStatusChange?: (status: StreamConnectionState) => void
 ): () => void {
   const url = `/api/proxy/api/v1/runs/${encodeURIComponent(
     runId
   )}/events?follow=true&timeout_seconds=30`;
+  onStatusChange?.("connecting");
   const es = new EventSource(url);
+
+  es.onopen = () => {
+    onStatusChange?.("live");
+  };
 
   const handleMessage = (msg: MessageEvent<string>) => {
     const parsed = parseRunSsePayload(msg.data, msg.lastEventId);
@@ -218,28 +320,20 @@ export function subscribeRunEvents(
   };
 
   es.onmessage = handleMessage;
-  const knownEventTypes = [
-    "run.started",
-    "stage.started",
-    "stage.completed",
-    "hitl.approval_requested",
-    "hitl.approval_progress",
-    "hitl.approved",
-    "hitl.rejected",
-    "pr.draft_opened",
-    "run.completed",
-    "run.failed",
-    "run.cancelled",
-  ];
-  for (const evtType of knownEventTypes) {
+  for (const evtType of KNOWN_RUN_SSE_EVENT_TYPES) {
     es.addEventListener(evtType, handleMessage as EventListener);
   }
 
   es.onerror = () => {
-    if (onError) onError();
+    if (es.readyState === EventSource.CLOSED) {
+      onStatusChange?.("closed");
+    } else {
+      onStatusChange?.("reconnecting");
+    }
   };
 
   return () => {
     es.close();
+    onStatusChange?.("closed");
   };
 }

@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { CheckSquare, RefreshCw } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { usePortalSession } from "@/components/PortalShell";
+import { TableSkeleton } from "@/components/Skeleton";
 import { pvsApi } from "@/lib/api/client";
 import type { DurableRunRecord } from "@/lib/api/types";
 
 export default function ApprovalInboxPage() {
+  const { sessionVersion } = usePortalSession();
   const [runs, setRuns] = useState<DurableRunRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadQueue() {
+  const loadQueue = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -27,11 +30,11 @@ export default function ApprovalInboxPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadQueue();
-  }, []);
+  }, [loadQueue, sessionVersion]);
 
   async function handleApprove(runId: string, comment: string) {
     await pvsApi.approveRun(runId, comment);
@@ -48,7 +51,7 @@ export default function ApprovalInboxPage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <CheckSquare className="h-6 w-6 text-amber-400" />
+            <CheckSquare className="h-6 w-6 text-amber-400" aria-hidden="true" />
             HITL Approval Inbox
           </h1>
           <p className="text-sm text-slate-400">
@@ -61,18 +64,26 @@ export default function ApprovalInboxPage() {
           onClick={() => void loadQueue()}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           Refresh Queue
         </button>
       </header>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-xs text-rose-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-xs text-rose-200"
+        >
           {error}
         </div>
       )}
 
-      {!loading && runs.length === 0 ? (
+      {loading ? (
+        <TableSkeleton rows={3} />
+      ) : runs.length === 0 ? (
         <div className="pvs-card p-10 text-center space-y-2">
           <p className="text-sm font-medium text-slate-200">
             No pending HITL approvals in this squad.

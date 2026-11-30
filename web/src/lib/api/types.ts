@@ -2,6 +2,7 @@ export type RunStatus =
   | "pending"
   | "running"
   | "waiting_approval"
+  | "waiting_budget_override"
   | "completed"
   | "failed"
   | "cancelled";
@@ -23,6 +24,19 @@ export interface SquadRecord {
   updated_at?: string;
 }
 
+export interface UpsertSquadPayload {
+  squad_id: string;
+  name: string;
+  tribe?: string;
+  oidc_group_dn?: string;
+  slack_channel_id?: string;
+  jira_project_key?: string;
+  monthly_budget_usd?: number;
+  daily_budget_usd?: number;
+  per_run_budget_usd?: number;
+  soft_alert_pct?: number;
+}
+
 export interface RepositoryRecord {
   repo_id: string;
   squad_id: string;
@@ -37,6 +51,17 @@ export interface RepositoryRecord {
   updated_at?: string;
 }
 
+export interface UpsertRepositoryPayload {
+  repo_id: string;
+  github_full_name: string;
+  default_branch?: string;
+  tier: RepoTier;
+  required_approvals?: number;
+  required_roles?: string[];
+  sandbox_image?: string;
+  allowed_egress_domains?: string[];
+}
+
 export interface ApprovalRecord {
   approval_id: string;
   run_id: string;
@@ -49,6 +74,16 @@ export interface ApprovalRecord {
   comment: string;
 }
 
+export interface ApprovalVoteItem {
+  decision_id?: string;
+  actor_user_id: string;
+  actor_role: string;
+  decision: string;
+  comment?: string;
+  decided_at?: string;
+  voted_at?: string;
+}
+
 export interface QuorumStatus {
   approval_id: string;
   required_approvals: number;
@@ -57,22 +92,38 @@ export interface QuorumStatus {
   satisfied_roles: string[];
   missing_roles: string[];
   is_satisfied: boolean;
-  votes?: Array<{
-    actor_user_id: string;
-    actor_role: string;
-    decision: string;
-    comment?: string;
-    voted_at?: string;
-  }>;
+  votes?: ApprovalVoteItem[];
 }
 
 export interface RepositoryPolicySnapshot {
   repo_id?: string;
   github_full_name?: string;
+  default_branch?: string;
   tier: RepoTier;
   required_approvals: number;
   required_roles: string[];
   block_self_approval?: boolean;
+  sandbox_image?: string;
+  allowed_egress_domains?: string[];
+}
+
+export interface PullRequestArtifact {
+  html_url?: string;
+  pr_number?: number;
+  branch_name?: string;
+  repo?: string;
+  draft?: boolean;
+}
+
+export interface BuildDiffItem {
+  path?: string;
+  filename?: string;
+  action?: string;
+  status?: string;
+  additions?: number;
+  deletions?: number;
+  diff?: string;
+  patch?: string;
 }
 
 export interface StageState {
@@ -80,8 +131,11 @@ export interface StageState {
   started_at?: string;
   completed_at?: string;
   updated_at?: string;
+  requested_at?: string;
+  paused_at?: string;
   cost_usd?: number;
   summary?: string;
+  error?: string;
   quorum?: QuorumStatus;
   draft_pr_url?: string;
   pr_number?: number;
@@ -112,7 +166,22 @@ export interface DurableRunRecord {
   completed_at: string | null;
   total_cost_usd: number;
   stages: Record<string, StageState>;
-  artifacts: Record<string, unknown>;
+  artifacts: {
+    pull_request?: PullRequestArtifact;
+    draft_pr_url?: string;
+    parallel_review?: Record<string, unknown>;
+    review?: Record<string, unknown>;
+    build?: {
+      diffs?: BuildDiffItem[];
+      tests_passed?: boolean;
+      summary?: string;
+      [key: string]: unknown;
+    };
+    specification?: Record<string, unknown>;
+    discovery?: Record<string, unknown>;
+    measurement?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
   approvals: ApprovalRecord[];
   quorum?: QuorumStatus;
 }
@@ -224,18 +293,35 @@ export interface AuditSearchResponse {
   events: AuditEventRecord[];
 }
 
+export interface AuditVerifyResponse {
+  integrity_verified: boolean;
+  checked_count?: number;
+  tampered_event_ids: string[];
+}
+
 export interface DevXSummaryResponse {
   enabled: boolean;
   aggregate_only: boolean;
   space_scores: Record<string, number>;
   dora_metrics: {
+    deployment_frequency_per_day?: number;
     deployment_frequency?: number;
+    lead_time_p50_seconds?: number;
+    lead_time_mean_seconds?: number;
     lead_time_hours?: number;
     change_failure_rate?: number;
+    mttr_seconds?: number;
     mttr_hours?: number;
+    performance_tier?: string;
     [key: string]: unknown;
   };
   ai_effectiveness: Record<string, unknown>;
+}
+
+export interface HealthReadyResponse {
+  status: string;
+  checks?: Record<string, { status?: string; detail?: string; message?: string }>;
+  timestamp?: string;
 }
 
 export interface RunSSEEvent {
@@ -245,6 +331,8 @@ export interface RunSSEEvent {
   timestamp: string;
   payload: Record<string, unknown>;
 }
+
+export type StreamConnectionState = "connecting" | "live" | "reconnecting" | "closed";
 
 export interface SessionInfoResponse {
   authenticated: boolean;

@@ -70,6 +70,21 @@ def upgrade() -> None:
     if dialect == "postgresql":
         op.execute("ALTER TABLE run_jobs ENABLE ROW LEVEL SECURITY")
         op.execute("ALTER TABLE run_events ENABLE ROW LEVEL SECURITY")
+        for tbl in ("run_jobs", "run_events"):
+            op.execute(f"DROP POLICY IF EXISTS {tbl}_tenant_isolation ON {tbl}")
+            op.execute(
+                f"CREATE POLICY {tbl}_tenant_isolation ON {tbl} "
+                "USING ("
+                "current_setting('app.current_tenant', true) IS NULL "
+                "OR current_setting('app.current_tenant', true) = '' "
+                "OR tenant_id = current_setting('app.current_tenant', true)"
+                ") "
+                "WITH CHECK ("
+                "current_setting('app.current_tenant', true) IS NULL "
+                "OR current_setting('app.current_tenant', true) = '' "
+                "OR tenant_id = current_setting('app.current_tenant', true)"
+                ")"
+            )
 
 
 def downgrade() -> None:

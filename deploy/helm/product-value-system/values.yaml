@@ -181,18 +181,30 @@ config:
   azureOpenaiEndpoint: ""
   azureOpenaiDeployment: ""
   azureOpenaiApiVersion: "2024-10-21"
+  modelProvider: "auto"
+  bedrock:
+    enabled: false
+    region: "us-east-1"
+    defaultModel: ""
+    endpointUrl: ""
   enableControlPlane: "true"
+  enablePlatformCatalog: "true"
+  enableFinops: "true"
   enableProtocols: "true"
   enableIntegrations: "true"
+  enableTracing: "true"
   enableWorker: "true"
   workerExecutor: "mock"
+  jiraTriggerLabel: "pvs-ready"
   enableDevx: "true"
   enableAudit: "true"
   allowAnonymousDev: "false"
   rateLimitPerMinute: "120"
+  jwksCacheTtlSeconds: "300"
   jwtIssuer: ""
   jwtAudience: ""
   jwksUrl: ""
+  oidcGroupMapJson: ""
 
 # Secret management: ALWAYS prefer `existingSecret` (External Secrets / Vault / SealedSecrets)
 secrets:
@@ -475,10 +487,13 @@ web:
     port: 3000
   allowDevLogin: "false"
   frameAncestors: "'self'"
+  publicOrigin: ""
+  cookieSameSite: "lax"
   oidc:
     issuer: ""
     clientId: ""
     redirectUri: ""
+    scopes: "openid profile email groups"
   resources:
     requests:
       cpu: 100m

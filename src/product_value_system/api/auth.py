@@ -112,6 +112,12 @@ _ROLE_PRECEDENCE: dict[str, int] = {
 }
 
 
+_KNOWN_PVS_PERMISSIONS: frozenset[str] = frozenset().union(
+    *DEFAULT_ROLE_PERMISSIONS.values(),
+    {"audit:self", "compliance:admin", "*"},
+)
+
+
 @dataclass(frozen=True)
 class OIDCGroupMappingConfig:
     """
@@ -464,13 +470,27 @@ class ControlPlaneAuthenticator:
             raise ValueError("JWT missing required 'sub' or 'tenant_id'/'groups' claims")
         raw_role = str(claims.get("role") or "").strip().lower()
         role = raw_role or mapped_role or "developer"
-        raw_perms = claims.get("permissions") or claims.get("scope") or claims.get("scp")
-        if isinstance(raw_perms, list):
-            perms = frozenset(str(p) for p in raw_perms)
-        elif isinstance(raw_perms, str) and raw_perms.strip():
-            perms = frozenset(raw_perms.split())
+        default_role_perms = DEFAULT_ROLE_PERMISSIONS.get(role, DEFAULT_ROLE_PERMISSIONS["viewer"])
+        explicit_perms = claims.get("permissions")
+        raw_scopes = claims.get("scope") or claims.get("scp")
+        if isinstance(explicit_perms, list) and explicit_perms:
+            perms = frozenset(str(p) for p in explicit_perms)
+        elif isinstance(explicit_perms, str) and explicit_perms.strip():
+            perms = frozenset(explicit_perms.split())
+        elif isinstance(raw_scopes, list) and raw_scopes:
+            pvs_scopes = frozenset(
+                str(p) for p in raw_scopes if str(p) in _KNOWN_PVS_PERMISSIONS or ":" in str(p)
+            )
+            perms = pvs_scopes if pvs_scopes else default_role_perms
+        elif isinstance(raw_scopes, str) and raw_scopes.strip():
+            # Preserve standard OIDC scopes (openid, profile, email, User.Read) without
+            # wiping out role-derived PVS permissions from Entra ID / Okta tokens.
+            pvs_scopes = frozenset(
+                tok for tok in raw_scopes.split() if tok in _KNOWN_PVS_PERMISSIONS or ":" in tok
+            )
+            perms = pvs_scopes if pvs_scopes else default_role_perms
         else:
-            perms = DEFAULT_ROLE_PERMISSIONS.get(role, DEFAULT_ROLE_PERMISSIONS["viewer"])
+            perms = default_role_perms
         return TenantContext(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -492,7 +512,10 @@ class ControlPlaneAuthenticator:
             try:
                 import jwt as pyjwt
 
-                decode_options: Any = {"verify_aud": bool(self.jwt_audience)}
+                decode_options: Any = {
+                    "verify_aud": bool(self.jwt_audience),
+                    "require": ["exp"],
+                }
                 decoded = pyjwt.decode(
                     token,
                     self.jwt_public_key,

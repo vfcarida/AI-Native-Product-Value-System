@@ -43,7 +43,7 @@ MAX_WEBHOOK_BODY_BYTES = 1_048_576  # 1 MiB DoS cap before signature/JSON parsin
 
 
 async def _read_bounded_webhook_body(request: Request) -> bytes:
-    """Read request body while enforcing a hard 1 MiB ceiling (HTTP 413)."""
+    """Stream-read request body while enforcing a hard 1 MiB ceiling (HTTP 413)."""
     content_length = request.headers.get("content-length")
     if content_length is not None:
         try:
@@ -57,13 +57,28 @@ async def _read_bounded_webhook_body(request: Request) -> bytes:
                 )
         except ValueError:
             pass
-    raw_body = await request.body()
-    if len(raw_body) > MAX_WEBHOOK_BODY_BYTES:
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_WEBHOOK_BODY_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Webhook payload exceeds maximum size of {MAX_WEBHOOK_BODY_BYTES} bytes",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _safe_int(val: Any, default: int = 0) -> int:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError) as exc:
         raise HTTPException(
-            status_code=413,
-            detail=f"Webhook payload exceeds maximum size of {MAX_WEBHOOK_BODY_BYTES} bytes",
-        )
-    return raw_body
+            status_code=400, detail=f"Invalid numeric field value: {val!r}"
+        ) from exc
 
 
 def create_integrations_router(
@@ -107,10 +122,17 @@ def create_integrations_router(
             body = json.loads(raw_body.decode("utf-8"))
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Malformed JSON webhook payload") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object")
 
-        pr = body.get("pull_request") or {}
-        repo = str((body.get("repository") or {}).get("full_name", "unknown/repo"))
-        pr_number = int(body.get("number") or pr.get("number") or 0)
+        pr = body.get("pull_request")
+        if pr is not None and not isinstance(pr, dict):
+            raise HTTPException(status_code=400, detail="Invalid 'pull_request' object")
+        pr = pr or {}
+        repo_obj = body.get("repository")
+        repo_dict = repo_obj if isinstance(repo_obj, dict) else {}
+        repo = str(repo_dict.get("full_name", "unknown/repo"))
+        pr_number = _safe_int(body.get("number") or pr.get("number"), 0)
         pr_title = str(pr.get("title", ""))
         pr_body = str(pr.get("body") or "")
         labels = [
@@ -120,12 +142,14 @@ def create_integrations_router(
         ]
 
         files_raw = body.get("files") or pr.get("files") or []
+        if not isinstance(files_raw, list):
+            raise HTTPException(status_code=400, detail="Invalid 'files' list in webhook payload")
         files = [
             PRFileChange(
                 filename=str(item.get("filename", "")),
                 status=str(item.get("status", "modified")),
-                additions=int(item.get("additions", 0)),
-                deletions=int(item.get("deletions", 0)),
+                additions=_safe_int(item.get("additions"), 0),
+                deletions=_safe_int(item.get("deletions"), 0),
                 patch=str(item.get("patch", "")),
             )
             for item in files_raw
@@ -195,6 +219,10 @@ def create_integrations_router(
             body = json.loads(raw_body.decode("utf-8"))
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Malformed Jira webhook JSON") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(
+                status_code=400, detail="Jira webhook payload must be a JSON object"
+            )
 
         trigger = parse_jira_trigger_event(body, trigger_label=jira_trigger_label)
         if trigger is None:

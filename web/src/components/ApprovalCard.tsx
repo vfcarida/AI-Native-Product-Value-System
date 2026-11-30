@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Check, ExternalLink, X } from "lucide-react";
 import { QuorumBadge, RunStatusBadge, TierBadge } from "@/components/StatusBadges";
+import { useToast } from "@/components/ToastProvider";
 import type { DurableRunRecord } from "@/lib/api/types";
 
 export function ApprovalCard({
@@ -15,6 +16,7 @@ export function ApprovalCard({
   onApprove: (runId: string, comment: string) => Promise<void>;
   onReject: (runId: string, comment: string) => Promise<void>;
 }) {
+  const { pushToast } = useToast();
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,11 @@ export function ApprovalCard({
     run.stages?.specification?.summary ??
     run.problem_payload?.description ??
     "No specification summary recorded yet.";
+  const reviewData =
+    run.artifacts?.parallel_review ??
+    run.stages?.parallel_review ??
+    run.stages?.review;
+  const buildDiffs = run.artifacts?.build?.diffs;
   const diffPreview = run.stages?.build?.diff_preview;
 
   async function handleAction(kind: "approve" | "reject") {
@@ -33,12 +40,16 @@ export function ApprovalCard({
     try {
       if (kind === "approve") {
         await onApprove(run.run_id, comment || "Approved via Engineering Portal");
+        pushToast("success", "Approval vote recorded", `Run ${run.run_id} updated.`);
       } else {
         await onReject(run.run_id, comment || "Rejected via Engineering Portal");
+        pushToast("warning", "Run rejected", `Run ${run.run_id} was cancelled.`);
       }
       setComment("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Action failed");
+      const msg = err instanceof Error ? err.message : "Action failed";
+      setError(msg);
+      pushToast("error", `Could not ${kind} run`, msg);
     } finally {
       setSubmitting(null);
     }
@@ -85,7 +96,7 @@ export function ApprovalCard({
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800"
           >
             Inspect
-            <ExternalLink className="h-3 w-3" />
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </Link>
         </div>
       </div>
@@ -113,13 +124,15 @@ export function ApprovalCard({
           <pre className="mt-1 max-h-28 overflow-auto font-mono text-[11px] text-slate-400">
             {diffPreview
               ? String(diffPreview)
-              : JSON.stringify(
-                  run.stages?.review ?? {
-                    review_gate: "architecture, security, product, ops",
-                  },
-                  null,
-                  2
-                )}
+              : buildDiffs && buildDiffs.length > 0
+                ? JSON.stringify(buildDiffs, null, 2)
+                : JSON.stringify(
+                    reviewData ?? {
+                      review_gate: "security, architecture, performance, maintainability",
+                    },
+                    null,
+                    2
+                  )}
           </pre>
         </div>
       </div>
@@ -149,7 +162,7 @@ export function ApprovalCard({
             onClick={() => handleAction("approve")}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
           >
-            <Check className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             {submitting === "approve" ? "Approving..." : "Approve"}
           </button>
           <button
@@ -158,7 +171,7 @@ export function ApprovalCard({
             onClick={() => handleAction("reject")}
             className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
             {submitting === "reject" ? "Rejecting..." : "Reject"}
           </button>
         </div>

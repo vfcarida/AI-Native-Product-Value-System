@@ -1,0 +1,107 @@
+# Full Local Internal Engineering Platform Stack (v4.1)
+# Usage:
+#   docker compose up --build          # PostgreSQL + pgvector, Redis, Alembic, API, Worker, Web Portal
+#   docker compose down -v             # Stop and wipe ephemeral volumes
+#
+# Local endpoints:
+#   - Internal Engineering Portal (Next.js): http://localhost:3000
+#   - Control Plane API & OpenAPI Docs:      http://localhost:8000/docs
+#   - Health / Metrics / DevX:               http://localhost:8000/health/ready | /devx
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: pvs
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: pvs_platform
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pvs -d pvs_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pvs-migrate:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  pvs-api:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      pvs-migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      REDIS_URL: redis://redis:6379/0
+      PVS_ENABLE_WORKER: "false"
+      PVS_WORKFLOW_ENGINE: local
+      PVS_WORKER_EXECUTOR: orchestrated
+      PVS_MODEL_PROVIDER: mock
+      PVS_ALLOW_ANONYMOUS_DEV: "true"
+      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
+      OTEL_SDK_DISABLED: "true"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  pvs-worker:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      pvs-api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      REDIS_URL: redis://redis:6379/0
+      PVS_WORKFLOW_ENGINE: local
+      PVS_WORKER_EXECUTOR: orchestrated
+      PVS_MODEL_PROVIDER: mock
+      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
+      OTEL_SDK_DISABLED: "true"
+    command: ["python", "-m", "product_value_system", "worker", "--engine", "local", "--executor", "orchestrated"]
+
+  pvs-web:
+    build:
+      context: ./web
+    depends_on:
+      pvs-api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      PVS_API_BASE_URL: http://pvs-api:8000
+      PVS_WEB_PUBLIC_ORIGIN: http://localhost:3000
+      PVS_WEB_SESSION_SECRET: ${PVS_WEB_SESSION_SECRET:-dev-local}
+      PVS_ALLOW_DEV_LOGIN: "true"
+      PVS_WEB_FRAME_ANCESTORS: "'self'"

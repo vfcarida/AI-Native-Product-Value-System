@@ -129,6 +129,7 @@ def create_app(
     audit_logger: AuditLogger | None = None,
     gdpr_handler: GDPRHandler | None = None,
     audit_principals: Mapping[str, AuditPrincipal] | None = None,
+    audit_authenticator: Any | None = None,
     gdpr_export_dir: Path | None = None,
     audit_rate_limit_per_hour: int = 100,
     enable_tracing: bool = True,
@@ -303,6 +304,7 @@ def create_app(
             create_audit_router(
                 audit_logger,
                 principals_by_key=audit_principals or {},
+                authenticator=audit_authenticator,
                 gdpr_handler=gdpr_handler,
                 gdpr_export_dir=gdpr_export_dir,
                 rate_limit_per_hour=audit_rate_limit_per_hour,

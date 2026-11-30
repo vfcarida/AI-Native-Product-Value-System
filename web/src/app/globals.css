@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="dark"] {
   --pvs-bg: #0b1020;
   --pvs-surface: #121931;
   --pvs-surface-elevated: #1a2444;
@@ -12,6 +13,22 @@
   --pvs-success: #10b981;
   --pvs-warning: #f59e0b;
   --pvs-danger: #ef4444;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --pvs-bg: #f8fafc;
+  --pvs-surface: #ffffff;
+  --pvs-surface-elevated: #f1f5f9;
+  --pvs-border: #cbd5e1;
+  --pvs-text: #0f172a;
+  --pvs-text-muted: #475569;
+  --pvs-accent: #4f46e5;
+  --pvs-accent-soft: rgba(79, 70, 229, 0.12);
+  --pvs-success: #059669;
+  --pvs-warning: #d97706;
+  --pvs-danger: #dc2626;
+  color-scheme: light;
 }
 
 * {
@@ -26,6 +43,11 @@ body {
   color: var(--pvs-text);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pvs-accent);
+  outline-offset: 2px;
 }
 
 .pvs-card {
@@ -44,4 +66,28 @@ body {
 .pvs-input:focus {
   outline: 2px solid var(--pvs-accent);
   outline-offset: 1px;
+}
+
+[data-theme="light"] .text-white,
+[data-theme="light"] .text-slate-100,
+[data-theme="light"] .text-slate-200 {
+  color: #0f172a;
+}
+
+[data-theme="light"] .text-slate-300,
+[data-theme="light"] .text-slate-400 {
+  color: #475569;
+}
+
+[data-theme="light"] .bg-slate-900\/70,
+[data-theme="light"] .bg-slate-900\/80,
+[data-theme="light"] .bg-slate-900\/50,
+[data-theme="light"] .bg-slate-950\/60,
+[data-theme="light"] .bg-slate-900 {
+  background-color: #f1f5f9;
+}
+
+[data-theme="light"] .border-slate-800,
+[data-theme="light"] .border-slate-700 {
+  border-color: #cbd5e1;
 }

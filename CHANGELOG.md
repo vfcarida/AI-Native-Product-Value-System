@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - 2026-11-30
+
+### Fixed & Hardened (Deep Full-Repository Principal Audit — Backend, Portal Web, Helm EKS & DX)
+
+- **Backend Auth, RBAC, Alembic RLS & Workflow State-Machine Hardening**:
+  - Unified `/api/v1/audit/*` and `/api/v1/compliance/gdpr/*` with `ControlPlaneAuthenticator` (`api/routes/audit.py`, `api/health.py`, `api/app_factory.py`) so corporate OIDC Bearer JWTs and `PVS_ALLOW_ANONYMOUS_DEV` authenticate cleanly, added tenant scoping on audit queries, and unlocked `gdpr:manage` for default admins.
+  - Preserved role-derived PVS permissions when corporate Entra ID / Okta tokens carry standard OIDC scopes (`openid profile email`, `User.Read`), added mandatory `exp` verification on static `jwt_public_key`, and granted `platform_admin`/`appsec` explicit MCP agent allowlists (`protocols.py`).
+  - Added explicit PostgreSQL RLS `CREATE POLICY` statements to Alembic revisions `004` & `005` and sequence grants on `audit_logs_id_seq` in `001` (preventing default-deny lockouts on RDS/EKS).
+  - Enforced cross-tenant isolation on `POST /api/v1/squads`, `POST /api/v1/repositories` (including Tier-1 minimum dual-approval floor, `owner/repo` regex validation, SQLite rollback on `UNIQUE` conflict -> HTTP `409`), and `platform_admin` gating on FinOps overrides.
+  - Prevented FinOps `signal_budget_override` from bypassing `waiting_approval` HITL gates in `LocalWorkflowEngine`/`DurableRunWorker`, added `waiting_budget_override` pause status, made Temporal `ValueStreamWorkflowState.apply_approval()` deterministic for replay, registered `pvs.publish_draft_pr`, wired `GitHubAppClient` env settings into `app_factory.py`, and hardened webhook streaming reads & malformed-payload handling.
+- **Internal Engineering Portal (`web/`) Security, UX & Contract Elevation**:
+  - Added Same-Origin CSRF protection (`web/src/lib/auth/csrf.ts`), dynamic runtime CSP & security headers (`web/src/middleware.ts`), fail-closed production session secret, PKCE TTL check, strict BFF allowlist (`web/src/lib/auth/proxy-allowlist.ts`), HTTP/2-safe SSE streaming (removing `connection: keep-alive` & handling abort cleanly).
+  - Fixed live Frontend↔Backend contracts (`parallel_review` stage mapping, `artifacts.pull_request.html_url` Draft PR banner, full backend SSE event subscriptions + `created_at` parsing, DORA `lead_time_p50_seconds` formatting, readable FastAPI 402/422 errors).
+  - Added **Squads & Repositories Governance Catalog (`/catalog`)**, Dashboard search/status filters & first-run onboarding, rich `/runs/[id]` Artifact/Diff/Review/Vote Inspector, global `ToastProvider` & loading skeletons, live Control Plane health pill, mobile drawer + Dark/Light & Backstage `?embed=true` tab nav, WCAG 2.1 AA modal/ARIA improvements, and BFF route handler tests (`13/13` Vitest passing).
+- **Helm EKS Production Fixes, Docker Compose, Makefile, CI & Documentation Polish**:
+  - Scoped API `Deployment`, `Service`, and `PodDisruptionBudget` with `app.kubernetes.io/component: api` (eliminating traffic routing collisions with `pvs-web` and `pvs-worker`), updated `NetworkPolicy` for Web (`3000`), Web→API (`8000`), PostgreSQL (`5432`/`6432`), Redis (`6379`), and Temporal (`7233`), and exposed AWS Bedrock, OIDC group map, Jira, GitHub App, and Web BFF keys in `configmap.yaml`/`secret.yaml`/`values-eks-production.yaml`.
+  - Added `[bedrock,temporal]` to production `Dockerfile`, `web/.dockerignore`, root `docker-compose.yml` (full local stack), 15+ new `Makefile` targets (`platform-up`, `serve`, `worker`, `web-*`, `openapi-*`), CI gates (`export-openapi.py --check`, `kubeconform` on `values-eks-production.yaml`, `web/Dockerfile` smoke build, `detect_secrets web/src/`, `tests/platform/` on real Postgres+Redis), Diátaxis `docs/README.md`, and fully refreshed `README.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, and Helm `README.md`/`NOTES.txt`.
+
 ## [4.0.0] - 2026-11-30
 
 ### Added (Internal Engineering Platform — Sprint 5 Monorepo Web Portal & EKS Production Profile)

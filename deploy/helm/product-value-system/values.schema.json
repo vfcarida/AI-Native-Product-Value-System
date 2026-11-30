@@ -366,17 +366,33 @@
         "devxAnonymize": { "type": "string", "enum": ["true", "false"] },
         "otelCaptureMessageContent": { "type": "string", "enum": ["true", "false"] },
         "enableControlPlane": { "type": "string", "enum": ["true", "false"] },
+        "enablePlatformCatalog": { "type": "string", "enum": ["true", "false"] },
+        "enableFinops": { "type": "string", "enum": ["true", "false"] },
         "enableProtocols": { "type": "string", "enum": ["true", "false"] },
         "enableIntegrations": { "type": "string", "enum": ["true", "false"] },
+        "enableTracing": { "type": "string", "enum": ["true", "false"] },
         "enableWorker": { "type": "string", "enum": ["true", "false"] },
         "workerExecutor": { "type": "string", "enum": ["mock", "live", "orchestrated"] },
+        "modelProvider": { "type": "string", "enum": ["auto", "mock", "openai", "anthropic", "gemini", "azure_openai", "bedrock", "ollama"] },
+        "bedrock": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "region": { "type": "string" },
+            "defaultModel": { "type": "string" },
+            "endpointUrl": { "type": "string" }
+          }
+        },
+        "jiraTriggerLabel": { "type": "string", "minLength": 1 },
         "enableDevx": { "type": "string", "enum": ["true", "false"] },
         "enableAudit": { "type": "string", "enum": ["true", "false"] },
         "allowAnonymousDev": { "type": "string", "enum": ["true", "false"] },
         "rateLimitPerMinute": { "type": "string", "pattern": "^[0-9]+$" },
+        "jwksCacheTtlSeconds": { "type": "string", "pattern": "^[0-9]+$" },
         "jwtIssuer": { "type": "string" },
         "jwtAudience": { "type": "string" },
-        "jwksUrl": { "type": "string" }
+        "jwksUrl": { "type": "string" },
+        "oidcGroupMapJson": { "type": "string" }
       }
     },
     "runtimeClassName": { "type": "string" },
@@ -451,12 +467,15 @@
         },
         "allowDevLogin": { "type": "string", "enum": ["true", "false"] },
         "frameAncestors": { "type": "string" },
+        "publicOrigin": { "type": "string" },
+        "cookieSameSite": { "type": "string", "enum": ["lax", "strict", "none"] },
         "oidc": {
           "type": "object",
           "properties": {
             "issuer": { "type": "string" },
             "clientId": { "type": "string" },
-            "redirectUri": { "type": "string" }
+            "redirectUri": { "type": "string" },
+            "scopes": { "type": "string" }
           }
         }
       }

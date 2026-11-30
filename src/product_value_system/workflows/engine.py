@@ -170,6 +170,7 @@ class LocalWorkflowEngine:
             tenant_id=tenant_id,
             job_type="resume",
             payload={
+                "resume_reason": "budget_override",
                 "override_id": override_id,
                 "additional_usd": additional_usd,
                 "granted_by": granted_by,

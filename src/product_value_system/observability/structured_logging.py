@@ -282,6 +282,7 @@ def run_system_diagnostics(repo_root: Path | str | None = None) -> dict[str, Any
         ("anthropic", ("ANTHROPIC_API_KEY",)),
         ("gemini", ("GEMINI_API_KEY", "GOOGLE_API_KEY")),
         ("azure_openai", ("AZURE_OPENAI_API_KEY", "AZURE_OPENAI_AD_TOKEN")),
+        ("bedrock", ("AWS_BEDROCK_ENABLED", "BEDROCK_ENDPOINT_URL")),
         ("ollama", ("OLLAMA_BASE_URL", "OLLAMA_HOST")),
     )
     providers_configured = [

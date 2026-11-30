@@ -107,6 +107,9 @@ class ProductionSettings:
     jwks_cache_ttl_seconds: float = 300.0
     audit_signing_key: str = ""
     github_webhook_secret: str = ""
+    github_app_id: str = ""
+    github_installation_id: str = ""
+    github_private_key_pem: str = ""
     slack_signing_secret: str = ""
     jira_webhook_secret: str = ""
     jira_trigger_label: str = "pvs-ready"
@@ -209,6 +212,9 @@ class ProductionSettings:
             jwks_cache_ttl_seconds=float(environ.get("PVS_JWKS_CACHE_TTL_SECONDS", "300")),
             audit_signing_key=environ.get("PVS_AUDIT_SIGNING_KEY", ""),
             github_webhook_secret=environ.get("PVS_GITHUB_WEBHOOK_SECRET", ""),
+            github_app_id=environ.get("PVS_GITHUB_APP_ID", ""),
+            github_installation_id=environ.get("PVS_GITHUB_INSTALLATION_ID", ""),
+            github_private_key_pem=environ.get("PVS_GITHUB_PRIVATE_KEY_PEM", ""),
             slack_signing_secret=environ.get("PVS_SLACK_SIGNING_SECRET", ""),
             jira_webhook_secret=environ.get("PVS_JIRA_WEBHOOK_SECRET", ""),
             jira_trigger_label=environ.get("PVS_JIRA_TRIGGER_LABEL", "pvs-ready"),
@@ -251,6 +257,10 @@ def _build_run_store(database_url: str) -> DurableRunStore:
 def _build_job_queue(database_url: str, store: DurableRunStore) -> RunJobQueue:
     if isinstance(store, PostgresDurableRunStore):
         return PostgresRunJobQueue(store._db)
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteRunJobQueue(str(store_path))
     if database_url == ":memory:":
         return SQLiteRunJobQueue(":memory:")
     sqlite_path = database_url.removeprefix("sqlite:///")
@@ -378,6 +388,11 @@ def create_production_app(
     active_audit: AuditLogger | None = audit_logger
     managed_audit_store: AuditStore | None = None
     if active_audit is None and cfg.enable_audit:
+        if not cfg.audit_signing_key and not cfg.allow_anonymous_dev:
+            logger.warning(
+                "PVS_AUDIT_SIGNING_KEY is unset; generating an ephemeral per-pod key. "
+                "Set PVS_AUDIT_SIGNING_KEY via Vault/ESO for cross-pod HMAC verification."
+            )
         signing_key: bytes | str = (
             cfg.audit_signing_key if cfg.audit_signing_key else generate_signing_key()
         )
@@ -462,20 +477,6 @@ def create_production_app(
     def _pool_stats() -> dict[str, Any]:
         return store.get_pool_stats()
 
-    app = create_app(
-        metrics=active_metrics,
-        metrics_api_key=cfg.metrics_api_key,
-        db_check=_db_health_check,
-        startup_check=_startup_check,
-        pool_stats_provider=_pool_stats,
-        devx_tracker=active_devx,
-        audit_logger=active_audit,
-        gdpr_handler=active_gdpr,
-        audit_principals=cfg.audit_principals,
-        gdpr_export_dir=cfg.gdpr_export_dir,
-        enable_tracing=cfg.enable_tracing,
-    )
-
     authenticator = ControlPlaneAuthenticator(
         api_keys=cfg.api_keys,
         jwt_secret=cfg.jwt_secret,
@@ -492,6 +493,41 @@ def create_production_app(
         max_requests=cfg.rate_limit_per_minute,
         window_seconds=60.0,
         redis_client=redis_client,
+    )
+
+    active_github_app: Any | None = github_app_client
+    if (
+        active_github_app is None
+        and cfg.github_app_id
+        and cfg.github_installation_id
+        and cfg.github_private_key_pem
+    ):
+        from product_value_system.integrations.github_app import (
+            GitHubAppClient,
+            GitHubAppConfig,
+        )
+
+        active_github_app = GitHubAppClient(
+            GitHubAppConfig(
+                app_id=cfg.github_app_id,
+                installation_id=cfg.github_installation_id,
+                private_key_pem=cfg.github_private_key_pem,
+            )
+        )
+
+    app = create_app(
+        metrics=active_metrics,
+        metrics_api_key=cfg.metrics_api_key,
+        db_check=_db_health_check,
+        startup_check=_startup_check,
+        pool_stats_provider=_pool_stats,
+        devx_tracker=active_devx,
+        audit_logger=active_audit,
+        gdpr_handler=active_gdpr,
+        audit_principals=cfg.audit_principals,
+        audit_authenticator=authenticator,
+        gdpr_export_dir=cfg.gdpr_export_dir,
+        enable_tracing=cfg.enable_tracing,
     )
 
     if cfg.enable_control_plane:
@@ -572,7 +608,7 @@ def create_production_app(
                 platform_store=active_platform_store,
                 finops_budget=active_finops,
                 workflow_engine=active_workflow_engine,
-                github_app_client=github_app_client,
+                github_app_client=active_github_app,
             )
         )
 
@@ -634,6 +670,12 @@ def create_production_app(
                     if hasattr(res, "__await__"):
                         await res
             await store.close()
+            if active_github_app is not None:
+                close_gh = getattr(active_github_app, "close", None)
+                if callable(close_gh):
+                    res = close_gh()
+                    if hasattr(res, "__await__"):
+                        await res
             if state["redis"] is not None:
                 close_fn = getattr(state["redis"], "aclose", None) or getattr(
                     state["redis"], "close", None
@@ -657,6 +699,7 @@ def create_production_app(
     app.state.settings = cfg
     app.state.mcp_server = active_mcp
     app.state.a2a_registry = a2a_registry
+    app.state.github_app_client = active_github_app
     return app
 
 

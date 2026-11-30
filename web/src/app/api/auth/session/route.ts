@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { assertSameOrigin } from "@/lib/auth/csrf";
 import {
   cookieOptions,
   isDevLoginAllowed,
@@ -47,6 +48,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfBlocked = assertSameOrigin(request);
+  if (csrfBlocked) return csrfBlocked;
+
   if (!isDevLoginAllowed()) {
     return NextResponse.json(
       { error: "Local dev login is disabled. Use Enterprise OIDC sign-in." },

@@ -14,7 +14,6 @@ from typing import Any
 from product_value_system.persistence.platform_store import (
     ApprovalVoteRecord,
     evaluate_approval_quorum,
-    new_decision_id,
 )
 from product_value_system.workflows.activities import (
     ValueStreamActivities,
@@ -81,16 +80,26 @@ class ValueStreamWorkflowState:
     rejected: bool = False
     termination_reason: str = ""
 
-    def apply_approval(self, sig: WorkflowApprovalSignal) -> bool:
-        """Record an approval signal; return True if quorum is now satisfied."""
+    def apply_approval(
+        self,
+        sig: WorkflowApprovalSignal,
+        *,
+        decided_at: datetime | None = None,
+    ) -> bool:
+        """Record an approval signal deterministically; return True if quorum is satisfied."""
         if self.block_self_approval and sig.actor_user_id == self.created_by:
             raise PermissionError("Self-approval is prohibited for Tier-1 repositories")
         if any(v.actor_user_id == sig.actor_user_id for v in self.votes):
             raise ValueError(f"Actor '{sig.actor_user_id}' already voted on this gate")
 
+        # Deterministic decision ID & timestamp avoid Temporal replay non-determinism
+        seq_num = len(self.votes) + 1
+        decision_id = f"dec-{self.run_id}-{seq_num}"
+        ts = decided_at or datetime(1970, 1, 1, tzinfo=UTC)
+
         self.votes.append(
             ApprovalVoteRecord(
-                decision_id=new_decision_id(),
+                decision_id=decision_id,
                 approval_id=self.approval_id or "gate",
                 run_id=self.run_id,
                 tenant_id=self.tenant_id,
@@ -98,7 +107,7 @@ class ValueStreamWorkflowState:
                 actor_role=sig.actor_role.strip().lower(),
                 decision="approved",
                 comment=sig.comment,
-                decided_at=datetime.now(UTC),
+                decided_at=ts,
             )
         )
         return self.is_gate_satisfied()

@@ -2,17 +2,25 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AlertTriangle, PlayCircle } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertTriangle, Lock, PlayCircle } from "lucide-react";
+import { usePortalSession } from "@/components/PortalShell";
 import { TierBadge } from "@/components/StatusBadges";
+import { useToast } from "@/components/ToastProvider";
 import { PvsApiError, pvsApi } from "@/lib/api/client";
 import type { RepositoryRecord } from "@/lib/api/types";
 
 export default function RunLauncherPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { sessionVersion } = usePortalSession();
+  const { pushToast } = useToast();
+
+  const preselectedRepo = searchParams.get("repo_id") || "";
+
   const [repos, setRepos] = useState<RepositoryRecord[]>([]);
-  const [repoId, setRepoId] = useState("");
-  const [problemId, setProblemId] = useState("PROB-001");
+  const [repoId, setRepoId] = useState(preselectedRepo);
+  const [problemId, setProblemId] = useState("");
   const [jiraKey, setJiraKey] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -28,16 +36,23 @@ export default function RunLauncherPage() {
       .listRepositories()
       .then((res) => {
         setRepos(res.repositories);
-        if (res.repositories[0]) {
+        if (
+          preselectedRepo &&
+          res.repositories.some((r) => r.repo_id === preselectedRepo)
+        ) {
+          setRepoId(preselectedRepo);
+        } else if (!preselectedRepo && res.repositories[0]) {
           setRepoId(res.repositories[0].repo_id);
         }
       })
       .catch(() => {
         // Optional when squad has no registered repositories yet
       });
-  }, []);
+  }, [preselectedRepo, sessionVersion]);
 
   const selectedRepo = repos.find((r) => r.repo_id === repoId);
+  const isTier1 = selectedRepo?.tier === "tier-1";
+  const effectiveRequireApproval = isTier1 ? true : requireApproval;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,11 +63,16 @@ export default function RunLauncherPage() {
         problem_id: problemId.trim(),
         title: title.trim(),
         description: description.trim(),
-        require_human_approval: requireApproval,
+        require_human_approval: effectiveRequireApproval,
         execute_async: executeAsync,
         repo_id: repoId || undefined,
         jira_issue_key: jiraKey.trim() || undefined,
       });
+      pushToast(
+        "success",
+        "Value Stream Run started",
+        `Tracking ${created.run_id} over live SSE.`
+      );
       router.push(`/runs/${created.run_id}`);
     } catch (err) {
       if (err instanceof PvsApiError) {
@@ -85,7 +105,7 @@ export default function RunLauncherPage() {
           className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-xs text-rose-200 space-y-2"
         >
           <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-4 w-4" />
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             {error.status === 402
               ? "Squad FinOps Hard Cap Reached (HTTP 402)"
               : "Could not launch run"}
@@ -105,10 +125,22 @@ export default function RunLauncherPage() {
       <form onSubmit={handleSubmit} className="pvs-card p-6 space-y-5">
         {/* Repository Selection */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-slate-300">
-            Target Repository (Governance Tier & HITL Policy)
-          </label>
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="target-repo-select"
+              className="block text-xs font-medium text-slate-300"
+            >
+              Target Repository (Governance Tier & HITL Policy)
+            </label>
+            <Link
+              href="/catalog"
+              className="text-[11px] text-indigo-300 hover:underline"
+            >
+              Manage Squad & Repos →
+            </Link>
+          </div>
           <select
+            id="target-repo-select"
             className="pvs-input w-full px-3 py-2.5 text-sm"
             value={repoId}
             onChange={(e) => setRepoId(e.target.value)}
@@ -142,7 +174,7 @@ export default function RunLauncherPage() {
               className="pvs-input w-full px-3 py-2 text-sm"
               value={problemId}
               onChange={(e) => setProblemId(e.target.value)}
-              placeholder="PROB-204"
+              placeholder="e.g. PROB-204 or PAY-1420"
               required
             />
           </label>
@@ -183,15 +215,24 @@ export default function RunLauncherPage() {
           />
         </label>
 
-        <div className="flex flex-wrap gap-6 pt-1 text-xs text-slate-300">
+        <div className="flex flex-col gap-3 pt-1 text-xs text-slate-300">
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
-              checked={requireApproval}
+              checked={effectiveRequireApproval}
+              disabled={isTier1}
               onChange={(e) => setRequireApproval(e.target.checked)}
               className="rounded border-slate-600"
             />
-            Enforce HITL Decision Gate (always mandatory for Tier-1)
+            <span className="flex items-center gap-1.5">
+              Enforce HITL Decision Gate
+              {isTier1 && (
+                <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-200">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  Locked by Tier-1 policy
+                </span>
+              )}
+            </span>
           </label>
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
@@ -216,7 +257,7 @@ export default function RunLauncherPage() {
             disabled={submitting}
             className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            <PlayCircle className="h-4 w-4" />
+            <PlayCircle className="h-4 w-4" aria-hidden="true" />
             {submitting ? "Starting Run..." : "Launch Value Stream Run"}
           </button>
         </div>

@@ -19,7 +19,15 @@ from typing import Any, Protocol, runtime_checkable
 from uuid import uuid4
 
 VALID_RUN_STATUSES = frozenset(
-    {"pending", "running", "waiting_approval", "completed", "failed", "cancelled"}
+    {
+        "pending",
+        "running",
+        "waiting_approval",
+        "waiting_budget_override",
+        "completed",
+        "failed",
+        "cancelled",
+    }
 )
 VALID_APPROVAL_STATUSES = frozenset({"pending", "approved", "rejected"})
 

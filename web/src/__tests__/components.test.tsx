@@ -3,7 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalCard } from "@/components/ApprovalCard";
 import { FinOpsMeter } from "@/components/FinOpsMeter";
+import { StageTimeline } from "@/components/StageTimeline";
 import { QuorumBadge } from "@/components/StatusBadges";
+import {
+  extractErrorDetail,
+  KNOWN_RUN_SSE_EVENT_TYPES,
+  parseRunSsePayload,
+} from "@/lib/api/client";
 import type { DurableRunRecord, SquadBudgetStatus } from "@/lib/api/types";
 
 const BASE_BUDGET: SquadBudgetStatus = {
@@ -48,6 +54,9 @@ const TIER1_RUN: DurableRunRecord = {
   completed_at: null,
   total_cost_usd: 0.145,
   stages: {
+    discovery: { status: "completed", cost_usd: 0.02 },
+    specification: { status: "completed", cost_usd: 0.03 },
+    parallel_review: { status: "completed", summary: "4 perspectives passed" },
     decision_gate: {
       status: "waiting_approval",
       quorum: {
@@ -58,19 +67,50 @@ const TIER1_RUN: DurableRunRecord = {
         satisfied_roles: ["approver"],
         missing_roles: ["appsec"],
         is_satisfied: false,
+        votes: [
+          {
+            actor_user_id: "lead-bob",
+            actor_role: "approver",
+            decision: "approved",
+            comment: "LGTM on architecture",
+            decided_at: "2026-11-30T10:04:00Z",
+          },
+        ],
       },
     },
   },
-  artifacts: {},
+  artifacts: {
+    pull_request: {
+      html_url: "https://github.com/acme/payments-api/pull/42",
+      pr_number: 42,
+      branch_name: "pvs/pay-901-run-tier",
+      draft: true,
+    },
+    build: {
+      tests_passed: true,
+      diffs: [
+        {
+          path: "src/settlement.py",
+          action: "modified",
+          additions: 14,
+          deletions: 2,
+          diff: "+ check_idempotency_key(req)",
+        },
+      ],
+    },
+  },
   approvals: [],
 };
 
-describe("Platform UI Components", () => {
-  it("renders FinOpsMeter across healthy, 80% soft alert, and 100% hard cap states", () => {
+describe("Platform UI Components & API Contract Helpers", () => {
+  it("renders FinOpsMeter ARIA progressbars across healthy, 80% soft alert, and >100% hard cap states", () => {
     const { rerender } = render(<FinOpsMeter budget={BASE_BUDGET} />);
     expect(screen.getByTestId("finops-status-pill")).toHaveTextContent(
       "Within Guardrails"
     );
+    const bars = screen.getAllByRole("progressbar");
+    expect(bars).toHaveLength(2);
+    expect(bars[0]).toHaveAttribute("aria-valuenow", "24");
 
     rerender(
       <FinOpsMeter
@@ -100,6 +140,7 @@ describe("Platform UI Components", () => {
     expect(screen.getByTestId("finops-status-pill")).toHaveTextContent(
       "100% Hard Cap Reached (HTTP 402)"
     );
+    expect(screen.getByText(/101%/)).toBeInTheDocument();
   });
 
   it("renders Tier-1 dual quorum progress and missing roles", () => {
@@ -118,6 +159,39 @@ describe("Platform UI Components", () => {
     );
     expect(screen.getByTestId("quorum-badge")).toHaveTextContent(
       "Quorum 1/2 — Missing: appsec"
+    );
+  });
+
+  it("renders StageTimeline with backend parallel_review stage, pull_request Draft PR link, diffs, and votes", () => {
+    render(
+      <StageTimeline
+        run={TIER1_RUN}
+        events={[
+          {
+            seq: 1,
+            event_type: "github.draft_pr_opened",
+            stage_name: "build",
+            timestamp: "2026-11-30T10:06:00Z",
+            payload: { pr_number: 42 },
+          },
+        ]}
+        streamStatus="live"
+      />
+    );
+
+    expect(screen.getByTestId("stage-row-parallel_review")).toHaveTextContent(
+      "completed"
+    );
+    expect(screen.getByTestId("draft-pr-link")).toHaveAttribute(
+      "href",
+      "https://github.com/acme/payments-api/pull/42"
+    );
+    expect(screen.getByTestId("build-diffs-panel")).toHaveTextContent(
+      "src/settlement.py"
+    );
+    expect(screen.getByText("lead-bob")).toBeInTheDocument();
+    expect(screen.getByTestId("sse-stream-status")).toHaveTextContent(
+      "Live SSE (1)"
     );
   });
 
@@ -148,5 +222,41 @@ describe("Platform UI Components", () => {
         "AppSec verified OWASP checks"
       );
     });
+  });
+
+  it("extracts readable FastAPI 402/422 errors and parses backend created_at SSE timestamps", () => {
+    const err402 = extractErrorDetail(
+      {
+        detail: {
+          error_code: "budget_exceeded",
+          message: "Squad payments reached 100% monthly FinOps cap",
+        },
+      },
+      "fallback"
+    );
+    expect(err402.code).toBe("budget_exceeded");
+    expect(err402.detail).toContain("100% monthly FinOps cap");
+
+    const err422 = extractErrorDetail(
+      {
+        detail: [{ loc: ["body", "github_full_name"], msg: "pattern mismatch" }],
+      },
+      "fallback"
+    );
+    expect(err422.detail).toContain("github_full_name: pattern mismatch");
+
+    const sse = parseRunSsePayload(
+      JSON.stringify({
+        seq: 9,
+        event_type: "hitl.approval_resolved",
+        stage_name: "decision_gate",
+        created_at: "2026-11-30T14:00:00Z",
+        payload: {},
+      })
+    );
+    expect(sse?.timestamp).toBe("2026-11-30T14:00:00Z");
+    expect(KNOWN_RUN_SSE_EVENT_TYPES).toContain("github.draft_pr_opened");
+    expect(KNOWN_RUN_SSE_EVENT_TYPES).toContain("finops.budget_exceeded");
+    expect(KNOWN_RUN_SSE_EVENT_TYPES).toContain("hitl.approval_resolved");
   });
 });

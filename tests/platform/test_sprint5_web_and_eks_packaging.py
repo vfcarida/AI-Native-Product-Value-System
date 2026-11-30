@@ -82,6 +82,9 @@ def test_web_portal_structure_dockerfile_and_ci_job() -> None:
         "Dockerfile",
         "openapi.json",
         "src/lib/auth/session.ts",
+        "src/lib/auth/csrf.ts",
+        "src/lib/auth/proxy-allowlist.ts",
+        "src/middleware.ts",
         "src/lib/api/types.ts",
         "src/lib/api/client.ts",
         "src/app/api/auth/login/route.ts",
@@ -90,18 +93,25 @@ def test_web_portal_structure_dockerfile_and_ci_job() -> None:
         "src/app/api/auth/logout/route.ts",
         "src/app/api/proxy/[...path]/route.ts",
         "src/app/page.tsx",
+        "src/app/catalog/page.tsx",
         "src/app/runs/new/page.tsx",
         "src/app/runs/[id]/page.tsx",
         "src/app/approvals/page.tsx",
         "src/app/finops/page.tsx",
         "src/app/governance/page.tsx",
         "src/components/PortalShell.tsx",
+        "src/components/ToastProvider.tsx",
+        "src/components/Skeleton.tsx",
         "src/components/FinOpsMeter.tsx",
         "src/components/StageTimeline.tsx",
         "src/components/ApprovalCard.tsx",
     ]
     for rel in required_web_files:
         assert (WEB_DIR / rel).is_file(), f"Missing web portal file: web/{rel}"
+
+    assert (WEB_DIR / ".dockerignore").is_file()
+    assert (REPO_ROOT / "docker-compose.yml").is_file()
+    assert (REPO_ROOT / "docs" / "README.md").is_file()
 
     dockerfile = (WEB_DIR / "Dockerfile").read_text(encoding="utf-8")
     assert "USER 10001:10001" in dockerfile
@@ -136,8 +146,16 @@ def test_helm_eks_production_profile_schema_security_and_zero_secrets() -> None:
     assert eks_values["sandboxPool"]["runtimeClassName"] == "gvisor"
     assert eks_values["web"]["enabled"] is True
     assert eks_values["web"]["allowDevLogin"] == "false"
+    assert eks_values["config"]["modelProvider"] == "bedrock"
+    assert eks_values["config"]["bedrock"]["enabled"] is True
     assert eks_values["secrets"]["create"] is False
     assert bool(eks_values["secrets"]["existingSecret"])
+
+    service_tmpl = (CHART_DIR / "templates" / "service.yaml").read_text(encoding="utf-8")
+    assert "app.kubernetes.io/component: api" in service_tmpl
+    netpol_tmpl = (CHART_DIR / "templates" / "networkpolicy.yaml").read_text(encoding="utf-8")
+    assert "port: 5432" in netpol_tmpl
+    assert "port: 7233" in netpol_tmpl
 
     web_tmpl = (CHART_DIR / "templates" / "web-deployment.yaml").read_text(encoding="utf-8")
     assert "PVS_API_BASE_URL" in web_tmpl

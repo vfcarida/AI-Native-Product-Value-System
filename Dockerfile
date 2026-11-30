@@ -20,7 +20,7 @@ COPY src/ ./src/
 
 RUN python -m venv /opt/venv && \
     /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
-    /opt/venv/bin/pip install --no-cache-dir ".[monitoring,routing,caching,devx,postgres,vault]"
+    /opt/venv/bin/pip install --no-cache-dir ".[monitoring,routing,caching,devx,postgres,vault,bedrock,temporal]"
 
 # ==========================================
 # Stage 2: Lean Non-Root Production Runtime (default target)

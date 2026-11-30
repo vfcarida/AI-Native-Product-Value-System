@@ -1143,6 +1143,31 @@ class DurableRunWorker:
         if job.job_type == "start":
             await self._run_pre_gate_stages(rec, require_approval=require_approval)
         elif job.job_type == "resume":
+            resume_reason = str(job.payload.get("resume_reason") or "approval")
+            if resume_reason == "budget_override":
+                # Never allow a budget override signal to bypass an unapproved HITL gate.
+                if rec.status != "waiting_budget_override":
+                    logger.info(
+                        "Ignoring budget_override resume for run %s in status '%s'",
+                        rec.run_id,
+                        rec.status,
+                    )
+                    return
+                gate_status = str((rec.stages.get("decision_gate") or {}).get("status", ""))
+                if gate_status in {"approved", "skipped"}:
+                    await self._run_post_gate_stages(rec)
+                else:
+                    eff_req = bool(
+                        rec.problem_payload.get("require_human_approval", require_approval)
+                    )
+                    await self._run_pre_gate_stages(rec, require_approval=eff_req)
+                return
+
+            if rec.status == "waiting_approval":
+                logger.warning(
+                    "Refusing resume for run %s while still waiting_approval", rec.run_id
+                )
+                return
             await self._run_post_gate_stages(rec)
 
     async def _run_pre_gate_stages(
@@ -1163,15 +1188,30 @@ class DurableRunWorker:
         )
 
         for stage in ("discovery", "specification", "parallel_review"):
-            await self._run_single_stage(rec, stage)
+            if (rec.stages.get(stage) or {}).get("status") == "completed":
+                continue
+            stage_out = await self._run_single_stage_or_pause(rec, stage)
+            if stage_out is None:
+                return
 
         now = datetime.now(UTC)
+        repo_policy = rec.problem_payload.get("repository_policy")
+        policy_meta = (
+            {
+                "tier": repo_policy.get("tier"),
+                "required_approvals": repo_policy.get("required_approvals"),
+                "required_roles": repo_policy.get("required_roles"),
+            }
+            if isinstance(repo_policy, dict)
+            else {}
+        )
         if require_approval:
             rec.status = "waiting_approval"
             rec.current_stage = "decision_gate"
             rec.stages["decision_gate"] = {
                 "status": "waiting_approval",
                 "requested_at": now.isoformat(),
+                **policy_meta,
             }
             await self.run_store.update_run(rec)
             approval = ApprovalRecord(
@@ -1191,6 +1231,7 @@ class DurableRunWorker:
                 payload={
                     "approval_id": approval.approval_id,
                     "stage_name": "decision_gate",
+                    **policy_meta,
                 },
             )
             return
@@ -1207,7 +1248,11 @@ class DurableRunWorker:
         await self.run_store.update_run(rec)
 
         for stage in ("build", "measurement"):
-            stage_out = await self._run_single_stage(rec, stage)
+            if (rec.stages.get(stage) or {}).get("status") == "completed":
+                continue
+            stage_out = await self._run_single_stage_or_pause(rec, stage)
+            if stage_out is None:
+                return
             if stage == "build" and stage_out.get("diffs"):
                 await self.event_bus.publish(
                     run_id=rec.run_id,
@@ -1232,6 +1277,27 @@ class DurableRunWorker:
                 "artifacts": sorted(rec.artifacts.keys()),
             },
         )
+
+    async def _run_single_stage_or_pause(
+        self,
+        rec: DurableRunRecord,
+        stage_name: str,
+    ) -> dict[str, Any] | None:
+        from product_value_system.finops.distributed_budget import SquadBudgetExceededError
+
+        try:
+            return await self._run_single_stage(rec, stage_name)
+        except SquadBudgetExceededError as exc:
+            now = datetime.now(UTC)
+            rec.status = "waiting_budget_override"
+            rec.current_stage = stage_name
+            rec.stages[stage_name] = {
+                "status": "waiting_budget_override",
+                "paused_at": now.isoformat(),
+                "error": str(exc),
+            }
+            await self.run_store.update_run(rec)
+            return None
 
     async def _run_single_stage(
         self,

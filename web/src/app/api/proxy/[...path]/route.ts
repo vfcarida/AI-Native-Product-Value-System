@@ -1,35 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { assertSameOrigin } from "@/lib/auth/csrf";
+import { buildTargetUrl } from "@/lib/auth/proxy-allowlist";
 import { SESSION_COOKIE_NAME, unsealSession } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_TOP_SEGMENTS = new Set(["api", "devx", "health", "slos"]);
-
-function getBackendBaseUrl(): string {
-  return (
-    process.env.PVS_API_BASE_URL?.trim().replace(/\/+$/, "") ||
-    "http://127.0.0.1:8000"
-  );
-}
-
-function buildTargetUrl(segments: string[], search: string): string | null {
-  if (segments.length === 0) return null;
-  const first = segments[0];
-  if (!first || !ALLOWED_TOP_SEGMENTS.has(first)) return null;
-  for (const seg of segments) {
-    if (!seg || seg === "." || seg === ".." || seg.includes("\\")) {
-      return null;
-    }
-  }
-  const encodedPath = segments.map((s) => encodeURIComponent(s)).join("/");
-  return `${getBackendBaseUrl()}/${encodedPath}${search}`;
-}
+const MAX_PROXY_BODY_BYTES = 1_048_576; // 1 MiB ceiling
 
 async function handleProxy(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ): Promise<Response> {
+  const csrfBlocked = assertSameOrigin(request);
+  if (csrfBlocked) return csrfBlocked;
+
   const { path: segments } = await context.params;
   const targetUrl = buildTargetUrl(segments, request.nextUrl.search);
   if (!targetUrl) {
@@ -64,7 +49,23 @@ async function handleProxy(
 
   const method = request.method.toUpperCase();
   const hasBody = !["GET", "HEAD"].includes(method);
-  const body = hasBody ? await request.arrayBuffer() : undefined;
+  let body: ArrayBuffer | undefined;
+  if (hasBody) {
+    const contentLen = request.headers.get("content-length");
+    if (contentLen && Number(contentLen) > MAX_PROXY_BODY_BYTES) {
+      return NextResponse.json(
+        { detail: "Request body exceeds 1 MiB BFF limit" },
+        { status: 413 }
+      );
+    }
+    body = await request.arrayBuffer();
+    if (body.byteLength > MAX_PROXY_BODY_BYTES) {
+      return NextResponse.json(
+        { detail: "Request body exceeds 1 MiB BFF limit" },
+        { status: 413 }
+      );
+    }
+  }
 
   let upstream: Response;
   try {
@@ -76,6 +77,12 @@ async function handleProxy(
       signal: request.signal,
     });
   } catch (err) {
+    if (
+      request.signal.aborted ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
+      return new Response(null, { status: 204 });
+    }
     const message =
       err instanceof Error ? err.message : "Upstream Control Plane unreachable";
     return NextResponse.json(
@@ -91,16 +98,55 @@ async function handleProxy(
   if (upstreamContentType) {
     outHeaders.set("content-type", upstreamContentType);
   }
-  const tenantHdr = upstream.headers.get("x-tenant-id");
-  if (tenantHdr) outHeaders.set("x-tenant-id", tenantHdr);
-  const retryAfter = upstream.headers.get("retry-after");
-  if (retryAfter) outHeaders.set("retry-after", retryAfter);
+  const passthroughHeaders = [
+    "x-tenant-id",
+    "retry-after",
+    "content-disposition",
+    "x-pod-name",
+    "x-request-id",
+  ];
+  for (const h of passthroughHeaders) {
+    const v = upstream.headers.get(h);
+    if (v) outHeaders.set(h, v);
+  }
 
   if (isSse) {
     outHeaders.set("cache-control", "no-cache, no-transform");
-    outHeaders.set("connection", "keep-alive");
     outHeaders.set("x-accel-buffering", "no");
-    return new Response(upstream.body, {
+
+    if (upstream.body) {
+      const reader = upstream.body.getReader();
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) {
+              controller.close();
+            } else {
+              controller.enqueue(value);
+            }
+          } catch {
+            controller.close();
+          }
+        },
+        cancel() {
+          void reader.cancel();
+        },
+      });
+      request.signal.addEventListener(
+        "abort",
+        () => {
+          void reader.cancel();
+        },
+        { once: true }
+      );
+      return new Response(stream, {
+        status: upstream.status,
+        headers: outHeaders,
+      });
+    }
+
+    return new Response(null, {
       status: upstream.status,
       headers: outHeaders,
     });

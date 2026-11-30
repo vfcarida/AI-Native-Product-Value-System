@@ -16,7 +16,7 @@ replicaCount: 3
 image:
   repository: ghcr.io/vfcarida/product-value-system
   pullPolicy: IfNotPresent
-  tag: "4.0.0"
+  tag: "4.1.0"
 
 serviceAccount:
   create: true
@@ -104,11 +104,21 @@ config:
   otelCaptureMessageContent: "false"
   otelExporterOtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
   cacheBackend: redis
+  modelProvider: bedrock
+  bedrock:
+    enabled: true
+    region: "us-east-1"
+    defaultModel: "anthropic.claude-3-5-sonnet-20241022-v2:0"
+    endpointUrl: "https://bedrock-runtime.us-east-1.amazonaws.com"
   enableControlPlane: "true"
+  enablePlatformCatalog: "true"
+  enableFinops: "true"
   enableProtocols: "true"
   enableIntegrations: "true"
+  enableTracing: "true"
   enableWorker: "false"
   workerExecutor: "orchestrated"
+  jiraTriggerLabel: "pvs-ready"
   enableDevx: "true"
   enableAudit: "true"
   allowAnonymousDev: "false"
@@ -156,16 +166,19 @@ web:
   image:
     repository: ghcr.io/vfcarida/product-value-system-web
     pullPolicy: IfNotPresent
-    tag: "4.0.0"
+    tag: "4.1.0"
   service:
     type: ClusterIP
     port: 3000
   allowDevLogin: "false"
   frameAncestors: "'self' https://backstage.internal.example.com"
+  publicOrigin: "https://pvs-platform.internal.example.com"
+  cookieSameSite: "lax"
   oidc:
     issuer: "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0"
     clientId: "pvs-web-portal-client"
     redirectUri: "https://pvs-platform.internal.example.com/api/auth/callback"
+    scopes: "openid profile email groups"
   resources:
     requests:
       cpu: 200m

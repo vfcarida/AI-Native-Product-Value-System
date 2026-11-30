@@ -2,68 +2,59 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| Version | Supported |
+| ------- | --------- |
+| 4.1.x   | :white_check_mark: |
+| 4.0.x   | :white_check_mark: |
+| 3.x     | Security fixes only |
+| < 3.0   | :x: |
 
 ## Reporting a Vulnerability
 
 **DO NOT** open a public issue for security vulnerabilities.
 
-For this reference implementation, open a private GitHub Security Advisory at:
-`https://github.com/<org>/<repo>/security/advisories/new`
+Open a private GitHub Security Advisory at:
+`https://github.com/vfcarida/AI-Native-Product-Value-System/security/advisories/new`
 
 Include:
-- Description of vulnerability
-- Steps to reproduce
-- Impact assessment
-- Suggested fix (if any)
+- Description of the vulnerability and affected component (`api`, `workflows`, `sandbox`, `web/` BFF, or Helm chart)
+- Steps to reproduce or proof-of-concept
+- Impact assessment and suggested remediation (if any)
 
 **Response Timeline**:
 - Acknowledgment: Within 48 hours
 - Initial assessment: Within 1 week
-- Fix target: Within 4 weeks (critical), 8 weeks (high)
+- Fix target: Within 7 days (critical), 30 days (high)
 
-## Security Considerations
+## Production Security Posture (v4.1.0)
 
-**This is a reference implementation for educational purposes.**
+The AI-Native Product Value System implements defense-in-depth controls across the Control Plane, Worker/Sandbox plane, and Next.js Web Portal:
 
-- ✅ Suitable for: Research, education, local development
-- ❌ NOT suitable for: Production, processing real PII, autonomous deployment
+- **Identity, RBAC & Multi-Tenancy**:
+  - Enterprise OIDC/JWKS (`RS256`/`ES256` with `kid` TTL cache and mandatory `exp`) with Entra ID/Okta group-to-squad mapping.
+  - PostgreSQL Row-Level Security (`app.current_tenant` session binding + Alembic `CREATE POLICY` parity) across runs, jobs, events, repositories, approvals, and FinOps ledgers.
+  - Next.js BFF keeps OIDC tokens exclusively inside HMAC-SHA256 signed `HttpOnly` cookies (never exposed to browser JS), enforces Same-Origin CSRF checks on mutating routes, and sets dynamic runtime CSP headers (`frame-ancestors`, `base-uri`, `object-src`, `form-action`).
+- **Agentic & Supply-Chain Defenses (OWASP ASI01–ASI10)**:
+  - Deterministic Cedar `PolicyEngine` (100% verified parity, optional Rust `cedarpy`) + live `ToolOutputSanitizer` blocking indirect prompt injection and tool poisoning.
+  - 4-layer SHA-256 tamper-evident `ContextManager` and HMAC-SHA256 immutable `AuditLogger` with cryptographic integrity verification.
+  - Tier-1 dual-approval HITL quorum (`approver` + `appsec`), self-approval prohibition, and least-privilege GitHub App strictly opening **Draft PRs** (`draft=True`, zero merge permissions).
+  - Automated CI scanning: Hybrid ML secret detection across backend & `web/src/`, Trivy container scans, `pip-audit`/Snyk, CycloneDX SBOM, CodeQL SAST, and OWASP ASI01–ASI10 red-team tests.
+- **Sandbox & Kubernetes Isolation**:
+  - Restricted Pod Security Standard (non-root `UID 10001`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, `seccompProfile: RuntimeDefault`).
+  - Kernel-isolated sandboxes (`gVisor` `runsc`, `Kata` microVMs, `E2B` Firecracker) in a dedicated `pvs-sandboxes` namespace with strict egress `NetworkPolicy` explicitly blocking AWS IMDS (`169.254.169.254/32`) and RFC1918 networks.
+  - Redis-backed distributed rate limiting and bounded streaming webhook body readers (`1 MiB` ceiling) with constant-time HMAC signature verification.
 
-**Known Limitations**:
-- Single-machine deployment (no HA, DR)
-- Docker isolation (not microVMs)
-- Regex-based secret detection (not ML)
-- No global rate limiting
-- No formal security audit
+See [THREAT_MODEL.md](THREAT_MODEL.md) and [security/vulnerability-management.md](security/vulnerability-management.md) for detailed threat analysis and remediation SLAs.
 
-See [THREAT_MODEL.md](THREAT_MODEL.md) for detailed threat analysis.
-
-## Security Best Practices
-
-If adapting this system for production:
-
-1. **Add formal security audit** (external penetration test)
-2. **Implement model gateway** (rate limiting, caching, quota)
-3. **Use microVMs** (Firecracker, gVisor) instead of Docker
-4. **Add ML-based secret detection** (detect-secrets, Talisman)
-5. **Implement WAF** (Web Application Firewall) if exposing API
-6. **Add dependency scanning** (Dependabot, Snyk)
-7. **Implement SIEM** (Security Information and Event Management)
-8. **Add incident response plan** (on-call, escalation)
-9. **Conduct tabletop exercises** (simulate incidents)
-10. **Implement zero-trust architecture** (mutual TLS, service mesh)
-
-## Secure Development
+## Secure Development Checklist
 
 All contributors MUST:
-- Run `pytest tests/security/` before committing
-- Never commit secrets (use pre-commit hooks)
-- Review Cedar policies for logic errors (`make validate-policies`)
-- Follow principle of least privilege
+- Run `make security-check` (secret scanning across `src/`, `config/`, `deploy/`, `prompts/`, `.github/`, `web/src/` + security pytest suite)
+- Run `make validate-policies` (verify 100% Cedar/Python policy parity)
+- Run `make web-test` (verify BFF CSRF, allowlist, and cookie HMAC invariants)
+- Never commit API keys, JWT secrets, or private keys — inject secrets via HashiCorp Vault or External Secrets Operator (ESO)
 
 ---
 
-**Document Version**: 1.0.0  
-**Last Updated**: 2026-11-18
+**Document Version**: 4.1.0  
+**Last Updated**: 2026-11-30

@@ -165,6 +165,13 @@ class GitHubAppClient:
         token = await self.get_installation_token()
         return {"Authorization": f"Bearer {token}"}
 
+    @staticmethod
+    def _validate_repo(repo: str) -> str:
+        clean = repo.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", clean) or ".." in clean:
+            raise ValueError(f"Invalid GitHub repository identifier: {repo!r}")
+        return clean
+
     async def post_pr_comment(
         self,
         *,
@@ -173,9 +180,10 @@ class GitHubAppClient:
         body: str,
     ) -> dict[str, Any]:
         """Post a Pre-Human PR Triage or governance review comment on a Pull Request."""
+        safe_repo = self._validate_repo(repo)
         headers = await self._auth_headers()
         resp = await self._client.post(
-            f"/repos/{repo}/issues/{pr_number}/comments",
+            f"/repos/{safe_repo}/issues/{pr_number}/comments",
             headers=headers,
             json={"body": body},
         )
@@ -193,9 +201,10 @@ class GitHubAppClient:
         summary: str,
     ) -> dict[str, Any]:
         """Publish a GitHub Check Run result on a commit SHA."""
+        safe_repo = self._validate_repo(repo)
         headers = await self._auth_headers()
         resp = await self._client.post(
-            f"/repos/{repo}/check-runs",
+            f"/repos/{safe_repo}/check-runs",
             headers=headers,
             json={
                 "name": name,
@@ -226,23 +235,24 @@ class GitHubAppClient:
         """
         if not files:
             raise ValueError("Cannot open Draft PR with an empty file set")
+        safe_repo = self._validate_repo(repo)
         validated_files = {_validate_repo_relpath(k): v for k, v in files.items()}
         headers = await self._auth_headers()
 
         # 1. Resolve base branch HEAD SHA
         ref_resp = await self._client.get(
-            f"/repos/{repo}/git/ref/heads/{base_branch}",
+            f"/repos/{safe_repo}/git/ref/heads/{base_branch}",
             headers=headers,
         )
         ref_resp.raise_for_status()
         base_sha = str((ref_resp.json().get("object") or {}).get("sha") or "")
         if not base_sha:
-            raise RuntimeError(f"Could not resolve base SHA for {repo}@{base_branch}")
+            raise RuntimeError(f"Could not resolve base SHA for {safe_repo}@{base_branch}")
 
         # 2. Create isolated feature branch
         branch_name = f"pvs/{sanitize_branch_slug(issue_key)}-{sanitize_branch_slug(run_id[:8])}"
         create_ref_resp = await self._client.post(
-            f"/repos/{repo}/git/refs",
+            f"/repos/{safe_repo}/git/refs",
             headers=headers,
             json={"ref": f"refs/heads/{branch_name}", "sha": base_sha},
         )
@@ -254,7 +264,7 @@ class GitHubAppClient:
         for rel_path, content in validated_files.items():
             encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
             put_resp = await self._client.put(
-                f"/repos/{repo}/contents/{rel_path}",
+                f"/repos/{safe_repo}/contents/{rel_path}",
                 headers=headers,
                 json={
                     "message": f"feat({issue_key}): apply governed PVS patch to {rel_path}",
@@ -270,7 +280,7 @@ class GitHubAppClient:
 
         # 4. Open Draft PR (draft=True is invariant — auto-merge is prohibited)
         pr_resp = await self._client.post(
-            f"/repos/{repo}/pulls",
+            f"/repos/{safe_repo}/pulls",
             headers=headers,
             json={
                 "title": title,

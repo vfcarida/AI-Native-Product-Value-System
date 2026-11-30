@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-value-system"
-version = "4.0.0"
+version = "4.1.0"
 description = "AI-native Product Value System reference implementation"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["ai", "agents", "product", "development", "llm"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
@@ -135,7 +135,7 @@ dev = [
     "mypy>=1.0",
 ]
 all = [
-    "product-value-system[eval,monitoring,experiments,observability,discovery,evidence,caching,routing,brownfield,devx]",
+    "product-value-system[eval,monitoring,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,postgres,vault,bedrock,temporal]",
 ]
 
 [project.scripts]

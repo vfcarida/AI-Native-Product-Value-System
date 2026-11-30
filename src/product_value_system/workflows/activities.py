@@ -440,6 +440,18 @@ def bind_temporal_activities(activities: ValueStreamActivities) -> list[Any]:
             required_roles=list(payload.get("required_roles") or ["approver"]),
         )
 
+    @activity.defn(name="pvs.publish_draft_pr")
+    async def _publish_draft_pr(payload: dict[str, Any]) -> dict[str, Any]:
+        return await activities.publish_draft_pr_activity(
+            str(payload["run_id"]),
+            str(payload["tenant_id"]),
+            files=dict(payload.get("files") or payload.get("file_changes") or {}),
+            repo_override=str(payload["repo"]) if payload.get("repo") else None,
+            base_branch_override=(
+                str(payload["base_branch"]) if payload.get("base_branch") else None
+            ),
+        )
+
     @activity.defn(name="pvs.finalize_run")
     async def _finalize(payload: dict[str, Any]) -> dict[str, Any]:
         return await activities.finalize_run_activity(
@@ -449,4 +461,4 @@ def bind_temporal_activities(activities: ValueStreamActivities) -> list[Any]:
             reason=str(payload.get("reason", "")),
         )
 
-    return [_exec_stage, _build_iter, _open_gate, _finalize]
+    return [_exec_stage, _build_iter, _open_gate, _publish_draft_pr, _finalize]

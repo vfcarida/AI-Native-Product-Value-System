@@ -33,9 +33,25 @@ data:
   AZURE_OPENAI_DEPLOYMENT: {{ .Values.config.azureOpenaiDeployment | quote }}
   AZURE_OPENAI_API_VERSION: {{ .Values.config.azureOpenaiApiVersion | quote }}
   {{- end }}
+  PVS_MODEL_PROVIDER: {{ .Values.config.modelProvider | default "auto" | quote }}
+  {{- if .Values.config.bedrock }}
+  {{- if .Values.config.bedrock.enabled }}
+  AWS_BEDROCK_ENABLED: "true"
+  AWS_REGION: {{ .Values.config.bedrock.region | default "us-east-1" | quote }}
+  {{- if .Values.config.bedrock.defaultModel }}
+  BEDROCK_DEFAULT_MODEL: {{ .Values.config.bedrock.defaultModel | quote }}
+  {{- end }}
+  {{- if .Values.config.bedrock.endpointUrl }}
+  BEDROCK_ENDPOINT_URL: {{ .Values.config.bedrock.endpointUrl | quote }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
   PVS_ENABLE_CONTROL_PLANE: {{ .Values.config.enableControlPlane | default "true" | quote }}
+  PVS_ENABLE_PLATFORM_CATALOG: {{ .Values.config.enablePlatformCatalog | default "true" | quote }}
+  PVS_ENABLE_FINOPS: {{ .Values.config.enableFinops | default "true" | quote }}
   PVS_ENABLE_PROTOCOLS: {{ .Values.config.enableProtocols | default "true" | quote }}
   PVS_ENABLE_INTEGRATIONS: {{ .Values.config.enableIntegrations | default "true" | quote }}
+  PVS_ENABLE_TRACING: {{ .Values.config.enableTracing | default "true" | quote }}
   PVS_ENABLE_WORKER: {{ .Values.config.enableWorker | default "true" | quote }}
   PVS_WORKER_EXECUTOR: {{ .Values.config.workerExecutor | default "mock" | quote }}
   PVS_WORKFLOW_ENGINE: {{ .Values.temporal.enabled | ternary "temporal" "local" | quote }}
@@ -44,10 +60,12 @@ data:
   TEMPORAL_NAMESPACE: {{ .Values.temporal.namespace | quote }}
   TEMPORAL_TASK_QUEUE: {{ .Values.temporal.taskQueue | quote }}
   {{- end }}
+  PVS_JIRA_TRIGGER_LABEL: {{ .Values.config.jiraTriggerLabel | default "pvs-ready" | quote }}
   PVS_ENABLE_DEVX: {{ .Values.config.enableDevx | default "true" | quote }}
   PVS_ENABLE_AUDIT: {{ .Values.config.enableAudit | default "true" | quote }}
   PVS_ALLOW_ANONYMOUS_DEV: {{ .Values.config.allowAnonymousDev | default "false" | quote }}
   PVS_RATE_LIMIT_PER_MINUTE: {{ .Values.config.rateLimitPerMinute | default "120" | quote }}
+  PVS_JWKS_CACHE_TTL_SECONDS: {{ .Values.config.jwksCacheTtlSeconds | default "300" | quote }}
   {{- if .Values.config.jwtIssuer }}
   PVS_JWT_ISSUER: {{ .Values.config.jwtIssuer | quote }}
   {{- end }}
@@ -56,4 +74,7 @@ data:
   {{- end }}
   {{- if .Values.config.jwksUrl }}
   PVS_JWKS_URL: {{ .Values.config.jwksUrl | quote }}
+  {{- end }}
+  {{- if .Values.config.oidcGroupMapJson }}
+  PVS_OIDC_GROUP_MAP_JSON: {{ .Values.config.oidcGroupMapJson | quote }}
   {{- end }}

@@ -1,0 +1,47 @@
+# Documentation Hub — AI-Native Product Value System (v4.1.0)
+
+Organized following the **Diátaxis** documentation framework (Tutorials, How-To Guides, Reference, and Architecture/Explanations).
+
+## 1. Getting Started & Tutorials
+- [Repository Overview & Quick Start](../README.md)
+- [Zero-Cost Showcases ($0 FinOps, Brownfield, DevX)](../examples/showcases/README.md)
+- [Golden Datasets & Evaluation Guide](../golden_datasets/README.md)
+- [Test Suite & 4-Tier Verification Guide](../tests/README.md)
+
+## 2. Architecture & Design Decisions
+- [System Architecture](ARCHITECTURE.md)
+- [C4, Sequence & Trust-Boundary Diagrams](architecture/DIAGRAMS.md)
+- [Architecture Decision Records (`ADR-0001`–`ADR-0006`)](adr/README.md)
+- [Empirical Benchmarks ($0 Reproducible Suite)](BENCHMARKS.md)
+
+## 3. How-To Guides
+- [How-To Index](howto/README.md)
+- [Create a Custom Agent](howto/create-custom-agent.md)
+- [Define Cedar Authorization Policies](howto/define-policies.md)
+- [Write Calibrated Evaluations](howto/write-evaluations.md)
+- [Integrate a New Model Provider](howto/integrate-model-provider.md)
+- [Kubernetes & AWS EKS Helm Deployment](../deploy/helm/product-value-system/README.md)
+
+## 4. Reference
+- [API, Package & Contract Reference Index](reference/README.md)
+- [All 25 `pvs` CLI Commands](reference/cli/commands.md)
+- [Environment Variables Reference](reference/configuration/environment-variables.md)
+
+## 5. Security, Governance & Compliance
+- [Security Policy & Hardening Posture](SECURITY.md)
+- [Threat Model (OWASP LLM & Agentic Top 10)](THREAT_MODEL.md)
+- [SOC2 Compliance Controls](compliance/soc2-controls.md)
+- [GDPR Compliance & Data Subject Rights](compliance/gdpr-compliance.md)
+- [Cedar Policy Sync Verification](POLICY_SYNC.md)
+- [Vulnerability Management & SBOM](security/vulnerability-management.md)
+- [Secret Detection (Hybrid Regex + ML)](security/secret-detection.md)
+- [HashiCorp Vault Integration](security/vault-integration.md)
+
+## 6. Operations, SRE & FinOps
+- [Production SLOs & Alerting](operations/slos.md)
+- [High Availability Architecture](operations/ha-architecture.md)
+- [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
+- [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)
+- [On-Call Quick Reference (20 Runbooks)](runbooks/oncall-quick-reference.md)
+- [FinOps Cost Management](COST_MANAGEMENT.md)
+- [Non-Punitive SPACE & DORA DevX Metrics](devx-metrics.md)

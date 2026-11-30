@@ -38,10 +38,12 @@ _ROLE_ALLOWED_MCP_AGENTS: dict[str, frozenset[str] | None] = {
     "developer": frozenset(
         {"discovery", "specification", "architecture_review", "security_review"}
     ),
+    "appsec": frozenset({"discovery", "specification", "architecture_review", "security_review"}),
     "approver": frozenset(
         {"discovery", "specification", "architecture_review", "security_review", "measurement"}
     ),
     "admin": None,  # Unrestricted (still subject to Cedar PolicyEngine)
+    "platform_admin": None,  # Unrestricted (still subject to Cedar PolicyEngine)
 }
 
 

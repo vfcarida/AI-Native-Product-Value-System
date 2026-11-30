@@ -32,10 +32,15 @@ export interface PkceStatePayload {
 }
 
 function getSigningSecret(): string {
-  return (
-    process.env.PVS_WEB_SESSION_SECRET?.trim() ||
-    "pvs-local-development-cookie-hmac-key"
-  );
+  const configured = process.env.PVS_WEB_SESSION_SECRET?.trim();
+  if (configured) return configured;
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "PVS_WEB_SESSION_SECRET must be set in production (inject via Vault/ESO)"
+    );
+  }
+  return "pvs-local-development-cookie-hmac-key";
 }
 
 function base64UrlEncode(input: Buffer | string): string {
@@ -64,10 +69,11 @@ function signPayload(encodedPayload: string, secret: string): string {
  */
 export function sealSignedCookie<T extends object>(
   payload: T,
-  secret: string = getSigningSecret()
+  secret?: string
 ): string {
+  const key = secret ?? getSigningSecret();
   const encoded = base64UrlEncode(JSON.stringify(payload));
-  const sig = signPayload(encoded, secret);
+  const sig = signPayload(encoded, key);
   return `${encoded}.${sig}`;
 }
 
@@ -76,7 +82,7 @@ export function sealSignedCookie<T extends object>(
  */
 export function unsealSignedCookie<T extends object>(
   token: string | undefined,
-  secret: string = getSigningSecret()
+  secret?: string
 ): T | null {
   if (!token) return null;
   const parts = token.split(".");
@@ -84,7 +90,14 @@ export function unsealSignedCookie<T extends object>(
   const [encoded, providedSig] = parts;
   if (!encoded || !providedSig) return null;
 
-  const expectedSig = signPayload(encoded, secret);
+  let key: string;
+  try {
+    key = secret ?? getSigningSecret();
+  } catch {
+    return null;
+  }
+
+  const expectedSig = signPayload(encoded, key);
   const providedBuf = Buffer.from(providedSig, "utf8");
   const expectedBuf = Buffer.from(expectedSig, "utf8");
   if (
@@ -101,16 +114,13 @@ export function unsealSignedCookie<T extends object>(
   }
 }
 
-export function sealSession(
-  session: WebSession,
-  secret: string = getSigningSecret()
-): string {
+export function sealSession(session: WebSession, secret?: string): string {
   return sealSignedCookie(session, secret);
 }
 
 export function unsealSession(
   token: string | undefined,
-  secret: string = getSigningSecret()
+  secret?: string
 ): WebSession | null {
   const parsed = unsealSignedCookie<WebSession>(token, secret);
   if (!parsed) return null;
@@ -151,10 +161,12 @@ export function isDevLoginAllowed(): boolean {
 }
 
 export function cookieOptions(maxAgeSeconds: number) {
+  const wantsCrossSiteEmbed =
+    process.env.PVS_WEB_COOKIE_SAMESITE?.trim().toLowerCase() === "none";
   return {
     httpOnly: true,
-    sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
+    sameSite: wantsCrossSiteEmbed ? ("none" as const) : ("lax" as const),
+    secure: wantsCrossSiteEmbed || process.env.NODE_ENV === "production",
     path: "/",
     maxAge: maxAgeSeconds,
   };

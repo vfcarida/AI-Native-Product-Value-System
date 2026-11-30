@@ -125,6 +125,27 @@ def upgrade() -> None:
         op.execute("ALTER TABLE approval_decisions ENABLE ROW LEVEL SECURITY")
         op.execute("ALTER TABLE budget_ledger ENABLE ROW LEVEL SECURITY")
         op.execute("ALTER TABLE budget_overrides ENABLE ROW LEVEL SECURITY")
+        rls_tables = (
+            ("repositories", "squad_id"),
+            ("approval_decisions", "tenant_id"),
+            ("budget_ledger", "squad_id"),
+            ("budget_overrides", "squad_id"),
+        )
+        for tbl, col in rls_tables:
+            op.execute(f"DROP POLICY IF EXISTS {tbl}_tenant_isolation ON {tbl}")
+            op.execute(
+                f"CREATE POLICY {tbl}_tenant_isolation ON {tbl} "
+                "USING ("
+                "current_setting('app.current_tenant', true) IS NULL "
+                "OR current_setting('app.current_tenant', true) = '' "
+                f"OR {col} = current_setting('app.current_tenant', true)"
+                ") "
+                "WITH CHECK ("
+                "current_setting('app.current_tenant', true) IS NULL "
+                "OR current_setting('app.current_tenant', true) = '' "
+                f"OR {col} = current_setting('app.current_tenant', true)"
+                ")"
+            )
 
 
 def downgrade() -> None:

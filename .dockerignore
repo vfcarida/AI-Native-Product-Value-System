@@ -27,3 +27,8 @@ runs/
 *.db-shm
 *.sqlite
 *.log
+web/
+docs/
+golden_datasets/
+sbom/
+results/

@@ -100,6 +100,11 @@ def create_finops_router(
         response: Response,
     ) -> dict[str, Any]:
         ctx = await _require(request, response, "finops:override")
+        if ctx.role != "platform_admin" and ctx.auth_method != "anonymous_dev":
+            raise HTTPException(
+                status_code=403,
+                detail="FinOps budget overrides require platform_admin role",
+            )
         try:
             override, status = await finops_budget.grant_override(
                 squad_id=squad_id,

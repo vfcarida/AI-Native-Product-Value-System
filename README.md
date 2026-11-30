@@ -3,15 +3,16 @@
 <div align="center">
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Next.js 15 + TypeScript](https://img.shields.io/badge/portal-Next.js%2015%20%2B%20TS%20Strict-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](web/package.json)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2F855A?style=for-the-badge)](LICENSE)
-[![Status: v4.0.0 Internal Engineering Platform](https://img.shields.io/badge/status-v4.0.0%20Internal%20Platform-2F855A?style=for-the-badge)](#roadmap)
+[![Status: v4.1.0 Internal Engineering Platform](https://img.shields.io/badge/status-v4.1.0%20Internal%20Platform-2F855A?style=for-the-badge)](#roadmap)
 [![Cedar Policy Sync](https://img.shields.io/badge/Cedar%20Policy%20Sync-100%25%20(25%2F25)-6B46C1?style=for-the-badge)](docs/POLICY_SYNC.md)
 [![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20ASI01--10%20%2B%20Trivy%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/vulnerability-management.md)
-[![Test Suite](https://img.shields.io/badge/tests-1%2C170%2B%204--Tier%20Suite-009688?style=for-the-badge)](tests/README.md)
+[![Test Suite](https://img.shields.io/badge/tests-1%2C270%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
 
-**A research-backed, production-hardened reference implementation for governed, FinOps-optimized, AI-native software delivery — from problem discovery to verified release, enterprise governance, and post-launch outcome learning.**
+**A production-hardened Internal Engineering Platform (AI-Native IDP) and deterministic control plane for governed, FinOps-controlled, AI-native software delivery — from Jira/problem intake to verified Draft Pull Requests, enterprise audit compliance, and post-launch outcome learning.**
 
-[Quick Start](#quick-start) • [Architecture](#architecture) • [Empirical Benchmarks](#empirical-benchmarks) • [Limitations & Non-Goals](#known-limitations--non-goals) • [CLI & SDK](#python-sdk--cli-examples) • [Documentation](#documentation)
+[Quick Start](#quick-start) • [Architecture](#architecture) • [Web Portal](#internal-engineering-portal-web) • [Empirical Benchmarks](#empirical-benchmarks) • [Limitations & Non-Goals](#known-limitations--non-goals) • [CLI & SDK](#python-sdk--cli-examples) • [Documentation](#documentation)
 
 </div>
 
@@ -19,16 +20,16 @@
 
 ## Executive & Technical Value Proposition
 
-Most AI coding tools accelerate *code generation* while leaving architecture, governance, security, FinOps cost control, and business outcome verification behind. The **AI-Native Product Value System** demonstrates how to engineer a **deterministic control plane** around **probabilistic AI agents** across the complete product lifecycle:
+Most AI coding tools accelerate *code generation* while leaving architecture, governance, security, FinOps cost control, and business outcome verification behind. The **AI-Native Product Value System** provides a **deterministic control plane** and **Internal Developer Platform (IDP)** around **probabilistic AI agents** across the complete product lifecycle:
 
-> `Problem → Discovery & Evidence → Specification → Parallel Multi-Agent Review → Iterative ReAct Build → Progressive Release → Post-Launch Outcome Learning`
+> `Jira / Portal Intake → Discovery & Evidence → Executable Specification → 4-Perspective Review → Tiered HITL Quorum Gate → Sandboxed ReAct Build & Draft PR → Progressive Release → Post-Launch Outcome Learning`
 
-### Why Teams Adopt This Architecture
-- **Production Multi-Tenant ASGI Control Plane & Open Protocols**: Runnable via `pvs serve` (`FastAPI` + `uvicorn` + multi-target non-root `Dockerfile`), providing tenant-isolated durable HITL runs (`PostgreSQL` HA + RLS + atomic `FOR UPDATE SKIP LOCKED` approvals + `Alembic`), **Cedar-governed MCP JSON-RPC 2.0** (`POST /api/v1/mcp` with JSON Schema validation, RBAC agent allowlists, and RFC 9728 `/.well-known/oauth-protected-resource`), and **A2A Agent Cards & Tasks** (`/.well-known/agent.json`, `/api/v1/a2a/*`).
-- **Deterministic Governance & OWASP Agentic Top 10 (ASI01–ASI10)**: Every agent runs inside a governed `Harness` enforcing **Cedar least-privilege policies** (100% verified parity, optional Rust `cedarpy` PyO3 backend), **16 strict Pydantic v2 YAML config contracts**, **8 JSON Schema 2020-12 artifact contracts**, live **`ToolOutputSanitizer` (OWASP ASI01/ASI04)** blocking indirect prompt injection, tool poisoning, and zero-width unicode smuggling, **4-layer SHA-256 tamper-evident `ContextManager` (ASI06)**, **`SignedAgentEnvelope` (ASI07)**, **automated ASI01–ASI10 CI Red-Teaming**, and **EU AI Act (Annex IV / Art. 14) + NIST AI RMF Governance Pack export (`pvs governance export`)**.
-- **Measured FinOps, Bandit Routing & Semantic Intelligence**: Combines **native Structured Outputs & Prompt Caching** across Anthropic/OpenAI/Gemini, **temporal/tenant/version-scoped exact + semantic caching (`L1 Memory` / `L2 SQLite WAL` / `Redis` / `pgvector` HNSW)**, **Thompson Sampling `BanditRouter` + 6-feature complexity routing** (**90.8% cost reduction** vs. flagship), **calibrated LLM-as-a-Judge & automated prompt optimization**, **30%–50% discounted batch evaluations**, and **NetworkX DAG parallel execution** (**2.0x** speedup).
-- **Enterprise PDLC/SDLC Integrations & Iterative ReAct Build**: Includes **HMAC-signed GitHub Pre-Human PR Triage** and **Slack Block Kit HITL approval webhooks** (with 1 MiB body-size DoS caps), **PostHog/Amplitude/BigQuery analytics connectors**, **Jira/Linear/GitHub Issues bidirectional sync**, **iterative ReAct `BuildAgent`** with unified diffs & safe base64 sandbox writes, and **Brownfield Modernization** (Git temporal forensics + Clauset-Newman-Moore modularity $Q = 0.7336$ + shadow ACLs).
-- **Non-Punitive DORA AI 7-Capabilities & SPACE DevX Telemetry**: Tracks AI rework/churn, PR first-pass rate, cycle time, deployments, and satisfaction surveys with enforced `aggregate_only: true` and `anonymize: true` privacy contracts exported to Prometheus (`/metrics`), Grafana (10-panel dashboard), and `/devx`.
+### Platform Capabilities (v4.1.0)
+- **Internal Engineering Portal (`web/`) & Zero-Token BFF**: Monorepo **Next.js 15 App Router + TypeScript strict + Tailwind CSS v4** cockpit with **OIDC/PKCE `HttpOnly` cookie BFF** (zero browser token exposure, Same-Origin CSRF guard, runtime CSP middleware), **SSE pass-through live timeline**, **Squads & Repositories Governance Catalog (`/catalog`)**, **Tier-1 HITL Approval Inbox**, **FinOps Chargeback & Admin Overrides**, **HMAC Audit Explorer**, Dark/Light theme, and **Backstage `?embed=true`** compatibility.
+- **Multi-Tenant Control Plane, PostgreSQL RLS & Tier-1 Dual-Approval Quorum**: Runnable via `pvs serve` (`FastAPI` + `uvicorn`), enforcing **PostgreSQL Row-Level Security (`app.current_tenant`)**, **Entra ID / Okta OIDC JWKS & group-to-squad mapping**, **Tier-1 dual-approval HITL quorum** (`approver` + `appsec`, self-approval blocked, human-only merge via Draft PR), **Cedar-governed MCP JSON-RPC 2.0**, and **A2A Agent Cards & Tasks** (`/.well-known/agent.json`, `/.well-known/oauth-protected-resource`).
+- **Temporal.io Durable Engine, Decoupled Workers & Kernel Sandboxes**: Pluggable `WorkflowEngine` (`TemporalWorkflowEngine` + zero-infra `LocalWorkflowEngine`), dedicated `pvs worker` CLI with per-iteration ReAct build checkpoints, and isolated **gVisor / Kata / E2B microVM sandboxes** with Kubernetes `NetworkPolicy` explicitly blocking AWS IMDS (`169.254.169.254/32`) and RFC1918 egress.
+- **Distributed Multi-Pod FinOps, AWS Bedrock & Adaptive Routing**: Per-squad **80% soft alerts** (Redis deduplicated) and **100% hard caps (`HTTP 402`)** with **HMAC-audited `platform_admin` overrides**, lazy **AWS Bedrock PrivateLink + IRSA** adapter alongside OpenAI/Anthropic/Gemini/Azure/Ollama, **Thompson Sampling `BanditRouter` + complexity routing** (**90.8% cost reduction**), and **L1/L2/Redis/`pgvector` HNSW prompt caching**.
+- **Closed-Loop GitHub App, Jira & Slack + OWASP ASI01–ASI10 Governance**: Least-privilege **GitHub App Client** (strictly `draft=True` PRs, zero merge privilege, Pre-Human PR Triage comments & Check Runs), signed **Jira webhook trigger** (`pvs-ready` + bidirectional comments), **Slack Block Kit Tier-1 quorum & FinOps alert cards**, **live `ToolOutputSanitizer` (ASI01/ASI04)**, **4-layer SHA-256 `ContextManager` (ASI06)**, **EU AI Act + NIST AI RMF Governance Pack (`pvs governance export`)**, and **non-punitive DORA/SPACE DevX telemetry** (`aggregate_only: true`).
 
 ---
 
@@ -36,73 +37,90 @@ Most AI coding tools accelerate *code generation* while leaving architecture, go
 
 ```mermaid
 flowchart TB
-    Dev["Product, Engineering & Enterprise Tools (pvs CLI / Control Plane API / MCP / A2A / Slack / GitHub)"]
+    Users["Engineers, Tech Leads, AppSec & Platform Admins (Web Portal / Backstage Embed / Slack / Jira / CLI)"]
 
-    subgraph Control["Deterministic Control Plane & ASGI Runtime (pvs serve)"]
-        API["FastAPI ASGI: /api/v1/runs, /mcp, /a2a, /webhooks/*, /health/*, /metrics, /devx"]
-        Orch["ValueStreamOrchestrator + ParallelExecutor (DAG) + 4-Layer ContextManager (ASI06)"]
-        Contracts["16 Strict Pydantic YAML Contracts + 8 JSON Schemas + OpenAPI 3.x"]
-        Harness["Harness: Budget + ASI01/ASI04 ToolOutputSanitizer + CircuitBreaker + Kill-Switch"]
-        Policy["mtime-Cached Cedar PolicyEngine (cedarpy / CLI / Python, 100% sync)"]
-        DB["PostgreSQL HA (RLS + pgvector HNSW) / WAL SQLite + Alembic Migrations"]
+    subgraph Portal["Internal Engineering Portal (web/ — Next.js 15 Standalone)"]
+        UI["Cockpit Views: Dashboard | Squads & Repos | Run Launcher | Live SSE Timeline | HITL Inbox | FinOps | Governance"]
+        BFF["OIDC/PKCE HttpOnly BFF + Same-Origin CSRF + Runtime CSP + SSE Pass-Through Proxy"]
     end
 
-    subgraph FinOps["FinOps, Intelligence & Continuous Evaluation Layer"]
-        Router["Complexity ModelRouter + Thompson Sampling BanditRouter"]
-        Cache["Temporal/Tenant PromptCache (L1 Memory / L2 SQLite WAL / Redis / pgvector)"]
-        Eval["PromptRegistry + Calibrated Judge + PromptOptimizer + BatchEvalRunner"]
+    subgraph Control["Control Plane API (pvs serve — FastAPI ASGI, Stateless)"]
+        API["REST (/api/v1/runs, /squads, /repositories, /finops, /audit), MCP, A2A, Signed Webhooks, /health/*, /metrics, /devx"]
+        Auth["OIDC JWKS + Group-to-Squad RBAC + Redis Rate Limiter + Cedar PolicyEngine (100% sync)"]
+        DB["PostgreSQL HA (RLS app.current_tenant + pgvector HNSW + Alembic) & Redis"]
     end
 
-    subgraph Agents["Governed Agent, Integrations & Modernization Plane"]
-        Pipeline["Discovery | Spec | 4-Perspective Review | ReAct Build | Measurement"]
-        Integrations["GitHub PR Triage | Slack HITL | PostHog/Amplitude/BigQuery | Jira/Linear"]
-        Brownfield["Brownfield: GitAnalyzer + CNM Modularity Q + Shadow ACL"]
-        Sandbox["Docker Sandbox (base64 writes + iptables Egress) + Hybrid Secret Detector"]
+    subgraph Execution["Durable Execution Plane (pvs worker + Temporal.io)"]
+        WF["WorkflowEngine: Temporal.io / Local + Per-Iteration Checkpointing + Multi-Day HITL Signals"]
+        Runner["OrchestratedStageRunner: ModelRouter + BanditRouter + PromptCache + ContextManager (ASI06) + ToolOutputSanitizer"]
+        Sandbox["Isolated EKS Sandbox Pool (gVisor / Kata / Docker + IMDS-Blocking NetworkPolicy)"]
     end
 
-    subgraph Gov["Observability, Compliance & Red-Teaming"]
-        OTel["OTel GenAI v1.28-v1.30+ Tracing + Secret-Redacting JSON Logs"]
-        Compliance["EU AI Act (Art. 14) + NIST AI RMF Pack + OWASP ASI01-ASI10 RedTeam CI"]
-        DevX["DORA AI 7-Capabilities & SPACE Tracker (aggregate_only=true)"]
+    subgraph External["Private Cloud AI, Integrations & Observability"]
+        LLM["AWS Bedrock (VPC PrivateLink + IRSA) | Anthropic | OpenAI | Gemini | Azure | Ollama"]
+        Loop["Least-Privilege GitHub App (Draft PRs) | Jira Webhooks | Slack Block Kit HITL & FinOps Alerts"]
+        Obs["OTel GenAI Tracing + Prometheus/Grafana + HMAC-SHA256 Audit Trail + Non-Punitive SPACE/DORA"]
     end
 
-    Dev --> API
-    API --> Orch
-    Contracts --> Orch
-    Orch --> Harness
-    Harness --> Policy
-    Harness --> Router
-    Router --> Cache
-    Orch --> Pipeline
-    Orch --> DB
-    Pipeline --> Sandbox
-    API --> Integrations
-    Dev --> Brownfield
-    Eval --> Pipeline
-    Harness --> OTel
-    Orch --> DevX
-    Orch --> Compliance
-    DevX --> API
-    OTel --> API
+    Users --> UI
+    Users --> Loop
+    UI --> BFF
+    BFF --> API
+    Loop --> API
+    API --> Auth
+    API --> DB
+    API --> WF
+    WF --> Runner
+    Runner --> LLM
+    Runner --> Sandbox
+    Runner --> DB
+    WF --> Loop
+    API --> Obs
+    Runner --> Obs
 ```
 
-Explore full C4 (L1–L3), sequence, trust-boundary, and deployment diagrams in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md), and [docs/adr/README.md](docs/adr/README.md) (`ADR-0001` through `ADR-0006`).
+Explore the documentation hub in [docs/README.md](docs/README.md), full C4/sequence diagrams in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md), and architecture decisions in [docs/adr/README.md](docs/adr/README.md) (`ADR-0001`–`ADR-0006`).
+
+---
+
+## Internal Engineering Portal (`web/`)
+
+The monorepo includes a production Next.js 15 portal (`web/`) ready for standalone EKS deployment or Backstage embedding (`?embed=true&theme=light|dark`):
+
+| Route | Purpose |
+|---|---|
+| `/` | **Squad Engineering Cockpit**: KPI cards, live FinOps gauge, search & status filters, DORA/SPACE aggregate posture, and first-run onboarding checklist |
+| `/catalog` | **Squads & Repository Governance**: Register squads with monthly/daily FinOps caps and enroll `tier-1`/`tier-2`/`tier-3` repositories with live quorum & egress previews |
+| `/runs/new` | **Run Launcher**: Launch async/Temporal value stream runs with automatic Tier-1 HITL locking and HTTP `402` budget guardrail feedback |
+| `/runs/[id]` | **Live SSE Timeline & Artifact Inspector**: Real-time stage progression, 4-perspective review summary, sandboxed build diffs, HITL vote ledger, and Draft PR link |
+| `/approvals` | **HITL Approval Inbox**: Tier-1 dual-approval quorum queue (`approver` + `appsec`), spec/review preview, and audited Approve/Reject actions |
+| `/finops` | **FinOps & Chargeback**: 80%/100% budget bars, multi-squad selector, active temporary overrides table, `platform_admin` override form, and spend ledger |
+| `/governance` | **Governance & Audit**: HMAC-SHA256 integrity verification sweep, SOC2 CSV/JSON audit exports, and non-punitive SPACE/DORA team metrics |
 
 ---
 
 ## Quick Start
 
-Get verified diagnostics and runnable demos in under **2 minutes** at **$0.00 external API cost**.
+Get verified diagnostics, demos, and the full Internal Engineering Platform running locally at **$0.00 external API cost**.
+
+### Full Local Platform Stack via Docker Compose (`API + Worker + Postgres + Redis + Web Portal`)
+
+```bash
+# Starts PostgreSQL (pgvector), Redis, Alembic migrations, Control Plane API (:8000),
+# decoupled Worker, and Next.js Engineering Portal (:3000) in offline $0 mock mode:
+make platform-up
+# Portal: http://localhost:3000  |  OpenAPI Docs: http://localhost:8000/docs
+```
 
 ### Using Make (Recommended)
 
-> **Platform Note**: Works natively on Linux and macOS; on Windows, use WSL/Git Bash or run the direct Python commands below in PowerShell.
+> **Platform Note**: Works natively on Linux and macOS; on Windows, use WSL/Git Bash or run the direct Python/npm commands below in PowerShell.
 
 ```bash
 # 1. Install dependencies, initialize .env from .env.example, and configure git hooks
 make dev-setup
 
-# 2. Run environment, config contract, Cedar policy & schema diagnostics
+# 2. Run environment, 16 YAML config contracts, Cedar policy & schema diagnostics
 python -m product_value_system doctor
 
 # 3. Run greenfield demo offline at $0 cost using deterministic Mock adapter
@@ -113,18 +131,22 @@ python examples/showcases/finops_optimization_demo.py
 python examples/showcases/brownfield_modernization_demo.py
 python examples/showcases/parallel_devx_demo.py
 
-# 5. View all 23+ developer targets
+# 5. Start Control Plane API + Next.js Web Portal locally (in two terminals)
+make serve       # http://127.0.0.1:8000 (anonymous local dev mode)
+make web-dev     # http://localhost:3000  (use Local Dev Session in sidebar)
+
+# 6. View all 60+ self-documented developer & platform targets
 make help
 ```
 
-### Without Make (Direct Python / CLI)
+### Without Make (Direct Python & Node.js CLI)
 
 ```bash
 git clone https://github.com/vfcarida/AI-Native-Product-Value-System.git
 cd AI-Native-Product-Value-System
 pip install -e ".[dev]"
 
-# Verify all 14 YAML configs, 8 JSON schemas, and Cedar policy engine
+# Verify all 16 YAML configs, 8 JSON schemas, and Cedar policy engine
 pvs doctor --json
 
 # Inspect FinOps model routing for any prompt
@@ -133,8 +155,12 @@ pvs route --prompt "Convert CSV rows to JSON schema" --task-type format_conversi
 # Analyze git hotspots & Strangler Fig boundaries on any repo
 pvs brownfield --repo . --days 90 --strangler
 
-# Run full greenfield value stream (offline Mock mode or with OPENAI_API_KEY / ANTHROPIC_API_KEY)
+# Run full greenfield value stream (offline Mock mode or with live provider credentials)
 pvs run examples/greenfield/problem_payment_flow.yaml
+
+# Start Control Plane API & Web Portal locally
+pvs serve --allow-anonymous-dev
+cd web && npm ci && npm run dev
 ```
 
 ---
@@ -168,7 +194,7 @@ print(f"Routed -> {decision.provider}/{decision.model} (tier={decision.complexit
 
 Sample output from `pvs doctor`:
 ```text
-PVS Doctor v1.0.0 — HEALTHY
+PVS Doctor v4.1.0 — HEALTHY
   [OK] python_runtime: Python 3.12.10
   [OK] yaml_config_contracts: 16 configs valid
   [OK] cedar_policy_engine: Loaded agent_authorization.cedar (cached=False)
@@ -204,15 +230,15 @@ python scripts/run_benchmarks.py --markdown-out docs/BENCHMARKS.md
 
 ### Known Limitations
 - **Optional Rust Cedar Engine**: `PolicyEngine` automatically uses in-process Rust `cedarpy` PyO3 bindings when installed (`pip install 'product-value-system[cedar]'`), falls back to the `cedar` CLI if on `PATH`, and otherwise runs its 100%-parity deterministic Python evaluator (`scripts/validate-policy-sync.py`: `25/25`).
-- **Docker & Linux `iptables` Sandbox**: Container execution and `iptables` network egress allowlists require a running Docker daemon (Linux `NET_ADMIN` inside the sandbox container); environments without Docker run all control-plane, evaluation, and mock workflows locally without container execution.
-- **Persistence Topology**: Local runs default to WAL-mode SQLite (`Database` / `SQLiteCacheBackend`). For multi-node Kubernetes deployments, configure a `postgresql://` DSN (`create_database()` / `PostgresDatabase`, `pip install 'product-value-system[postgres]'`) alongside `RedisCacheBackend`.
-- **Deterministic `$0` Suite vs. Live LLM Variance**: The default test and benchmark suites exercise schemas, policies, routing, caching, and statistical logic deterministically (`MockModelAdapter`). Real LLM outputs and token costs vary by model snapshot; opt in to live provider checks via `RUN_REAL_INTEGRATION_TESTS=1` (capped at `$0.05/test`, `$0.50/run`).
-- **Graceful Degradation for Heavy Optional Extras**: Microsoft Presidio/spaCy NER (`secret_detection`) and `TinyTroupe` (`simulation`) fall back to deterministic heuristic/entropy implementations when optional extras are not installed.
+- **Kernel & Container Sandboxes**: Live container/microVM execution (`docker`, `gvisor`, `kata`, `e2b`) requires the corresponding runtime on the host or EKS sandbox node group; environments without Docker run all control-plane, evaluation, and mock workflows locally at `$0`.
+- **Persistence Topology**: Local runs default to WAL-mode SQLite. For multi-pod Kubernetes/EKS deployments, configure `postgresql://` (`pip install 'product-value-system[postgres]'`) with RLS policies (`alembic upgrade head`) alongside `REDIS_URL` and Temporal.io (`pip install 'product-value-system[temporal]'`).
+- **Deterministic `$0` Suite vs. Live LLM Variance**: Default test and benchmark suites run deterministically via `MockModelAdapter`. Opt in to live provider checks via `RUN_REAL_INTEGRATION_TESTS=1` (capped at `$0.05/test`, `$0.50/run`).
+- **Graceful Degradation for Optional Extras**: Presidio/spaCy ML secret detection, `TinyTroupe` simulation, `boto3` (AWS Bedrock), and `temporalio` are lazy-loaded so slim ASGI containers boot cleanly without unused dependencies.
 
 ### Explicit Non-Goals
-- **Not a Hosted SaaS or Chat GUI**: Designed as an embeddable Python control plane, CLI (`pvs`), and multi-tenant FastAPI ASGI server (`pvs serve`) exposing REST, MCP, A2A, signed webhook, `/health/*`, `/metrics`, and `/devx` endpoints.
+- **Not a Public Multi-Company SaaS or Open-Ended Chat IDE**: Built as a self-hosted **Internal Engineering Platform** (Control Plane API, decoupled Workers, CLI, and embeddable Next.js Engineering Portal `web/`) designed for private VPC/EKS deployment inside a single organization's governance boundary.
 - **Not Individual Developer Surveillance**: DevX SPACE/DORA instrumentation enforces `aggregate_only: true`, SHA-256 anonymization, and explicit developer opt-out by design.
-- **No Opaque Prompt-Chain Magic**: Every stage, policy rule, budget cap, and artifact schema is declared explicitly in versioned YAML, JSON Schema, and Cedar files.
+- **No Unreviewed Autonomous Merging**: Tier-1 repositories enforce dual-approval HITL quorum (`approver` + `appsec`), block self-approval, and strictly open **Draft Pull Requests** (`draft=True`); production merges remain human-owned.
 
 ---
 
@@ -220,39 +246,43 @@ python scripts/run_benchmarks.py --markdown-out docs/BENCHMARKS.md
 
 ```text
 AI-Native-Product-Value-System/
-├── src/product_value_system/   # 33 public packages (agents, orchestrator, harness, policy,
-│                               #   protocols, integrations, compliance, caching, routing,
-│                               #   evaluation, sandbox, security, brownfield, metrics,
-│                               #   monitoring, observability, contracts, api, cli, ...)
+├── src/product_value_system/   # 37 public Python packages (api, agents, workflows, finops,
+│                               #   orchestrator, harness, policy, protocols, integrations,
+│                               #   compliance, persistence, caching, routing, evaluation,
+│                               #   sandbox, security, brownfield, metrics, operations, cli...)
+├── web/                        # Internal Engineering Portal (Next.js 15 App Router, TS strict,
+│                               #   OIDC/PKCE BFF, CSRF, runtime CSP, SSE proxy, Vitest, Dockerfile)
 ├── config/                     # 16 strictly validated YAML configs (StrictConfigModel)
 ├── schemas/                    # 8 JSON Schema 2020-12 artifact contracts
 ├── policies/                   # Declarative Cedar authorization schema & policies
 ├── prompts/                    # Versioned prompt registry templates with SHA-256 hashes
-├── alembic/                    # Cross-dialect Alembic migrations (PostgreSQL + SQLite)
+├── alembic/                    # Cross-dialect Alembic migrations (PostgreSQL RLS + SQLite)
 ├── migrations/                 # SQLite WAL & PostgreSQL HA + RLS + pgvector HNSW SQL
 ├── examples/                   # Greenfield, brownfield, progressive delivery & $0 showcases
 ├── golden_datasets/            # 180 HELM-structured eval samples & 25 golden trajectories
-├── docs/                       # Architecture, 6 ADRs, benchmarks, reference & 40+ guides
-├── tests/                      # 4-tier test suite (unit + Hypothesis PBT, integration, eval, security)
+├── docs/                       # Diátaxis docs hub, Architecture, 6 ADRs, benchmarks & 40+ guides
+├── tests/                      # 4-tier test suite (unit, platform, API, integration, eval, security)
 ├── scripts/                    # Benchmark harness, OpenAPI exporter, policy sync & release audit
-├── web/                        # Internal Engineering Portal (Next.js App Router, OIDC BFF, SSE)
-├── deploy/helm/                # Production-hardened Kubernetes Helm v3 chart + EKS profile
-├── Dockerfile                  # 3-stage non-root container (builder-prod / runtime / ci-dev)
-└── Makefile                    # 23+ self-documenting developer & CI workflow commands
+├── deploy/helm/                # Production-hardened Helm v3 chart + AWS EKS production profile
+├── docker-compose.yml          # One-command local platform stack (PG, Redis, API, Worker, Web)
+├── Dockerfile                  # 3-stage non-root backend container (builder-prod / runtime / ci-dev)
+└── Makefile                    # 60+ self-documenting developer, web & platform workflow commands
 ```
 
 ---
 
 ## Documentation
 
+Start at the **[Documentation Hub (docs/README.md)](docs/README.md)** or jump directly by topic:
+
 | Category | Key Guides |
 |---|---|
-| **Architecture & ADRs** | [Architecture Guide](docs/ARCHITECTURE.md) · [C4 & Sequence Diagrams](docs/architecture/DIAGRAMS.md) · [ADR Index (`ADR-0001`–`0006`)](docs/adr/README.md) · [Empirical Benchmarks](docs/BENCHMARKS.md) |
-| **API, Config & CLI** | [Reference Index](docs/reference/README.md) · [All 21 `pvs` CLI Commands](docs/reference/cli/commands.md) · [How-To Guides](docs/howto/README.md) · [Zero-Cost Showcases](examples/showcases/README.md) |
+| **Architecture & ADRs** | [Documentation Hub](docs/README.md) · [Architecture Guide](docs/ARCHITECTURE.md) · [C4 & Sequence Diagrams](docs/architecture/DIAGRAMS.md) · [ADR Index (`ADR-0001`–`0006`)](docs/adr/README.md) · [Empirical Benchmarks](docs/BENCHMARKS.md) |
+| **API, Config & CLI** | [Reference Index](docs/reference/README.md) · [All 25 `pvs` CLI Commands](docs/reference/cli/commands.md) · [How-To Guides](docs/howto/README.md) · [Zero-Cost Showcases](examples/showcases/README.md) |
 | **FinOps & Orchestration** | [Token Caching](docs/token-caching.md) · [Model Routing](docs/model-routing.md) · [Batch Evaluations](docs/batch-evaluations.md) · [Parallel Execution](docs/parallel-execution.md) · [Cost Management](docs/COST_MANAGEMENT.md) |
-| **Security & Governance** | [Threat Model (OWASP LLM/Agentic)](docs/THREAT_MODEL.md) · [SOC2 Controls](docs/compliance/soc2-controls.md) · [GDPR Compliance](docs/compliance/gdpr-compliance.md) · [Retention Policy](docs/compliance/retention-policy.md) · [Vulnerability Management](docs/security/vulnerability-management.md) · [Secret Detection (Presidio ML)](docs/security/secret-detection.md) · [Sandbox Security (iptables)](docs/security/sandbox-security.md) · [HashiCorp Vault](docs/security/vault-integration.md) · [Emergency Revocation Runbook](docs/operations/runbooks/emergency-secret-revocation.md) · [Network Egress Filtering](docs/network-filtering.md) · [Policy Sync](docs/POLICY_SYNC.md) · [Secret Management](docs/SECRET_MANAGEMENT.md) · [Security Testing](docs/SECURITY_TESTING.md) |
+| **Security & Governance** | [Security Policy](docs/SECURITY.md) · [Threat Model (OWASP LLM/Agentic)](docs/THREAT_MODEL.md) · [SOC2 Controls](docs/compliance/soc2-controls.md) · [GDPR Compliance](docs/compliance/gdpr-compliance.md) · [Retention Policy](docs/compliance/retention-policy.md) · [Vulnerability Management](docs/security/vulnerability-management.md) · [Secret Detection (Presidio ML)](docs/security/secret-detection.md) · [Sandbox Security (iptables)](docs/security/sandbox-security.md) · [HashiCorp Vault](docs/security/vault-integration.md) · [Emergency Revocation Runbook](docs/operations/runbooks/emergency-secret-revocation.md) · [Network Egress Filtering](docs/network-filtering.md) · [Policy Sync](docs/POLICY_SYNC.md) · [Secret Management](docs/SECRET_MANAGEMENT.md) · [Security Testing](docs/SECURITY_TESTING.md) |
 | **Brownfield & Engineering** | [Git History Analysis](docs/git-history-analysis.md) · [Strangler Fig Modernization](docs/strangler-fig-modernization.md) · [Drift Detection](docs/drift-detection.md) · [Spec-Kit Patterns](docs/spec-kit-guide.md) |
-| **Observability, SLOs & DevX** | [Continuous Improvement (DORA & SPACE)](docs/operations/improvement-metrics.md) · [Chaos GameDay Scenarios (15)](docs/operations/gameday-scenarios/README.md) · [SRE Team Rituals](docs/operations/team-rituals.md) · [Quarterly DR Drills](docs/operations/dr-drill-procedures.md) · [Deployment Process (CI/CD)](docs/operations/deployment-process.md) · [Deployment Freeze Calendar](docs/operations/deployment-freeze-calendar.md) · [Incident Management Process](docs/operations/incident-management.md) · [Incident Severity Guide (P0–P4)](docs/operations/incident-severity-guide.md) · [Incident Commander Guide](docs/operations/incident-commander-guide.md) · [Blameless Postmortem Template](docs/operations/postmortem-template.md) · [Communication Templates](docs/operations/communication-templates.md) · [On-Call Quick Reference (20 Runbooks)](docs/runbooks/oncall-quick-reference.md) · [Troubleshooting Flowchart](docs/runbooks/troubleshooting-flowchart.md) · [Deployment Checklist](docs/runbooks/deployment-checklist.md) · [Rollback Procedure](docs/runbooks/rollback-procedure.md) · [Distributed Tracing (Jaeger)](docs/operations/tracing-guide.md) · [On-Call Handbook](docs/operations/oncall-guide.md) · [Alert Runbook Index](docs/operations/alert-runbook-index.md) · [Load Testing Guide (k6)](docs/operations/load-testing-guide.md) · [Disaster Recovery Plan](docs/operations/disaster-recovery-plan.md) · [Restore Procedures](docs/operations/restore-procedures.md) · [HA Architecture](docs/operations/ha-architecture.md) · [Failover Procedures](docs/operations/failover-procedures.md) · [High-Latency Trace Runbook](docs/runbooks/trace-high-latency.md) · [OTel GenAI Conventions](docs/otel-genai-conventions.md) · [DevX SPACE/DORA Metrics](docs/devx-metrics.md) · [Production SLOs & Alerting](docs/operations/slos.md) · [SLOs & Rollback](docs/slo-guide.md) · [Progressive Delivery](docs/progressive-delivery.md) · [Grafana Dashboards](docs/dashboards.md) · [Kubernetes Helm Chart](deploy/helm/product-value-system/README.md) |
+| **Observability, SLOs & EKS** | [Kubernetes / AWS EKS Helm Chart](deploy/helm/product-value-system/README.md) · [Continuous Improvement (DORA & SPACE)](docs/operations/improvement-metrics.md) · [Chaos GameDay Scenarios (15)](docs/operations/gameday-scenarios/README.md) · [SRE Team Rituals](docs/operations/team-rituals.md) · [Quarterly DR Drills](docs/operations/dr-drill-procedures.md) · [Deployment Process (CI/CD)](docs/operations/deployment-process.md) · [Deployment Freeze Calendar](docs/operations/deployment-freeze-calendar.md) · [Incident Management Process](docs/operations/incident-management.md) · [Incident Severity Guide (P0–P4)](docs/operations/incident-severity-guide.md) · [Incident Commander Guide](docs/operations/incident-commander-guide.md) · [Blameless Postmortem Template](docs/operations/postmortem-template.md) · [Communication Templates](docs/operations/communication-templates.md) · [On-Call Quick Reference (20 Runbooks)](docs/runbooks/oncall-quick-reference.md) · [Troubleshooting Flowchart](docs/runbooks/troubleshooting-flowchart.md) · [Deployment Checklist](docs/runbooks/deployment-checklist.md) · [Rollback Procedure](docs/runbooks/rollback-procedure.md) · [Distributed Tracing (Jaeger)](docs/operations/tracing-guide.md) · [On-Call Handbook](docs/operations/oncall-guide.md) · [Alert Runbook Index](docs/operations/alert-runbook-index.md) · [Load Testing Guide (k6)](docs/operations/load-testing-guide.md) · [Disaster Recovery Plan](docs/operations/disaster-recovery-plan.md) · [Restore Procedures](docs/operations/restore-procedures.md) · [HA Architecture](docs/operations/ha-architecture.md) · [Failover Procedures](docs/operations/failover-procedures.md) · [High-Latency Trace Runbook](docs/runbooks/trace-high-latency.md) · [OTel GenAI Conventions](docs/otel-genai-conventions.md) · [DevX SPACE/DORA Metrics](docs/devx-metrics.md) · [Production SLOs & Alerting](docs/operations/slos.md) · [SLOs & Rollback](docs/slo-guide.md) · [Progressive Delivery](docs/progressive-delivery.md) · [Grafana Dashboards](docs/dashboards.md) |
 | **Discovery & Validation** | [Evidence Synthesis](docs/evidence-synthesis.md) · [Interview Synthesis](docs/interview-synthesis.md) · [Experiment Design](docs/experiment-design.md) · [Baseline Validation](docs/baseline-validation.md) · [Golden Datasets](golden_datasets/README.md) |
 
 ---
@@ -260,10 +290,16 @@ AI-Native-Product-Value-System/
 ## Development, Quality Gates & Testing
 
 ```bash
-make lint                  # Ruff lint + strict mypy across 240+ source files
+make lint                  # Ruff lint + strict mypy across 258+ Python files
 make test-unit             # Fast unit + Hypothesis property-based invariant tests ($0)
+make test-platform         # Internal Engineering Platform (Sprints 1–5 + hardening) suite
 make test                  # Full 4-tier non-live suite (unit, integration, eval, security, $0)
 make validate-policies     # Verify 100% Cedar / Python policy parity (25/25)
+make openapi-check         # Verify web/openapi.json matches live FastAPI OpenAPI 3.x contract
+make web-typecheck         # Strict TypeScript check on web/ portal
+make web-lint              # ESLint check on web/ portal
+make web-test              # Vitest BFF, CSRF, SSE & component test suite
+make web-build             # Next.js standalone production build
 ./scripts/final-audit.sh   # Full release readiness audit
 ```
 
@@ -276,9 +312,9 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - ✅ **v0.1 – v1.0 (Core, FinOps, Multi-Provider, Brownfield & Production Hardening `PROD-001`–`PROD-015`)**: Multi-provider adapters (`OpenAI`, `Anthropic`, `Gemini`, `Azure OpenAI`, `Ollama`, `Mock`), Cedar policy engine (optional Rust `cedarpy`), Docker `iptables` sandboxes, TinyTroupe simulation, 180-sample golden datasets, 4-perspective multi-agent review, polyglot Python/TS/Go drift scanning, Git forensics & Strangler Fig CNM modularity, Kubernetes Helm v3 chart (Restricted PSS), 20 runbooks, 15 Chaos GameDays, and SRE rituals.
 - ✅ **v1.1 – v1.2 (Waves 0–1 — Production Control Plane, Open Protocols & ReAct Build)**: Runnable ASGI composition root (`pvs serve`), durable multi-tenant HITL `DurableRunStore` (PostgreSQL HA + RLS + SQLite WAL + Alembic), 3-stage non-root `Dockerfile`, Cedar-governed MCP JSON-RPC 2.0 server/client, A2A Agent Cards & Tasks (`/.well-known/agent.json`), native Structured Outputs & Prompt Caching across providers, and iterative ReAct `BuildAgent` with unified diffs.
 - ✅ **v1.5 (Wave 2 — Semantic Intelligence, Adaptive Routing & Evaluation Flywheel)**: `pgvector` HNSW semantic store, tenant/version/temporal-scoped `PromptCache`, domain-agnostic embedding theme clustering, Thompson Sampling `BanditRouter`, 4-layer SHA-256 tamper-evident `ContextManager` (OWASP ASI06), versioned `PromptRegistry`, calibrated `LLM-as-a-Judge`, and `PromptOptimizer`.
-- ✅ **v2.0 – v2.5.1 (Waves 3–4 & Post-Audit Hardening)**: Signed GitHub Pre-Human PR Triage & Slack HITL webhooks (with 1 MiB DoS cap), PostHog/Amplitude/BigQuery analytics connectors, Jira/Linear/GitHub Issues bidirectional sync, DORA AI 7-Capabilities + 10-panel Grafana dashboard, live OWASP ASI01/ASI04 `ToolOutputSanitizer` on `ToolRegistry` & `Harness`, OWASP ASI01–ASI10 automated CI Red-Teaming, EU AI Act (Annex IV / Art. 14) + NIST AI RMF Governance Pack (`pvs governance export`), MCP JSON Schema + RBAC agent allowlists + RFC 9728 OAuth 2.1 Protected Resource Metadata, atomic `FOR UPDATE SKIP LOCKED` Postgres approvals, base64 safe sandbox writes, pure-stdlib ASGI boot (zero eager NumPy/SciPy), and real Postgres+pgvector+Redis+Alembic + `mutmut` CI jobs.
-- ✅ **v2.6 – v3.0.0 (Async Durable Control Plane, Kernel Sandboxes & Executable `PROD-015`)**: Background `DurableRunWorker` (`SQLiteRunJobQueue` / `PostgresRunJobQueue` with `FOR UPDATE SKIP LOCKED`, lease reclaim, retries & dead-letter), W3C SSE streaming (`GET /api/v1/runs/{run_id}/events` & A2A `/tasks/{task_id}/events` with `Last-Event-ID`), OAuth 2.1 dynamic JWKS (`kid` TTL cache + seamless rotation), kernel-isolated sandboxes (`OCIHardenedRuntimeProvider` gVisor `runsc` / Kata MicroVM + `E2BMicroVMSandboxProvider` Firecracker + Kubernetes `runtimeClassName`), Helm pre-upgrade `alembic upgrade head` hook & quarterly `governance-cronjob.yaml`, and executable `PROD-015` drills (`pvs ops gameday`, `pvs ops dr-drill`, `pvs ops dora-baseline`).
-- ✅ **v3.1.0 – v4.0.0 (Internal Engineering Platform — AI-Native IDP)**: Squad & Repository governance catalog (`tier-1`/`tier-2`/`tier-3`), real PostgreSQL RLS session binding (`app.current_tenant`), Tier-1 dual-approval HITL quorum (`approver` + `appsec`, self-approval blocked), OIDC group mapping & lazy AWS Bedrock adapter, distributed multi-pod FinOps ledger (80% soft alerts / 100% HTTP 402 hard cap + HMAC-audited `platform_admin` overrides), unified `OrchestratedStageRunner`, Temporal.io durable `WorkflowEngine` + dedicated `pvs worker` CLI + IMDS-blocking EKS sandbox NetworkPolicy, closed-loop least-privilege GitHub App Draft PRs + signed Jira webhook trigger + Slack Tier-1 quorum & FinOps cards, monorepo Next.js App Router Engineering Portal (`web/` with OIDC/PKCE BFF, pass-through SSE timeline, Backstage `?embed=true` mode), and AWS EKS production Helm profile (`values-eks-production.yaml`).
+- ✅ **v2.0 – v3.0.1 (Waves 3–4, Async Durable Control Plane & Kernel Sandboxes)**: Signed GitHub Pre-Human PR Triage & Slack HITL webhooks, PostHog/Amplitude/BigQuery analytics connectors, Jira/Linear/GitHub Issues bidirectional sync, DORA AI 7-Capabilities + 10-panel Grafana dashboard, live OWASP ASI01/ASI04 `ToolOutputSanitizer`, OWASP ASI01–ASI10 automated CI Red-Teaming, EU AI Act + NIST AI RMF Governance Pack, background `DurableRunWorker` (`FOR UPDATE SKIP LOCKED`), W3C SSE streaming (`Last-Event-ID`), OAuth 2.1 dynamic JWKS, gVisor/Kata/E2B microVM sandboxes, and executable `PROD-015` SRE drills.
+- ✅ **v3.1.0 – v4.0.0 (Internal Engineering Platform — AI-Native IDP)**: Squad & Repository governance catalog (`tier-1`/`tier-2`/`tier-3`), real PostgreSQL RLS session binding (`app.current_tenant`), Tier-1 dual-approval HITL quorum (`approver` + `appsec`, self-approval blocked), OIDC group mapping & lazy AWS Bedrock adapter, distributed multi-pod FinOps ledger (80% soft alerts / 100% HTTP `402` hard cap + HMAC-audited `platform_admin` overrides), unified `OrchestratedStageRunner`, Temporal.io durable `WorkflowEngine` + dedicated `pvs worker` CLI + IMDS-blocking EKS sandbox NetworkPolicy, closed-loop least-privilege GitHub App Draft PRs + signed Jira webhook trigger + Slack Tier-1 quorum & FinOps cards, monorepo Next.js App Router Engineering Portal (`web/`), and AWS EKS production Helm profile (`values-eks-production.yaml`).
+- ✅ **v4.1.0 (Deep Audit Hardening, Portal UX Elevation & EKS Packaging Polish)**: Unified OIDC JWT / anonymous-dev auth on `/api/v1/audit/*` & GDPR, Entra ID/Okta standard OIDC `scope` preservation, PostgreSQL Alembic RLS `CREATE POLICY` parity, strict cross-tenant isolation & Tier-1 floor, HITL bypass guard on FinOps overrides, BFF Same-Origin CSRF + runtime CSP middleware + HTTP/2-safe SSE proxy, new `/catalog` Squads & Repos UI + Dashboard search/filters/onboarding + Dark/Light Backstage theme + Rich Artifact/Diff Inspector, Helm API/Worker/Web selector isolation & EKS `NetworkPolicy`/`ConfigMap`/`Secret` parity, one-command `docker-compose.yml`, and expanded CI gates.
 
 ---
 
@@ -291,4 +327,4 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 
 ---
 
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-30

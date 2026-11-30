@@ -1,3 +1,19 @@
+# Release Notes: v4.1.0 (Deep Repository Audit — Security Hardening, Web Portal `/catalog` & UX Elevation, Helm EKS Fixes & Full DX Polish)
+
+**Date**: 2026-11-30  
+**Status**: v4.1.0 Production-Hardened Internal Engineering Platform (Full Backend + BFF + Helm EKS + Docs Audit Remediation)
+
+## Highlights Since v4.0.0
+
+1. **Critical Backend & Alembic Security Fixes**:
+   - Unified OIDC JWT & anonymous-dev auth across `/api/v1/audit/*` and `/api/v1/compliance/gdpr/*`, preserved role permissions with corporate OIDC `scope`/`scp` claims, added PostgreSQL RLS `CREATE POLICY` definitions to Alembic revisions `004` & `005`, enforced strict cross-tenant isolation & Tier-1 governance floor, and prevented FinOps overrides from bypassing pending HITL gates.
+2. **Portal Web (`web/`) Security, Features & UX Elevation**:
+   - Added BFF Same-Origin CSRF validation, runtime CSP middleware (`PVS_WEB_FRAME_ANCESTORS`), HTTP/2-safe SSE proxy, **Squads & Repositories Catalog (`/catalog`)**, Dashboard search/status filters & onboarding, rich Artifact/Diff/Vote Inspector, global toasts/skeletons/health pill, Dark/Light Backstage embed mode, and BFF route Vitest coverage (`13/13` tests).
+3. **Helm EKS Packaging, Docker Compose, CI & Documentation Overhaul**:
+   - Eliminated Helm API/Worker/Web `Service` selector collision (`component: api`), fixed EKS `NetworkPolicy` & `ConfigMap`/`Secret` Bedrock/OIDC/Web BFF parity, added one-command `docker-compose.yml` + 15+ `Makefile` targets + expanded CI gates, and overhauled `README.md`, `docs/README.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, and Helm `README.md`.
+
+---
+
 # Release Notes: v4.0.0 (Internal Engineering Platform GA — Monorepo Web Portal, OIDC/PKCE BFF, Live SSE Cockpit & AWS EKS Production Profile)
 
 **Date**: 2026-11-30  

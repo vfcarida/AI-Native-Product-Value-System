@@ -1,0 +1,43 @@
+const ALLOWED_ROUTE_PREFIXES: readonly string[] = [
+  "api/v1/runs",
+  "api/v1/squads",
+  "api/v1/repositories",
+  "api/v1/finops",
+  "api/v1/audit",
+  "api/v1/compliance",
+  "api/v1/agents",
+  "api/v1/a2a",
+  "devx",
+  "health",
+  "slos",
+];
+
+export function getBackendBaseUrl(): string {
+  return (
+    process.env.PVS_API_BASE_URL?.trim().replace(/\/+$/, "") ||
+    "http://127.0.0.1:8000"
+  );
+}
+
+export function buildTargetUrl(segments: string[], search: string): string | null {
+  if (segments.length === 0) return null;
+  for (const seg of segments) {
+    if (
+      !seg ||
+      seg === "." ||
+      seg === ".." ||
+      seg.includes("\\") ||
+      seg.includes("/")
+    ) {
+      return null;
+    }
+  }
+  const normalized = segments.join("/");
+  const isPermitted = ALLOWED_ROUTE_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+  if (!isPermitted) return null;
+
+  const encodedPath = segments.map((s) => encodeURIComponent(s)).join("/");
+  return `${getBackendBaseUrl()}/${encodedPath}${search}`;
+}

@@ -40,14 +40,15 @@ from product_value_system.compliance.gdpr_handler import GDPRHandler
 
 @dataclass(frozen=True)
 class AuditPrincipal:
-    """Authenticated caller identity and RBAC permissions."""
+    """Authenticated caller identity, tenant scope, and RBAC permissions."""
 
     user_id: str
     role: str
     permissions: frozenset[str]
+    tenant_id: str | None = None
 
     def has_permission(self, permission: str) -> bool:
-        return permission in self.permissions
+        return "*" in self.permissions or permission in self.permissions
 
 
 class SlidingWindowRateLimiter:
@@ -136,6 +137,7 @@ def create_audit_router(
     audit_logger: AuditLogger,
     *,
     principals_by_key: Mapping[str, AuditPrincipal],
+    authenticator: Any | None = None,
     gdpr_handler: GDPRHandler | None = None,
     gdpr_export_dir: Path | None = None,
     rate_limit_per_hour: int = 100,
@@ -144,8 +146,32 @@ def create_audit_router(
     router = APIRouter(prefix="/api/v1", tags=["compliance-audit"])
     limiter = SlidingWindowRateLimiter(max_requests=rate_limit_per_hour, window_seconds=3600.0)
 
+    def _scope_events_for_principal(
+        events: list[AuditEvent],
+        principal: AuditPrincipal,
+    ) -> list[AuditEvent]:
+        if principal.tenant_id is None or principal.role == "platform_admin":
+            return events
+        scoped: list[AuditEvent] = []
+        for ev in events:
+            ev_tenant = ev.metadata.get("tenant_id") if isinstance(ev.metadata, dict) else None
+            if ev_tenant is None or str(ev_tenant) == principal.tenant_id:
+                scoped.append(ev)
+        return scoped
+
     async def _authenticate_and_limit(request: Request) -> AuditPrincipal:
         principal = _resolve_principal(request, principals_by_key)
+        if principal is None and authenticator is not None:
+            try:
+                ctx = authenticator.authenticate(request)
+                principal = AuditPrincipal(
+                    user_id=ctx.user_id,
+                    role=ctx.role,
+                    permissions=ctx.permissions,
+                    tenant_id=ctx.tenant_id,
+                )
+            except HTTPException:
+                principal = None
         client_ip = request.client.host if request.client else None
         if principal is None:
             await audit_logger.log(
@@ -232,6 +258,7 @@ def create_audit_router(
             log_access=True,
             verify_integrity=True,
         )
+        events = _scope_events_for_principal(events, principal)
         verification = audit_logger.verify_events(events)
 
         return {
@@ -310,6 +337,7 @@ def create_audit_router(
             log_access=True,
             verify_integrity=False,
         )
+        events = _scope_events_for_principal(events, principal)
         return audit_logger.verify_events(events)
 
     if gdpr_handler is not None:
@@ -321,7 +349,9 @@ def create_audit_router(
         ) -> dict[str, Any]:
             """Execute GDPR Article 15 export for caller's own data or by compliance admin."""
             principal = await _authenticate_and_limit(request)
-            is_admin = principal.has_permission("compliance:admin")
+            is_admin = principal.has_permission("compliance:admin") or principal.has_permission(
+                "gdpr:manage"
+            )
             if not is_admin and principal.user_id != body.user_id:
                 raise HTTPException(
                     status_code=403,
@@ -349,7 +379,9 @@ def create_audit_router(
         ) -> dict[str, Any]:
             """Execute GDPR Article 17 erasure for caller's own data or by compliance admin."""
             principal = await _authenticate_and_limit(request)
-            is_admin = principal.has_permission("compliance:admin")
+            is_admin = principal.has_permission("compliance:admin") or principal.has_permission(
+                "gdpr:manage"
+            )
             if not is_admin and principal.user_id != body.user_id:
                 raise HTTPException(
                     status_code=403,

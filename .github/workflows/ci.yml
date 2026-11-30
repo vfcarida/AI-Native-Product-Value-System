@@ -58,8 +58,11 @@ jobs:
       - name: Verify Cedar / Python policy sync (100% parity)
         run: python scripts/validate-policy-sync.py
 
-      - name: Run Hybrid ML secret scan on src/, config/, and deploy/
-        run: python -m product_value_system.security.detect_secrets src/ config/ deploy/
+      - name: Verify OpenAPI 3.x contract sync with web/openapi.json
+        run: python scripts/export-openapi.py --out web/openapi.json --check
+
+      - name: Run Hybrid ML secret scan on src/, config/, deploy/, prompts/, .github/, and web/src/
+        run: python -m product_value_system.security.detect_secrets src/ config/ deploy/ prompts/ .github/ web/src/
 
       - name: Run OWASP, vulnerability & AST security posture audit suite
         run: pytest tests/security/ tests/operations/ -m "not integration_real" -v
@@ -97,11 +100,14 @@ jobs:
             --set disasterRecovery.enabled=true \
             --set postgresql.ha.enabled=true \
             --set pgbouncer.enabled=true > /tmp/rendered-k8s.yaml
+          helm lint deploy/helm/product-value-system -f deploy/helm/product-value-system/values-eks-production.yaml --strict
+          helm template pvs-eks deploy/helm/product-value-system \
+            -f deploy/helm/product-value-system/values-eks-production.yaml > /tmp/rendered-eks-k8s.yaml
 
       - name: Validate rendered Kubernetes manifests with kubeconform
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar -xz -C /usr/local/bin kubeconform
-          kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered-k8s.yaml
+          kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered-k8s.yaml /tmp/rendered-eks-k8s.yaml
 
       - name: Verify lockfile parity & run pip-audit CVE scan
         run: |
@@ -148,6 +154,11 @@ jobs:
         run: |
           docker build --target ci-dev -t pvs:test .
           docker run --rm pvs:test pytest tests/unit/test_config_schemas.py -v
+
+      - name: Build hardened non-root Next.js Engineering Portal image (web/Dockerfile)
+        run: |
+          docker build -t pvs-web:prod ./web
+          docker run --rm --entrypoint id pvs-web:prod | grep -q "uid=10001"
 
   real-infra-integration:
     name: Real Infrastructure CI (PostgreSQL + pgvector + Redis + Alembic)
@@ -200,7 +211,7 @@ jobs:
           DATABASE_URL: postgresql://pvs@localhost:5432/pvs_test
           REDIS_URL: redis://localhost:6379/0
         run: |
-          pytest tests/api/test_openapi_contract.py tests/api/test_async_worker_and_sse.py tests/api/test_oauth21_jwks.py tests/persistence/test_pgvector_and_redis_integration.py tests/security/test_agentic_redteam.py tests/compliance/test_ai_governance.py -v
+          pytest tests/platform/ tests/api/test_openapi_contract.py tests/api/test_async_worker_and_sse.py tests/api/test_oauth21_jwks.py tests/persistence/test_pgvector_and_redis_integration.py tests/security/test_agentic_redteam.py tests/compliance/test_ai_governance.py -v
           python -W error -m product_value_system governance export --format json --include-redteam > /tmp/governance-pack.json
 
   mutation-testing:

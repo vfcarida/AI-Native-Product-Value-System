@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import { PortalShell } from "@/components/PortalShell";
+import { ToastProvider } from "@/components/ToastProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,11 +16,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark">
       <body>
-        <Suspense fallback={<div className="p-8 text-sm text-slate-400">Loading platform...</div>}>
-          <PortalShell>{children}</PortalShell>
-        </Suspense>
+        <ToastProvider>
+          <Suspense
+            fallback={
+              <div className="p-8 text-sm text-slate-400">
+                Loading platform...
+              </div>
+            }
+          >
+            <PortalShell>{children}</PortalShell>
+          </Suspense>
+        </ToastProvider>
       </body>
     </html>
   );

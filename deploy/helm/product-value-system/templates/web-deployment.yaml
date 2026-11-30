@@ -20,6 +20,8 @@ spec:
       app.kubernetes.io/component: web
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
         {{- include "pvs.labels" . | nindent 8 }}
         app.kubernetes.io/component: web
@@ -51,6 +53,12 @@ spec:
               value: {{ .Values.web.allowDevLogin | default "false" | quote }}
             - name: PVS_WEB_FRAME_ANCESTORS
               value: {{ .Values.web.frameAncestors | default "'self'" | quote }}
+            {{- if .Values.web.publicOrigin }}
+            - name: PVS_WEB_PUBLIC_ORIGIN
+              value: {{ .Values.web.publicOrigin | quote }}
+            {{- end }}
+            - name: PVS_WEB_COOKIE_SAMESITE
+              value: {{ .Values.web.cookieSameSite | default "lax" | quote }}
             {{- if .Values.web.oidc.issuer }}
             - name: OIDC_ISSUER
               value: {{ .Values.web.oidc.issuer | quote }}
@@ -62,6 +70,10 @@ spec:
             {{- if .Values.web.oidc.redirectUri }}
             - name: OIDC_REDIRECT_URI
               value: {{ .Values.web.oidc.redirectUri | quote }}
+            {{- end }}
+            {{- if .Values.web.oidc.scopes }}
+            - name: OIDC_SCOPES
+              value: {{ .Values.web.oidc.scopes | quote }}
             {{- end }}
             {{- if or .Values.secrets.existingSecret .Values.secrets.create }}
           envFrom:

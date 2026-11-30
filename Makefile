@@ -3,14 +3,16 @@
 # Run `make` or `make help` to list all available targets.
 
 .PHONY: help install install-poetry dev-setup test test-unit test-integration \
-	test-integration-real test-all test-coverage watch-test lint format type-check \
+	test-integration-real test-all test-coverage test-platform watch-test lint format type-check \
 	validate-policies security-check security-scan security-scan-trivy \
 	security-scan-snyk generate-sbom security-report license-check clean demo \
 	demo-greenfield demo-brownfield demo-custom docker-check docker-build \
-	docker-build-sandbox docker-run env-check build publish-test publish \
+	docker-build-web docker-build-sandbox docker-run env-check build publish-test publish \
 	update-deps docs-serve benchmark load-test-smoke load-test-greenfield \
 	load-test-brownfield load-test-stress load-test-soak load-test-spike \
-	capacity-plan platform-info
+	capacity-plan platform-info serve worker openapi-export openapi-check \
+	web-install web-dev web-typecheck web-lint web-test web-build \
+	platform-up platform-down
 
 # Default target shows self-documented help
 .DEFAULT_GOAL := help
@@ -135,7 +137,7 @@ validate-policies: ## Validate Cedar policy synchronization with Python fallback
 
 security-check: ## Run hybrid ML secret scan and adversarial security tests
 	@printf "$(BLUE)Running security checks...$(NC)\n"
-	@$(PYTHON) -m product_value_system.security.detect_secrets src/ config/ deploy/
+	@$(PYTHON) -m product_value_system.security.detect_secrets src/ config/ deploy/ prompts/ .github/ web/src/
 	@$(PYTHON) -m pytest tests/security/ -m "not integration_real" -v
 	@printf "$(GREEN)✓ Security checks passed$(NC)\n"
 
@@ -314,3 +316,56 @@ platform-info: ## Display host operating system, Python, and Make versions
 	@printf "$(BLUE)Platform: $(UNAME_S)$(NC)\n"
 	@$(PYTHON) --version
 	@$(MAKE) --version | head -n 1
+
+# ------------------------------------------------------------------------------
+# Internal Engineering Platform — Control Plane, Worker, OpenAPI & Web Portal
+# ------------------------------------------------------------------------------
+
+serve: ## Start the multi-tenant Control Plane ASGI API locally (port 8000)
+	@printf "$(BLUE)Starting PVS Control Plane API on http://127.0.0.1:8000...$(NC)\n"
+	@$(PYTHON) -m product_value_system serve --reload --allow-anonymous-dev
+
+worker: ## Start the decoupled durable Value Stream worker locally
+	@printf "$(BLUE)Starting PVS durable worker...$(NC)\n"
+	@$(PYTHON) -m product_value_system worker --engine local --executor orchestrated
+
+test-platform: ## Run Internal Engineering Platform (Sprints 1-5 & hardening) test suite
+	@printf "$(BLUE)Running platform test suite...$(NC)\n"
+	@$(PYTHON) -m pytest tests/platform/ -v
+
+openapi-export: ## Export live FastAPI OpenAPI 3.x contract to web/openapi.json
+	@$(PYTHON) scripts/export-openapi.py --out web/openapi.json
+
+openapi-check: ## Verify web/openapi.json matches the live FastAPI OpenAPI schema
+	@$(PYTHON) scripts/export-openapi.py --out web/openapi.json --check
+
+web-install: ## Install Node.js dependencies for the Next.js web/ portal
+	@npm --prefix web ci --no-audit --no-fund
+
+web-dev: ## Start the Next.js Internal Engineering Portal in dev mode (port 3000)
+	@npm --prefix web run dev
+
+web-typecheck: ## Run strict TypeScript type checking on web/
+	@npm --prefix web run typecheck
+
+web-lint: ## Run ESLint on web/
+	@npm --prefix web run lint
+
+web-test: ## Run Vitest unit, BFF & component tests on web/
+	@npm --prefix web test
+
+web-build: ## Build production standalone Next.js bundle in web/
+	@npm --prefix web run build
+
+docker-build-web: docker-check ## Build hardened non-root Next.js Engineering Portal Docker image
+	@printf "$(BLUE)Building Web Portal Docker image (pvs-web:local)...$(NC)\n"
+	@docker build -t pvs-web:local ./web
+	@printf "$(GREEN)✓ Web Portal Docker image built$(NC)\n"
+
+platform-up: docker-check ## Start full local platform stack (Postgres, Redis, API, Worker, Web)
+	@printf "$(BLUE)Starting full local Internal Engineering Platform via Docker Compose...$(NC)\n"
+	@docker compose up -d --build
+	@printf "$(GREEN)✓ Platform ready: Web http://localhost:3000 | API http://localhost:8000/docs$(NC)\n"
+
+platform-down: docker-check ## Stop local Docker Compose platform stack
+	@docker compose down

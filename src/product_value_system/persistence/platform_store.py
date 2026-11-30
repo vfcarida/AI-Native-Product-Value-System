@@ -268,7 +268,7 @@ class PlatformCatalogStore(Protocol):
     async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord: ...
 
     async def get_repository(
-        self, repo_id: str, *, squad_id: str
+        self, repo_id: str, *, squad_id: str | None = None
     ) -> RepositoryRecord | None: ...
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]: ...
@@ -494,55 +494,67 @@ class SQLitePlatformCatalogStore:
             conn = self._require_conn()
             now = datetime.now(UTC)
             repo.updated_at = now
-            # Auto-provision minimal squad row if foreign key parent doesn't exist yet
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO squads (squad_id, name, created_at, updated_at)
-                VALUES (?, ?, ?, ?)
-                """,
-                (repo.squad_id, repo.squad_id, now.isoformat(), now.isoformat()),
-            )
-            conn.execute(
-                """
-                INSERT INTO repositories (
-                    repo_id, squad_id, github_full_name, default_branch, tier,
-                    required_approvals, required_roles_json, sandbox_image,
-                    allowed_egress_domains_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(repo_id) DO UPDATE SET
-                    github_full_name = excluded.github_full_name,
-                    default_branch = excluded.default_branch,
-                    tier = excluded.tier,
-                    required_approvals = excluded.required_approvals,
-                    required_roles_json = excluded.required_roles_json,
-                    sandbox_image = excluded.sandbox_image,
-                    allowed_egress_domains_json = excluded.allowed_egress_domains_json,
-                    updated_at = excluded.updated_at
-                """,
-                (
-                    repo.repo_id,
-                    repo.squad_id,
-                    repo.github_full_name,
-                    repo.default_branch,
-                    repo.tier,
-                    int(repo.required_approvals or 1),
-                    json.dumps(list(repo.required_roles or ("approver",))),
-                    repo.sandbox_image,
-                    json.dumps(list(repo.allowed_egress_domains)),
-                    repo.created_at.isoformat(),
-                    repo.updated_at.isoformat(),
-                ),
-            )
-            conn.commit()
+            try:
+                # Auto-provision minimal squad row if foreign key parent doesn't exist yet
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO squads (squad_id, name, created_at, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (repo.squad_id, repo.squad_id, now.isoformat(), now.isoformat()),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO repositories (
+                        repo_id, squad_id, github_full_name, default_branch, tier,
+                        required_approvals, required_roles_json, sandbox_image,
+                        allowed_egress_domains_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(repo_id) DO UPDATE SET
+                        github_full_name = excluded.github_full_name,
+                        default_branch = excluded.default_branch,
+                        tier = excluded.tier,
+                        required_approvals = excluded.required_approvals,
+                        required_roles_json = excluded.required_roles_json,
+                        sandbox_image = excluded.sandbox_image,
+                        allowed_egress_domains_json = excluded.allowed_egress_domains_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        repo.repo_id,
+                        repo.squad_id,
+                        repo.github_full_name,
+                        repo.default_branch,
+                        repo.tier,
+                        int(repo.required_approvals or 1),
+                        json.dumps(list(repo.required_roles or ("approver",))),
+                        repo.sandbox_image,
+                        json.dumps(list(repo.allowed_egress_domains)),
+                        repo.created_at.isoformat(),
+                        repo.updated_at.isoformat(),
+                    ),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
             return repo
 
-    async def get_repository(self, repo_id: str, *, squad_id: str) -> RepositoryRecord | None:
+    async def get_repository(
+        self, repo_id: str, *, squad_id: str | None = None
+    ) -> RepositoryRecord | None:
         with self._lock:
             conn = self._require_conn()
-            row = conn.execute(
-                "SELECT * FROM repositories WHERE repo_id = ? AND squad_id = ?",
-                (repo_id, squad_id),
-            ).fetchone()
+            if squad_id is None:
+                row = conn.execute(
+                    "SELECT * FROM repositories WHERE repo_id = ?",
+                    (repo_id,),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM repositories WHERE repo_id = ? AND squad_id = ?",
+                    (repo_id, squad_id),
+                ).fetchone()
             return None if row is None else self._row_to_repo(row)
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:
@@ -771,13 +783,21 @@ class PostgresPlatformCatalogStore:
         )
         return repo
 
-    async def get_repository(self, repo_id: str, *, squad_id: str) -> RepositoryRecord | None:
-        row = await self._fetchrow_tenant(
-            squad_id,
-            "SELECT * FROM repositories WHERE repo_id = $1 AND squad_id = $2",
-            repo_id,
-            squad_id,
-        )
+    async def get_repository(
+        self, repo_id: str, *, squad_id: str | None = None
+    ) -> RepositoryRecord | None:
+        if squad_id is None:
+            row = await self._db.fetchrow(
+                "SELECT * FROM repositories WHERE repo_id = $1",
+                repo_id,
+            )
+        else:
+            row = await self._fetchrow_tenant(
+                squad_id,
+                "SELECT * FROM repositories WHERE repo_id = $1 AND squad_id = $2",
+                repo_id,
+                squad_id,
+            )
         return None if row is None else SQLitePlatformCatalogStore._row_to_repo(row)
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:

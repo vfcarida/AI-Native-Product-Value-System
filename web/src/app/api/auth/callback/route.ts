@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveExternalOrigin } from "@/lib/auth/csrf";
 import {
   cookieOptions,
   isOidcConfigured,
@@ -10,6 +11,8 @@ import {
   type PlatformRole,
   type WebSession,
 } from "@/lib/auth/session";
+
+const MAX_PKCE_AGE_SECONDS = 600;
 
 function decodeJwtPayload(jwtToken: string): Record<string, unknown> {
   const parts = jwtToken.split(".");
@@ -76,7 +79,15 @@ export async function GET(request: NextRequest) {
 
   const pkceRaw = request.cookies.get(PKCE_COOKIE_NAME)?.value;
   const pkce = unsealSignedCookie<PkceStatePayload>(pkceRaw);
-  if (!code || !state || !pkce || pkce.state !== state) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    !code ||
+    !state ||
+    !pkce ||
+    pkce.state !== state ||
+    typeof pkce.createdAt !== "number" ||
+    nowSec - pkce.createdAt > MAX_PKCE_AGE_SECONDS
+  ) {
     return NextResponse.json(
       { error: "Invalid or expired OIDC PKCE state." },
       { status: 400 }
@@ -86,9 +97,10 @@ export async function GET(request: NextRequest) {
   const issuer = process.env.OIDC_ISSUER!.trim().replace(/\/+$/, "");
   const clientId = process.env.OIDC_CLIENT_ID!.trim();
   const clientSecret = process.env.OIDC_CLIENT_SECRET?.trim() || "";
+  const externalOrigin = resolveExternalOrigin(request);
   const redirectUri =
     process.env.OIDC_REDIRECT_URI?.trim() ||
-    `${request.nextUrl.origin}/api/auth/callback`;
+    `${externalOrigin}/api/auth/callback`;
 
   try {
     const discRes = await fetch(`${issuer}/.well-known/openid-configuration`, {
@@ -151,17 +163,17 @@ export async function GET(request: NextRequest) {
       groups,
       accessToken: bearer,
       authMode: "oidc",
-      expiresAt: Math.floor(Date.now() / 1000) + ttlSeconds,
+      expiresAt: nowSec + ttlSeconds,
     };
 
-    const dest = new URL(pkce.returnTo || "/", request.nextUrl.origin);
+    const dest = new URL(pkce.returnTo || "/", externalOrigin);
     const response = NextResponse.redirect(dest);
     response.cookies.set(
       SESSION_COOKIE_NAME,
       sealSession(session),
       cookieOptions(ttlSeconds)
     );
-    response.cookies.delete(PKCE_COOKIE_NAME);
+    response.cookies.set(PKCE_COOKIE_NAME, "", cookieOptions(0));
     return response;
   } catch (err) {
     const message = err instanceof Error ? err.message : "OIDC callback failed";

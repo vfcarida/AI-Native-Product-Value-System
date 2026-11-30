@@ -1,267 +1,579 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   CheckSquare,
   DollarSign,
+  FolderGit2,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Menu,
+  Moon,
   PlayCircle,
   ShieldCheck,
+  Sun,
+  X,
 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
 import type { SessionInfoResponse } from "@/lib/api/types";
 
 const NAV_ITEMS = [
   { href: "/", label: "Squad Dashboard", icon: LayoutDashboard },
+  { href: "/catalog", label: "Squads & Repos", icon: FolderGit2 },
   { href: "/runs/new", label: "Run Launcher", icon: PlayCircle },
   { href: "/approvals", label: "HITL Approvals", icon: CheckSquare },
   { href: "/finops", label: "FinOps & Budgets", icon: DollarSign },
   { href: "/governance", label: "Governance & Audit", icon: ShieldCheck },
 ];
 
+interface PortalSessionContextValue {
+  session: SessionInfoResponse | null;
+  sessionVersion: number;
+  refreshSession: () => Promise<void>;
+  openLoginModal: () => void;
+}
+
+const PortalSessionContext = createContext<PortalSessionContextValue>({
+  session: null,
+  sessionVersion: 0,
+  refreshSession: async () => {},
+  openLoginModal: () => {},
+});
+
+export function usePortalSession() {
+  return useContext(PortalSessionContext);
+}
+
+type HealthState = "checking" | "ready" | "degraded" | "offline";
+
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const { pushToast } = useToast();
+
   const isEmbedded = searchParams.get("embed") === "true";
+  const urlTheme = searchParams.get("theme");
 
   const [session, setSession] = useState<SessionInfoResponse | null>(null);
+  const [sessionVersion, setSessionVersion] = useState(0);
+  const [health, setHealth] = useState<HealthState>("checking");
+  const [pendingApprovals, setPendingApprovals] = useState<number>(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
   const [showDevModal, setShowDevModal] = useState(false);
+  const [submittingAuth, setSubmittingAuth] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [devForm, setDevForm] = useState({
     userId: "tech-lead-1",
-    email: "tech-lead@internal.corp",
+    email: "tech-lead-1@internal.corp",
     squadId: "payments-core",
     role: "platform_admin",
     apiKey: "",
   });
 
+  // Sync theme with query param or localStorage
   useEffect(() => {
-    let active = true;
-    pvsApi
-      .getSession()
-      .then((res) => {
-        if (active) setSession(res);
-      })
-      .catch(() => {
-        // Keep shell usable even if session probe fails
-      });
-    return () => {
-      active = false;
-    };
+    const saved =
+      urlTheme === "light" || urlTheme === "dark"
+        ? urlTheme
+        : ((window.localStorage.getItem("pvs-theme") as "dark" | "light" | null) ??
+          "dark");
+    setTheme(saved);
+    document.documentElement.setAttribute("data-theme", saved);
+  }, [urlTheme]);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    window.localStorage.setItem("pvs-theme", next);
+  }
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await pvsApi.getSession();
+      setSession(res);
+    } catch {
+      // keep UI usable if session probe fails
+    }
+  }, []);
+
+  const probeHealthAndQueue = useCallback(async () => {
+    try {
+      const h = await pvsApi.getHealthReady();
+      setHealth(h.status === "ready" ? "ready" : "degraded");
+    } catch {
+      setHealth("offline");
+    }
+    try {
+      const q = await pvsApi.listRuns({ status: "waiting_approval", limit: 50 });
+      setPendingApprovals(q.count);
+    } catch {
+      // unauthenticated or offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSession();
+    void probeHealthAndQueue();
+  }, [refreshSession, probeHealthAndQueue, sessionVersion]);
+
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Close modal / drawer on Escape key
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setShowDevModal(false);
+        setMobileMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   async function handleDevLogin(e: React.FormEvent) {
     e.preventDefault();
-    const res = await pvsApi.devLogin(devForm);
-    setSession(res);
-    setShowDevModal(false);
-    window.location.reload();
+    setSubmittingAuth(true);
+    setAuthError(null);
+    try {
+      const res = await pvsApi.devLogin(devForm);
+      setSession(res);
+      setShowDevModal(false);
+      setSessionVersion((v) => v + 1);
+      router.refresh();
+      pushToast(
+        "success",
+        "Local Dev Session started",
+        `Signed in as ${devForm.userId} (${devForm.role}) in squad ${devForm.squadId}.`
+      );
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : "Failed to start local session"
+      );
+    } finally {
+      setSubmittingAuth(false);
+    }
   }
 
   async function handleLogout() {
-    await pvsApi.logout();
-    setSession((prev) =>
-      prev ? { ...prev, authenticated: false, user: null } : null
-    );
-    window.location.reload();
+    try {
+      await pvsApi.logout();
+      setSession((prev) =>
+        prev ? { ...prev, authenticated: false, user: null } : null
+      );
+      setSessionVersion((v) => v + 1);
+      router.refresh();
+      pushToast("info", "Signed out", "Session cookie cleared.");
+    } catch (err) {
+      pushToast(
+        "error",
+        "Sign out failed",
+        err instanceof Error ? err.message : "Could not clear session."
+      );
+    }
   }
+
+  const healthMeta: Record<HealthState, { dot: string; label: string }> = {
+    checking: { dot: "bg-slate-400", label: "Checking API" },
+    ready: { dot: "bg-emerald-400", label: "Control Plane Ready" },
+    degraded: { dot: "bg-amber-400", label: "Control Plane Degraded" },
+    offline: { dot: "bg-rose-400", label: "Control Plane Offline" },
+  };
+
+  function navHref(base: string): string {
+    if (!isEmbedded) return base;
+    const qs = new URLSearchParams({ embed: "true" });
+    if (urlTheme) qs.set("theme", urlTheme);
+    return `${base}?${qs.toString()}`;
+  }
+
+  const contextValue: PortalSessionContextValue = {
+    session,
+    sessionVersion,
+    refreshSession,
+    openLoginModal: () => setShowDevModal(true),
+  };
 
   if (isEmbedded) {
     return (
-      <div className="min-h-screen p-4" data-embed-mode="backstage">
-        {children}
-      </div>
+      <PortalSessionContext.Provider value={contextValue}>
+        <div className="min-h-screen flex flex-col" data-embed-mode="backstage">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pvs-border)] bg-[var(--pvs-surface)] px-4 py-2">
+            <nav
+              className="flex flex-wrap items-center gap-1"
+              aria-label="Embedded Navigation"
+            >
+              {NAV_ITEMS.map((item) => {
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={navHref(item.href)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="flex items-center gap-2 text-[11px] text-slate-400">
+              <span className={`h-2 w-2 rounded-full ${healthMeta[health].dot}`} />
+              <span>{session?.user?.squadId ?? "unauthenticated"}</span>
+            </div>
+          </div>
+          <main id="main-content" className="flex-1 p-4 md:p-6">
+            {children}
+          </main>
+        </div>
+      </PortalSessionContext.Provider>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-[var(--pvs-border)] bg-[var(--pvs-surface)] flex flex-col justify-between">
-        <div>
-          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-[var(--pvs-border)]">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/20 border border-indigo-400/40">
-              <Activity className="h-5 w-5 text-indigo-300" />
-            </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight text-white">
-                PVS Platform
+    <PortalSessionContext.Provider value={contextValue}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-indigo-600 focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
+
+      <div className="min-h-screen flex flex-col md:flex-row">
+        {/* Compact Mobile Top Header */}
+        <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b border-[var(--pvs-border)] bg-[var(--pvs-surface)] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-indigo-400" aria-hidden="true" />
+            <span className="text-sm font-bold text-white">PVS Platform</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              className="rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-300"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="portal-sidebar"
+              aria-label="Toggle navigation menu"
+              className="rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-200"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Backdrop */}
+        {mobileMenuOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-30 bg-black/60 md:hidden"
+          />
+        )}
+
+        {/* Sidebar (Sticky on desktop, slide-over drawer on mobile) */}
+        <aside
+          id="portal-sidebar"
+          className={`${
+            mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+          } md:translate-x-0 fixed md:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 border-r border-[var(--pvs-border)] bg-[var(--pvs-surface)] flex flex-col justify-between transition-transform duration-150`}
+        >
+          <div className="overflow-y-auto">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--pvs-border)]">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/20 border border-indigo-400/40">
+                  <Activity className="h-5 w-5 text-indigo-300" aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold tracking-tight text-white">
+                    PVS Platform
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    AI-Native IDP v4.1
+                  </div>
+                </div>
               </div>
-              <div className="text-[11px] text-slate-400">
-                AI-Native IDP v4.0
-              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                className="hidden md:inline-flex rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-300 hover:bg-slate-800/60"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
             </div>
+
+            <nav className="p-3 space-y-1" aria-label="Primary Navigation">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-indigo-500/20 text-indigo-200 border border-indigo-500/30"
+                        : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                    {item.href === "/approvals" && pendingApprovals > 0 && (
+                      <span
+                        data-testid="pending-approvals-badge"
+                        className="rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                      >
+                        {pendingApprovals}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
 
-          <nav className="p-3 space-y-1" aria-label="Primary Navigation">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-indigo-500/20 text-indigo-200 border border-indigo-500/30"
-                      : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Auth Session Footer */}
-        <div className="p-4 border-t border-[var(--pvs-border)] space-y-2.5">
-          {session?.authenticated && session.user ? (
-            <div className="space-y-2">
-              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5 text-xs">
-                <div className="font-semibold text-slate-100 truncate">
-                  {session.user.name}
-                </div>
-                <div className="text-slate-400 truncate">
-                  squad: {session.user.squadId}
-                </div>
-                <div className="mt-1 inline-block rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300">
-                  {session.user.role} ({session.user.authMode})
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out
-              </button>
+          {/* Health Pill + Auth Session Footer */}
+          <div className="p-4 border-t border-[var(--pvs-border)] space-y-3">
+            <div
+              data-testid="control-plane-health"
+              className="flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900/60 px-2.5 py-1.5 text-[11px] text-slate-300"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${healthMeta[health].dot}`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{healthMeta[health].label}</span>
             </div>
-          ) : (
-            <div className="space-y-2">
-              {session?.oidc_configured && (
-                <a
-                  href="/api/auth/login"
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Sign in with Enterprise SSO
-                </a>
-              )}
-              {(session?.dev_login_allowed ?? true) && (
+
+            {session?.authenticated && session.user ? (
+              <div className="space-y-2">
+                <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5 text-xs">
+                  <div className="font-semibold text-slate-100 truncate">
+                    {session.user.name}
+                  </div>
+                  <div className="text-slate-400 truncate">
+                    squad: {session.user.squadId}
+                  </div>
+                  <div className="mt-1 inline-block rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300">
+                    {session.user.role} ({session.user.authMode})
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowDevModal(true)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                  onClick={handleLogout}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
                 >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Local Dev Session
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sign Out
                 </button>
-              )}
-            </div>
-          )}
-        </div>
-      </aside>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {session?.oidc_configured && (
+                  <a
+                    href="/api/auth/login"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sign in with Enterprise SSO
+                  </a>
+                )}
+                {(session?.dev_login_allowed ?? true) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDevModal(true)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    Local Dev Session
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 p-6 md:p-8 max-w-7xl mx-auto w-full">
-        {children}
-      </main>
+        {/* Main Content */}
+        <main
+          id="main-content"
+          className="flex-1 min-w-0 p-5 md:p-8 max-w-7xl mx-auto w-full"
+        >
+          {children}
+        </main>
 
-      {/* Local Dev Login Modal */}
-      {showDevModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            onSubmit={handleDevLogin}
-            className="pvs-card w-full max-w-md p-6 space-y-4"
+        {/* Accessible Local Dev Login Modal */}
+        {showDevModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowDevModal(false);
+            }}
           >
-            <h2 className="text-base font-semibold text-white">
-              Local Developer Session (BFF Cookie)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Signs an HttpOnly session cookie for local Control Plane testing.
-              In EKS production, disable via PVS_ALLOW_DEV_LOGIN=false.
-            </p>
-            <div className="space-y-3 text-xs">
-              <label className="block space-y-1">
-                <span className="text-slate-300">User ID</span>
-                <input
-                  className="pvs-input w-full px-3 py-2"
-                  value={devForm.userId}
-                  onChange={(e) =>
-                    setDevForm((f) => ({ ...f, userId: e.target.value }))
-                  }
-                  required
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-slate-300">Squad (Tenant ID)</span>
-                <input
-                  className="pvs-input w-full px-3 py-2"
-                  value={devForm.squadId}
-                  onChange={(e) =>
-                    setDevForm((f) => ({ ...f, squadId: e.target.value }))
-                  }
-                  required
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-slate-300">Role</span>
-                <select
-                  className="pvs-input w-full px-3 py-2"
-                  value={devForm.role}
-                  onChange={(e) =>
-                    setDevForm((f) => ({ ...f, role: e.target.value }))
-                  }
+            <form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="dev-login-modal-title"
+              onSubmit={handleDevLogin}
+              className="pvs-card w-full max-w-md p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2
+                  id="dev-login-modal-title"
+                  className="text-base font-semibold text-white"
                 >
-                  <option value="developer">developer</option>
-                  <option value="approver">approver (Tech Lead)</option>
-                  <option value="appsec">appsec (AppSec Reviewer)</option>
-                  <option value="platform_admin">platform_admin</option>
-                </select>
-              </label>
-              <label className="block space-y-1">
-                <span className="text-slate-300">
-                  Control Plane API Key (optional, stored server-side in HttpOnly cookie)
-                </span>
-                <input
-                  type="password"
-                  className="pvs-input w-full px-3 py-2"
-                  value={devForm.apiKey}
-                  onChange={(e) =>
-                    setDevForm((f) => ({ ...f, apiKey: e.target.value }))
-                  }
-                  placeholder="Leave blank if PVS_API_KEY env is configured"
-                />
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDevModal(false)}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
-              >
-                Start Session
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
+                  Local Developer Session (BFF Cookie)
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowDevModal(false)}
+                  aria-label="Close modal"
+                  className="rounded p-1 text-slate-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-400">
+                Signs an HttpOnly session cookie for local Control Plane testing.
+                In EKS production, disable via <code>PVS_ALLOW_DEV_LOGIN=false</code>.
+              </p>
+
+              {authError && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200"
+                >
+                  {authError}
+                </div>
+              )}
+
+              <div className="space-y-3 text-xs">
+                <label className="block space-y-1">
+                  <span className="text-slate-300">User ID</span>
+                  <input
+                    className="pvs-input w-full px-3 py-2"
+                    value={devForm.userId}
+                    onChange={(e) =>
+                      setDevForm((f) => ({ ...f, userId: e.target.value }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-slate-300">Email</span>
+                  <input
+                    type="email"
+                    className="pvs-input w-full px-3 py-2"
+                    value={devForm.email}
+                    onChange={(e) =>
+                      setDevForm((f) => ({ ...f, email: e.target.value }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-slate-300">Squad (Tenant ID)</span>
+                  <input
+                    className="pvs-input w-full px-3 py-2"
+                    value={devForm.squadId}
+                    onChange={(e) =>
+                      setDevForm((f) => ({ ...f, squadId: e.target.value }))
+                    }
+                    required
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-slate-300">Role</span>
+                  <select
+                    className="pvs-input w-full px-3 py-2"
+                    value={devForm.role}
+                    onChange={(e) =>
+                      setDevForm((f) => ({ ...f, role: e.target.value }))
+                    }
+                  >
+                    <option value="developer">developer</option>
+                    <option value="approver">approver (Tech Lead)</option>
+                    <option value="appsec">appsec (AppSec Reviewer)</option>
+                    <option value="platform_admin">platform_admin</option>
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-slate-300">
+                    Control Plane API Key (optional, stored server-side only)
+                  </span>
+                  <input
+                    type="password"
+                    className="pvs-input w-full px-3 py-2"
+                    value={devForm.apiKey}
+                    onChange={(e) =>
+                      setDevForm((f) => ({ ...f, apiKey: e.target.value }))
+                    }
+                    placeholder="Leave blank if PVS_API_KEY env is configured"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDevModal(false)}
+                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAuth}
+                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {submittingAuth ? "Starting..." : "Start Session"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    </PortalSessionContext.Provider>
   );
 }

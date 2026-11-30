@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveExternalOrigin } from "@/lib/auth/csrf";
 import {
   cookieOptions,
   generatePkcePair,
@@ -35,9 +36,10 @@ export async function GET(request: NextRequest) {
 
   const issuer = process.env.OIDC_ISSUER!.trim();
   const clientId = process.env.OIDC_CLIENT_ID!.trim();
+  const externalOrigin = resolveExternalOrigin(request);
   const redirectUri =
     process.env.OIDC_REDIRECT_URI?.trim() ||
-    `${request.nextUrl.origin}/api/auth/callback`;
+    `${externalOrigin}/api/auth/callback`;
   const scopes =
     process.env.OIDC_SCOPES?.trim() || "openid profile email groups";
 

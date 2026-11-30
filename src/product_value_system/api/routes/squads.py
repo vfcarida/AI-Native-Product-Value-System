@@ -45,7 +45,11 @@ class UpsertSquadRequest(BaseModel):
 
 class UpsertRepositoryRequest(BaseModel):
     repo_id: str = Field(min_length=1, max_length=128)
-    github_full_name: str = Field(min_length=3, max_length=256)
+    github_full_name: str = Field(
+        min_length=3,
+        max_length=256,
+        pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+    )
     default_branch: str = Field(default="main", min_length=1, max_length=128)
     tier: str = Field(default="tier-2", pattern="^(tier-1|tier-2|tier-3)$")
     required_approvals: int | None = Field(default=None, ge=1, le=5)
@@ -89,6 +93,11 @@ def create_platform_catalog_router(
         response: Response,
     ) -> dict[str, Any]:
         ctx = await _require(request, response, "squads:write")
+        if payload.squad_id != ctx.tenant_id and ctx.role != "platform_admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Cross-squad mutation requires platform_admin role",
+            )
         rec = SquadRecord(
             squad_id=payload.squad_id,
             name=payload.name,
@@ -141,6 +150,15 @@ def create_platform_catalog_router(
         response: Response,
     ) -> dict[str, Any]:
         ctx = await _require(request, response, "squads:write")
+        # Prevent cross-tenant overwrite of an existing repo_id owned by another squad
+        existing_any = await platform_store.get_repository(payload.repo_id, squad_id=None)
+        if existing_any is not None and existing_any.squad_id != ctx.tenant_id:
+            if ctx.role != "platform_admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Repository '{payload.repo_id}' belongs to another squad",
+                )
+
         default_count, default_roles = DEFAULT_TIER_POLICIES[payload.tier]
         req_approvals = (
             payload.required_approvals if payload.required_approvals is not None else default_count
@@ -150,6 +168,17 @@ def create_platform_catalog_router(
             if payload.required_roles
             else default_roles
         )
+        # Enforce Tier-1 minimum dual-approval governance floor (Tech Lead + AppSec)
+        if payload.tier == "tier-1":
+            if req_approvals < 2 or not {"approver", "appsec"}.issubset(set(req_roles)):
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Tier-1 repositories require at least 2 approvals including both "
+                        "'approver' and 'appsec' roles"
+                    ),
+                )
+
         rec = RepositoryRecord(
             repo_id=payload.repo_id,
             squad_id=ctx.tenant_id,
@@ -161,7 +190,16 @@ def create_platform_catalog_router(
             sandbox_image=payload.sandbox_image,
             allowed_egress_domains=tuple(payload.allowed_egress_domains),
         )
-        saved = await platform_store.upsert_repository(rec)
+        try:
+            saved = await platform_store.upsert_repository(rec)
+        except Exception as exc:
+            err_msg = str(exc).lower()
+            if "unique" in err_msg or "duplicate" in err_msg:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Repository '{payload.github_full_name}' is already registered",
+                ) from exc
+            raise
         if audit_logger is not None:
             await audit_logger.log(
                 AuditEvent(

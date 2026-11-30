@@ -5,17 +5,28 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, DollarSign } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { usePortalSession } from "@/components/PortalShell";
+import { TableSkeleton } from "@/components/Skeleton";
 import { StageTimeline } from "@/components/StageTimeline";
 import { QuorumBadge, RunStatusBadge, TierBadge } from "@/components/StatusBadges";
 import { pvsApi, subscribeRunEvents } from "@/lib/api/client";
-import type { DurableRunRecord, RunSSEEvent } from "@/lib/api/types";
+import type {
+  DurableRunRecord,
+  RunSSEEvent,
+  StreamConnectionState,
+} from "@/lib/api/types";
+
+const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 export default function RunTimelinePage() {
   const params = useParams<{ id: string }>();
   const runId = params?.id ?? "";
+  const { sessionVersion } = usePortalSession();
 
   const [run, setRun] = useState<DurableRunRecord | null>(null);
   const [events, setEvents] = useState<RunSSEEvent[]>([]);
+  const [streamStatus, setStreamStatus] =
+    useState<StreamConnectionState>("connecting");
   const [error, setError] = useState<string | null>(null);
 
   const loadRun = useCallback(async () => {
@@ -29,24 +40,48 @@ export default function RunTimelinePage() {
     }
   }, [runId]);
 
+  const isTerminal = run ? TERMINAL_STATUSES.has(run.status) : false;
+
   useEffect(() => {
     void loadRun();
-    if (!runId) return;
+  }, [loadRun, sessionVersion]);
 
-    const unsubscribe = subscribeRunEvents(runId, (evt) => {
-      setEvents((prev) => {
-        if (prev.some((e) => e.seq === evt.seq && e.event_type === evt.event_type)) {
-          return prev;
+  useEffect(() => {
+    if (!runId) return;
+    if (isTerminal) {
+      setStreamStatus("closed");
+      return;
+    }
+
+    let refreshTimer: number | null = null;
+    const unsubscribe = subscribeRunEvents(
+      runId,
+      (evt) => {
+        setEvents((prev) => {
+          if (
+            prev.some(
+              (e) => e.seq === evt.seq && e.event_type === evt.event_type
+            )
+          ) {
+            return prev;
+          }
+          return [...prev, evt];
+        });
+        if (refreshTimer === null) {
+          refreshTimer = window.setTimeout(() => {
+            refreshTimer = null;
+            void loadRun();
+          }, 250);
         }
-        return [...prev, evt];
-      });
-      void loadRun();
-    });
+      },
+      setStreamStatus
+    );
 
     return () => {
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
       unsubscribe();
     };
-  }, [runId, loadRun]);
+  }, [runId, isTerminal, loadRun]);
 
   async function handleApprove(id: string, comment: string) {
     const updated = await pvsApi.approveRun(id, comment);
@@ -65,9 +100,12 @@ export default function RunTimelinePage() {
           href="/"
           className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Dashboard
         </Link>
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-sm text-rose-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-sm text-rose-200"
+        >
           {error}
         </div>
       </div>
@@ -75,7 +113,7 @@ export default function RunTimelinePage() {
   }
 
   if (!run) {
-    return <div className="text-sm text-slate-400">Loading run {runId}...</div>;
+    return <TableSkeleton rows={6} />;
   }
 
   const policy = run.problem_payload?.repository_policy;
@@ -88,7 +126,7 @@ export default function RunTimelinePage() {
           href="/"
           className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Dashboard
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -115,12 +153,36 @@ export default function RunTimelinePage() {
               />
             )}
             <div className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-mono text-slate-200">
-              <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
+              <DollarSign className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
               {run.total_cost_usd.toFixed(4)}
             </div>
           </div>
         </div>
       </div>
+
+      {run.problem_payload?.description && (
+        <section className="pvs-card p-4 text-xs text-slate-300 leading-relaxed">
+          <div className="font-semibold text-slate-200 mb-1">Problem Brief</div>
+          <p className="whitespace-pre-wrap">{run.problem_payload.description}</p>
+        </section>
+      )}
+
+      {run.status === "waiting_budget_override" && (
+        <div
+          role="alert"
+          className="rounded-lg border border-orange-500/40 bg-orange-500/15 p-4 text-xs text-orange-200 flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>
+            Run is paused awaiting a Platform Admin FinOps budget override.
+          </span>
+          <Link
+            href="/finops"
+            className="font-semibold text-indigo-300 underline"
+          >
+            Grant Override in FinOps →
+          </Link>
+        </div>
+      )}
 
       {run.status === "waiting_approval" && (
         <ApprovalCard
@@ -130,7 +192,7 @@ export default function RunTimelinePage() {
         />
       )}
 
-      <StageTimeline run={run} events={events} />
+      <StageTimeline run={run} events={events} streamStatus={streamStatus} />
     </div>
   );
 }

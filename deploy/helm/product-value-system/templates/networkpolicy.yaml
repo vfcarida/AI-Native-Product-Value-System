@@ -15,12 +15,26 @@ spec:
   ingress:
     - ports:
         - protocol: TCP
-          port: 8000
+          port: {{ .Values.service.port | default 8000 }}
+        {{- if .Values.web.enabled }}
+        - protocol: TCP
+          port: {{ .Values.web.service.port | default 3000 }}
+        {{- end }}
       {{- with .Values.networkPolicy.ingressNamespaceSelector }}
       from:
         - namespaceSelector:
             {{- toYaml . | nindent 12 }}
       {{- end }}
+    {{- if .Values.web.enabled }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pvs.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: web
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port | default 8000 }}
+    {{- end }}
   egress:
     {{- if .Values.networkPolicy.allowDns }}
     - ports:
@@ -41,10 +55,30 @@ spec:
         {{- end }}
       {{- end }}
     {{- end }}
-    {{- if .Values.config.redisHost }}
+    {{- if .Values.web.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pvs.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: api
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port | default 8000 }}
+    {{- end }}
     - ports:
         - protocol: TCP
-          port: {{ .Values.networkPolicy.allowRedisPort }}
+          port: 5432
+        - protocol: TCP
+          port: 6432
+    {{- if or .Values.config.redisHost .Values.config.redisUrl (eq (.Values.config.cacheBackend | default "") "redis") }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.allowRedisPort | default 6379 }}
+    {{- end }}
+    {{- if .Values.temporal.enabled }}
+    - ports:
+        - protocol: TCP
+          port: 7233
     {{- end }}
     {{- if or .Values.config.otelExporterOtlpEndpoint .Values.otelCollector.enabled }}
     - ports:

@@ -49,6 +49,7 @@ def upgrade() -> None:
             BEGIN
                 IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pvs_user') THEN
                     GRANT SELECT, INSERT ON audit_logs TO pvs_user;
+                    GRANT USAGE, SELECT ON SEQUENCE audit_logs_id_seq TO pvs_user;
                     REVOKE DELETE, UPDATE, TRUNCATE ON audit_logs FROM pvs_user;
                 END IF;
             END
