@@ -1040,6 +1040,7 @@ class DurableRunWorker:
         job_queue: RunJobQueue,
         event_bus: RunEventBus,
         stage_executor: StageExecutor | None = None,
+        finops_budget: Any | None = None,
         worker_id: str | None = None,
         poll_interval_seconds: float = 0.05,
         lease_seconds: float = 60.0,
@@ -1048,6 +1049,7 @@ class DurableRunWorker:
         self.job_queue = job_queue
         self.event_bus = event_bus
         self._stage_executor = stage_executor or self._default_stage_executor
+        self._finops_budget = finops_budget
         self.worker_id = worker_id or f"pvs-worker-{uuid4().hex[:8]}"
         self.poll_interval_seconds = max(0.01, float(poll_interval_seconds))
         self.lease_seconds = max(5.0, float(lease_seconds))
@@ -1236,6 +1238,19 @@ class DurableRunWorker:
         rec: DurableRunRecord,
         stage_name: str,
     ) -> dict[str, Any]:
+        if self._finops_budget is not None:
+            try:
+                await self._finops_budget.check_can_start(rec.tenant_id)
+            except Exception as exc:
+                await self.event_bus.publish(
+                    run_id=rec.run_id,
+                    tenant_id=rec.tenant_id,
+                    event_type="finops.budget_exceeded",
+                    stage_name=stage_name,
+                    payload={"stage": stage_name, "error": str(exc)},
+                )
+                raise
+
         started_at = datetime.now(UTC)
         rec.current_stage = stage_name
         rec.stages[stage_name] = {
@@ -1265,6 +1280,28 @@ class DurableRunWorker:
         if "artifact" in output:
             rec.artifacts[stage_name] = output["artifact"]
         await self.run_store.update_run(rec)
+
+        if self._finops_budget is not None:
+            charge = await self._finops_budget.record_spend(
+                squad_id=rec.tenant_id,
+                cost_usd=stage_cost,
+                run_id=rec.run_id,
+                stage_name=stage_name,
+                provider=str(output.get("provider", "")),
+                model=str(output.get("model", "")),
+                prompt_tokens=int(output.get("prompt_tokens", 0)),
+                completion_tokens=int(output.get("completion_tokens", 0)),
+                cache_read_tokens=int(output.get("cache_read_tokens", 0)),
+                sandbox_seconds=float(output.get("sandbox_seconds", 0.0)),
+            )
+            if charge.soft_alert_newly_triggered:
+                await self.event_bus.publish(
+                    run_id=rec.run_id,
+                    tenant_id=rec.tenant_id,
+                    event_type="finops.budget_soft_alert",
+                    stage_name=stage_name,
+                    payload=charge.status.to_dict(),
+                )
 
         await self.event_bus.publish(
             run_id=rec.run_id,

@@ -5,6 +5,17 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-11-30
+
+### Added (Internal Engineering Platform — Sprint 2 FinOps & Unified Engine)
+
+- **Distributed Multi-Pod FinOps Ledger & Hard/Soft Budget Enforcement (`finops/distributed_budget.py`, `api/routes/finops.py`)**:
+  - Added `DistributedFinOpsBudget`, `SQLiteFinOpsLedgerStore`, and `PostgresFinOpsLedgerStore` (with real PostgreSQL RLS `app.current_tenant` session binding) backed by `budget_ledger` and `budget_overrides`.
+  - Implemented deduplicated **80% soft alerts** (across replicas via Redis `SET NX` with local fallback) and **100% hard cap enforcement** returning HTTP `402` (`budget_exceeded`) on `POST /api/v1/runs` and publishing `finops.budget_soft_alert` / `finops.budget_exceeded` SSE events from `DurableRunWorker`.
+  - Added REST endpoints `GET /api/v1/finops/summary`, `POST /api/v1/finops/squads/{squad_id}/overrides` (restricted to `platform_admin`/`finops:override` and HMAC-signed in `AuditLogger`), and `POST /api/v1/finops/squads/{squad_id}/charges`.
+- **Unified Governed Pipeline Runner (`workflows/stage_runner.py`)**:
+  - Added `OrchestratedStageRunner` selectable via `PVS_WORKER_EXECUTOR=orchestrated` (also exposed in Helm `values.schema.json`), unifying `ModelRouter`, versioned `PromptRegistry`, tenant/version-scoped `PromptCache` (exact `$0` hits), 4-layer SHA-256 `ContextManager` (OWASP ASI06), concurrent 4-perspective `parallel_review` (`asyncio.gather`), and optional isolated sandbox execution with `sandbox_seconds` FinOps attribution.
+
 ## [3.1.0] - 2026-11-30
 
 ### Added (Internal Engineering Platform — Sprint 1 Foundation)

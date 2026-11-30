@@ -1,3 +1,17 @@
+# Release Notes: v3.2.0 (Internal Engineering Platform Sprint 2 — Distributed FinOps 80%/100% Caps + Admin Override & Unified OrchestratedStageRunner)
+
+**Date**: 2026-11-30  
+**Status**: v3.2.0 Internal Platform (Distributed FinOps Enforcement, HMAC-Audited Admin Overrides & Unified Router/Cache/Context/Parallel-Review Pipeline)
+
+## Highlights Since v3.1.0
+
+1. **Distributed Squad FinOps (`80%` Soft Alert / `100%` Hard Cap + Admin Override)**:
+   - Added `DistributedFinOpsBudget` backed by PostgreSQL (with RLS) / SQLite `budget_ledger` + Redis multi-pod counters, deduplicated 80% soft alerts, 100% hard caps (`HTTP 402` on new runs), and temporary HMAC-audited overrides via `POST /api/v1/finops/squads/{squad_id}/overrides`.
+2. **Unified Governed Engine (`OrchestratedStageRunner`)**:
+   - Added `PVS_WORKER_EXECUTOR=orchestrated` connecting the Control Plane worker directly to `ModelRouter`, `PromptRegistry`, tenant/version-scoped `PromptCache`, SHA-256 `ContextManager` (OWASP ASI06), concurrent 4-perspective review, and optional sandbox execution with `sandbox_seconds` attribution.
+
+---
+
 # Release Notes: v3.1.0 (Internal Engineering Platform Sprint 1 — Squads, Real PostgreSQL RLS, Tier-1 Quorum HITL, OIDC Groups & AWS Bedrock)
 
 **Date**: 2026-11-30  

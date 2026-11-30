@@ -531,10 +531,9 @@ def test_packaging_dockerfile_helm_and_slim_asgi_boot_parity() -> None:
     schema = json.loads((helm_dir / "values.schema.json").read_text(encoding="utf-8"))
     assert "PVS_WORKER_EXECUTOR" in configmap_text
     assert "E2B_API_KEY" in secret_text
-    assert schema["properties"]["config"]["properties"]["workerExecutor"]["enum"] == [
-        "mock",
-        "live",
-    ]
+    assert {"mock", "live"}.issubset(
+        set(schema["properties"]["config"]["properties"]["workerExecutor"]["enum"])
+    )
 
     # Slim ASGI boot invariant: importing app_factory without numpy or scipy must succeed
     probe = (

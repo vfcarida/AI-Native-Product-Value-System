@@ -31,6 +31,10 @@ from product_value_system.compliance.audit_logger import (
     AuditEventType,
     AuditLogger,
 )
+from product_value_system.finops.distributed_budget import (
+    DistributedFinOpsBudget,
+    SquadBudgetExceededError,
+)
 from product_value_system.persistence.platform_store import (
     PlatformCatalogStore,
 )
@@ -144,6 +148,7 @@ def create_control_plane_router(
     event_bus: RunEventBus | None = None,
     worker: DurableRunWorker | None = None,
     platform_store: PlatformCatalogStore | None = None,
+    finops_budget: DistributedFinOpsBudget | None = None,
 ) -> APIRouter:
     """Create authenticated, tenant-isolated Control Plane REST API router."""
     router = APIRouter(prefix="/api/v1", tags=["control-plane"])
@@ -196,6 +201,32 @@ def create_control_plane_router(
         ctx = await _require(request, response, "runs:write")
         now = datetime.now(UTC)
         run_id = new_run_id()
+
+        if finops_budget is not None:
+            try:
+                await finops_budget.check_can_start(ctx.tenant_id)
+            except SquadBudgetExceededError as exc:
+                await _log_audit(
+                    audit_logger,
+                    event_type=AuditEventType.AGENT_FAILED,
+                    ctx=ctx,
+                    action=f"Blocked run creation for squad '{ctx.tenant_id}': FinOps cap reached",
+                    resource_id=run_id,
+                    result="denied",
+                    metadata={
+                        "problem_id": payload.problem_id,
+                        "budget": exc.status.to_dict(),
+                    },
+                    request=request,
+                )
+                raise HTTPException(
+                    status_code=402,
+                    detail={
+                        "error_code": "budget_exceeded",
+                        "message": str(exc),
+                        "budget": exc.status.to_dict(),
+                    },
+                ) from exc
 
         repo_policy: dict[str, Any] | None = None
         if payload.repo_id and platform_store is not None:

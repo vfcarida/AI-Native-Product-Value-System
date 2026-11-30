@@ -36,6 +36,7 @@ from product_value_system.api.auth import (
 )
 from product_value_system.api.health import create_app
 from product_value_system.api.routes.audit import AuditPrincipal
+from product_value_system.api.routes.finops import create_finops_router
 from product_value_system.api.routes.protocols import create_protocols_router
 from product_value_system.api.routes.runs import create_control_plane_router
 from product_value_system.api.routes.squads import create_platform_catalog_router
@@ -57,6 +58,12 @@ from product_value_system.compliance.audit_logger import (
 )
 from product_value_system.compliance.gdpr_handler import GDPRHandler
 from product_value_system.compliance.signing import generate_signing_key
+from product_value_system.finops.distributed_budget import (
+    DistributedFinOpsBudget,
+    FinOpsLedgerStore,
+    PostgresFinOpsLedgerStore,
+    SQLiteFinOpsLedgerStore,
+)
 from product_value_system.harness.tools import ToolRegistry
 from product_value_system.metrics.devx_tracker import DevXTracker
 from product_value_system.monitoring.metrics import PVSMetrics
@@ -108,6 +115,7 @@ class ProductionSettings:
     enable_protocols: bool = True
     enable_integrations: bool = True
     enable_platform_catalog: bool = True
+    enable_finops: bool = True
     enable_worker: bool = True
     worker_executor: str = "mock"
     model_provider: str = "auto"
@@ -175,7 +183,9 @@ class ProductionSettings:
                 logger.warning("Ignoring malformed PVS_OIDC_GROUP_MAP_JSON: %s", exc)
 
         raw_executor = environ.get("PVS_WORKER_EXECUTOR", "mock").strip().lower()
-        worker_executor = raw_executor if raw_executor in {"mock", "live"} else "mock"
+        worker_executor = (
+            raw_executor if raw_executor in {"mock", "live", "orchestrated"} else "mock"
+        )
         model_provider = environ.get("PVS_MODEL_PROVIDER", "auto").strip().lower() or "auto"
 
         return cls(
@@ -200,6 +210,7 @@ class ProductionSettings:
             enable_platform_catalog=_parse_bool(
                 environ.get("PVS_ENABLE_PLATFORM_CATALOG"), True
             ),
+            enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
             worker_executor=worker_executor,
             model_provider=model_provider,
@@ -261,6 +272,19 @@ def _build_platform_store(database_url: str, store: DurableRunStore) -> Platform
     return SQLitePlatformCatalogStore(sqlite_path)
 
 
+def _build_finops_ledger_store(database_url: str, store: DurableRunStore) -> FinOpsLedgerStore:
+    if isinstance(store, PostgresDurableRunStore):
+        return PostgresFinOpsLedgerStore(store._db)
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteFinOpsLedgerStore(str(store_path))
+    if not database_url or database_url == ":memory:":
+        return SQLiteFinOpsLedgerStore(":memory:")
+    sqlite_path = database_url.removeprefix("sqlite:///")
+    return SQLiteFinOpsLedgerStore(sqlite_path)
+
+
 class _DefaultKnowledgeBaseTool:
     """Built-in safe read-only knowledge base tool exposed via Cedar-governed MCP."""
 
@@ -298,6 +322,7 @@ def create_production_app(
     *,
     run_store: DurableRunStore | None = None,
     platform_store: PlatformCatalogStore | None = None,
+    finops_budget: DistributedFinOpsBudget | None = None,
     metrics: PVSMetrics | None = None,
     audit_logger: AuditLogger | None = None,
     gdpr_handler: GDPRHandler | None = None,
@@ -323,18 +348,7 @@ def create_production_app(
     active_event_bus: RunEventBus = event_bus or RunEventBus(
         active_job_queue, redis_client=redis_client
     )
-    resolved_stage_executor: StageExecutor | None = stage_executor
-    if resolved_stage_executor is None and cfg.worker_executor.strip().lower() == "live":
-        resolved_stage_executor = LiveAgentStageExecutor(provider=cfg.model_provider)
 
-    active_worker: DurableRunWorker | None = worker
-    if active_worker is None and cfg.enable_worker:
-        active_worker = DurableRunWorker(
-            run_store=store,
-            job_queue=active_job_queue,
-            event_bus=active_event_bus,
-            stage_executor=resolved_stage_executor,
-        )
     active_metrics = metrics or PVSMetrics(register_global_prometheus=False)
 
     active_devx: DevXTracker | None = devx_tracker
@@ -354,6 +368,35 @@ def create_production_app(
             store=managed_audit_store,
             signing_key=signing_key,
             enable_async=False,
+        )
+
+    active_finops: DistributedFinOpsBudget | None = finops_budget
+    if active_finops is None and cfg.enable_finops:
+        active_finops = DistributedFinOpsBudget(
+            ledger_store=_build_finops_ledger_store(cfg.database_url, store),
+            platform_store=active_platform_store,
+            redis_client=redis_client,
+            audit_logger=active_audit,
+        )
+
+    resolved_stage_executor: StageExecutor | None = stage_executor
+    if resolved_stage_executor is None:
+        exec_mode = cfg.worker_executor.strip().lower()
+        if exec_mode == "live":
+            resolved_stage_executor = LiveAgentStageExecutor(provider=cfg.model_provider)
+        elif exec_mode == "orchestrated":
+            from product_value_system.workflows.stage_runner import OrchestratedStageRunner
+
+            resolved_stage_executor = OrchestratedStageRunner(provider=cfg.model_provider)
+
+    active_worker: DurableRunWorker | None = worker
+    if active_worker is None and cfg.enable_worker:
+        active_worker = DurableRunWorker(
+            run_store=store,
+            job_queue=active_job_queue,
+            event_bus=active_event_bus,
+            stage_executor=resolved_stage_executor,
+            finops_budget=active_finops,
         )
 
     active_gdpr: GDPRHandler | None = gdpr_handler
@@ -422,6 +465,7 @@ def create_production_app(
                 event_bus=active_event_bus,
                 worker=active_worker,
                 platform_store=active_platform_store,
+                finops_budget=active_finops,
             )
         )
 
@@ -432,6 +476,15 @@ def create_production_app(
                 authenticator=authenticator,
                 rate_limiter=rate_limiter,
                 audit_logger=active_audit,
+            )
+        )
+
+    if cfg.enable_finops and active_finops is not None:
+        app.include_router(
+            create_finops_router(
+                finops_budget=active_finops,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
             )
         )
 
@@ -485,6 +538,8 @@ def create_production_app(
 
         await store.initialize()
         await active_platform_store.initialize()
+        if active_finops is not None:
+            await active_finops.initialize()
         await active_job_queue.initialize()
         if managed_audit_store is not None:
             init_fn = getattr(managed_audit_store, "initialize", None)
@@ -500,10 +555,14 @@ def create_production_app(
                 state["redis"] = aioredis.from_url(cfg.redis_url)
                 rate_limiter.set_redis_client(state["redis"])
                 active_event_bus.set_redis_client(state["redis"])
+                if active_finops is not None:
+                    active_finops.set_redis_client(state["redis"])
             except Exception as exc:
                 logger.warning("Redis connection skipped (%s); using local fallback", exc)
         elif state["redis"] is not None:
             active_event_bus.set_redis_client(state["redis"])
+            if active_finops is not None:
+                active_finops.set_redis_client(state["redis"])
 
         if active_worker is not None:
             active_worker.start()
@@ -517,6 +576,8 @@ def create_production_app(
             if active_worker is not None:
                 await active_worker.stop()
             await active_job_queue.close()
+            if active_finops is not None:
+                await active_finops.close()
             await active_platform_store.close()
             if managed_audit_store is not None:
                 close_audit = getattr(managed_audit_store, "close", None)
@@ -538,6 +599,7 @@ def create_production_app(
     app.router.lifespan_context = _lifespan
     app.state.run_store = store
     app.state.platform_store = active_platform_store
+    app.state.finops_budget = active_finops
     app.state.job_queue = active_job_queue
     app.state.event_bus = active_event_bus
     app.state.worker = active_worker
