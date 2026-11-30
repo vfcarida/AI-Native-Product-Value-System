@@ -226,3 +226,29 @@ jobs:
         run: |
           mutmut run || true
           mutmut results
+
+  web-frontend:
+    name: Internal Engineering Portal (Next.js / TypeScript / Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript strict check, ESLint, Vitest & Next.js standalone build
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build

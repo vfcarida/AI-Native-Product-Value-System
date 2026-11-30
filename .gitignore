@@ -65,3 +65,11 @@ sbom/
 trivy-report.json
 snyk-report.json
 licenses.json
+
+# Web Portal (Next.js / Node — v4.0.0)
+web/node_modules/
+web/.next/
+web/out/
+web/coverage/
+web/.env.local
+web/*.tsbuildinfo

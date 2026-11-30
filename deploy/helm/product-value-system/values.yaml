@@ -462,6 +462,31 @@ sandboxPool:
   allowedEgressCidrs:
     - "140.82.112.0/20" # GitHub HTTPS egress (IMDS 169.254.169.254/32 explicitly blocked)
 
+# Internal Engineering Portal Web App — Next.js App Router + OIDC/PKCE BFF (v4.0.0)
+web:
+  enabled: false
+  replicaCount: 2
+  image:
+    repository: ghcr.io/vfcarida/product-value-system-web
+    pullPolicy: IfNotPresent
+    tag: "" # Defaults to Chart.appVersion
+  service:
+    type: ClusterIP
+    port: 3000
+  allowDevLogin: "false"
+  frameAncestors: "'self'"
+  oidc:
+    issuer: ""
+    clientId: ""
+    redirectUri: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
 nodeSelector: {}
 tolerations: []
 affinity: {}

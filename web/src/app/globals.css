@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --pvs-bg: #0b1020;
+  --pvs-surface: #121931;
+  --pvs-surface-elevated: #1a2444;
+  --pvs-border: #26335c;
+  --pvs-text: #f1f5f9;
+  --pvs-text-muted: #94a3b8;
+  --pvs-accent: #6366f1;
+  --pvs-accent-soft: rgba(99, 102, 241, 0.16);
+  --pvs-success: #10b981;
+  --pvs-warning: #f59e0b;
+  --pvs-danger: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--pvs-bg);
+  color: var(--pvs-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.pvs-card {
+  background-color: var(--pvs-surface);
+  border: 1px solid var(--pvs-border);
+  border-radius: 0.75rem;
+}
+
+.pvs-input {
+  background-color: var(--pvs-bg);
+  border: 1px solid var(--pvs-border);
+  color: var(--pvs-text);
+  border-radius: 0.5rem;
+}
+
+.pvs-input:focus {
+  outline: 2px solid var(--pvs-accent);
+  outline-offset: 1px;
+}

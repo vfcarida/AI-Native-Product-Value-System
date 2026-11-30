@@ -1,3 +1,18 @@
+# Release Notes: v4.0.0 (Internal Engineering Platform GA — Monorepo Web Portal, OIDC/PKCE BFF, Live SSE Cockpit & AWS EKS Production Profile)
+
+**Date**: 2026-11-30  
+**Status**: v4.0.0 Internal Engineering Platform GA (Full 5-Sprint AI-Native IDP: Squads & RLS + Distributed FinOps + Temporal.io Workers + Closed-Loop GitHub/Jira/Slack + Next.js Web Portal & EKS Profile)
+
+## Highlights Since v3.4.0
+
+1. **Monorepo Internal Engineering Portal (`web/`)**:
+   - Built Next.js 15 App Router + TypeScript strict + Tailwind CSS v4 engineering cockpit with 5 core views (Squad Dashboard, Run Launcher, Live SSE Run Timeline, Tier-1 Dual-Approval HITL Inbox, FinOps & Admin Override Manager, and HMAC Audit & Aggregate DevX Governance Explorer).
+   - Implemented **OIDC/PKCE BFF** (`HttpOnly` HMAC-signed cookies, zero browser token exposure), pass-through **SSE proxy** (`/api/proxy/[...path]`), Backstage embed readiness (`?embed=true` + CSP `frame-ancestors`), deterministic OpenAPI export (`scripts/export-openapi.py`), and Vitest component/session tests.
+2. **Hardened Container, Helm Chart `4.0.0`, EKS Production Profile & CI Gate**:
+   - Added non-root `UID 10001` `web/Dockerfile`, `templates/web-deployment.yaml`, Ingress API/Web split routing, full AWS EKS production overlay (`values-eks-production.yaml` with IRSA, Temporal workers, gVisor sandbox pool, and ESO secrets), and `web-frontend` CI job in `.github/workflows/ci.yml`.
+
+---
+
 # Release Notes: v3.4.0 (Internal Engineering Platform Sprint 4 — Closed-Loop GitHub App Draft PRs, Jira Webhook Sync & Slack Tier-1 Quorum)
 
 **Date**: 2026-11-30  

@@ -5,6 +5,18 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-11-30
+
+### Added (Internal Engineering Platform — Sprint 5 Monorepo Web Portal & EKS Production Profile)
+
+- **Monorepo Internal Engineering Portal (`web/`, Next.js 15 App Router + TypeScript strict + Tailwind CSS v4)**:
+  - Implemented zero-token-exposure **OIDC/PKCE BFF authentication** (`web/src/lib/auth/session.ts`, `/api/auth/login`, `/api/auth/callback`, `/api/auth/session`, `/api/auth/logout`) using HMAC-SHA256 signed `HttpOnly` cookies (supporting Entra ID/Okta PKCE in EKS production and opt-in local dev login) and authenticated **SSE pass-through BFF proxy** (`/api/proxy/[...path]`).
+  - Built 5 modular Backstage-ready (`?embed=true` + configurable `PVS_WEB_FRAME_ANCESTORS` CSP) engineering cockpit views: Squad Dashboard (`/`), Run Launcher (`/runs/new`), Live SSE Run Timeline (`/runs/[id]`), Tier-1 HITL Approval Inbox (`/approvals`), FinOps & `platform_admin` Override Manager (`/finops`), and HMAC Audit & Aggregate DevX Governance Explorer (`/governance`).
+  - Added `scripts/export-openapi.py` (`--out web/openapi.json`, `--check`) for deterministic OpenAPI 3.x contract synchronization and Vitest + Testing Library test suite (`web/src/__tests__/`).
+- **Container, Helm Chart `4.0.0`, AWS EKS Production Profile & CI Frontend Job**:
+  - Added hardened multi-stage non-root (`UID 10001`) `web/Dockerfile`, Helm `templates/web-deployment.yaml`, path-splitting `templates/ingress.yaml` (`/` → `pvs-web`, `/api/v1` + `/health` + `/.well-known` → `pvs-api`), and `deploy/helm/product-value-system/values-eks-production.yaml` (IRSA, Bedrock PrivateLink, RDS Aurora + ElastiCache, decoupled `pvs-worker` + Temporal.io, gVisor `sandboxPool`, and `pvs-web`).
+  - Added `web-frontend` CI job in `.github/workflows/ci.yml` enforcing `typecheck`, `lint`, `test`, and `next build` on Node 24.
+
 ## [3.4.0] - 2026-11-30
 
 ### Added (Internal Engineering Platform — Sprint 4 Closed-Loop GitHub App, Jira & Slack)

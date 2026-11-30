@@ -1,0 +1,201 @@
+# Production AWS EKS Profile for AI-Native Product Value System Internal Engineering Platform (v4.0.0)
+# Usage:
+#   helm upgrade --install pvs deploy/helm/product-value-system \
+#     -n pvs-prod --create-namespace \
+#     -f deploy/helm/product-value-system/values-eks-production.yaml
+#
+# Prerequisites:
+# - AWS IAM Role for Service Accounts (IRSA) granting Bedrock InvokeModel + SecretsManager read
+# - External Secrets Operator (ESO) syncing secret "pvs-eks-runtime-secrets" from AWS Secrets Manager / Vault
+# - RDS Aurora PostgreSQL 16 (+ pgvector) & ElastiCache Redis 7 in private VPC subnets
+# - AWS PrivateLink VPC Endpoint for bedrock-runtime (zero public LLM egress)
+# - Dedicated EKS NodeGroup with gVisor RuntimeClass for sandboxPool pods
+
+replicaCount: 3
+
+image:
+  repository: ghcr.io/vfcarida/product-value-system
+  pullPolicy: IfNotPresent
+  tag: "4.0.0"
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: false
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/pvs-prod-bedrock-irsa"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8000
+  targetPort: http
+
+probes:
+  startup:
+    path: /health/startup
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    failureThreshold: 30
+    timeoutSeconds: 3
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    failureThreshold: 3
+    timeoutSeconds: 5
+  readiness:
+    path: /health/ready
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 2
+    timeoutSeconds: 3
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+  hosts:
+    - host: pvs-platform.internal.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+  unhealthyPodEvictionPolicy: IfHealthyBudget
+
+# Control Plane API runs statelessly with workers decoupled into `pvs-worker`
+config:
+  logLevel: INFO
+  logFormat: json
+  sandboxProvider: gvisor
+  devxAggregateOnly: "true"
+  devxAnonymize: "true"
+  otelServiceName: product-value-system-eks
+  otelCaptureMessageContent: "false"
+  otelExporterOtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+  cacheBackend: redis
+  enableControlPlane: "true"
+  enableProtocols: "true"
+  enableIntegrations: "true"
+  enableWorker: "false"
+  workerExecutor: "orchestrated"
+  enableDevx: "true"
+  enableAudit: "true"
+  allowAnonymousDev: "false"
+  rateLimitPerMinute: "240"
+  jwtIssuer: "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0"
+  jwtAudience: "api://pvs-internal-platform"
+  jwksUrl: "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/discovery/v2.0/keys"
+
+# Secrets injected exclusively via External Secrets Operator (ESO) / Vault — never in values YAML
+secrets:
+  existingSecret: "pvs-eks-runtime-secrets"
+  create: false
+
+# Dedicated Temporal.io Worker Pool (scales independently from HTTP API)
+worker:
+  enabled: true
+  replicaCount: 3
+  terminationGracePeriodSeconds: 180
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+temporal:
+  enabled: true
+  address: "temporal-frontend.temporal.svc.cluster.local:7233"
+  namespace: "pvs-prod"
+  taskQueue: "pvs-value-stream"
+
+# Isolated EKS Sandbox NodeGroup (gVisor + IMDS 169.254.169.254/32 blocked)
+sandboxPool:
+  enabled: true
+  namespace: "pvs-sandboxes"
+  runtimeClassName: "gvisor"
+  allowedEgressCidrs:
+    - "140.82.112.0/20"
+
+# Internal Engineering Portal Web App (Next.js App Router + OIDC/PKCE BFF)
+web:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ghcr.io/vfcarida/product-value-system-web
+    pullPolicy: IfNotPresent
+    tag: "4.0.0"
+  service:
+    type: ClusterIP
+    port: 3000
+  allowDevLogin: "false"
+  frameAncestors: "'self' https://backstage.internal.example.com"
+  oidc:
+    issuer: "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0"
+    clientId: "pvs-web-portal-client"
+    redirectUri: "https://pvs-platform.internal.example.com/api/auth/callback"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# Automated Alembic pre-upgrade migration hook & quarterly governance pack
+migrations:
+  enabled: true
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+
+governance:
+  enabled: true
+  schedule: "0 4 1 1,4,7,10 *"
+  format: "json"
+  includeRedteam: true
+
+serviceMonitor:
+  enabled: true
+  interval: 30s
+  path: /metrics
+
+slo:
+  enabled: true
+  window: 28d
+
+networkPolicy:
+  enabled: true
+  allowDns: true
+  allowHttpsEgress: true

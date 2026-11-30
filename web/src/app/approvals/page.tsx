@@ -1,0 +1,99 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { CheckSquare, RefreshCw } from "lucide-react";
+import { ApprovalCard } from "@/components/ApprovalCard";
+import { pvsApi } from "@/lib/api/client";
+import type { DurableRunRecord } from "@/lib/api/types";
+
+export default function ApprovalInboxPage() {
+  const [runs, setRuns] = useState<DurableRunRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadQueue() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await pvsApi.listRuns({
+        status: "waiting_approval",
+        limit: 50,
+      });
+      setRuns(res.runs);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load approval queue"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadQueue();
+  }, []);
+
+  async function handleApprove(runId: string, comment: string) {
+    await pvsApi.approveRun(runId, comment);
+    await loadQueue();
+  }
+
+  async function handleReject(runId: string, comment: string) {
+    await pvsApi.rejectRun(runId, comment);
+    await loadQueue();
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+            <CheckSquare className="h-6 w-6 text-amber-400" />
+            HITL Approval Inbox
+          </h1>
+          <p className="text-sm text-slate-400">
+            Human-in-the-Loop decision gates. Tier-1 repositories require dual
+            quorum (Tech Lead + AppSec) and never auto-merge Draft PRs.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadQueue()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          Refresh Queue
+        </button>
+      </header>
+
+      {error && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-4 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {!loading && runs.length === 0 ? (
+        <div className="pvs-card p-10 text-center space-y-2">
+          <p className="text-sm font-medium text-slate-200">
+            No pending HITL approvals in this squad.
+          </p>
+          <p className="text-xs text-slate-400">
+            When an AI run completes Specification & 4-Perspective Review, it
+            will appear here and in your Slack approval channel.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {runs.map((run) => (
+            <ApprovalCard
+              key={run.run_id}
+              run={run}
+              onApprove={handleApprove}
+              onReject={handleReject}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -4,7 +4,7 @@
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2F855A?style=for-the-badge)](LICENSE)
-[![Status: v3.4.0 Closed-Loop GitHub/Jira/Slack](https://img.shields.io/badge/status-v3.4.0%20Internal%20Platform-2F855A?style=for-the-badge)](#roadmap)
+[![Status: v4.0.0 Internal Engineering Platform](https://img.shields.io/badge/status-v4.0.0%20Internal%20Platform-2F855A?style=for-the-badge)](#roadmap)
 [![Cedar Policy Sync](https://img.shields.io/badge/Cedar%20Policy%20Sync-100%25%20(25%2F25)-6B46C1?style=for-the-badge)](docs/POLICY_SYNC.md)
 [![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20ASI01--10%20%2B%20Trivy%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/vulnerability-management.md)
 [![Test Suite](https://img.shields.io/badge/tests-1%2C170%2B%204--Tier%20Suite-009688?style=for-the-badge)](tests/README.md)
@@ -234,8 +234,9 @@ AI-Native-Product-Value-System/
 ├── golden_datasets/            # 180 HELM-structured eval samples & 25 golden trajectories
 ├── docs/                       # Architecture, 6 ADRs, benchmarks, reference & 40+ guides
 ├── tests/                      # 4-tier test suite (unit + Hypothesis PBT, integration, eval, security)
-├── scripts/                    # Benchmark harness, policy sync, secret scan & release audit
-├── deploy/helm/                # Production-hardened Kubernetes Helm v3 chart (Restricted PSS)
+├── scripts/                    # Benchmark harness, OpenAPI exporter, policy sync & release audit
+├── web/                        # Internal Engineering Portal (Next.js App Router, OIDC BFF, SSE)
+├── deploy/helm/                # Production-hardened Kubernetes Helm v3 chart + EKS profile
 ├── Dockerfile                  # 3-stage non-root container (builder-prod / runtime / ci-dev)
 └── Makefile                    # 23+ self-documenting developer & CI workflow commands
 ```
@@ -277,6 +278,7 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - ✅ **v1.5 (Wave 2 — Semantic Intelligence, Adaptive Routing & Evaluation Flywheel)**: `pgvector` HNSW semantic store, tenant/version/temporal-scoped `PromptCache`, domain-agnostic embedding theme clustering, Thompson Sampling `BanditRouter`, 4-layer SHA-256 tamper-evident `ContextManager` (OWASP ASI06), versioned `PromptRegistry`, calibrated `LLM-as-a-Judge`, and `PromptOptimizer`.
 - ✅ **v2.0 – v2.5.1 (Waves 3–4 & Post-Audit Hardening)**: Signed GitHub Pre-Human PR Triage & Slack HITL webhooks (with 1 MiB DoS cap), PostHog/Amplitude/BigQuery analytics connectors, Jira/Linear/GitHub Issues bidirectional sync, DORA AI 7-Capabilities + 10-panel Grafana dashboard, live OWASP ASI01/ASI04 `ToolOutputSanitizer` on `ToolRegistry` & `Harness`, OWASP ASI01–ASI10 automated CI Red-Teaming, EU AI Act (Annex IV / Art. 14) + NIST AI RMF Governance Pack (`pvs governance export`), MCP JSON Schema + RBAC agent allowlists + RFC 9728 OAuth 2.1 Protected Resource Metadata, atomic `FOR UPDATE SKIP LOCKED` Postgres approvals, base64 safe sandbox writes, pure-stdlib ASGI boot (zero eager NumPy/SciPy), and real Postgres+pgvector+Redis+Alembic + `mutmut` CI jobs.
 - ✅ **v2.6 – v3.0.0 (Async Durable Control Plane, Kernel Sandboxes & Executable `PROD-015`)**: Background `DurableRunWorker` (`SQLiteRunJobQueue` / `PostgresRunJobQueue` with `FOR UPDATE SKIP LOCKED`, lease reclaim, retries & dead-letter), W3C SSE streaming (`GET /api/v1/runs/{run_id}/events` & A2A `/tasks/{task_id}/events` with `Last-Event-ID`), OAuth 2.1 dynamic JWKS (`kid` TTL cache + seamless rotation), kernel-isolated sandboxes (`OCIHardenedRuntimeProvider` gVisor `runsc` / Kata MicroVM + `E2BMicroVMSandboxProvider` Firecracker + Kubernetes `runtimeClassName`), Helm pre-upgrade `alembic upgrade head` hook & quarterly `governance-cronjob.yaml`, and executable `PROD-015` drills (`pvs ops gameday`, `pvs ops dr-drill`, `pvs ops dora-baseline`).
+- ✅ **v3.1.0 – v4.0.0 (Internal Engineering Platform — AI-Native IDP)**: Squad & Repository governance catalog (`tier-1`/`tier-2`/`tier-3`), real PostgreSQL RLS session binding (`app.current_tenant`), Tier-1 dual-approval HITL quorum (`approver` + `appsec`, self-approval blocked), OIDC group mapping & lazy AWS Bedrock adapter, distributed multi-pod FinOps ledger (80% soft alerts / 100% HTTP 402 hard cap + HMAC-audited `platform_admin` overrides), unified `OrchestratedStageRunner`, Temporal.io durable `WorkflowEngine` + dedicated `pvs worker` CLI + IMDS-blocking EKS sandbox NetworkPolicy, closed-loop least-privilege GitHub App Draft PRs + signed Jira webhook trigger + Slack Tier-1 quorum & FinOps cards, monorepo Next.js App Router Engineering Portal (`web/` with OIDC/PKCE BFF, pass-through SSE timeline, Backstage `?embed=true` mode), and AWS EKS production Helm profile (`values-eks-production.yaml`).
 
 ---
 
