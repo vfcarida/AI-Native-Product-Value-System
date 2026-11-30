@@ -564,14 +564,15 @@ class PostgresRunJobQueue:
             created_at=now,
             updated_at=now,
         )
-        await self._db.execute(
-            """
+        exec_fn = getattr(self._db, "execute_for_tenant", None)
+        sql = """
             INSERT INTO run_jobs (
                 job_id, run_id, tenant_id, job_type, status, payload_json,
                 attempts, max_attempts, worker_id, lease_expires_at,
                 last_error, created_at, updated_at, completed_at
             ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14)
-            """,
+            """
+        params = (
             job.job_id,
             job.run_id,
             job.tenant_id,
@@ -587,6 +588,10 @@ class PostgresRunJobQueue:
             job.updated_at,
             None,
         )
+        if callable(exec_fn):
+            await exec_fn(tenant_id, sql, *params)
+        else:
+            await self._db.execute(sql, *params)
         return job
 
     async def claim_next(
@@ -670,20 +675,18 @@ class PostgresRunJobQueue:
     ) -> RunEvent:
         now = datetime.now(UTC)
         payload_dict = dict(payload or {})
-        row = await self._db.fetchrow(
-            """
+        fetchrow_fn = getattr(self._db, "fetchrow_for_tenant", None)
+        sql = """
             INSERT INTO run_events (
                 run_id, tenant_id, event_type, stage_name, payload_json, created_at
             ) VALUES ($1, $2, $3, $4, $5::jsonb, $6)
             RETURNING seq, run_id, tenant_id, event_type, stage_name, payload_json, created_at
-            """,
-            run_id,
-            tenant_id,
-            event_type,
-            stage_name,
-            json.dumps(payload_dict),
-            now,
-        )
+            """
+        params = (run_id, tenant_id, event_type, stage_name, json.dumps(payload_dict), now)
+        if callable(fetchrow_fn):
+            row = await fetchrow_fn(tenant_id, sql, *params)
+        else:
+            row = await self._db.fetchrow(sql, *params)
         assert row is not None
         return RunEvent(
             seq=int(row["seq"]),
@@ -704,19 +707,19 @@ class PostgresRunJobQueue:
         limit: int = 500,
     ) -> list[RunEvent]:
         capped = max(1, min(limit, 2000))
-        rows = await self._db.fetch(
-            """
+        fetch_fn = getattr(self._db, "fetch_for_tenant", None)
+        sql = """
             SELECT seq, run_id, tenant_id, event_type, stage_name, payload_json, created_at
             FROM run_events
             WHERE run_id = $1 AND tenant_id = $2 AND seq > $3
             ORDER BY seq ASC
             LIMIT $4
-            """,
-            run_id,
-            tenant_id,
-            max(0, int(after_seq)),
-            capped,
-        )
+            """
+        params = (run_id, tenant_id, max(0, int(after_seq)), capped)
+        if callable(fetch_fn):
+            rows = await fetch_fn(tenant_id, sql, *params)
+        else:
+            rows = await self._db.fetch(sql, *params)
         out: list[RunEvent] = []
         for r in rows:
             raw_p = r["payload_json"]
@@ -1411,7 +1414,12 @@ class LiveAgentStageExecutor:
 
         provider = self.provider
         if provider == "auto":
-            if os.environ.get("ANTHROPIC_API_KEY"):
+            if (
+                os.environ.get("AWS_BEDROCK_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+                or os.environ.get("BEDROCK_ENDPOINT_URL")
+            ):
+                provider = "bedrock"
+            elif os.environ.get("ANTHROPIC_API_KEY"):
                 provider = "anthropic"
             elif os.environ.get("OPENAI_API_KEY"):
                 provider = "openai"

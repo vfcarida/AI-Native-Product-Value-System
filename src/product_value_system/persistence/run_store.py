@@ -474,8 +474,33 @@ class PostgresDurableRunStore:
         stats["backend"] = "postgresql"
         return dict(stats)
 
+    async def _exec_tenant(self, tenant_id: str, sql: str, *args: Any) -> str:
+        fn = getattr(self._db, "execute_for_tenant", None)
+        if callable(fn):
+            return str(await fn(tenant_id, sql, *args))
+        return str(await self._db.execute(sql, *args))
+
+    async def _fetch_tenant(self, tenant_id: str, sql: str, *args: Any) -> list[dict[str, Any]]:
+        fn = getattr(self._db, "fetch_for_tenant", None)
+        if callable(fn):
+            rows: list[dict[str, Any]] = await fn(tenant_id, sql, *args)
+            return rows
+        rows_fallback: list[dict[str, Any]] = await self._db.fetch(sql, *args)
+        return rows_fallback
+
+    async def _fetchrow_tenant(
+        self, tenant_id: str, sql: str, *args: Any
+    ) -> dict[str, Any] | None:
+        fn = getattr(self._db, "fetchrow_for_tenant", None)
+        if callable(fn):
+            row: dict[str, Any] | None = await fn(tenant_id, sql, *args)
+            return row
+        row_fallback: dict[str, Any] | None = await self._db.fetchrow(sql, *args)
+        return row_fallback
+
     async def _load_approvals(self, run_id: str, tenant_id: str) -> list[ApprovalRecord]:
-        rows = await self._db.fetch(
+        rows = await self._fetch_tenant(
+            tenant_id,
             "SELECT * FROM run_approvals WHERE run_id = $1 AND tenant_id = $2 "
             "ORDER BY requested_at ASC",
             run_id,
@@ -528,7 +553,8 @@ class PostgresDurableRunStore:
         )
 
     async def create_run(self, run: DurableRunRecord) -> DurableRunRecord:
-        await self._db.execute(
+        await self._exec_tenant(
+            run.tenant_id,
             """
             INSERT INTO durable_runs (
                 run_id, tenant_id, problem_id, problem_payload, status,
@@ -553,7 +579,8 @@ class PostgresDurableRunStore:
         return run
 
     async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None:
-        row = await self._db.fetchrow(
+        row = await self._fetchrow_tenant(
+            tenant_id,
             "SELECT * FROM durable_runs WHERE run_id = $1 AND tenant_id = $2",
             run_id,
             tenant_id,
@@ -571,7 +598,8 @@ class PostgresDurableRunStore:
         capped = max(1, min(limit, 200))
         off = max(0, offset)
         if status:
-            rows = await self._db.fetch(
+            rows = await self._fetch_tenant(
+                tenant_id,
                 "SELECT * FROM durable_runs WHERE tenant_id = $1 AND status = $2 "
                 "ORDER BY created_at DESC LIMIT $3 OFFSET $4",
                 tenant_id,
@@ -580,7 +608,8 @@ class PostgresDurableRunStore:
                 off,
             )
         else:
-            rows = await self._db.fetch(
+            rows = await self._fetch_tenant(
+                tenant_id,
                 "SELECT * FROM durable_runs WHERE tenant_id = $1 "
                 "ORDER BY created_at DESC LIMIT $2 OFFSET $3",
                 tenant_id,
@@ -591,7 +620,8 @@ class PostgresDurableRunStore:
 
     async def update_run(self, run: DurableRunRecord) -> DurableRunRecord:
         run.updated_at = datetime.now(UTC)
-        await self._db.execute(
+        await self._exec_tenant(
+            run.tenant_id,
             """
             UPDATE durable_runs
             SET status = $1, current_stage = $2, updated_at = $3, completed_at = $4,
@@ -611,7 +641,8 @@ class PostgresDurableRunStore:
         return run
 
     async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord:
-        await self._db.execute(
+        await self._exec_tenant(
+            approval.tenant_id,
             """
             INSERT INTO run_approvals (
                 approval_id, run_id, tenant_id, stage_name, status,
@@ -642,7 +673,8 @@ class PostgresDurableRunStore:
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         now = datetime.now(UTC)
-        row = await self._db.fetchrow(
+        row = await self._fetchrow_tenant(
+            tenant_id,
             """
             UPDATE run_approvals
             SET status = $1, decided_by = $2, decided_at = $3, comment = $4

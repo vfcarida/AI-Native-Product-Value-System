@@ -5,6 +5,22 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-11-30
+
+### Added (Internal Engineering Platform — Sprint 1 Foundation)
+
+- **Squads, Repositories & Tier-1 Quorum Schema (`alembic/versions/005`, `migrations/005`, `migrations/postgres/006`)**:
+  - Added cross-dialect migrations for `squads`, `repositories` (`tier-1`/`tier-2`/`tier-3`), `approval_decisions` (unique per `(approval_id, actor_user_id)`), `budget_ledger`, and `budget_overrides` with PostgreSQL Row Level Security policies bound to `app.current_tenant`.
+  - Added `PlatformCatalogStore` (`SQLitePlatformCatalogStore` & `PostgresPlatformCatalogStore`) in `persistence/platform_store.py` and Control Plane routes `POST/GET /api/v1/squads` and `POST/GET /api/v1/repositories` in `api/routes/squads.py`.
+- **Real PostgreSQL RLS Session Enforcement (`persistence/postgres.py`, `run_store.py`, `api/worker.py`)**:
+  - Added `PostgresDatabase.tenant_transaction(tenant_id)` and `execute_for_tenant` / `fetch_for_tenant` / `fetchrow_for_tenant`, executing `SELECT set_config('app.current_tenant', $1, true)` inside every tenant-scoped transaction across `PostgresDurableRunStore`, `PostgresRunJobQueue`, and `PostgresPlatformCatalogStore`.
+- **Tier-1 Dual-Approval HITL Quorum (`api/routes/runs.py`)**:
+  - Enforced multi-approver quorum for registered `tier-1` repositories (`required_approvals=2`, distinct roles `approver` + `appsec`), blocking self-approval (`HTTP 403`) and duplicate votes (`HTTP 409`), emitting live SSE `hitl.approval_progress` frames until quorum is satisfied.
+- **Entra ID / Okta Corporate OIDC Group Mapping (`api/auth.py`)**:
+  - Added `appsec` and `platform_admin` RBAC roles and `OIDCGroupMappingConfig` (`PVS_OIDC_GROUP_MAP_JSON` + `pvs-squad-<squad>-<role>` / `pvs-role-<role>` conventions) resolving corporate OIDC `groups` claims into `tenant_id` (squad) and highest authorized role.
+- **AWS Bedrock Private Cloud Model Adapter (`adapters/bedrock_adapter.py`)**:
+  - Added `BedrockAdapter` (`BedrockModelAdapter`, `create_adapter("bedrock")`) using lazy-imported `boto3` Converse API with AWS IRSA auth, VPC PrivateLink `endpoint_url`, native Prompt Caching (`cachePoint` + 90% cache-read discount), Tool Use, streaming, and `[bedrock]` optional extra in `pyproject.toml`.
+
 ## [3.0.1] - 2026-11-27
 
 ### Fixed & Hardened

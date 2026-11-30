@@ -228,8 +228,25 @@ class PostgresDatabase:
             async with conn.transaction():
                 yield conn
 
+    @asynccontextmanager
+    async def tenant_transaction(self, tenant_id: str) -> AsyncIterator[Any]:
+        """
+        Acquire a transaction-scoped connection with PostgreSQL Row Level Security
+        bound to ``app.current_tenant`` via ``set_config(..., is_local=true)``.
+        """
+        cleaned = tenant_id.strip()
+        if not cleaned:
+            raise ValueError("tenant_id must be a non-empty string for RLS enforcement")
+        async with self.transaction() as conn:
+            await conn.execute("SELECT set_config('app.current_tenant', $1, true)", cleaned)
+            yield conn
+
     async def execute(self, sql: str, *args: Any) -> str:
         async with self.acquire() as conn:
+            return str(await conn.execute(sql, *args))
+
+    async def execute_for_tenant(self, tenant_id: str, sql: str, *args: Any) -> str:
+        async with self.tenant_transaction(tenant_id) as conn:
             return str(await conn.execute(sql, *args))
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
@@ -237,8 +254,22 @@ class PostgresDatabase:
             rows = await conn.fetch(sql, *args)
             return [dict(r) for r in rows]
 
+    async def fetch_for_tenant(
+        self, tenant_id: str, sql: str, *args: Any
+    ) -> list[dict[str, Any]]:
+        async with self.tenant_transaction(tenant_id) as conn:
+            rows = await conn.fetch(sql, *args)
+            return [dict(r) for r in rows]
+
     async def fetchrow(self, sql: str, *args: Any) -> dict[str, Any] | None:
         async with self.acquire() as conn:
+            row = await conn.fetchrow(sql, *args)
+            return dict(row) if row is not None else None
+
+    async def fetchrow_for_tenant(
+        self, tenant_id: str, sql: str, *args: Any
+    ) -> dict[str, Any] | None:
+        async with self.tenant_transaction(tenant_id) as conn:
             row = await conn.fetchrow(sql, *args)
             return dict(row) if row is not None else None
 

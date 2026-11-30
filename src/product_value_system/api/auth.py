@@ -15,7 +15,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -26,19 +26,35 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class TenantContext:
-    """Verified caller identity, tenant scope, and RBAC permissions."""
+    """Verified caller identity, squad/tenant scope, OIDC groups, and RBAC permissions."""
 
     tenant_id: str
     user_id: str
     role: str
     permissions: frozenset[str]
     auth_method: str = "api_key"
+    groups: frozenset[str] = frozenset()
 
     def has_permission(self, permission: str) -> bool:
         return "*" in self.permissions or permission in self.permissions
 
 
 DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "platform_admin": frozenset(
+        {
+            "runs:read",
+            "runs:write",
+            "runs:approve",
+            "runs:approve_appsec",
+            "agents:read",
+            "audit:read",
+            "gdpr:manage",
+            "squads:read",
+            "squads:write",
+            "finops:read",
+            "finops:override",
+        }
+    ),
     "admin": frozenset(
         {
             "runs:read",
@@ -47,12 +63,129 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "agents:read",
             "audit:read",
             "gdpr:manage",
+            "squads:read",
+            "squads:write",
+            "finops:read",
+            "finops:override",
         }
     ),
-    "approver": frozenset({"runs:read", "runs:write", "runs:approve", "agents:read"}),
-    "developer": frozenset({"runs:read", "runs:write", "agents:read"}),
-    "viewer": frozenset({"runs:read", "agents:read"}),
+    "appsec": frozenset(
+        {
+            "runs:read",
+            "runs:approve",
+            "runs:approve_appsec",
+            "agents:read",
+            "audit:read",
+            "squads:read",
+            "finops:read",
+        }
+    ),
+    "approver": frozenset(
+        {
+            "runs:read",
+            "runs:write",
+            "runs:approve",
+            "agents:read",
+            "squads:read",
+            "finops:read",
+        }
+    ),
+    "developer": frozenset(
+        {
+            "runs:read",
+            "runs:write",
+            "agents:read",
+            "squads:read",
+            "finops:read",
+        }
+    ),
+    "viewer": frozenset({"runs:read", "agents:read", "squads:read"}),
 }
+
+_ROLE_PRECEDENCE: dict[str, int] = {
+    "viewer": 10,
+    "developer": 20,
+    "approver": 30,
+    "appsec": 40,
+    "admin": 50,
+    "platform_admin": 60,
+}
+
+
+@dataclass(frozen=True)
+class OIDCGroupMappingConfig:
+    """
+    Maps corporate Entra ID / Okta OIDC ``groups`` claims to internal engineering
+    ``squad_id`` (``tenant_id``) and RBAC ``role``.
+
+    Supports both:
+    - Explicit mapping entries (e.g. ``{"sg-pvs-payments-lead": {"squad_id": "payments"}}``)
+    - Convention-based group names: ``pvs-squad-<squad>-<role>`` and ``pvs-role-<role>``
+    """
+
+    group_map: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    groups_claim: str = "groups"
+    default_squad: str = ""
+
+    def resolve(self, claims: Mapping[str, Any]) -> tuple[str | None, str | None, frozenset[str]]:
+        raw_groups = claims.get(self.groups_claim) or claims.get("roles") or []
+        if isinstance(raw_groups, str):
+            groups_list = [g.strip() for g in raw_groups.split(",") if g.strip()]
+        elif isinstance(raw_groups, list):
+            groups_list = [str(g).strip() for g in raw_groups if str(g).strip()]
+        else:
+            groups_list = []
+
+        resolved_squad: str | None = None
+        resolved_role: str | None = None
+
+        def _promote_role(candidate: str) -> None:
+            nonlocal resolved_role
+            norm = candidate.strip().lower()
+            if norm not in _ROLE_PRECEDENCE:
+                return
+            if resolved_role is None or _ROLE_PRECEDENCE[norm] > _ROLE_PRECEDENCE[resolved_role]:
+                resolved_role = norm
+
+        for grp in groups_list:
+            explicit = self.group_map.get(grp)
+            if explicit:
+                if explicit.get("squad_id") and not resolved_squad:
+                    resolved_squad = str(explicit["squad_id"]).strip()
+                if explicit.get("role"):
+                    _promote_role(str(explicit["role"]))
+                continue
+
+            lower = grp.lower()
+            if lower.startswith("pvs-role-"):
+                role_part = lower.removeprefix("pvs-role-").replace("-", "_")
+                _promote_role(role_part)
+            elif lower.startswith("pvs-squad-"):
+                rest = lower.removeprefix("pvs-squad-")
+                parts = rest.rsplit("-", 1)
+                if len(parts) == 2 and parts[1] in {
+                    "viewer",
+                    "dev",
+                    "developer",
+                    "lead",
+                    "approver",
+                    "appsec",
+                    "admin",
+                }:
+                    squad_part, role_suffix = parts
+                    role_alias = {
+                        "dev": "developer",
+                        "lead": "approver",
+                    }.get(role_suffix, role_suffix)
+                    if squad_part and not resolved_squad:
+                        resolved_squad = squad_part
+                    _promote_role(role_alias)
+                elif rest and not resolved_squad:
+                    resolved_squad = rest
+
+        if not resolved_squad and self.default_squad:
+            resolved_squad = self.default_squad
+        return resolved_squad, resolved_role, frozenset(groups_list)
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -285,6 +418,7 @@ class ControlPlaneAuthenticator:
         jwks_url: str | None = None,
         jwks_resolver: JWKSKeyResolver | None = None,
         jwks_cache_ttl_seconds: float = 300.0,
+        oidc_group_mapping: OIDCGroupMappingConfig | None = None,
         allow_anonymous_dev: bool = False,
     ) -> None:
         self._api_keys: dict[str, TenantContext] = dict(api_keys or {})
@@ -300,6 +434,7 @@ class ControlPlaneAuthenticator:
         )
         if self._jwks_resolver is not None and not self.jwks_url:
             self.jwks_url = self._jwks_resolver.jwks_url
+        self._oidc_group_mapping = oidc_group_mapping or OIDCGroupMappingConfig()
         self.allow_anonymous_dev = allow_anonymous_dev
 
     @staticmethod
@@ -314,11 +449,21 @@ class ControlPlaneAuthenticator:
         return "", False
 
     def _claims_to_context(self, claims: Mapping[str, Any]) -> TenantContext:
-        user_id = str(claims.get("sub") or claims.get("user_id") or "").strip()
-        tenant_id = str(claims.get("tenant_id") or claims.get("org_id") or "").strip()
+        user_id = str(
+            claims.get("sub") or claims.get("preferred_username") or claims.get("user_id") or ""
+        ).strip()
+        mapped_squad, mapped_role, groups = self._oidc_group_mapping.resolve(claims)
+        tenant_id = str(
+            claims.get("tenant_id")
+            or claims.get("squad_id")
+            or claims.get("org_id")
+            or mapped_squad
+            or ""
+        ).strip()
         if not user_id or not tenant_id:
-            raise ValueError("JWT missing required 'sub' or 'tenant_id' claims")
-        role = str(claims.get("role") or "developer").strip().lower()
+            raise ValueError("JWT missing required 'sub' or 'tenant_id'/'groups' claims")
+        raw_role = str(claims.get("role") or "").strip().lower()
+        role = raw_role or mapped_role or "developer"
         raw_perms = claims.get("permissions") or claims.get("scope") or claims.get("scp")
         if isinstance(raw_perms, list):
             perms = frozenset(str(p) for p in raw_perms)
@@ -332,6 +477,7 @@ class ControlPlaneAuthenticator:
             role=role,
             permissions=perms,
             auth_method="jwt",
+            groups=groups,
         )
 
     def _verify_jwt(self, token: str) -> TenantContext:

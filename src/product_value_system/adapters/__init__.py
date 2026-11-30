@@ -12,6 +12,10 @@ from product_value_system.adapters.azure_openai_adapter import (
     AzureOpenAIAdapter,
     AzureOpenAIModelAdapter,
 )
+from product_value_system.adapters.bedrock_adapter import (
+    BedrockAdapter,
+    BedrockModelAdapter,
+)
 from product_value_system.adapters.embedding_adapter import (
     EmbeddingAdapter,
     GeminiEmbeddingAdapter,
@@ -69,13 +73,15 @@ def create_adapter(provider: str, model: str | None = None, **kwargs: Any) -> Mo
     if normalized in {"azure", "azure_openai"}:
         deployment = kwargs.pop("deployment", None) or model
         return AzureOpenAIModelAdapter(deployment=deployment, model=model, **kwargs)
+    if normalized in {"bedrock", "aws_bedrock"}:
+        return BedrockModelAdapter(model=model, **kwargs)
     if normalized in {"ollama", "local"}:
         return OllamaModelAdapter(model=model or "llama3.2", **kwargs)
     if normalized == "mock":
         return MockModelAdapter(**kwargs)
     raise ValueError(
         f"Unsupported model provider: {provider!r}. Expected one of: "
-        "openai, anthropic, gemini, azure_openai, ollama, mock."
+        "openai, anthropic, gemini, azure_openai, bedrock, ollama, mock."
     )
 
 
@@ -84,6 +90,8 @@ __all__ = [
     "AnthropicModelAdapter",
     "AzureOpenAIAdapter",
     "AzureOpenAIModelAdapter",
+    "BedrockAdapter",
+    "BedrockModelAdapter",
     "EmbeddingAdapter",
     "GeminiAdapter",
     "GeminiEmbeddingAdapter",

@@ -31,6 +31,9 @@ from product_value_system.compliance.audit_logger import (
     AuditEventType,
     AuditLogger,
 )
+from product_value_system.persistence.platform_store import (
+    PlatformCatalogStore,
+)
 from product_value_system.persistence.run_store import (
     ApprovalRecord,
     DurableRunRecord,
@@ -91,6 +94,8 @@ class CreateRunRequest(BaseModel):
     description: str = Field(default="", max_length=10_000)
     require_human_approval: bool = True
     execute_async: bool = False
+    repo_id: str | None = Field(default=None, max_length=128)
+    jira_issue_key: str | None = Field(default=None, max_length=64)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -138,6 +143,7 @@ def create_control_plane_router(
     job_queue: RunJobQueue | None = None,
     event_bus: RunEventBus | None = None,
     worker: DurableRunWorker | None = None,
+    platform_store: PlatformCatalogStore | None = None,
 ) -> APIRouter:
     """Create authenticated, tenant-isolated Control Plane REST API router."""
     router = APIRouter(prefix="/api/v1", tags=["control-plane"])
@@ -191,6 +197,40 @@ def create_control_plane_router(
         now = datetime.now(UTC)
         run_id = new_run_id()
 
+        repo_policy: dict[str, Any] | None = None
+        if payload.repo_id and platform_store is not None:
+            repo_rec = await platform_store.get_repository(
+                payload.repo_id, squad_id=ctx.tenant_id
+            )
+            if repo_rec is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Repository '{payload.repo_id}' not found in squad '{ctx.tenant_id}'",
+                )
+            repo_policy = {
+                "repo_id": repo_rec.repo_id,
+                "github_full_name": repo_rec.github_full_name,
+                "default_branch": repo_rec.default_branch,
+                "tier": repo_rec.tier,
+                "required_approvals": int(repo_rec.required_approvals or 1),
+                "required_roles": list(repo_rec.required_roles or ("approver",)),
+                "block_self_approval": repo_rec.tier == "tier-1",
+                "sandbox_image": repo_rec.sandbox_image,
+                "allowed_egress_domains": list(repo_rec.allowed_egress_domains),
+            }
+
+        extra_payload: dict[str, Any] = {}
+        if payload.repo_id:
+            extra_payload["repo_id"] = payload.repo_id
+        if payload.jira_issue_key:
+            extra_payload["jira_issue_key"] = payload.jira_issue_key
+        if repo_policy is not None:
+            extra_payload["repository_policy"] = repo_policy
+
+        effective_require_approval = payload.require_human_approval or (
+            repo_policy is not None and repo_policy["tier"] == "tier-1"
+        )
+
         if payload.execute_async and job_queue is not None:
             record = DurableRunRecord(
                 run_id=run_id,
@@ -201,7 +241,8 @@ def create_control_plane_router(
                     "description": payload.description,
                     "metadata": payload.metadata,
                     "execution_mode": "async_worker",
-                    "require_human_approval": payload.require_human_approval,
+                    "require_human_approval": effective_require_approval,
+                    **extra_payload,
                 },
                 status="pending",
                 current_stage="queued",
@@ -216,7 +257,7 @@ def create_control_plane_router(
                 run_id=run_id,
                 tenant_id=ctx.tenant_id,
                 job_type="start",
-                payload={"require_human_approval": payload.require_human_approval},
+                payload={"require_human_approval": effective_require_approval},
             )
             await bus.publish(
                 run_id=run_id,
@@ -252,14 +293,20 @@ def create_control_plane_router(
             },
         }
 
-        if payload.require_human_approval:
+        if effective_require_approval:
             initial_status = "waiting_approval"
             current_stage = "decision_gate"
             completed_at = None
-            stages["decision_gate"] = {
+            gate_stage: dict[str, Any] = {
                 "status": "waiting_approval",
                 "requested_at": now.isoformat(),
             }
+            if repo_policy is not None:
+                gate_stage["tier"] = repo_policy["tier"]
+                gate_stage["required_approvals"] = repo_policy["required_approvals"]
+                gate_stage["required_roles"] = repo_policy["required_roles"]
+                gate_stage["approvals_received"] = 0
+            stages["decision_gate"] = gate_stage
         else:
             initial_status = "completed"
             current_stage = "completed"
@@ -275,6 +322,7 @@ def create_control_plane_router(
                 "title": payload.title,
                 "description": payload.description,
                 "metadata": payload.metadata,
+                **extra_payload,
             },
             status=initial_status,
             current_stage=current_stage,
@@ -293,7 +341,7 @@ def create_control_plane_router(
             stage_name="discovery",
             payload={"problem_id": payload.problem_id},
         )
-        if payload.require_human_approval:
+        if effective_require_approval:
             approval = ApprovalRecord(
                 approval_id=new_approval_id(),
                 run_id=run_id,
@@ -309,7 +357,18 @@ def create_control_plane_router(
                 tenant_id=ctx.tenant_id,
                 event_type="hitl.approval_requested",
                 stage_name="decision_gate",
-                payload={"approval_id": approval.approval_id},
+                payload={
+                    "approval_id": approval.approval_id,
+                    **(
+                        {
+                            "tier": repo_policy["tier"],
+                            "required_approvals": repo_policy["required_approvals"],
+                            "required_roles": repo_policy["required_roles"],
+                        }
+                        if repo_policy is not None
+                        else {}
+                    ),
+                },
             )
         else:
             await bus.publish(
@@ -418,6 +477,81 @@ def create_control_plane_router(
                 detail=f"Run '{run_id}' is not waiting for approval (status={rec.status})",
             )
 
+        repo_policy = rec.problem_payload.get("repository_policy")
+        quorum_payload: dict[str, Any] | None = None
+        if isinstance(repo_policy, dict) and platform_store is not None:
+            req_approvals = max(1, int(repo_policy.get("required_approvals", 1)))
+            req_roles = tuple(str(r) for r in (repo_policy.get("required_roles") or ["approver"]))
+            block_self = bool(repo_policy.get("block_self_approval", False))
+            pending_apr = next((a for a in rec.approvals if a.status == "pending"), None)
+            if pending_apr is None:
+                raise HTTPException(status_code=409, detail="No pending approval gate found")
+            if req_approvals > 1 or block_self or "appsec" in req_roles:
+                try:
+                    quorum = await platform_store.record_approval_vote(
+                        approval_id=pending_apr.approval_id,
+                        run_id=run_id,
+                        tenant_id=ctx.tenant_id,
+                        actor_user_id=ctx.user_id,
+                        actor_role=ctx.role,
+                        decision="approved",
+                        comment=body.comment,
+                        required_approvals=req_approvals,
+                        required_roles=req_roles,
+                        run_created_by=rec.created_by,
+                        block_self_approval=block_self,
+                    )
+                except PermissionError as exc:
+                    raise HTTPException(status_code=403, detail=str(exc)) from exc
+                except ValueError as exc:
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+                quorum_payload = quorum.to_dict()
+                if not quorum.is_satisfied:
+                    now = datetime.now(UTC)
+                    gate = dict(rec.stages.get("decision_gate") or {})
+                    gate.update(
+                        {
+                            "status": "waiting_approval",
+                            "updated_at": now.isoformat(),
+                            "quorum": quorum_payload,
+                        }
+                    )
+                    rec.stages["decision_gate"] = gate
+                    await run_store.update_run(rec)
+                    await bus.publish(
+                        run_id=run_id,
+                        tenant_id=ctx.tenant_id,
+                        event_type="hitl.approval_progress",
+                        stage_name="decision_gate",
+                        payload={
+                            "approval_id": pending_apr.approval_id,
+                            "actor_user_id": ctx.user_id,
+                            "actor_role": ctx.role,
+                            "approvals_received": quorum.approvals_received,
+                            "required_approvals": quorum.required_approvals,
+                            "missing_roles": list(quorum.missing_roles),
+                        },
+                    )
+                    await _log_audit(
+                        audit_logger,
+                        event_type=AuditEventType.AGENT_STARTED,
+                        ctx=ctx,
+                        action=f"Recorded partial HITL quorum vote for run {run_id}",
+                        resource_id=run_id,
+                        result="success",
+                        metadata={
+                            "approval_id": pending_apr.approval_id,
+                            "quorum": quorum_payload,
+                        },
+                        request=request,
+                    )
+                    updated_partial = await run_store.get_run(run_id, tenant_id=ctx.tenant_id)
+                    assert updated_partial is not None
+                    out_partial = updated_partial.to_dict()
+                    out_partial["quorum"] = quorum_payload
+                    return out_partial
+
         resolved = await run_store.resolve_approval(
             run_id=run_id,
             tenant_id=ctx.tenant_id,
@@ -430,11 +564,14 @@ def create_control_plane_router(
 
         now = datetime.now(UTC)
         is_async = rec.problem_payload.get("execution_mode") == "async_worker"
-        rec.stages["decision_gate"] = {
+        gate_done: dict[str, Any] = {
             "status": "completed",
             "approved_by": ctx.user_id,
             "completed_at": now.isoformat(),
         }
+        if quorum_payload is not None:
+            gate_done["quorum"] = quorum_payload
+        rec.stages["decision_gate"] = gate_done
         if is_async and job_queue is not None:
             rec.status = "running"
             rec.current_stage = "build"
@@ -456,6 +593,7 @@ def create_control_plane_router(
                 "decided_by": ctx.user_id,
                 "approval_id": resolved.approval_id,
                 "comment": body.comment,
+                **({"quorum": quorum_payload} if quorum_payload is not None else {}),
             },
         )
         if is_async and job_queue is not None:
@@ -486,10 +624,17 @@ def create_control_plane_router(
             action=f"Approved HITL gate for run {run_id}",
             resource_id=run_id,
             result="success",
-            metadata={"approval_id": resolved.approval_id, "comment": body.comment},
+            metadata={
+                "approval_id": resolved.approval_id,
+                "comment": body.comment,
+                **({"quorum": quorum_payload} if quorum_payload is not None else {}),
+            },
             request=request,
         )
-        return updated.to_dict()
+        out = updated.to_dict()
+        if quorum_payload is not None:
+            out["quorum"] = quorum_payload
+        return out
 
     @router.post("/runs/{run_id}/reject")
     async def reject_run(

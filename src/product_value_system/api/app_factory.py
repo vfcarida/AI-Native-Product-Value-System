@@ -31,12 +31,14 @@ from product_value_system.api.auth import (
     ControlPlaneAuthenticator,
     DistributedRateLimiter,
     JWKSKeyResolver,
+    OIDCGroupMappingConfig,
     TenantContext,
 )
 from product_value_system.api.health import create_app
 from product_value_system.api.routes.audit import AuditPrincipal
 from product_value_system.api.routes.protocols import create_protocols_router
 from product_value_system.api.routes.runs import create_control_plane_router
+from product_value_system.api.routes.squads import create_platform_catalog_router
 from product_value_system.api.worker import (
     DurableRunWorker,
     LiveAgentStageExecutor,
@@ -59,6 +61,11 @@ from product_value_system.harness.tools import ToolRegistry
 from product_value_system.metrics.devx_tracker import DevXTracker
 from product_value_system.monitoring.metrics import PVSMetrics
 from product_value_system.observability.tracing import init_tracing
+from product_value_system.persistence.platform_store import (
+    PlatformCatalogStore,
+    PostgresPlatformCatalogStore,
+    SQLitePlatformCatalogStore,
+)
 from product_value_system.persistence.postgres import PostgresDatabase
 from product_value_system.persistence.run_store import (
     DurableRunStore,
@@ -100,6 +107,7 @@ class ProductionSettings:
     enable_control_plane: bool = True
     enable_protocols: bool = True
     enable_integrations: bool = True
+    enable_platform_catalog: bool = True
     enable_worker: bool = True
     worker_executor: str = "mock"
     model_provider: str = "auto"
@@ -107,6 +115,7 @@ class ProductionSettings:
     rate_limit_per_minute: int = 120
     api_keys: dict[str, TenantContext] = field(default_factory=dict)
     audit_principals: dict[str, AuditPrincipal] = field(default_factory=dict)
+    oidc_group_map: dict[str, dict[str, str]] = field(default_factory=dict)
     gdpr_export_dir: Path = field(
         default_factory=lambda: Path(tempfile.gettempdir()) / "pvs-gdpr-exports"
     )
@@ -151,6 +160,20 @@ class ProductionSettings:
             except json.JSONDecodeError as exc:
                 logger.warning("Ignoring malformed PVS_API_KEYS_JSON: %s", exc)
 
+        oidc_group_map: dict[str, dict[str, str]] = {}
+        raw_groups = environ.get("PVS_OIDC_GROUP_MAP_JSON", "").strip()
+        if raw_groups:
+            try:
+                parsed_groups = json.loads(raw_groups)
+                if isinstance(parsed_groups, dict):
+                    for grp_name, mapping in parsed_groups.items():
+                        if isinstance(mapping, dict):
+                            oidc_group_map[str(grp_name)] = {
+                                str(k): str(v) for k, v in mapping.items()
+                            }
+            except json.JSONDecodeError as exc:
+                logger.warning("Ignoring malformed PVS_OIDC_GROUP_MAP_JSON: %s", exc)
+
         raw_executor = environ.get("PVS_WORKER_EXECUTOR", "mock").strip().lower()
         worker_executor = raw_executor if raw_executor in {"mock", "live"} else "mock"
         model_provider = environ.get("PVS_MODEL_PROVIDER", "auto").strip().lower() or "auto"
@@ -174,6 +197,9 @@ class ProductionSettings:
             enable_control_plane=_parse_bool(environ.get("PVS_ENABLE_CONTROL_PLANE"), True),
             enable_protocols=_parse_bool(environ.get("PVS_ENABLE_PROTOCOLS"), True),
             enable_integrations=_parse_bool(environ.get("PVS_ENABLE_INTEGRATIONS"), True),
+            enable_platform_catalog=_parse_bool(
+                environ.get("PVS_ENABLE_PLATFORM_CATALOG"), True
+            ),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
             worker_executor=worker_executor,
             model_provider=model_provider,
@@ -181,6 +207,7 @@ class ProductionSettings:
             rate_limit_per_minute=int(environ.get("PVS_RATE_LIMIT_PER_MINUTE", "120")),
             api_keys=api_keys,
             audit_principals=audit_principals,
+            oidc_group_map=oidc_group_map,
         )
 
 
@@ -221,6 +248,19 @@ def _build_audit_store(database_url: str, store: DurableRunStore) -> AuditStore:
     return DeferredSQLiteAuditStore(sqlite_path)
 
 
+def _build_platform_store(database_url: str, store: DurableRunStore) -> PlatformCatalogStore:
+    if isinstance(store, PostgresDurableRunStore):
+        return PostgresPlatformCatalogStore(store._db)
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLitePlatformCatalogStore(str(store_path))
+    if not database_url or database_url == ":memory:":
+        return SQLitePlatformCatalogStore(":memory:")
+    sqlite_path = database_url.removeprefix("sqlite:///")
+    return SQLitePlatformCatalogStore(sqlite_path)
+
+
 class _DefaultKnowledgeBaseTool:
     """Built-in safe read-only knowledge base tool exposed via Cedar-governed MCP."""
 
@@ -257,6 +297,7 @@ def create_production_app(
     settings: ProductionSettings | None = None,
     *,
     run_store: DurableRunStore | None = None,
+    platform_store: PlatformCatalogStore | None = None,
     metrics: PVSMetrics | None = None,
     audit_logger: AuditLogger | None = None,
     gdpr_handler: GDPRHandler | None = None,
@@ -275,6 +316,9 @@ def create_production_app(
     """
     cfg = settings or ProductionSettings.from_env()
     store: DurableRunStore = run_store or _build_run_store(cfg.database_url)
+    active_platform_store: PlatformCatalogStore = platform_store or _build_platform_store(
+        cfg.database_url, store
+    )
     active_job_queue: RunJobQueue = job_queue or _build_job_queue(cfg.database_url, store)
     active_event_bus: RunEventBus = event_bus or RunEventBus(
         active_job_queue, redis_client=redis_client
@@ -358,6 +402,7 @@ def create_production_app(
         jwks_url=cfg.jwks_url,
         jwks_resolver=jwks_resolver,
         jwks_cache_ttl_seconds=cfg.jwks_cache_ttl_seconds,
+        oidc_group_mapping=OIDCGroupMappingConfig(group_map=cfg.oidc_group_map),
         allow_anonymous_dev=cfg.allow_anonymous_dev,
     )
     rate_limiter = DistributedRateLimiter(
@@ -376,6 +421,17 @@ def create_production_app(
                 job_queue=active_job_queue,
                 event_bus=active_event_bus,
                 worker=active_worker,
+                platform_store=active_platform_store,
+            )
+        )
+
+    if cfg.enable_platform_catalog:
+        app.include_router(
+            create_platform_catalog_router(
+                platform_store=active_platform_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=active_audit,
             )
         )
 
@@ -428,6 +484,7 @@ def create_production_app(
                 logger.warning("Tracing initialization degraded (%s)", exc)
 
         await store.initialize()
+        await active_platform_store.initialize()
         await active_job_queue.initialize()
         if managed_audit_store is not None:
             init_fn = getattr(managed_audit_store, "initialize", None)
@@ -460,6 +517,7 @@ def create_production_app(
             if active_worker is not None:
                 await active_worker.stop()
             await active_job_queue.close()
+            await active_platform_store.close()
             if managed_audit_store is not None:
                 close_audit = getattr(managed_audit_store, "close", None)
                 if callable(close_audit):
@@ -479,6 +537,7 @@ def create_production_app(
 
     app.router.lifespan_context = _lifespan
     app.state.run_store = store
+    app.state.platform_store = active_platform_store
     app.state.job_queue = active_job_queue
     app.state.event_bus = active_event_bus
     app.state.worker = active_worker

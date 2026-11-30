@@ -109,7 +109,7 @@ def test_sqlite_migrations_apply_001_002_003_cleanly(tmp_path: Path) -> None:
             "SELECT version FROM schema_migrations ORDER BY version ASC"
         ).fetchall()
     ]
-    assert versions == [1, 2, 3, 4]
+    assert versions == [1, 2, 3, 4, 5]
     db.close()
 
 

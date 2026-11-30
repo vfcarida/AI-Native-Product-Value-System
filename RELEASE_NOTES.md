@@ -1,3 +1,22 @@
+# Release Notes: v3.1.0 (Internal Engineering Platform Sprint 1 — Squads, Real PostgreSQL RLS, Tier-1 Quorum HITL, OIDC Groups & AWS Bedrock)
+
+**Date**: 2026-11-30  
+**Status**: v3.1.0 Internal Platform Foundation (Squad/Repo Governance, Real PG RLS, Tier-1 Dual-Approval Quorum & Private AWS Bedrock)
+
+## Highlights Since v3.0.1
+
+1. **Squad & Repository Catalog + Tier-1 Dual-Approval Quorum**:
+   - Added cross-dialect migrations (`005` SQLite/Alembic, `006` PostgreSQL with RLS), `PlatformCatalogStore`, and `/api/v1/squads` + `/api/v1/repositories` endpoints.
+   - Tier-1 repositories enforce dual approval by distinct roles (Tech Lead `approver` + `appsec`), block self-approval (`403`) and duplicate votes (`409`), and stream `hitl.approval_progress` over SSE until quorum is met.
+2. **Real PostgreSQL Row Level Security (RLS) Enforcement**:
+   - Wired `PostgresDatabase.tenant_transaction(tenant_id)` (`SELECT set_config('app.current_tenant', $1, true)`) across `PostgresDurableRunStore`, `PostgresRunJobQueue`, and `PostgresPlatformCatalogStore`.
+3. **Corporate OIDC Group Mapping (Entra ID / Okta)**:
+   - Added `appsec` and `platform_admin` RBAC roles and `OIDCGroupMappingConfig` mapping corporate OIDC `groups` claims directly to `squad_id` and role permissions.
+4. **AWS Bedrock Private Cloud Adapter**:
+   - Added lazy-imported `BedrockModelAdapter` (`boto3` Converse API, AWS IRSA, VPC PrivateLink `endpoint_url`, native Prompt Caching, and Tool Use) registered under `create_adapter("bedrock")`.
+
+---
+
 # Release Notes: v3.0.1 (Production-Readiness Hardening: PyJWT Extra, Persistent Audit Store, Multi-Pod SSE & Live Worker Executor)
 
 **Date**: 2026-11-27  
