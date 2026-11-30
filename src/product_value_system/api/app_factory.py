@@ -117,6 +117,11 @@ class ProductionSettings:
     enable_platform_catalog: bool = True
     enable_finops: bool = True
     enable_worker: bool = True
+    workflow_engine: str = "local"
+    temporal_address: str = "localhost:7233"
+    temporal_namespace: str = "default"
+    temporal_task_queue: str = "pvs-value-stream"
+    temporal_api_key: str = ""
     worker_executor: str = "mock"
     model_provider: str = "auto"
     allow_anonymous_dev: bool = False
@@ -182,6 +187,8 @@ class ProductionSettings:
             except json.JSONDecodeError as exc:
                 logger.warning("Ignoring malformed PVS_OIDC_GROUP_MAP_JSON: %s", exc)
 
+        raw_wf = environ.get("PVS_WORKFLOW_ENGINE", "local").strip().lower()
+        workflow_engine_mode = raw_wf if raw_wf in {"local", "temporal"} else "local"
         raw_executor = environ.get("PVS_WORKER_EXECUTOR", "mock").strip().lower()
         worker_executor = (
             raw_executor if raw_executor in {"mock", "live", "orchestrated"} else "mock"
@@ -212,6 +219,11 @@ class ProductionSettings:
             ),
             enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
+            workflow_engine=workflow_engine_mode,
+            temporal_address=environ.get("TEMPORAL_ADDRESS", "localhost:7233"),
+            temporal_namespace=environ.get("TEMPORAL_NAMESPACE", "default"),
+            temporal_task_queue=environ.get("TEMPORAL_TASK_QUEUE", "pvs-value-stream"),
+            temporal_api_key=environ.get("TEMPORAL_API_KEY", ""),
             worker_executor=worker_executor,
             model_provider=model_provider,
             allow_anonymous_dev=_parse_bool(environ.get("PVS_ALLOW_ANONYMOUS_DEV"), False),
@@ -323,6 +335,7 @@ def create_production_app(
     run_store: DurableRunStore | None = None,
     platform_store: PlatformCatalogStore | None = None,
     finops_budget: DistributedFinOpsBudget | None = None,
+    workflow_engine: Any | None = None,
     metrics: PVSMetrics | None = None,
     audit_logger: AuditLogger | None = None,
     gdpr_handler: GDPRHandler | None = None,
@@ -390,13 +403,35 @@ def create_production_app(
             resolved_stage_executor = OrchestratedStageRunner(provider=cfg.model_provider)
 
     active_worker: DurableRunWorker | None = worker
-    if active_worker is None and cfg.enable_worker:
+    if active_worker is None and cfg.enable_worker and cfg.workflow_engine != "temporal":
         active_worker = DurableRunWorker(
             run_store=store,
             job_queue=active_job_queue,
             event_bus=active_event_bus,
             stage_executor=resolved_stage_executor,
             finops_budget=active_finops,
+        )
+
+    from product_value_system.workflows.engine import (
+        LocalWorkflowEngine,
+        TemporalWorkflowEngine,
+        WorkflowEngine,
+    )
+
+    active_workflow_engine: WorkflowEngine
+    if workflow_engine is not None:
+        active_workflow_engine = workflow_engine
+    elif cfg.workflow_engine == "temporal":
+        active_workflow_engine = TemporalWorkflowEngine(
+            target_host=cfg.temporal_address,
+            namespace=cfg.temporal_namespace,
+            task_queue=cfg.temporal_task_queue,
+            api_key=cfg.temporal_api_key or None,
+        )
+    else:
+        active_workflow_engine = LocalWorkflowEngine(
+            job_queue=active_job_queue,
+            worker=active_worker,
         )
 
     active_gdpr: GDPRHandler | None = gdpr_handler
@@ -466,6 +501,7 @@ def create_production_app(
                 worker=active_worker,
                 platform_store=active_platform_store,
                 finops_budget=active_finops,
+                workflow_engine=active_workflow_engine,
             )
         )
 
@@ -485,6 +521,7 @@ def create_production_app(
                 finops_budget=active_finops,
                 authenticator=authenticator,
                 rate_limiter=rate_limiter,
+                workflow_engine=active_workflow_engine,
             )
         )
 
@@ -600,6 +637,7 @@ def create_production_app(
     app.state.run_store = store
     app.state.platform_store = active_platform_store
     app.state.finops_budget = active_finops
+    app.state.workflow_engine = active_workflow_engine
     app.state.job_queue = active_job_queue
     app.state.event_bus = active_event_bus
     app.state.worker = active_worker

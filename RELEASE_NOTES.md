@@ -1,3 +1,17 @@
+# Release Notes: v3.3.0 (Internal Engineering Platform Sprint 3 — Temporal.io Durable Workflow Engine, Dedicated `pvs worker` CLI & Helm Sandbox Isolation)
+
+**Date**: 2026-11-30  
+**Status**: v3.3.0 Internal Platform (Temporal.io Durable Engine, Per-Iteration Build Checkpointing, Decoupled K8s Worker Deployment & IMDS-Blocking Sandbox NetworkPolicy)
+
+## Highlights Since v3.2.0
+
+1. **Temporal.io Durable Workflow Engine (`PVS_WORKFLOW_ENGINE=temporal|local`)**:
+   - Added pluggable `WorkflowEngine` protocol (`TemporalWorkflowEngine` + `LocalWorkflowEngine`), deterministic `ValueStreamWorkflow`, idempotent `ValueStreamActivities` with per-iteration ReAct build checkpoints, and Temporal Signals (`submit_approval`, `reject_run`, `cancel_run`, `grant_budget_override`).
+2. **Dedicated `pvs worker` CLI & Helm Chart `3.3.0` Decoupled Topology**:
+   - Added `pvs worker` CLI command, `templates/worker-deployment.yaml`, and `templates/sandbox-rbac-and-netpol.yaml` isolating ephemeral gVisor/Kata sandboxes in `pvs-sandboxes` with explicit AWS IMDS (`169.254.169.254/32`) egress blocking.
+
+---
+
 # Release Notes: v3.2.0 (Internal Engineering Platform Sprint 2 — Distributed FinOps 80%/100% Caps + Admin Override & Unified OrchestratedStageRunner)
 
 **Date**: 2026-11-30  

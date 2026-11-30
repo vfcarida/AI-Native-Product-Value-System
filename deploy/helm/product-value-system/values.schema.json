@@ -400,6 +400,35 @@
         "failedJobsHistoryLimit": { "type": "integer", "minimum": 1 }
       }
     },
+    "worker": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicaCount": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 10, "maximum": 600 }
+      }
+    },
+    "temporal": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "address": { "type": "string", "minLength": 3 },
+        "namespace": { "type": "string", "minLength": 1 },
+        "taskQueue": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sandboxPool": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "namespace": { "type": "string", "minLength": 1 },
+        "runtimeClassName": { "type": "string" },
+        "allowedEgressCidrs": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
     "secrets": {
       "type": "object",
       "properties": {

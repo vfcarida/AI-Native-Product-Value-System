@@ -137,6 +137,49 @@ def register_p2_subparsers(subparsers: argparse._SubParsersAction[argparse.Argum
         help="Enable auto-reload for local development",
     )
 
+    # 5b. pvs worker (Dedicated Durable / Temporal Worker — v3.3.0)
+    worker_parser = subparsers.add_parser(
+        "worker",
+        help="Run a dedicated Value Stream background worker (Temporal.io or local DB queue)",
+    )
+    worker_parser.add_argument(
+        "--engine",
+        choices=["local", "temporal"],
+        default=None,
+        help="Workflow engine backend (default: PVS_WORKFLOW_ENGINE or 'local')",
+    )
+    worker_parser.add_argument(
+        "--executor",
+        choices=["mock", "live", "orchestrated"],
+        default=None,
+        help="Stage executor mode (default: PVS_WORKER_EXECUTOR or 'orchestrated')",
+    )
+    worker_parser.add_argument(
+        "--provider",
+        default=None,
+        help="LLM provider (auto, bedrock, anthropic, openai, gemini, mock)",
+    )
+    worker_parser.add_argument(
+        "--temporal-address",
+        default=None,
+        help="Temporal server gRPC target host (default: TEMPORAL_ADDRESS or localhost:7233)",
+    )
+    worker_parser.add_argument(
+        "--temporal-namespace",
+        default=None,
+        help="Temporal namespace (default: TEMPORAL_NAMESPACE or 'default')",
+    )
+    worker_parser.add_argument(
+        "--task-queue",
+        default=None,
+        help="Temporal task queue name (default: TEMPORAL_TASK_QUEUE or 'pvs-value-stream')",
+    )
+    worker_parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Process at most one pending local job and exit (useful for CronJobs/testing)",
+    )
+
     # 6. pvs governance export (EU AI Act + NIST AI RMF Governance Pack — EVO-P3-20)
     gov_parser = subparsers.add_parser(
         "governance",
@@ -380,6 +423,169 @@ def serve_command(args: argparse.Namespace) -> int:
         workers=args.workers,
         reload=args.reload,
     )
+    return EXIT_OK
+
+
+def worker_command(args: argparse.Namespace) -> int:
+    """Execute ``pvs worker`` to run a dedicated durable Value Stream worker."""
+    import os
+    import sys
+
+    engine = (
+        getattr(args, "engine", None) or os.environ.get("PVS_WORKFLOW_ENGINE", "local")
+    ).strip().lower()
+    executor_mode = (
+        getattr(args, "executor", None) or os.environ.get("PVS_WORKER_EXECUTOR", "orchestrated")
+    ).strip().lower()
+    provider = (
+        getattr(args, "provider", None) or os.environ.get("PVS_MODEL_PROVIDER", "auto")
+    ).strip().lower()
+    temporal_address = (
+        getattr(args, "temporal_address", None)
+        or os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
+    ).strip()
+    temporal_namespace = (
+        getattr(args, "temporal_namespace", None)
+        or os.environ.get("TEMPORAL_NAMESPACE", "default")
+    ).strip()
+    task_queue = (
+        getattr(args, "task_queue", None)
+        or os.environ.get("TEMPORAL_TASK_QUEUE", "pvs-value-stream")
+    ).strip()
+    once = bool(getattr(args, "once", False))
+
+    from product_value_system.api.app_factory import (
+        ProductionSettings,
+        _build_finops_ledger_store,
+        _build_job_queue,
+        _build_platform_store,
+        _build_run_store,
+    )
+    from product_value_system.api.worker import (
+        DurableRunWorker,
+        LiveAgentStageExecutor,
+        RunEventBus,
+        StageExecutor,
+    )
+    from product_value_system.finops.distributed_budget import DistributedFinOpsBudget
+    from product_value_system.workflows.stage_runner import OrchestratedStageRunner
+
+    cfg = ProductionSettings.from_env()
+    store = _build_run_store(cfg.database_url)
+    platform_store = _build_platform_store(cfg.database_url, store)
+    job_queue = _build_job_queue(cfg.database_url, store)
+    event_bus = RunEventBus(job_queue)
+    finops = DistributedFinOpsBudget(
+        ledger_store=_build_finops_ledger_store(cfg.database_url, store),
+        platform_store=platform_store,
+    )
+    stage_exec: StageExecutor | None = None
+    if executor_mode == "orchestrated":
+        stage_exec = OrchestratedStageRunner(provider=provider)
+    elif executor_mode == "live":
+        stage_exec = LiveAgentStageExecutor(provider=provider)
+
+    if engine == "temporal":
+        try:
+            from temporalio.client import Client
+            from temporalio.worker import Worker
+        except ImportError:
+            print(
+                "ERROR: temporalio is required to run 'pvs worker --engine temporal'. "
+                "Install with: pip install 'product-value-system[temporal]'",
+                file=sys.stderr,
+            )
+            return 1
+
+        from product_value_system.workflows.activities import (
+            ValueStreamActivities,
+            bind_temporal_activities,
+        )
+        from product_value_system.workflows.value_stream_workflow import (
+            build_temporal_workflow_class,
+        )
+
+        async def _run_temporal_worker() -> None:
+            await store.initialize()
+            await platform_store.initialize()
+            await finops.initialize()
+            await job_queue.initialize()
+            try:
+                api_key = os.environ.get("TEMPORAL_API_KEY") or None
+                connect_kwargs: dict[str, Any] = {
+                    "namespace": temporal_namespace,
+                    "tls": bool(api_key),
+                }
+                if api_key:
+                    connect_kwargs["api_key"] = api_key
+                client = await Client.connect(temporal_address, **connect_kwargs)
+                activities = ValueStreamActivities(
+                    run_store=store,
+                    event_bus=event_bus,
+                    stage_executor=stage_exec,
+                    finops_budget=finops,
+                )
+                wf_cls = build_temporal_workflow_class()
+                worker_inst = Worker(
+                    client,
+                    task_queue=task_queue,
+                    workflows=[wf_cls],
+                    activities=bind_temporal_activities(activities),
+                )
+                print(
+                    f"PVS Temporal worker listening on {temporal_address} "
+                    f"(namespace={temporal_namespace}, task_queue={task_queue}, "
+                    f"executor={executor_mode})"
+                )
+                await worker_inst.run()
+            finally:
+                await job_queue.close()
+                await finops.close()
+                await platform_store.close()
+                await store.close()
+
+        asyncio.run(_run_temporal_worker())
+        return EXIT_OK
+
+    async def _run_local_worker() -> None:
+        await store.initialize()
+        await platform_store.initialize()
+        await finops.initialize()
+        await job_queue.initialize()
+        worker_inst = DurableRunWorker(
+            run_store=store,
+            job_queue=job_queue,
+            event_bus=event_bus,
+            stage_executor=stage_exec,
+            finops_budget=finops,
+        )
+        try:
+            if once:
+                processed = await worker_inst.process_once()
+                print(
+                    json.dumps(
+                        {
+                            "engine": "local",
+                            "executor": executor_mode,
+                            "processed": processed,
+                        }
+                    )
+                )
+                return
+            worker_inst.start()
+            print(
+                f"PVS local durable worker started (executor={executor_mode}, "
+                f"provider={provider})"
+            )
+            await asyncio.Event().wait()
+        finally:
+            await worker_inst.stop()
+            await job_queue.close()
+            await finops.close()
+            await platform_store.close()
+            await store.close()
+
+    asyncio.run(_run_local_worker())
     return EXIT_OK
 
 

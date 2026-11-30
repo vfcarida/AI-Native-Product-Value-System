@@ -38,6 +38,12 @@ data:
   PVS_ENABLE_INTEGRATIONS: {{ .Values.config.enableIntegrations | default "true" | quote }}
   PVS_ENABLE_WORKER: {{ .Values.config.enableWorker | default "true" | quote }}
   PVS_WORKER_EXECUTOR: {{ .Values.config.workerExecutor | default "mock" | quote }}
+  PVS_WORKFLOW_ENGINE: {{ .Values.temporal.enabled | ternary "temporal" "local" | quote }}
+  {{- if .Values.temporal.enabled }}
+  TEMPORAL_ADDRESS: {{ .Values.temporal.address | quote }}
+  TEMPORAL_NAMESPACE: {{ .Values.temporal.namespace | quote }}
+  TEMPORAL_TASK_QUEUE: {{ .Values.temporal.taskQueue | quote }}
+  {{- end }}
   PVS_ENABLE_DEVX: {{ .Values.config.enableDevx | default "true" | quote }}
   PVS_ENABLE_AUDIT: {{ .Values.config.enableAudit | default "true" | quote }}
   PVS_ALLOW_ANONYMOUS_DEV: {{ .Values.config.allowAnonymousDev | default "false" | quote }}

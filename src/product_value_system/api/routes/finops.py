@@ -24,6 +24,7 @@ class GrantBudgetOverrideRequest(BaseModel):
     additional_usd: float = Field(gt=0.0, le=100_000.0)
     reason: str = Field(min_length=3, max_length=500)
     ttl_hours: float = Field(default=24.0, gt=0.0, le=720.0)
+    run_id: str | None = Field(default=None, max_length=64)
 
 
 class RecordSpendChargeRequest(BaseModel):
@@ -43,6 +44,7 @@ def create_finops_router(
     finops_budget: DistributedFinOpsBudget,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
+    workflow_engine: Any | None = None,
 ) -> APIRouter:
     """Create authenticated FinOps showback & platform-admin override endpoints."""
     router = APIRouter(prefix="/api/v1/finops", tags=["finops"])
@@ -108,6 +110,14 @@ def create_finops_router(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if payload.run_id and workflow_engine is not None:
+            await workflow_engine.signal_budget_override(
+                payload.run_id,
+                tenant_id=squad_id,
+                override_id=override.override_id,
+                additional_usd=override.additional_usd,
+                granted_by=ctx.user_id,
+            )
         return {
             "override": override.to_dict(),
             "budget": status.to_dict(),

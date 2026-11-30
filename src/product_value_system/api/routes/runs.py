@@ -45,6 +45,7 @@ from product_value_system.persistence.run_store import (
     new_approval_id,
     new_run_id,
 )
+from product_value_system.workflows.engine import WorkflowEngine
 
 DEFAULT_AGENT_CATALOG: tuple[dict[str, Any], ...] = (
     {
@@ -149,6 +150,7 @@ def create_control_plane_router(
     worker: DurableRunWorker | None = None,
     platform_store: PlatformCatalogStore | None = None,
     finops_budget: DistributedFinOpsBudget | None = None,
+    workflow_engine: WorkflowEngine | None = None,
 ) -> APIRouter:
     """Create authenticated, tenant-isolated Control Plane REST API router."""
     router = APIRouter(prefix="/api/v1", tags=["control-plane"])
@@ -262,7 +264,10 @@ def create_control_plane_router(
             repo_policy is not None and repo_policy["tier"] == "tier-1"
         )
 
-        if payload.execute_async and job_queue is not None:
+        if payload.execute_async and (workflow_engine is not None or job_queue is not None):
+            exec_backend = (
+                workflow_engine.backend_name if workflow_engine is not None else "async_worker"
+            )
             record = DurableRunRecord(
                 run_id=run_id,
                 tenant_id=ctx.tenant_id,
@@ -272,6 +277,7 @@ def create_control_plane_router(
                     "description": payload.description,
                     "metadata": payload.metadata,
                     "execution_mode": "async_worker",
+                    "workflow_backend": exec_backend,
                     "require_human_approval": effective_require_approval,
                     **extra_payload,
                 },
@@ -284,33 +290,53 @@ def create_control_plane_router(
                 stages={"queued": {"status": "pending", "queued_at": now.isoformat()}},
             )
             await run_store.create_run(record)
-            job = await job_queue.enqueue(
-                run_id=run_id,
-                tenant_id=ctx.tenant_id,
-                job_type="start",
-                payload={"require_human_approval": effective_require_approval},
-            )
+            if workflow_engine is not None:
+                workflow_or_job_id = await workflow_engine.start_run(
+                    record,
+                    require_human_approval=effective_require_approval,
+                )
+            else:
+                assert job_queue is not None
+                job = await job_queue.enqueue(
+                    run_id=run_id,
+                    tenant_id=ctx.tenant_id,
+                    job_type="start",
+                    payload={"require_human_approval": effective_require_approval},
+                )
+                workflow_or_job_id = job.job_id
+                if worker is not None:
+                    worker.notify()
             await bus.publish(
                 run_id=run_id,
                 tenant_id=ctx.tenant_id,
                 event_type="run.queued",
                 stage_name="queued",
-                payload={"job_id": job.job_id, "problem_id": payload.problem_id},
+                payload={
+                    "job_id": workflow_or_job_id,
+                    "workflow_backend": exec_backend,
+                    "problem_id": payload.problem_id,
+                },
             )
-            if worker is not None:
-                worker.notify()
             await _log_audit(
                 audit_logger,
                 event_type=AuditEventType.AGENT_STARTED,
                 ctx=ctx,
-                action=f"Enqueued async value stream run {run_id} (job={job.job_id})",
+                action=(
+                    f"Enqueued async value stream run {run_id} "
+                    f"(backend={exec_backend}, id={workflow_or_job_id})"
+                ),
                 resource_id=run_id,
                 result="success",
-                metadata={"problem_id": payload.problem_id, "job_id": job.job_id},
+                metadata={
+                    "problem_id": payload.problem_id,
+                    "job_id": workflow_or_job_id,
+                    "workflow_backend": exec_backend,
+                },
                 request=request,
             )
             out = record.to_dict()
-            out["job_id"] = job.job_id
+            out["job_id"] = workflow_or_job_id
+            out["workflow_id"] = workflow_or_job_id
             return out
 
         stages: dict[str, dict[str, Any]] = {
@@ -577,6 +603,16 @@ def create_control_plane_router(
                         },
                         request=request,
                     )
+                    is_async_partial = rec.problem_payload.get("execution_mode") == "async_worker"
+                    if workflow_engine is not None and is_async_partial:
+                        await workflow_engine.signal_approval(
+                            run_id,
+                            tenant_id=ctx.tenant_id,
+                            actor_user_id=ctx.user_id,
+                            actor_role=ctx.role,
+                            comment=body.comment,
+                            quorum_satisfied=False,
+                        )
                     updated_partial = await run_store.get_run(run_id, tenant_id=ctx.tenant_id)
                     assert updated_partial is not None
                     out_partial = updated_partial.to_dict()
@@ -603,7 +639,7 @@ def create_control_plane_router(
         if quorum_payload is not None:
             gate_done["quorum"] = quorum_payload
         rec.stages["decision_gate"] = gate_done
-        if is_async and job_queue is not None:
+        if is_async and (workflow_engine is not None or job_queue is not None):
             rec.status = "running"
             rec.current_stage = "build"
             rec.completed_at = None
@@ -627,7 +663,16 @@ def create_control_plane_router(
                 **({"quorum": quorum_payload} if quorum_payload is not None else {}),
             },
         )
-        if is_async and job_queue is not None:
+        if is_async and workflow_engine is not None:
+            await workflow_engine.signal_approval(
+                run_id,
+                tenant_id=ctx.tenant_id,
+                actor_user_id=ctx.user_id,
+                actor_role=ctx.role,
+                comment=body.comment,
+                quorum_satisfied=True,
+            )
+        elif is_async and job_queue is not None:
             await job_queue.enqueue(
                 run_id=run_id,
                 tenant_id=ctx.tenant_id,
@@ -704,6 +749,17 @@ def create_control_plane_router(
         rec.current_stage = "decision_gate"
         rec.completed_at = now
         await run_store.update_run(rec)
+
+        if (
+            workflow_engine is not None
+            and rec.problem_payload.get("execution_mode") == "async_worker"
+        ):
+            await workflow_engine.signal_rejection(
+                run_id,
+                tenant_id=ctx.tenant_id,
+                actor_user_id=ctx.user_id,
+                comment=body.comment,
+            )
 
         await bus.publish(
             run_id=run_id,

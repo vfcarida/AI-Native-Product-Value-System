@@ -434,6 +434,34 @@ governance:
       cpu: 500m
       memory: 512Mi
 
+# Dedicated Decoupled Worker Deployment (v3.3.0 — run with config.enableWorker="false" on API)
+worker:
+  enabled: false
+  replicaCount: 2
+  terminationGracePeriodSeconds: 120
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+# Temporal.io Durable Workflow Engine (v3.3.0 — EKS Self-Hosted or Temporal Cloud PrivateLink)
+temporal:
+  enabled: false
+  address: "temporal-frontend.temporal.svc.cluster.local:7233"
+  namespace: "pvs-prod"
+  taskQueue: "pvs-value-stream"
+
+# Isolated EKS Sandbox NodeGroup Namespace, RBAC & Strict-Egress NetworkPolicy (v3.3.0)
+sandboxPool:
+  enabled: false
+  namespace: "pvs-sandboxes"
+  runtimeClassName: "gvisor"
+  allowedEgressCidrs:
+    - "140.82.112.0/20" # GitHub HTTPS egress (IMDS 169.254.169.254/32 explicitly blocked)
+
 nodeSelector: {}
 tolerations: []
 affinity: {}

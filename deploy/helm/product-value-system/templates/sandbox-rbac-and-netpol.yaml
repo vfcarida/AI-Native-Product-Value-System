@@ -1,0 +1,75 @@
+{{- if .Values.sandboxPool.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.sandboxPool.namespace | default "pvs-sandboxes" }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "pvs.fullname" . }}-sandbox-runner
+  namespace: {{ .Values.sandboxPool.namespace | default "pvs-sandboxes" }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec", "pods/log"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "pvs.fullname" . }}-sandbox-runner
+  namespace: {{ .Values.sandboxPool.namespace | default "pvs-sandboxes" }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "pvs.fullname" . }}-sandbox-runner
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "pvs.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pvs.fullname" . }}-sandbox-strict-egress
+  namespace: {{ .Values.sandboxPool.namespace | default "pvs-sandboxes" }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if .Values.sandboxPool.allowedEgressCidrs }}
+    - ports:
+        - protocol: TCP
+          port: 443
+      to:
+        {{- range .Values.sandboxPool.allowedEgressCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+            except:
+              # Block AWS EC2 IMDSv1/v2 metadata endpoint & RFC1918 private networks
+              - 169.254.169.254/32
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+        {{- end }}
+    {{- end }}
+{{- end }}

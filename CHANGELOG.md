@@ -5,6 +5,18 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-11-30
+
+### Added (Internal Engineering Platform — Sprint 3 Temporal.io Engine & Decoupled Workers)
+
+- **Durable Temporal.io Workflow Engine (`workflows/engine.py`, `value_stream_workflow.py`, `activities.py`)**:
+  - Added pluggable `WorkflowEngine` protocol with `TemporalWorkflowEngine` (`PVS_WORKFLOW_ENGINE=temporal`, supporting EKS Self-Hosted and Temporal Cloud via PrivateLink/API key) and zero-infra `LocalWorkflowEngine` (`PVS_WORKFLOW_ENGINE=local`).
+  - Added deterministic `ValueStreamWorkflowState`, `ValueStreamWorkflowRunner`, and lazy-bound `@workflow.defn ValueStreamWorkflow` supporting multi-day HITL quorum pauses (`submit_approval`, `reject_run`, `cancel_run`), FinOps `waiting_budget_override` pause/resume via `grant_budget_override` signal, and per-iteration ReAct build checkpointing (`build_iteration_activity`) eliminating token replay waste.
+  - Added optional `[temporal]` extra (`temporalio>=1.8.0`) in `pyproject.toml`.
+- **Dedicated `pvs worker` CLI & Helm Chart `3.3.0` Worker/Sandbox Isolation**:
+  - Added `pvs worker [--engine local|temporal] [--executor mock|live|orchestrated] [--once]` in `cli/commands_p2.py` & documented in `docs/reference/cli/commands.md`.
+  - Added `deploy/helm/product-value-system/templates/worker-deployment.yaml` (decoupled Restricted PSS worker pods) and `templates/sandbox-rbac-and-netpol.yaml` (dedicated `pvs-sandboxes` namespace with least-privilege RBAC and strict-egress `NetworkPolicy` explicitly blocking AWS IMDS `169.254.169.254/32` and RFC1918 networks).
+
 ## [3.2.0] - 2026-11-30
 
 ### Added (Internal Engineering Platform — Sprint 2 FinOps & Unified Engine)

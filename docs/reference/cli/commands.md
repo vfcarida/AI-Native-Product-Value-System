@@ -115,3 +115,4 @@ pvs validate <artifact_path> --type <problem|outcome|specification|evidence>
 | `pvs spec` | Spec-Kit templates & traceability (EVO-020) | `pvs spec validate <spec.md>` |
 | `pvs interview` | AI customer interview synthesis (EVO-022) | `pvs interview synthesize <transcript.vtt>` |
 | `pvs evidence` | Multi-source evidence synthesis (EVO-023) | `pvs evidence synthesize checkout --tickets <tickets.json>` |
+| `pvs worker` | Dedicated durable / Temporal.io worker process (v3.3) | `pvs worker --engine temporal --executor orchestrated --task-queue pvs-value-stream` |
