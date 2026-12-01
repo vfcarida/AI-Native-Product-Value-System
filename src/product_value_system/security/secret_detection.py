@@ -16,6 +16,25 @@ if TYPE_CHECKING:
     )
 
 
+_UNQUOTED_DOTTED_CODE_REF_RE = re.compile(
+    r"^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){2,}$"
+)
+
+
+def _is_unquoted_dotted_code_ref(match: re.Match[str], secret_type: str) -> bool:
+    """Return True when a TOKEN/API_KEY match is an unquoted dotted code/HCL reference."""
+    if secret_type not in {"TOKEN", "API_KEY"} or not match.lastindex:
+        return False
+    full = match.group(0)
+    sep_match = re.search(r"[:=]\s*", full)
+    if sep_match is None:
+        return False
+    rhs = full[sep_match.end() :]
+    if rhs.startswith(("'", '"')):
+        return False
+    return _UNQUOTED_DOTTED_CODE_REF_RE.fullmatch(match.group(1)) is not None
+
+
 class SecretDetector:
     """
     Detects and redacts secrets in strings (fast regex default with optional hybrid ML mode).
@@ -82,9 +101,10 @@ class SecretDetector:
         """
         if self.use_ml:
             return len(self.detect_findings(text)) > 0
-        for pattern, _ in self.PATTERNS:
-            if re.search(pattern, text, re.IGNORECASE):
-                return True
+        for pattern, secret_type in self.PATTERNS:
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                if not _is_unquoted_dotted_code_ref(match, secret_type):
+                    return True
         return False
 
     def detect_findings(self, text: str) -> list[SecretFinding]:
@@ -106,6 +126,8 @@ class SecretDetector:
         for pattern, secret_type in self.PATTERNS:
             matches = re.finditer(pattern, text, re.IGNORECASE)
             for match in matches:
+                if _is_unquoted_dotted_code_ref(match, secret_type):
+                    continue
                 secret_value = match.group(0)
                 secrets.append((secret_value, secret_type))
 
@@ -128,9 +150,15 @@ class SecretDetector:
         redacted = text
 
         for pattern, secret_type in self.PATTERNS:
+
+            def _replace(match: re.Match[str], st: str = secret_type) -> str:
+                if _is_unquoted_dotted_code_ref(match, st):
+                    return match.group(0)
+                return f"{placeholder}:{st}"
+
             redacted = re.sub(
                 pattern,
-                f"{placeholder}:{secret_type}",
+                _replace,
                 redacted,
                 flags=re.IGNORECASE,
             )

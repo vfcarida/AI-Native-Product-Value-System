@@ -21,6 +21,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Write Calibrated Evaluations](howto/write-evaluations.md)
 - [Integrate a New Model Provider](howto/integrate-model-provider.md)
 - [AWS EKS Production Bootstrap & Deployment Guide](operations/eks-bootstrap-and-deploy.md)
+- [Terraform AWS EKS Modules (VPC PrivateLink, Aurora, Redis, IRSA, ESO)](../deploy/terraform/README.md)
 - [Kubernetes & AWS EKS Helm Deployment](../deploy/helm/product-value-system/README.md)
 
 ## 4. Reference

@@ -2,6 +2,8 @@
 
 Step-by-step runbook for Platform Engineering and SRE teams to deploy the **AI-Native Product Value System Internal Engineering Platform** (`pvs-api`, `pvs-worker`, `pvs-web`, and isolated `pvs-sandboxes`) on **Amazon EKS** with **zero public LLM egress**, **PostgreSQL Row-Level Security (RLS)**, **Entra ID / Okta OIDC**, **Temporal.io**, and **gVisor kernel sandboxes**.
 
+> **Automated Infrastructure-as-Code (Recommended)**: Prefer provisioning all AWS resources (VPC + PrivateLink Bedrock, EKS + gVisor NodeGroup, Aurora PostgreSQL + `pgvector`, ElastiCache Redis, IRSA roles, and External Secrets Operator) declaratively using our ready-to-use Terraform modules in **[deploy/terraform/README.md](../../deploy/terraform/README.md)** (`deploy/terraform/environments/eks-production`). The CLI steps below document every underlying resource in detail.
+
 ---
 
 ## 1. Target AWS EKS Production Topology

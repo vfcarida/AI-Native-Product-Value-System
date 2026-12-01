@@ -68,6 +68,10 @@ _FP_CONTEXT_KEYWORDS: tuple[str, ...] = (
     "test fixture",
 )
 
+_AWS_MANAGED_POLICY_PATH_RE = re.compile(
+    r"^(?:arn:aws[^:]*:iam::aws:)?policy/[A-Za-z0-9_+=,.@-]+$"
+)
+
 _STRONG_FP_PAYLOAD_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"(fake|dummy|sample|placeholder|changeme|password123|"
@@ -78,6 +82,8 @@ _STRONG_FP_PAYLOAD_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"([A-Za-z0-9])\1{4,}"),
     re.compile(r"^(https?://|/|\\|[A-Za-z]:\\)"),
     re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I),
+    # Public AWS Managed IAM policy paths/ARNs (never credentials)
+    _AWS_MANAGED_POLICY_PATH_RE,
 )
 
 _SEQUENTIAL_FP_PAYLOAD_RE = re.compile(r"(012345|123456|abcdef|qwerty)", re.I)
@@ -1000,9 +1006,10 @@ class MLSecretDetector:
                 reasons=["unquoted_code_reference"],
             )
 
-        # 0b. Reject repository file paths and public URL path segments in entropy-only scans
+        # 0b. Reject repository file paths, public URL path segments, and AWS managed IAM policies
         if entity_type == "UNKNOWN_SECRET" and (
             _FILESYSTEM_PATH_RE.fullmatch(payload)
+            or _AWS_MANAGED_POLICY_PATH_RE.fullmatch(payload)
             or (
                 "/" in payload
                 and not any(ch in payload for ch in ("?", "=", "@"))

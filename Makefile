@@ -12,7 +12,7 @@
 	load-test-brownfield load-test-stress load-test-soak load-test-spike \
 	capacity-plan platform-info serve worker openapi-export openapi-check \
 	web-install web-dev web-typecheck web-lint web-test web-build \
-	platform-up platform-down
+	platform-up platform-down tf-fmt tf-validate
 
 # Default target shows self-documented help
 .DEFAULT_GOAL := help
@@ -369,3 +369,10 @@ platform-up: docker-check ## Start full local platform stack (Postgres, Redis, A
 
 platform-down: docker-check ## Stop local Docker Compose platform stack
 	@docker compose down
+
+tf-fmt: ## Check Terraform formatting across deploy/terraform/
+	@terraform fmt -check -recursive deploy/terraform
+
+tf-validate: ## Initialize (no backend) and validate the AWS EKS Terraform stack
+	@terraform -chdir=deploy/terraform/environments/eks-production init -backend=false
+	@terraform -chdir=deploy/terraform/environments/eks-production validate

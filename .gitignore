@@ -73,3 +73,12 @@ web/out/
 web/coverage/
 web/.env.local
 web/*.tsbuildinfo
+
+# Terraform state & local overrides
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+deploy/terraform/**/backend.tf
+deploy/terraform/**/terraform.tfvars

@@ -1,0 +1,42 @@
+# Copy to `terraform.tfvars` and customize for your AWS account & IdP.
+# Never put database passwords, API keys, or OIDC client secrets in this file —
+# store them out-of-band in AWS Secrets Manager (`pvs/<environment>/runtime-secrets`).
+
+environment        = "prod"
+aws_region         = "us-east-1"
+name_prefix        = "pvs-prod"
+cluster_name       = "pvs-prod-eks"
+kubernetes_version = "1.31"
+vpc_cidr           = "10.42.0.0/16"
+az_count           = 3
+single_nat_gateway = false
+
+# Hardened private EKS API endpoint (set true + office/VPN CIDRs only if needed)
+eks_endpoint_public_access       = false
+eks_endpoint_public_access_cidrs = []
+
+pvs_namespace            = "pvs-prod"
+pvs_service_account_name = "pvs-product-value-system"
+pvs_domain               = "pvs-platform.internal.example.com"
+acm_certificate_arn      = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+backstage_origin         = "https://backstage.internal.example.com"
+
+oidc_issuer    = "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0"
+oidc_jwks_url  = "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/discovery/v2.0/keys"
+oidc_client_id = "pvs-web-portal-client"
+
+bedrock_default_model = "anthropic.claude-3-5-sonnet-20241022-v2:0"
+bedrock_allowed_model_arns = [
+  "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-*",
+  "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-*",
+]
+
+aurora_min_acu             = 1.0
+aurora_max_acu             = 16.0
+aurora_deletion_protection = true
+redis_node_type            = "cache.r7g.large"
+
+tags = {
+  Owner      = "platform-engineering"
+  CostCenter = "engineering-idp"
+}

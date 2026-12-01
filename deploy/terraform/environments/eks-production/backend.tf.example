@@ -1,0 +1,13 @@
+# Copy to `backend.tf` and configure your encrypted S3 state bucket + DynamoDB lock table.
+# Never commit `backend.tf` with account-specific identifiers if publishing publicly.
+#
+# terraform {
+#   backend "s3" {
+#     bucket         = "my-org-terraform-state-prod"
+#     key            = "pvs-platform/eks-production/terraform.tfstate"
+#     region         = "us-east-1"
+#     encrypt        = true
+#     kms_key_id     = "arn:aws:kms:us-east-1:123456789012:alias/terraform-state"
+#     dynamodb_table = "my-org-terraform-locks"
+#   }
+# }
