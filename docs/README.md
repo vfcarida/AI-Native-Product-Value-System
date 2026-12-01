@@ -20,6 +20,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Define Cedar Authorization Policies](howto/define-policies.md)
 - [Write Calibrated Evaluations](howto/write-evaluations.md)
 - [Integrate a New Model Provider](howto/integrate-model-provider.md)
+- [AWS EKS Production Bootstrap & Deployment Guide](operations/eks-bootstrap-and-deploy.md)
 - [Kubernetes & AWS EKS Helm Deployment](../deploy/helm/product-value-system/README.md)
 
 ## 4. Reference

@@ -15,6 +15,8 @@ Production-hardened Helm v3 chart for deploying the complete **AI-Native Product
 
 ## Quick Start — AWS EKS Production Profile
 
+For the complete end-to-end AWS EKS infrastructure bootstrap (Bedrock VPC PrivateLink, IRSA, Aurora PostgreSQL + `pgvector` RLS, ElastiCache Redis, External Secrets Operator, gVisor Sandbox NodeGroup, Entra ID/Okta OIDC, and Day-1 verification), see **[docs/operations/eks-bootstrap-and-deploy.md](../../../docs/operations/eks-bootstrap-and-deploy.md)**.
+
 ```bash
 # 1. Lint and render the production AWS EKS overlay (IRSA Bedrock + Temporal + gVisor + Next.js Portal)
 helm lint deploy/helm/product-value-system \
