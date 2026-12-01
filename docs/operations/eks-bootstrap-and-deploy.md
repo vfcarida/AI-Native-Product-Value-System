@@ -2,7 +2,7 @@
 
 Step-by-step runbook for Platform Engineering and SRE teams to deploy the **AI-Native Product Value System Internal Engineering Platform** (`pvs-api`, `pvs-worker`, `pvs-web`, and isolated `pvs-sandboxes`) on **Amazon EKS** with **zero public LLM egress**, **PostgreSQL Row-Level Security (RLS)**, **Entra ID / Okta OIDC**, **Temporal.io**, and **gVisor kernel sandboxes**.
 
-> **Automated Infrastructure-as-Code (Recommended)**: Prefer provisioning all AWS resources (VPC + PrivateLink Bedrock, EKS + gVisor NodeGroup, Aurora PostgreSQL + `pgvector`, ElastiCache Redis, IRSA roles, and External Secrets Operator) declaratively using our ready-to-use Terraform modules in **[deploy/terraform/README.md](../../deploy/terraform/README.md)** (`deploy/terraform/environments/eks-production`). The CLI steps below document every underlying resource in detail.
+> **Automated Infrastructure-as-Code & OIDC CD (Recommended)**: Prefer provisioning all AWS resources (VPC + PrivateLink Bedrock, EKS + gVisor NodeGroup, Aurora PostgreSQL + `pgvector`, ElastiCache Redis, IRSA roles, External Secrets Operator, and the **OpenTelemetry + Prometheus + Grafana + Tempo** observability stack) declaratively using our Terraform modules in **[deploy/terraform/README.md](../../deploy/terraform/README.md)** (`deploy/terraform/environments/eks-production`), driven via GitHub Actions OIDC with manual approval in [`.github/workflows/terraform-eks-cd.yml`](../../.github/workflows/terraform-eks-cd.yml) (bootstrapped once with `deploy/terraform/environments/github-oidc-bootstrap`). The CLI steps below document every underlying resource in detail.
 
 ---
 

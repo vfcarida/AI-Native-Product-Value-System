@@ -1,13 +1,13 @@
-# Copy to `backend.tf` and configure your encrypted S3 state bucket + DynamoDB lock table.
-# Never commit `backend.tf` with account-specific identifiers if publishing publicly.
+# Partial S3 remote backend configuration for `deploy/terraform/environments/eks-production`.
+# Copy to `backend.hcl` (gitignored) and initialize with:
+#   terraform init -backend-config=backend.hcl
 #
-# terraform {
-#   backend "s3" {
-#     bucket         = "my-org-terraform-state-prod"
-#     key            = "pvs-platform/eks-production/terraform.tfstate"
-#     region         = "us-east-1"
-#     encrypt        = true
-#     kms_key_id     = "arn:aws:kms:us-east-1:123456789012:alias/terraform-state"
-#     dynamodb_table = "my-org-terraform-locks"
-#   }
-# }
+# In GitHub Actions CD (`.github/workflows/terraform-eks-cd.yml`), these values are passed
+# automatically via `-backend-config` using repository/environment variables provisioned by
+# `deploy/terraform/environments/github-oidc-bootstrap`.
+
+bucket         = "pvs-prod-terraform-state-123456789012"
+key            = "eks-production/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "pvs-prod-terraform-locks"
+encrypt        = true

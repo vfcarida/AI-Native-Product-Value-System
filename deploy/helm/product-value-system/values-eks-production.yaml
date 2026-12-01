@@ -208,7 +208,13 @@ slo:
   enabled: true
   window: 28d
 
+grafanaDashboards:
+  enabled: true
+  label: grafana_dashboard
+  labelValue: "1"
+
 networkPolicy:
   enabled: true
   allowDns: true
   allowHttpsEgress: true
+  observabilityNamespace: "observability"

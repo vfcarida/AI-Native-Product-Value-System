@@ -145,3 +145,21 @@ module "eso_bootstrap" {
   runtime_secret_name      = aws_secretsmanager_secret.runtime.name
   install_eso_helm_release = var.install_eso_helm_release
 }
+
+# 7. EKS Observability Stack (OpenTelemetry Collector + Prometheus + Alertmanager + Grafana + Tempo)
+module "observability_eks" {
+  source = "../../modules/observability-eks"
+
+  name_prefix                 = var.name_prefix
+  pvs_namespace               = var.pvs_namespace
+  observability_namespace     = var.observability_namespace
+  kms_key_arn                 = aws_kms_key.platform.arn
+  install_observability_stack = var.install_observability_stack
+  enable_tempo                = var.enable_tempo
+  prometheus_retention        = var.prometheus_retention
+  grafana_domain              = var.grafana_domain
+  acm_certificate_arn         = var.acm_certificate_arn
+  tags                        = var.tags
+
+  depends_on = [module.eso_bootstrap]
+}

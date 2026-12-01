@@ -55,6 +55,31 @@ output "eso_manifests_yaml" {
   value       = module.eso_bootstrap.eso_manifests_yaml
 }
 
+output "otel_collector_grpc_endpoint" {
+  description = "In-cluster OTLP gRPC endpoint consumed by PVS API & Worker pods."
+  value       = module.observability_eks.otel_collector_grpc_endpoint
+}
+
+output "otel_collector_http_endpoint" {
+  description = "In-cluster OTLP HTTP endpoint."
+  value       = module.observability_eks.otel_collector_http_endpoint
+}
+
+output "prometheus_service_url" {
+  description = "In-cluster Prometheus query endpoint."
+  value       = module.observability_eks.prometheus_service_url
+}
+
+output "grafana_admin_secret_arn" {
+  description = "AWS Secrets Manager ARN holding the KMS-encrypted Grafana admin credentials."
+  value       = module.observability_eks.grafana_admin_secret_arn
+}
+
+output "tempo_otlp_endpoint" {
+  description = "In-cluster Grafana Tempo OTLP endpoint."
+  value       = module.observability_eks.tempo_otlp_endpoint
+}
+
 output "helm_override_values_yaml" {
   description = "Ready-to-use Helm override YAML layered on top of deploy/helm/product-value-system/values-eks-production.yaml."
 
@@ -73,6 +98,7 @@ ingress:
           pathType: Prefix
 
 config:
+  otelExporterOtlpEndpoint: "${module.observability_eks.otel_collector_grpc_endpoint}"
   modelProvider: bedrock
   bedrock:
     enabled: true
@@ -85,6 +111,15 @@ config:
 secrets:
   existingSecret: "${module.eso_bootstrap.k8s_target_secret_name}"
   create: false
+
+serviceMonitor:
+  enabled: true
+
+slo:
+  enabled: true
+
+grafanaDashboards:
+  enabled: true
 
 web:
   enabled: true

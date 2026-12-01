@@ -136,6 +136,36 @@ variable "install_eso_helm_release" {
   default = true
 }
 
+variable "install_observability_stack" {
+  description = "Deploy OpenTelemetry Collector, kube-prometheus-stack (Prometheus + Grafana + Alertmanager), and Tempo in EKS."
+  type        = bool
+  default     = true
+}
+
+variable "observability_namespace" {
+  description = "Dedicated namespace for OpenTelemetry Collector, Prometheus, Grafana, and Tempo."
+  type        = string
+  default     = "observability"
+}
+
+variable "enable_tempo" {
+  description = "Deploy Grafana Tempo for OTLP distributed tracing correlation in Grafana."
+  type        = bool
+  default     = true
+}
+
+variable "prometheus_retention" {
+  description = "Prometheus TSDB retention window."
+  type        = string
+  default     = "15d"
+}
+
+variable "grafana_domain" {
+  description = "Optional internal DNS hostname for Grafana ALB Ingress (empty keeps Grafana ClusterIP-only)."
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

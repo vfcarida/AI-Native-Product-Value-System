@@ -1,0 +1,14 @@
+# Copy to `terraform.tfvars` (gitignored) and run ONCE to bootstrap remote state + GitHub OIDC.
+
+aws_region               = "us-east-1"
+name_prefix              = "pvs-prod"
+github_org               = "vfcarida"
+github_repo              = "AI-Native-Product-Value-System"
+github_plan_environment  = "eks-production-plan"
+github_apply_environment = "eks-production"
+create_oidc_provider     = true
+
+tags = {
+  Owner      = "platform-engineering"
+  CostCenter = "engineering-idp"
+}

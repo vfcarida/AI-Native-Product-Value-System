@@ -373,6 +373,8 @@ platform-down: docker-check ## Stop local Docker Compose platform stack
 tf-fmt: ## Check Terraform formatting across deploy/terraform/
 	@terraform fmt -check -recursive deploy/terraform
 
-tf-validate: ## Initialize (no backend) and validate the AWS EKS Terraform stack
+tf-validate: ## Initialize (no backend) and validate the AWS EKS & OIDC Terraform stacks
 	@terraform -chdir=deploy/terraform/environments/eks-production init -backend=false
 	@terraform -chdir=deploy/terraform/environments/eks-production validate
+	@terraform -chdir=deploy/terraform/environments/github-oidc-bootstrap init -backend=false
+	@terraform -chdir=deploy/terraform/environments/github-oidc-bootstrap validate

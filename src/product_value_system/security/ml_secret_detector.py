@@ -212,12 +212,31 @@ _FILESYSTEM_PATH_RE = re.compile(
     r"|/[A-Z][A-Z0-9_-]{3,}(?:\.[a-z0-9]{1,5})?"
     r")$"
 )
+_CLI_FLAG_PATH_RE = re.compile(
+    r"^--?([a-z][a-z0-9_-]*)=(?:\.{0,2}/)?[a-z][a-z0-9_-]*(?:/[a-zA-Z0-9_.-]+){2,}$"
+)
 _PASCAL_CASE_IDENT_RE = re.compile(r"^[A-Z]{1,4}[a-z]{2,}(?:[A-Z]{1,4}[a-z]{2,}){2,}$")
 _PYTHON_KWARG_CONST_RE = re.compile(
     r"^([a-z][a-z0-9_]*)=(_?[A-Z][A-Z0-9_]{2,}|[A-Z]{1,4}[a-z]{2,}(?:[A-Z]{1,4}[a-z]{2,})+)$"
 )
 _ENV_CONFIG_ASSIGN_RE = re.compile(r"^([A-Z][A-Z0-9_]{2,})=([a-z0-9_./-]{1,48})$")
 _SECRET_LHS_WORDS = ("secret", "token", "key", "pass", "pwd", "auth", "cred")
+
+
+def _is_github_actions_sha_pin(payload: str, context: str, entity_type: str) -> bool:
+    """Return True when a 40-char hex string is an immutable GitHub Action commit SHA pin."""
+    if entity_type not in {"HEX_SECRET", "UNKNOWN_SECRET"}:
+        return False
+    if not re.fullmatch(r"[0-9a-f]{40}", payload):
+        return False
+    return bool(
+        re.search(
+            r"(?:^|[\s:])[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@"
+            + re.escape(payload)
+            + r"(?:\s|$|#)",
+            context,
+        )
+    )
 
 
 def _is_unquoted_code_reference(snippet: str, payload: str) -> bool:
@@ -886,6 +905,15 @@ class MLSecretDetector:
                 reasons=[*reasons, "unquoted_code_reference"],
             )
 
+        if _is_github_actions_sha_pin(payload, surrounding_context, entity_type):
+            return MLAnalysisResult(
+                entity_type=entity_type,
+                confidence=0.1,
+                is_real_secret=False,
+                backend="presidio",
+                reasons=[*reasons, "github_actions_sha_pin"],
+            )
+
         if entity_type == "CREDIT_CARD" and not passes_luhn_check(payload):
             return MLAnalysisResult(
                 entity_type="CREDIT_CARD",
@@ -940,6 +968,16 @@ class MLSecretDetector:
         entity_type: str = "API_KEY",
     ) -> MLAnalysisResult:
         """Validate a candidate secret snippet within its surrounding context."""
+        payload = extract_secret_payload(snippet)
+        if _is_github_actions_sha_pin(payload, context, entity_type):
+            return MLAnalysisResult(
+                entity_type=entity_type,
+                confidence=0.1,
+                is_real_secret=False,
+                backend=self.backend,
+                reasons=["github_actions_sha_pin"],
+            )
+
         if self.analyzer is not None:
             presidio_res = self._analyze_with_presidio(snippet, context, entity_type)
             if presidio_res is not None:
@@ -1007,8 +1045,13 @@ class MLSecretDetector:
             )
 
         # 0b. Reject repository file paths, public URL path segments, and AWS managed IAM policies
+        cli_flag_match = _CLI_FLAG_PATH_RE.fullmatch(payload)
         if entity_type == "UNKNOWN_SECRET" and (
             _FILESYSTEM_PATH_RE.fullmatch(payload)
+            or (
+                cli_flag_match is not None
+                and not any(w in cli_flag_match.group(1) for w in _SECRET_LHS_WORDS)
+            )
             or _AWS_MANAGED_POLICY_PATH_RE.fullmatch(payload)
             or (
                 "/" in payload
@@ -1022,6 +1065,16 @@ class MLSecretDetector:
                 is_real_secret=False,
                 backend="ml_classifier",
                 reasons=["filesystem_or_url_path"],
+            )
+
+        # 0b2. Reject immutable 40-char GitHub Actions commit SHA pins (`uses: owner/repo@<sha>`)
+        if _is_github_actions_sha_pin(payload, context, entity_type):
+            return MLAnalysisResult(
+                entity_type=entity_type,
+                confidence=0.1,
+                is_real_secret=False,
+                backend="ml_classifier",
+                reasons=["github_actions_sha_pin"],
             )
 
         # 0c. Reject pure PascalCase code identifiers, non-secret Python kwargs, and env config

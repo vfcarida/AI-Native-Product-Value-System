@@ -233,6 +233,7 @@ networkPolicy:
   allowRedisPort: 6379
   allowOtlpGrpcPort: 4317
   allowOtlpHttpPort: 4318
+  observabilityNamespace: "observability"
   ingressNamespaceSelector: {}
 
 # Prometheus Operator ServiceMonitor scraping `/metrics`

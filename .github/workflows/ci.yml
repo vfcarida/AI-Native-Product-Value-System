@@ -275,9 +275,8 @@ jobs:
         with:
           terraform_version: '1.9.8'
 
-      - name: Terraform format & validate on eks-production stack
-        working-directory: deploy/terraform/environments/eks-production
+      - name: Terraform format & validate on eks-production and github-oidc-bootstrap stacks
         run: |
-          terraform fmt -check -recursive ../..
-          terraform init -backend=false
-          terraform validate
+          terraform fmt -check -recursive deploy/terraform
+          (cd deploy/terraform/environments/eks-production && terraform init -backend=false && terraform validate)
+          (cd deploy/terraform/environments/github-oidc-bootstrap && terraform init -backend=false && terraform validate)

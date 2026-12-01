@@ -81,4 +81,5 @@ web/*.tsbuildinfo
 *.tfplan
 tfplan
 deploy/terraform/**/backend.tf
+deploy/terraform/**/backend.hcl
 deploy/terraform/**/terraform.tfvars

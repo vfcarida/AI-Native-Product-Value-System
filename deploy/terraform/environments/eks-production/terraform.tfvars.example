@@ -36,6 +36,13 @@ aurora_max_acu             = 16.0
 aurora_deletion_protection = true
 redis_node_type            = "cache.r7g.large"
 
+# EKS Observability Stack (OpenTelemetry Collector + Prometheus + Grafana + Tempo)
+install_observability_stack = true
+observability_namespace     = "observability"
+enable_tempo                = true
+prometheus_retention        = "15d"
+grafana_domain              = "grafana-pvs.internal.example.com"
+
 tags = {
   Owner      = "platform-engineering"
   CostCenter = "engineering-idp"

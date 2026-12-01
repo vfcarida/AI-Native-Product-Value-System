@@ -1,6 +1,9 @@
 terraform {
   required_version = ">= 1.8.0"
 
+  # Partial S3 backend configured via `-backend-config` (CI/CD OIDC) or `-backend-config=backend.hcl`
+  backend "s3" {}
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
