@@ -126,6 +126,27 @@ Measured on Python 3.12 (CPU, Windows 11) via `pytest tests/security/test_hybrid
 2. **Disable ML temporarily**: Set `SECRET_DETECTION_USE_ML=false` or pass `--regex-only` to `python -m product_value_system.security.detect_secrets`.
 3. **Inspect active backend**: Check `detector.ml_backend` (`"presidio"`, `"ml_classifier"`, or `"regex"`) and `detector.presidio_enabled`.
 
+## W1-02 Unified Secret & PII Hybrid Detector (`hybrid_secret_detector.py`)
+
+For LLM input/output DLP requiring **both cloud/LLM secrets and GDPR/HIPAA/PCI PII** (`US_SSN`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `CREDIT_CARD`, `IBAN_CODE`, `CRYPTO`, plus natural-language `"My password is ..."`), use `product_value_system.security.hybrid_secret_detector.HybridSecretDetector` (implementing the hexagonal port `ISecretDetector`):
+
+```python
+from product_value_system.security.hybrid_secret_detector import HybridSecretDetector
+
+detector = HybridSecretDetector.from_config("config/security.yaml")
+findings = detector.detect("My email is john@example.com and SSN is 123 45 6789")
+safe_text = detector.anonymize("My email is john@example.com", method="replace")
+# "My email is <EMAIL_ADDRESS>"
+```
+
+- **Modular Recognizers**: See [Custom Presidio Recognizers Guide](custom-recognizers.md) (`src/product_value_system/security/recognizers/`).
+- **SecretBench Evaluation** (`145` synthetic labeled samples — `110` positive / `120` spans + `35` benign controls in `tests/fixtures/secretbench_sample.jsonl`):
+  ```bash
+  pytest tests/security/test_secretbench_evaluation.py -v -s
+  pytest tests/security/test_hybrid_secret_detector.py --benchmark-columns=mean,median,stddev,rounds
+  ```
+- **Deprecation**: Legacy regex-only `SecretDetector` (`product_value_system.security.secret_detection`) emits a `DeprecationWarning` on instantiation and is retained solely for backward compatibility.
+
 ---
 
-See also: [Secret Management Guide](../SECRET_MANAGEMENT.md) · [ADR-0005](../adr/ADR-0005-zero-trust-sandbox-egress-and-hybrid-secret-detection.md)
+See also: [Custom Recognizers](custom-recognizers.md) · [Secret Management Guide](../SECRET_MANAGEMENT.md) · [ADR-0005](../adr/ADR-0005-zero-trust-sandbox-egress-and-hybrid-secret-detection.md)

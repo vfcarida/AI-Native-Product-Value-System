@@ -5,6 +5,20 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] - 2026-12-08
+
+### Added (W1-02 — Modular Presidio ML Secret & PII Detection + SecretBench Evaluation)
+
+- **Modular Custom Presidio Recognizers (`src/product_value_system/security/recognizers/`)**:
+  - Added `OpenAIRecognizer`, `AnthropicRecognizer`, `AWSRecognizer`, `GitHubRecognizer`, `ProviderAPIKeyRecognizer` (Stripe/Slack/GCP/generic), `ContextualPasswordRecognizer` (natural-language `"My password is ..."`), `ContextualSSNRecognizer` (dashed & spaced US SSN), `ContextualCreditCardRecognizer`, `PrivateKeyAndBearerRecognizer`, and `BearerTokenRecognizer`.
+- **Hybrid Secret & PII Detector (`src/product_value_system/security/hybrid_secret_detector.py`)**:
+  - Added hexagonal port `ISecretDetector`, structured `SecretFinding(entity_type, value, start, end, confidence, recognizer, context)`, and thread-safe `HybridSecretDetector` pairing a sub-millisecond regex fast-path with Microsoft Presidio `AnalyzerEngine` + cached lean spaCy `en_core_web_sm` + `AnonymizerEngine` (`replace`, `redact`, `hash`), LRU cache, runtime `register_recognizer()`, graceful degradation, and `from_config("config/security.yaml")`.
+  - Marked legacy regex-only `SecretDetector` deprecated with `DeprecationWarning` on instantiation while preserving full backward compatibility.
+- **SecretBench Evaluation, Tests & Documentation**:
+  - Created `tests/fixtures/secretbench_sample.jsonl` (**145 labeled samples**: 110 positive secret/PII samples with 120 character spans + 35 benign negative controls).
+  - Added `tests/security/test_hybrid_secret_detector.py`, `tests/security/test_custom_recognizers.py`, `tests/security/test_secretbench_evaluation.py`, and `tests/unit/test_secret_detector.py`.
+  - Extended `config/security.yaml` + `SecurityConfigFile` schema (`pvs doctor HEALTHY`), added `docs/security/custom-recognizers.md`, and updated `docs/security/secret-detection.md`, `docs/README.md`, and `README.md`.
+
 ## [4.4.0] - 2026-12-08
 
 ### Added (W1-01 — Adversarial Prompt Injection Detection & 574-Pattern Test Suite)

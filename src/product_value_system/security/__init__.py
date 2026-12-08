@@ -13,6 +13,15 @@ from product_value_system.security.hybrid_detector import (
     load_allowlist,
     validate_allowlist_pattern,
 )
+from product_value_system.security.hybrid_secret_detector import (
+    HybridSecretDetector as PresidioHybridSecretDetector,
+)
+from product_value_system.security.hybrid_secret_detector import (
+    ISecretDetector,
+)
+from product_value_system.security.hybrid_secret_detector import (
+    SecretFinding as PresidioSecretFinding,
+)
 from product_value_system.security.input_validator import (
     InputValidator as PromptInputValidator,
 )
@@ -60,6 +69,7 @@ __all__ = [
     "HeuristicWeights",
     "HybridSecretDetector",
     "IPromptInjectionDetector",
+    "ISecretDetector",
     "InjectionCategory",
     "InputValidator",
     "MLAnalysisResult",
@@ -67,6 +77,8 @@ __all__ = [
     "OutputSanitizer",
     "PathTraversalError",
     "PathValidator",
+    "PresidioHybridSecretDetector",
+    "PresidioSecretFinding",
     "PresidioSpanMatch",
     "PromptInjectionDetector",
     "PromptInputValidator",

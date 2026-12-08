@@ -20,3 +20,39 @@ prompt_injection:
     log_detections: true       # Emit privacy-safe warning logs on detections
     log_benign: false          # Suppress logs for benign inputs
     include_text: false        # Never log raw user prompt content (privacy/PII)
+
+# Hybrid ML + Regex Secret & PII Detection Configuration (W1-02 — Microsoft Presidio + spaCy)
+secret_detection:
+  enabled: true
+  detector_type: "hybrid"      # "hybrid", "regex", or "ml"
+
+  hybrid:
+    confidence_threshold: 0.7
+    enable_ml: true
+    enable_regex_fastpath: true
+    spacy_model: "en_core_web_sm"
+
+  entity_types:
+    enabled:
+      - OPENAI_API_KEY
+      - ANTHROPIC_API_KEY
+      - AWS_CREDENTIALS
+      - GITHUB_TOKEN
+      - API_KEY
+      - PRIVATE_KEY
+      - BEARER_TOKEN
+      - PASSWORD
+      - CREDIT_CARD
+      - US_SSN
+      - EMAIL_ADDRESS
+      - PHONE_NUMBER
+
+  performance:
+    max_text_length: 50000
+    timeout_ms: 150
+    cache_results: true
+    cache_ttl_seconds: 300
+
+  anonymization:
+    enabled: true
+    method: "replace"          # replace (<ENTITY_TYPE>), redact ([REDACTED]), or hash

@@ -37,6 +37,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Cedar Policy Sync Verification](POLICY_SYNC.md)
 - [Vulnerability Management & SBOM](security/vulnerability-management.md)
 - [Secret Detection (Hybrid Regex + ML)](security/secret-detection.md)
+- [Custom Presidio Recognizers Guide](security/custom-recognizers.md)
 - [Adversarial Prompt Injection Testing (OWASP LLM01)](security/prompt-injection-testing.md)
 - [HashiCorp Vault Integration](security/vault-integration.md)
 

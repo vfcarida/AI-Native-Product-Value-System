@@ -323,6 +323,7 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 
 - **Security Policy & Vulnerability Reporting**: [SECURITY.md](SECURITY.md) and [docs/SECURITY.md](docs/SECURITY.md)
 - **Prompt Injection & Adversarial Security Testing (OWASP LLM01)**: [docs/security/prompt-injection-testing.md](docs/security/prompt-injection-testing.md) — 574-pattern JSONL catalog (`539` malicious + `35` benign controls), multi-layer `PromptInjectionDetector` (`IPromptInjectionDetector`), `InputValidator.detect_prompt_injection()`, and `pytest-benchmark` latency gates (`<1ms` typical, `<50ms` SLA). Run `pytest tests/security/test_prompt_injection.py -v`.
+- **Hybrid Secret Detection & PII Anonymization (Presidio + spaCy)**: [docs/security/secret-detection.md](docs/security/secret-detection.md) · [Custom Recognizers](docs/security/custom-recognizers.md) — regex fast-path (`<1ms`) + Microsoft Presidio & `en_core_web_sm` NLP (`ISecretDetector`), 10 modular custom recognizers (OpenAI, Anthropic, AWS, GitHub, Stripe, contextual passwords, SSN, credit cards), and 145-sample SecretBench benchmark validation (`pytest tests/security/test_secretbench_evaluation.py -v -s`).
 - **Contributing Guidelines**: [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Changelog & Release Notes**: [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md)
 - **License**: Distributed under the **[Apache License 2.0](LICENSE)**.

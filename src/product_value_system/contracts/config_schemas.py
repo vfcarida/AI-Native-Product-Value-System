@@ -451,8 +451,41 @@ class PromptInjectionBlockSchema(StrictConfigModel):
     logging: PromptInjectionLoggingSchema = Field(default_factory=PromptInjectionLoggingSchema)
 
 
+class SecurityHybridSecretSchema(StrictConfigModel):
+    confidence_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
+    enable_ml: bool = True
+    enable_regex_fastpath: bool = True
+    spacy_model: str = "en_core_web_sm"
+
+
+class SecurityEntityTypesSchema(StrictConfigModel):
+    enabled: list[str] = Field(default_factory=list)
+
+
+class SecurityPerformanceSchema(StrictConfigModel):
+    max_text_length: int = Field(default=50_000, ge=256)
+    timeout_ms: int = Field(default=150, ge=1)
+    cache_results: bool = True
+    cache_ttl_seconds: int = Field(default=300, ge=0)
+
+
+class SecurityAnonymizationSchema(StrictConfigModel):
+    enabled: bool = True
+    method: Literal["replace", "redact", "hash"] = "replace"
+
+
+class SecuritySecretDetectionBlockSchema(StrictConfigModel):
+    enabled: bool = True
+    detector_type: Literal["hybrid", "regex", "ml"] = "hybrid"
+    hybrid: SecurityHybridSecretSchema = Field(default_factory=SecurityHybridSecretSchema)
+    entity_types: SecurityEntityTypesSchema = Field(default_factory=SecurityEntityTypesSchema)
+    performance: SecurityPerformanceSchema = Field(default_factory=SecurityPerformanceSchema)
+    anonymization: SecurityAnonymizationSchema = Field(default_factory=SecurityAnonymizationSchema)
+
+
 class SecurityConfigFile(StrictConfigModel):
     prompt_injection: PromptInjectionBlockSchema
+    secret_detection: SecuritySecretDetectionBlockSchema | None = None
 
 
 # ---------------------------------------------------------------------------

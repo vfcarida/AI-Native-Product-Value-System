@@ -5,6 +5,7 @@ Secret detection and redaction.
 from __future__ import annotations
 
 import re
+import warnings
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -37,7 +38,10 @@ def _is_unquoted_dotted_code_ref(match: re.Match[str], secret_type: str) -> bool
 
 class SecretDetector:
     """
+    DEPRECATED: Prefer :class:`HybridSecretDetector` for ML-backed detection (W1-02).
+
     Detects and redacts secrets in strings (fast regex default with optional hybrid ML mode).
+    Maintained for backward compatibility with existing callers and pre-commit hooks.
     """
 
     def __init__(
@@ -48,6 +52,12 @@ class SecretDetector:
         allowlist: Sequence[str] | None = None,
         allowlist_path: Path | str | None = None,
     ) -> None:
+        warnings.warn(
+            "SecretDetector is deprecated. Use HybridSecretDetector for improved "
+            "ML-based secret and PII detection.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.use_ml = use_ml
         self.confidence_threshold = confidence_threshold
         self._allowlist = list(allowlist) if allowlist else None
