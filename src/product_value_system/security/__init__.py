@@ -32,6 +32,14 @@ from product_value_system.security.path_validation import (
     PathTraversalError,
     PathValidator,
 )
+from product_value_system.security.prompt_injection_detector import (
+    DetectionResult,
+    DetectorConfig,
+    HeuristicWeights,
+    InjectionCategory,
+    IPromptInjectionDetector,
+    PromptInjectionDetector,
+)
 from product_value_system.security.secret_detection import (
     SecretDetector,
     redact_dict,
@@ -47,7 +55,12 @@ from product_value_system.security.validation import InputValidator, ValidationE
 __all__ = [
     "CommandInjectionError",
     "CommandSanitizer",
+    "DetectionResult",
+    "DetectorConfig",
+    "HeuristicWeights",
     "HybridSecretDetector",
+    "IPromptInjectionDetector",
+    "InjectionCategory",
     "InputValidator",
     "MLAnalysisResult",
     "MLSecretDetector",
@@ -55,6 +68,7 @@ __all__ = [
     "PathTraversalError",
     "PathValidator",
     "PresidioSpanMatch",
+    "PromptInjectionDetector",
     "PromptInputValidator",
     "PromptValidationResult",
     "SecretDetector",

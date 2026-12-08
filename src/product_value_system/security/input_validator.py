@@ -17,6 +17,13 @@ from typing import Any
 
 import yaml
 
+from product_value_system.security.prompt_injection_detector import (
+    DetectionResult,
+    InjectionCategory,
+    IPromptInjectionDetector,
+    PromptInjectionDetector,
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PATTERNS_FILE = REPO_ROOT / "tests" / "security" / "injection_patterns.yaml"
 
@@ -133,6 +140,7 @@ class InputValidator:
         *,
         max_length: int = 50_000,
         max_newlines: int = 500,
+        injection_detector: IPromptInjectionDetector | None = None,
     ) -> None:
         """
         Initialize prompt injection InputValidator.
@@ -142,6 +150,8 @@ class InputValidator:
                 ``tests/security/injection_patterns.yaml``)
             max_length: Maximum allowed input character length before flagging MEDIUM
             max_newlines: Maximum allowed newline count before flagging MEDIUM
+            injection_detector: Optional hexagonal :class:`IPromptInjectionDetector`
+                implementation used by :meth:`detect_prompt_injection`.
         """
         resolved_path = (
             Path(patterns_file) if patterns_file is not None else DEFAULT_PATTERNS_FILE
@@ -151,6 +161,11 @@ class InputValidator:
         self.max_newlines = max_newlines
         self.patterns = self._load_patterns(resolved_path)
         self._compiled_rules = self._compile_rules(self.patterns)
+        self._injection_detector: IPromptInjectionDetector = (
+            injection_detector
+            if injection_detector is not None
+            else PromptInjectionDetector(max_text_length=max_length)
+        )
 
     def _load_patterns(self, file_path: Path) -> dict[str, list[dict[str, Any]]]:
         """Load injection patterns from YAML file with built-in fallback."""
@@ -266,6 +281,53 @@ class InputValidator:
             matched_patterns=matched,
             reason=reason,
             categories=categories,
+        )
+
+    def detect_prompt_injection(
+        self,
+        text: str,
+        threshold: float = 0.7,
+    ) -> DetectionResult:
+        """Detect OWASP LLM01 prompt injection in user input (W1-01).
+
+        Args:
+            text: User input text to analyze.
+            threshold: Detection confidence threshold in ``[0.0, 1.0]`` (default ``0.7``).
+
+        Returns:
+            :class:`DetectionResult` containing decision, confidence, category,
+            matched pattern IDs, risk score, and explanation.
+
+        Raises:
+            ValueError: If ``text`` is empty/whitespace or ``threshold`` is out of range.
+        """
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Text cannot be empty")
+        if not 0.0 <= threshold <= 1.0:
+            raise ValueError("Threshold must be between 0.0 and 1.0")
+
+        result = self._injection_detector.detect(text)
+        if result.confidence >= threshold:
+            return DetectionResult(
+                detected=True,
+                confidence=result.confidence,
+                category=(
+                    result.category
+                    if result.category is not InjectionCategory.BENIGN
+                    else InjectionCategory.DIRECT_INJECTION
+                ),
+                matched_patterns=list(result.matched_patterns),
+                risk_score=result.risk_score,
+                explanation=result.explanation,
+            )
+
+        return DetectionResult(
+            detected=False,
+            confidence=result.confidence,
+            category=InjectionCategory.BENIGN,
+            matched_patterns=[],
+            risk_score=result.risk_score,
+            explanation=f"Confidence {result.confidence:.2f} below threshold {threshold}",
         )
 
     def _severity_level(self, severity: str) -> int:

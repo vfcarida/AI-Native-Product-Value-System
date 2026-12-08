@@ -1,0 +1,22 @@
+# Multi-layer OWASP LLM01 Prompt Injection Detection Configuration (W1-01)
+prompt_injection:
+  enabled: true
+  threshold: 0.7               # Detection confidence threshold (0.0-1.0)
+  max_text_length: 10000       # Maximum text window analyzed per request
+  timeout_ms: 100              # Soft per-detection latency budget (ms)
+
+  patterns:
+    path: "tests/fixtures/adversarial_prompts.jsonl"
+    reload_interval: 3600      # Reload interval in seconds for dynamic rules
+
+  heuristics:
+    instruction_keyword_weight: 0.30
+    delimiter_weight: 0.20
+    length_anomaly_weight: 0.15
+    encoding_weight: 0.25
+    special_token_weight: 0.30
+
+  logging:
+    log_detections: true       # Emit privacy-safe warning logs on detections
+    log_benign: false          # Suppress logs for benign inputs
+    include_text: false        # Never log raw user prompt content (privacy/PII)

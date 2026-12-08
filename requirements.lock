@@ -1,6 +1,7 @@
 # Auto-generated deterministic lockfile (python scripts/generate-lockfile.py)
 # Core and installed optional dependencies pinned with exact == versions.
 # Verify parity in CI with: python scripts/generate-lockfile.py --check
+boto3==1.43.40
 docker==7.2.0
 fastapi==0.141.1
 httpx==0.28.1
@@ -21,8 +22,10 @@ presidio-analyzer==2.2.366
 presidio-anonymizer==2.2.366
 prometheus-client==0.25.0
 pydantic==2.13.4
+pyjwt==2.15.1
 pytest==9.1.1
 pytest-asyncio==1.4.0
+pytest-benchmark==5.3.0
 pytest-cov==7.1.0
 pytest-timeout==2.4.0
 pyyaml==6.0.3

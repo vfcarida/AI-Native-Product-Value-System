@@ -416,6 +416,46 @@ class SecretDetectionConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 9b. config/security.yaml
+# ---------------------------------------------------------------------------
+
+
+class PromptInjectionPatternsSchema(StrictConfigModel):
+    path: str = "tests/fixtures/adversarial_prompts.jsonl"
+    reload_interval: int = Field(default=3600, ge=0)
+
+
+class PromptInjectionHeuristicsSchema(StrictConfigModel):
+    instruction_keyword_weight: float = Field(default=0.30, ge=0.0, le=1.0)
+    delimiter_weight: float = Field(default=0.20, ge=0.0, le=1.0)
+    length_anomaly_weight: float = Field(default=0.15, ge=0.0, le=1.0)
+    encoding_weight: float = Field(default=0.25, ge=0.0, le=1.0)
+    special_token_weight: float = Field(default=0.30, ge=0.0, le=1.0)
+
+
+class PromptInjectionLoggingSchema(StrictConfigModel):
+    log_detections: bool = True
+    log_benign: bool = False
+    include_text: bool = False
+
+
+class PromptInjectionBlockSchema(StrictConfigModel):
+    enabled: bool = True
+    threshold: float = Field(default=0.7, ge=0.0, le=1.0)
+    max_text_length: int = Field(default=10_000, ge=100)
+    timeout_ms: int = Field(default=100, ge=1)
+    patterns: PromptInjectionPatternsSchema = Field(default_factory=PromptInjectionPatternsSchema)
+    heuristics: PromptInjectionHeuristicsSchema = Field(
+        default_factory=PromptInjectionHeuristicsSchema
+    )
+    logging: PromptInjectionLoggingSchema = Field(default_factory=PromptInjectionLoggingSchema)
+
+
+class SecurityConfigFile(StrictConfigModel):
+    prompt_injection: PromptInjectionBlockSchema
+
+
+# ---------------------------------------------------------------------------
 # 10. config/model_adapters.yaml
 # ---------------------------------------------------------------------------
 
@@ -692,6 +732,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "metrics.yaml": MetricsConfigFile,
     "budget_limits.yaml": BudgetLimitsConfigFile,
     "secret_detection.yaml": SecretDetectionConfigFile,
+    "security.yaml": SecurityConfigFile,
     "model_adapters.yaml": ModelAdaptersConfigFile,
     "analytics_adapters.yaml": AnalyticsAdaptersConfigFile,
     "secret_detection_allowlist.yaml": SecretDetectionAllowlistConfigFile,

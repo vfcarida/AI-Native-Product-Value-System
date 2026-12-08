@@ -5,6 +5,22 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-08
+
+### Added (W1-01 — Adversarial Prompt Injection Detection & 574-Pattern Test Suite)
+
+- **Multi-Layer OWASP LLM01 Detector (`src/product_value_system/security/prompt_injection_detector.py` & `patterns/`)**:
+  - Added hexagonal port `IPromptInjectionDetector`, `InjectionCategory`, `DetectionResult`, `HeuristicWeights`, `DetectorConfig`, and thread-safe `PromptInjectionDetector` with pre-compiled regex rules across 7 attack categories (`direct_injection`, `jailbreak`, `delimiter_tricks`, `role_playing`, `encoding_attacks`, `context_pollution`, `special_tokens`).
+  - Added Unicode NFKC / invisible zero-width / bidi / separator / leetspeak normalization and safe single-pass decoding for Base64, hex, ROT13, URL encoding, HTML numeric entities, `\uXXXX` escapes, binary ASCII sequences, and reversed-string payloads.
+  - Added `PromptInjectionDetector.from_config("config/security.yaml")` and dynamic JSONL custom rule loading (`load_extra_jsonl_patterns()`).
+- **Backward-Compatible Input Validator & Config Contract**:
+  - Added `InputValidator.detect_prompt_injection(text, threshold=0.7) -> DetectionResult` in `src/product_value_system/security/input_validator.py` while keeping `validate()` and `Harness` integration unchanged; exported new symbols in `product_value_system.security`.
+  - Added `config/security.yaml` and registered strict Pydantic contract `SecurityConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+- **Adversarial Catalog, Parametrized Tests, Benchmarks & Docs**:
+  - Created `tests/fixtures/adversarial_prompts.jsonl` with **574 unique records** (`539` malicious + `35` benign controls) covering OWASP LLM01, NCC Group, and Lakera Gandalf patterns (**100.0% TPR, 0.0% FPR**).
+  - Expanded `tests/security/test_prompt_injection.py` (`TestPromptInjectionDetection` + `TestPromptInjectionRegression`), and added `tests/security/test_detector_performance.py`, `tests/unit/test_prompt_injection_detector.py`, `tests/unit/test_input_validator.py`, and `tests/fixtures/test_adversarial_fixtures.py`.
+  - Added `docs/security/prompt-injection-testing.md`, linked in `README.md` and `docs/README.md`, and declared `pytest-benchmark>=4.0` in `pyproject.toml`.
+
 ## [4.1.0] - 2026-11-30
 
 ### Fixed & Hardened (Deep Full-Repository Principal Audit — Backend, Portal Web, Helm EKS & DX)
