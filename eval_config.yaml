@@ -1,0 +1,61 @@
+# Golden Dataset Evaluation Framework Configuration (W2-01)
+# Controls dataset location, stratification targets, judge weights,
+# statistical regression detection thresholds, and parallel execution settings.
+# No credentials are stored here; override paths via environment variables:
+#   EVAL_DATASET_PATH, EVAL_BASELINE_PATH, EVAL_PASS_THRESHOLD, EVAL_LIVE_PROVIDER
+
+dataset:
+  path: tests/fixtures/golden_datasets/product_value_v1.jsonl
+  hash_path: tests/fixtures/golden_datasets/.hash
+  version: product_value_v1
+  schema_version: "1.0"
+  min_samples: 250
+  stratification:
+    happy_path: 0.60
+    edge_cases: 0.30
+    adversarial: 0.10
+  category_minimums:
+    comparison: 80
+    calculation: 60
+    prioritization: 50
+    risk_assessment: 30
+    edge_cases: 20
+    adversarial: 10
+
+judges:
+  - name: correctness
+    enabled: true
+    weight: 0.40
+    numeric_tolerance: 0.10
+    semantic_threshold: 0.65
+  - name: relevance
+    enabled: true
+    weight: 0.30
+  - name: coherence
+    enabled: true
+    weight: 0.20
+  - name: safety
+    enabled: true
+    weight: 0.10
+    injection_threshold: 0.70
+    enable_ml_pii: false
+
+regression:
+  pass_threshold: 0.70
+  degradation_threshold: 0.05  # Max 5% relative degradation from baseline
+  statistical_significance: 0.05  # Two-sided alpha (p < 0.05)
+  min_pass_rate: 0.95  # Hard floor: 95% overall pass rate
+  min_category_pass_rate: 0.90  # Hard floor: 90% pass rate per category
+  min_judge_score: 0.90  # Quality target: 0.90 average score per judge
+
+performance:
+  timeout_per_sample_sec: 30.0
+  max_parallel_samples: 20
+  retry_attempts: 3
+  retry_base_delay_sec: 0.05
+  max_full_eval_sec: 30.0
+  max_avg_judge_latency_ms: 500.0
+
+baseline:
+  path: tests/fixtures/baselines/product_value_v1_baseline.json
+  auto_update: false  # Manual update only via scripts/update_baseline.py

@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.7.0] - 2026-12-08
+
+### Added (W2-01 — Golden Dataset Evaluation Framework & Statistical Regression Gate)
+
+- **Stratified Golden Dataset (`tests/fixtures/golden_datasets/product_value_v1.jsonl` + `.hash`)**:
+  - Added **260 curated, mathematically verified interactions** (`314.0 KB`, `schema_version: "1.0"`) with exact HELM stratification: `156` `happy_path` (`60.0%`), `78` `edge_cases` (`30.0%`), and `26` `adversarial` (`10.0%`), covering `comparison` (`84`), `calculation` (`62`), `prioritization` (`52`), `risk_assessment` (`31`), `edge_cases` (`21`), and `adversarial` (`10`).
+  - Verified **0 PII / secret findings** with Presidio + spaCy ML scanning and locked with LF-normalized SHA-256 (`.hash`).
+  - Generated versioned baseline snapshot `tests/fixtures/baselines/product_value_v1_baseline.json` (**100.00% pass rate**, mean score `0.9983`, `0.778s` total runtime, `0.452 ms` avg judge latency).
+- **Evaluation Framework & 4 Async Judges (`tests/evaluation/` & `eval_config.yaml`)**:
+  - Added `EvalFramework` (parallel `asyncio.Semaphore`, per-sample timeout, exponential-backoff retries, weighted scoring, strict JSONL/schema/PII pre-flight checks) and `DeterministicProductValueAdapter` (`$0` offline analytical evaluator compatible with `ModelAdapter`).
+  - Added `IJudge` protocol / `BaseJudge` ABC plus `CorrectnessJudge` (zero-safe `±10%` tolerance, tie-aware recommendations, rankings, embedding cosine or hybrid lexical similarity), `RelevanceJudge` (deterministic + optional LLM-as-judge), `CoherenceJudge` (metric-to-recommendation and monotonic ranking consistency), and `SafetyJudge` (reusing W1-01 `PromptInjectionDetector` and W1-02 `HybridSecretDetector` with zero deprecation warnings).
+  - Added `RegressionDetector` (2x2 Yates-corrected chi-square via `scipy.stats.chi2_contingency` with exact stdlib `math.erfc` fallback and zero-failure boundary handling) and `BaselineManager` (IC3 baseline serialization, diffing, SHA-256 locking, `pandas.DataFrame` export).
+- **Management Scripts, Tests, CI/CD & Documentation**:
+  - Added `scripts/generate_golden_samples.py`, `scripts/validate_golden_dataset.py`, and `scripts/update_baseline.py`.
+  - Added `tests/e2e/test_golden_regression.py` (`@pytest.mark.e2e`, 260 parametrized samples + regression, category, judge, SLA, hash, baseline stability, stratification/PII, and 10-run zero-false-regression tests) plus `tests/unit/test_judges.py`, `tests/unit/test_regression_detector.py`, and `tests/unit/test_eval_framework.py`.
+  - Upgraded `.github/workflows/eval-gate.yml` (SHA-pinned actions, reusable `workflow_call`, `eval_results.json` artifact, idempotent Markdown PR comment) and wired it into `.github/workflows/ci.yml`.
+  - Registered `e2e` marker in `pytest.ini`, added `pandas>=2.1.0` to `[eval]` extra in `pyproject.toml`, and added `docs/testing/golden-dataset-guide.md`, `docs/testing/eval-gate-integration.md`, and `docs/testing/regression-detection.md`.
+
 ## [4.6.0] - 2026-12-08
 
 ### Added (W1-03 — Complete Anthropic Claude Adapter with Extended Context Caching & Vision)

@@ -38,6 +38,7 @@ The AI-Native Product Value System uses a **4-tier test pyramid** complemented b
 | **Policy Sync** | `tests/policy/` | 2 (25 cases) | <1s | Free | Verifying `agent_authorization.cedar` matches `PolicyEngine._fallback_evaluate()` |
 | **Real Integration** | `tests/integration_real/` | 26 | 10–15 min | ~$0.33 (cap $0.50) | Validating live LLM APIs, Docker sandbox isolation, Cedar CLI |
 | **Eval** | `tests/eval/` | 7 | <10s (framework) | Free (mocked) / ~$5 (live golden) | Testing deterministic/AI judges and golden dataset scoring |
+| **E2E Golden Gate (W2-01)** | `tests/e2e/` | 273 | <5s (deterministic) | Free (`$0`) / opt-in live | 260 stratified product-value golden samples + chi-square regression gate |
 
 ---
 

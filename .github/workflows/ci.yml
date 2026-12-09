@@ -134,6 +134,16 @@ jobs:
       - name: Run standard test suite with coverage via Makefile
         run: make test-coverage
 
+  eval-gate:
+    name: Golden Dataset Evaluation Gate (W2-01)
+    needs: [test]
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/eval-gate.yml
+    with:
+      mode: deterministic
+
   build:
     name: Hardened Multi-Stage Docker Build & Smoke Test
     runs-on: ubuntu-latest

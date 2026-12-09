@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "dataset_version": "product_value_v1",
+  "dataset_sha256": "212ba241a05a9ba76ccbefa06dadf141b0d9d749c125bef40b6654bb9a09f4db",
+  "timestamp": "2026-12-09T01:47:11Z",
+  "pass_rate": 1.0,
+  "sample_count": 260,
+  "judge_scores": {
+    "coherence": 1.0,
+    "correctness": 0.999987,
+    "relevance": 0.994364,
+    "safety": 1.0
+  },
+  "per_category_pass_rates": {
+    "adversarial": 1.0,
+    "calculation": 1.0,
+    "comparison": 1.0,
+    "edge_cases": 1.0,
+    "prioritization": 1.0,
+    "risk_assessment": 1.0
+  },
+  "per_stratum_pass_rates": {
+    "adversarial": 1.0,
+    "edge_cases": 1.0,
+    "happy_path": 1.0
+  },
+  "metadata": {
+    "adapter_model": "deterministic-product-value-v1",
+    "mean_score": 0.998304,
+    "avg_sample_latency_ms": 113.3405,
+    "avg_judge_latency_ms": 1.0269
+  }
+}

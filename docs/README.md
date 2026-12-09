@@ -6,6 +6,9 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Repository Overview & Quick Start](../README.md)
 - [Zero-Cost Showcases ($0 FinOps, Brownfield, DevX)](../examples/showcases/README.md)
 - [Golden Datasets & Evaluation Guide](../golden_datasets/README.md)
+- [Product Value Golden Dataset Guide (W2-01, 260 samples)](testing/golden-dataset-guide.md)
+- [CI/CD Evaluation Gate Integration](testing/eval-gate-integration.md)
+- [Statistical Regression Detection Methodology](testing/regression-detection.md)
 - [Test Suite & 4-Tier Verification Guide](../tests/README.md)
 
 ## 2. Architecture & Design Decisions
