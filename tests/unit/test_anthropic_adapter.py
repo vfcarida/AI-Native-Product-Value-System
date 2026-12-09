@@ -640,3 +640,432 @@ class TestAnthropicAdapterReal:
         assert cost > 0
 
         await adapter.close()
+
+
+
+class TestAnthropicAdapterW103CachingVisionAndParity:
+    """W1-03 tests: extended context caching, vision, models, parity, retries & coverage."""
+
+    def test_supported_models_and_strict_validation(self) -> None:
+        for model_id in (
+            "claude-3-5-sonnet-20241022",
+            "claude-3-5-haiku-20241022",
+            "claude-opus-4-20250514",
+            "claude-sonnet-4-20250514",
+        ):
+            assert model_id in AnthropicAdapter.SUPPORTED_MODELS
+            assert model_id in AnthropicAdapter.PRICING
+            ad = AnthropicAdapter(api_key="sk-ant-ok", model=model_id, strict_model_validation=True)
+            assert ad.model == model_id
+
+        with pytest.raises(ValueError, match="Unsupported model"):
+            AnthropicAdapter(
+                api_key="sk-ant-ok",
+                model="claude-nonexistent-99",
+                strict_model_validation=True,
+            )
+
+        with pytest.raises(ValueError, match="non-negative"):
+            AnthropicAdapter(api_key="sk-ant-ok", cache_threshold_tokens=-1)
+
+    def test_non_standard_key_prefix_warns_and_custom_client_used(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        custom_client = httpx.AsyncClient(base_url="https://custom.example")
+        with caplog.at_level("WARNING"):
+            ad = AnthropicAdapter(api_key="custom-key-format", client=custom_client)
+        assert ad.client is custom_client
+        assert "sk-ant-" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_chat_convenience_and_async_context_manager(self) -> None:
+        def transport(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "content": [{"type": "text", "text": "Concise answer"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 15, "output_tokens": 5},
+                },
+            )
+
+        async with AnthropicAdapter(
+            api_key="sk-ant-test",
+            transport=httpx.MockTransport(transport),
+        ) as adapter:
+            reply = await adapter.chat([{"role": "user", "content": "Hello"}])
+        assert reply == "Concise answer"
+
+    @pytest.mark.asyncio
+    async def test_embed_raises_not_implemented(self) -> None:
+        adapter = AnthropicAdapter(api_key="sk-ant-test")
+        with pytest.raises(NotImplementedError, match="embeddings API"):
+            await adapter.embed("hello world")
+        await adapter.close()
+
+    @pytest.mark.asyncio
+    async def test_automatic_extended_context_caching_and_beta_header(self) -> None:
+        captured: dict[str, Any] = {}
+        captured_headers: dict[str, str] = {}
+
+        def transport(request: httpx.Request) -> httpx.Response:
+            nonlocal captured, captured_headers
+            captured = json.loads(request.content)
+            captured_headers = dict(request.headers)
+            return httpx.Response(
+                200,
+                json={
+                    "content": [{"type": "text", "text": "Cached reply"}],
+                    "stop_reason": "end_turn",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 50,
+                        "cache_creation_input_tokens": 6000,
+                        "cache_read_input_tokens": 0,
+                    },
+                },
+            )
+
+        large_system = "System policy rule. " * 1200
+        large_history = "Historical specification context. " * 800
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            enable_caching=True,
+            cache_threshold_tokens=5000,
+            transport=httpx.MockTransport(transport),
+        )
+        resp = await adapter.invoke(
+            [
+                {"role": "system", "content": large_system},
+                {"role": "user", "content": large_history},
+                {"role": "assistant", "content": "Acknowledged."},
+                {"role": "user", "content": "Final short question"},
+            ]
+        )
+        assert captured_headers.get("anthropic-beta") == "prompt-caching-2024-07-31"
+        assert isinstance(captured["system"], list)
+        assert captured["system"][0]["cache_control"] == {"type": "ephemeral"}
+        assert isinstance(captured["messages"][0]["content"], list)
+        assert captured["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+        assert captured["messages"][2]["content"] == "Final short question"
+        assert resp.usage is not None
+        assert resp.usage.cache_creation_tokens == 6000
+        assert adapter.cache_stats.cache_writes == 1
+        assert adapter.cache_stats.cache_misses == 1
+        await adapter.close()
+
+    def test_caching_disabled_and_max_four_breakpoints_cap(self) -> None:
+        big = "x" * 24_000
+        msgs = [
+            {"role": "system", "content": big},
+            {"role": "user", "content": big},
+            {"role": "user", "content": big},
+            {"role": "user", "content": big},
+            {"role": "user", "content": big},
+            {"role": "user", "content": "last"},
+        ]
+        disabled = AnthropicAdapter(api_key="sk-ant-test", enable_caching=False)
+        p_off = disabled._build_payload(msgs)
+        assert isinstance(p_off["system"], str)
+
+        enabled = AnthropicAdapter(api_key="sk-ant-test", enable_caching=True)
+        p_on = enabled._build_payload(msgs)
+        bp_count = sum(
+            1 for b in p_on["system"] if isinstance(b, dict) and "cache_control" in b
+        ) + sum(
+            1
+            for m in p_on["messages"]
+            if isinstance(m["content"], list) and any("cache_control" in b for b in m["content"])
+        )
+        assert bp_count == 4
+
+    @pytest.mark.asyncio
+    async def test_cache_hit_metrics_and_90_percent_cost_reduction(self) -> None:
+        def transport(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "model": "claude-3-5-sonnet-20241022",
+                    "content": [{"type": "text", "text": "ok"}],
+                    "stop_reason": "end_turn",
+                    "usage": {
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "cache_read_input_tokens": 1_000_000,
+                        "cache_creation_input_tokens": 0,
+                    },
+                },
+            )
+
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            transport=httpx.MockTransport(transport),
+        )
+        resp = await adapter.invoke([{"role": "user", "content": "hi"}])
+        assert resp.usage is not None
+        cached_cost = adapter.calculate_cost(resp.usage, "claude-3-5-sonnet-20241022")
+        uncached_cost = adapter.calculate_cost(
+            ModelUsage(prompt_tokens=1_000_000, completion_tokens=0, total_tokens=1_000_000),
+            "claude-3-5-sonnet-20241022",
+        )
+        assert cached_cost == pytest.approx(uncached_cost * 0.10)
+        stats = adapter.cache_stats.to_dict()
+        assert stats["cache_hits"] == 1
+        assert stats["hit_rate"] == 1.0
+        assert stats["estimated_savings_usd"] == pytest.approx(2.70)
+        assert stats["cache_ttl_seconds"] == 300
+        await adapter.close()
+
+    @pytest.mark.asyncio
+    async def test_graceful_caching_degradation_on_400_cache_error(self) -> None:
+        calls: list[dict[str, Any]] = []
+
+        def transport(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content)
+            calls.append(body)
+            if len(calls) == 1:
+                return httpx.Response(
+                    400,
+                    json={"error": {"message": "cache_control is not supported for this tier"}},
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "content": [{"type": "text", "text": "Recovered without cache"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 20, "output_tokens": 4},
+                },
+            )
+
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            cache_threshold_tokens=10,
+            transport=httpx.MockTransport(transport),
+        )
+        resp = await adapter.invoke(
+            [
+                {"role": "system", "content": "A" * 100},
+                {"role": "user", "content": "B" * 100},
+                {"role": "user", "content": "question"},
+            ]
+        )
+        assert resp.content == "Recovered without cache"
+        assert len(calls) == 2
+        assert adapter.cache_stats.degraded_fallbacks == 1
+        assert all("cache_control" not in b for b in calls[1]["system"])
+        await adapter.close()
+
+    def test_vision_multimodal_blocks_native_and_openai_format(self) -> None:
+        adapter = AnthropicAdapter(api_key="sk-ant-test", cache_threshold_tokens=5000)
+        payload = adapter._build_payload(
+            [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "Describe these diagrams."},
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/png",
+                                "data": "iVBORw0KGgo=",
+                            },
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": "data:image/jpeg;base64,/9j/4AAQ"},
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": "https://example.com/arch.png"},
+                        },
+                    ],
+                    "cache_control": True,
+                }
+            ]
+        )
+        blocks = payload["messages"][0]["content"]
+        assert len(blocks) == 4
+        assert blocks[1]["source"]["type"] == "base64"
+        assert blocks[2] == {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ"},
+        }
+        assert blocks[3]["source"] == {"type": "url", "url": "https://example.com/arch.png"}
+        assert blocks[3]["cache_control"] == {"type": "ephemeral"}
+
+    def test_build_payload_response_schema_and_tool_formats_and_errors(self) -> None:
+        adapter = AnthropicAdapter(api_key="sk-ant-test")
+        schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
+        payload = adapter._build_payload(
+            [
+                Message(role=Role.SYSTEM, content="Sys", cache_control=True),
+                {"role": "user", "content": "Go"},
+            ],
+            tools=[
+                {"name": "native_tool", "input_schema": {"type": "object"}},
+                {"name": "param_tool", "description": "d", "parameters": {"type": "object"}},
+            ],
+            response_schema=schema,
+        )
+        assert isinstance(payload["system"], list) and len(payload["system"]) == 2
+        assert "JSON Schema" in payload["system"][1]["text"]
+        assert [t["name"] for t in payload["tools"]] == ["native_tool", "param_tool"]
+
+        with pytest.raises(ValueError, match="Unsupported message type"):
+            adapter._build_payload(["not-a-dict"])  # type: ignore[list-item]
+
+    @pytest.mark.asyncio
+    async def test_transient_529_retry_and_non_json_error_and_prompt_cache(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def _no_sleep(_: float) -> None:
+            return None
+
+        monkeypatch.setattr("asyncio.sleep", _no_sleep)
+        calls = 0
+
+        def transport(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return httpx.Response(529, text="Overloaded")
+            return httpx.Response(
+                200,
+                json={
+                    "content": [{"type": "text", "text": "Recovered 529"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 5, "output_tokens": 3},
+                },
+            )
+
+        store: dict[str, Any] = {}
+
+        class _FakePromptCache:
+            async def get(self, **kwargs: Any) -> Any:
+                return store.get("k")
+
+            async def set(self, **kwargs: Any) -> None:
+                store["k"] = kwargs["response"]
+
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            max_retries=2,
+            cache=_FakePromptCache(),  # type: ignore[arg-type]
+            transport=httpx.MockTransport(transport),
+        )
+        r1 = await adapter.invoke([{"role": "user", "content": "Hi"}], temperature=0.1)
+        assert r1.content == "Recovered 529" and calls == 2
+        r2 = await adapter.invoke([{"role": "user", "content": "Hi"}], temperature=0.1)
+        assert r2.content == "Recovered 529" and calls == 2
+        await adapter.close()
+
+        fail_adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            max_retries=1,
+            transport=httpx.MockTransport(lambda _: httpx.Response(503, text="Upstream down")),
+        )
+        with pytest.raises(ModelError, match="Upstream down"):
+            await fail_adapter.invoke([{"role": "user", "content": "Hi"}])
+        await fail_adapter.close()
+
+    @pytest.mark.asyncio
+    async def test_retry_after_invalid_header_and_network_retry(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sleeps: list[float] = []
+
+        async def _record_sleep(sec: float) -> None:
+            sleeps.append(sec)
+
+        monkeypatch.setattr("asyncio.sleep", _record_sleep)
+        attempts = 0
+
+        def transport(request: httpx.Request) -> httpx.Response:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                return httpx.Response(429, headers={"Retry-After": "not-a-number"})
+            if attempts == 2:
+                raise httpx.ConnectTimeout("timeout", request=request)
+            return httpx.Response(
+                200,
+                json={
+                    "content": [{"type": "text", "text": "OK"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                },
+            )
+
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            max_retries=3,
+            transport=httpx.MockTransport(transport),
+        )
+        res = await adapter.invoke([{"role": "user", "content": "Hi"}])
+        assert res.content == "OK"
+        assert len(sleeps) == 2 and sleeps[0] == 1.0
+        await adapter.close()
+
+    @pytest.mark.asyncio
+    async def test_stream_parses_cache_tokens_and_eof_without_message_stop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def _no_sleep(_: float) -> None:
+            return None
+
+        monkeypatch.setattr("asyncio.sleep", _no_sleep)
+        sse_lines = [
+            ": keep-alive comment",
+            "id: 1",
+            "event: message_start",
+            'data: {"type":"message_start","message":{"usage":{"input_tokens":10,'
+            '"cache_read_input_tokens":4000,"cache_creation_input_tokens":500}}}',
+            "event: content_block_delta",
+            'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi "}}',
+            "event: message_delta",
+            'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},'
+            '"usage":{"input_tokens":12,"output_tokens":7}}',
+        ]
+        stream_attempts = 0
+
+        def transport(request: httpx.Request) -> httpx.Response:
+            nonlocal stream_attempts
+            stream_attempts += 1
+            if stream_attempts == 1:
+                raise httpx.ReadTimeout("drop", request=request)
+            return MockSSEResponse(sse_lines)
+
+        adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            max_retries=2,
+            transport=httpx.MockTransport(transport),
+        )
+        chunks = [c async for c in adapter.stream([{"role": "user", "content": "Hi"}])]
+        assert chunks[0].delta == "Hi "
+        final = chunks[-1]
+        assert final.finish_reason == "stop"
+        assert final.usage is not None
+        assert final.usage.cache_read_tokens == 4000
+        assert final.usage.cache_creation_tokens == 500
+        assert adapter.cache_stats.cache_hits == 1
+        await adapter.close()
+
+        rl_adapter = AnthropicAdapter(
+            api_key="sk-ant-test",
+            max_retries=1,
+            transport=httpx.MockTransport(lambda _: httpx.Response(429)),
+        )
+        with pytest.raises(RateLimitError):
+            _ = [c async for c in rl_adapter.stream([{"role": "user", "content": "Hi"}])]
+        await rl_adapter.close()
+
+    def test_pricing_for_haiku_35_and_opus_4(self) -> None:
+        adapter = AnthropicAdapter(api_key="sk-ant-test")
+        usage = ModelUsage(
+            prompt_tokens=1_000_000,
+            completion_tokens=1_000_000,
+            total_tokens=2_000_000,
+        )
+        assert adapter.calculate_cost(usage, "claude-3-5-haiku-20241022") == pytest.approx(4.80)
+        assert adapter.calculate_cost(usage, "claude-opus-4-20250514") == pytest.approx(90.00)

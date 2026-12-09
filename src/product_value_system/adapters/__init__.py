@@ -6,6 +6,7 @@ from typing import Any
 
 from product_value_system.adapters.anthropic_adapter import (
     AnthropicAdapter,
+    AnthropicCacheStats,
     AnthropicModelAdapter,
 )
 from product_value_system.adapters.azure_openai_adapter import (
@@ -87,6 +88,7 @@ def create_adapter(provider: str, model: str | None = None, **kwargs: Any) -> Mo
 
 __all__ = [
     "AnthropicAdapter",
+    "AnthropicCacheStats",
     "AnthropicModelAdapter",
     "AzureOpenAIAdapter",
     "AzureOpenAIModelAdapter",

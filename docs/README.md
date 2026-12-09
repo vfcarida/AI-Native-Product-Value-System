@@ -20,6 +20,8 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Define Cedar Authorization Policies](howto/define-policies.md)
 - [Write Calibrated Evaluations](howto/write-evaluations.md)
 - [Integrate a New Model Provider](howto/integrate-model-provider.md)
+- [Anthropic Claude Adapter & Extended Context Caching](adapters/anthropic.md)
+- [ADR-008: Anthropic Extended Context Caching](architecture/decisions/ADR-008-anthropic-caching.md)
 - [AWS EKS Production Bootstrap & Deployment Guide](operations/eks-bootstrap-and-deploy.md)
 - [Terraform AWS EKS Modules (VPC PrivateLink, Aurora, Redis, IRSA, ESO)](../deploy/terraform/README.md)
 - [Kubernetes & AWS EKS Helm Deployment](../deploy/helm/product-value-system/README.md)

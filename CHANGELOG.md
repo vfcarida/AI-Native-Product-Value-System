@@ -5,6 +5,19 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-12-08
+
+### Added (W1-03 — Complete Anthropic Claude Adapter with Extended Context Caching & Vision)
+
+- **Enhanced `AnthropicAdapter` (`src/product_value_system/adapters/anthropic_adapter.py`)**:
+  - Added `SUPPORTED_MODELS` and pricing for `claude-3-5-haiku-20241022`, `claude-3-5-haiku-latest`, `claude-sonnet-4-20250514`, and `claude-opus-4-20250514` (plus optional `strict_model_validation=True`).
+  - Added automatic **extended context caching** (`enable_caching=True`, `cache_threshold_tokens=5000`, 5-minute TTL, max 4 breakpoints, automatic `anthropic-beta: prompt-caching-2024-07-31` header, `_prepare_cached_messages()`), **`AnthropicCacheStats`** hit/miss/savings tracking (90% cache-read discount) across both `invoke()` and SSE `stream()`, and graceful HTTP `400` fallback stripping `cache_control`.
+  - Added **multimodal vision** support preserving native Anthropic `image` blocks and converting OpenAI-style `image_url` (`data:` base64 and `https://`) blocks.
+  - Added `chat()`, `embed()` (`NotImplementedError` guiding to OpenAI/Gemini embedding adapters), async context manager (`__aenter__`/`__aexit__`), transient HTTP `500`/`502`/`503`/`529` retry with capped exponential backoff, and migrated internal secret redaction from deprecated `SecretDetector` to `HybridSecretDetector(use_ml=False)`.
+- **Tests, Packaging & Docs**:
+  - Expanded `tests/unit/test_anthropic_adapter.py` (38+ offline tests) and `tests/integration/test_anthropic_real.py` (10 opt-in `@pytest.mark.integration_real` / `@pytest.mark.anthropic` tests).
+  - Added optional `[anthropic]` extra in `pyproject.toml`, registered `anthropic` marker in `pytest.ini`, and added `docs/adapters/anthropic.md` and `docs/architecture/decisions/ADR-008-anthropic-caching.md`.
+
 ## [4.5.0] - 2026-12-08
 
 ### Added (W1-02 — Modular Presidio ML Secret & PII Detection + SecretBench Evaluation)
