@@ -1,0 +1,138 @@
+name: Rollback AWS ECS Fargate Service
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment to roll back'
+        required: true
+        default: 'prod'
+        type: choice
+        options:
+          - staging
+          - prod
+      target_revision:
+        description: 'Optional numeric task definition revision (blank = previous ACTIVE revision N-1)'
+        required: false
+        default: ''
+        type: string
+      reason:
+        description: 'Incident ID or short reason for audit trail'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-ecs-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  CLUSTER_NAME: ${{ inputs.environment }}-product-value-system
+  SERVICE_NAME: ${{ inputs.environment }}-product-value-system-service
+  TASK_FAMILY: ${{ inputs.environment }}-product-value-system
+
+jobs:
+  rollback:
+    name: Roll Back ECS (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.environment == 'prod' && 'production-ecs' || 'staging' }}
+    steps:
+      - name: Verify OIDC deploy role is configured
+        env:
+          AWS_ECS_DEPLOY_ROLE_ARN: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -z "${AWS_ECS_DEPLOY_ROLE_ARN:-}" ]; then
+            echo "::error::AWS_ECS_DEPLOY_ROLE_ARN repository variable is not set."
+            exit 1
+          fi
+
+      - name: Authenticate to AWS via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-pvs-ecs-rollback-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Resolve target task definition revision
+        id: resolve
+        env:
+          INPUT_REV: ${{ inputs.target_revision }}
+        run: |
+          CURRENT_ARN="$(aws ecs describe-services \
+            --cluster "${CLUSTER_NAME}" \
+            --services "${SERVICE_NAME}" \
+            --query 'services[0].taskDefinition' \
+            --output text)"
+          echo "current=${CURRENT_ARN}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "${INPUT_REV}" ]; then
+            TARGET_ARN="${TASK_FAMILY}:${INPUT_REV}"
+          else
+            TARGET_ARN="$(aws ecs list-task-definitions \
+              --family-prefix "${TASK_FAMILY}" \
+              --status ACTIVE \
+              --sort DESC \
+              --max-items 10 \
+              --query "taskDefinitionArns[?@ != '${CURRENT_ARN}'] | [0]" \
+              --output text)"
+          fi
+
+          if [ -z "${TARGET_ARN}" ] || [ "${TARGET_ARN}" = "None" ]; then
+            echo "::error::Could not locate a previous ACTIVE task definition for ${TASK_FAMILY}."
+            exit 1
+          fi
+          echo "target=${TARGET_ARN}" >> "$GITHUB_OUTPUT"
+          echo "Current: ${CURRENT_ARN} -> Rollback target: ${TARGET_ARN}"
+
+      - name: Execute ECS service rollback and wait for stability
+        run: |
+          aws ecs update-service \
+            --cluster "${CLUSTER_NAME}" \
+            --service "${SERVICE_NAME}" \
+            --task-definition "${{ steps.resolve.outputs.target }}" \
+            --force-new-deployment >/dev/null
+          aws ecs wait services-stable \
+            --cluster "${CLUSTER_NAME}" \
+            --services "${SERVICE_NAME}"
+
+      - name: Validate readiness endpoint after rollback
+        env:
+          SERVICE_BASE_URL: ${{ vars.ECS_SERVICE_BASE_URL }}
+        run: |
+          BASE="${SERVICE_BASE_URL}"
+          if [ -z "${BASE}" ]; then
+            ALB_NAME="$(printf '%s' "${CLUSTER_NAME}-alb" | cut -c1-32)"
+            ALB_DNS="$(aws elbv2 describe-load-balancers --names "${ALB_NAME}" --query 'LoadBalancers[0].DNSName' --output text)"
+            BASE="https://${ALB_DNS}"
+          fi
+          curl -fsS --max-time 10 "${BASE}/health/ready"
+          echo ""
+          echo "Rollback verified healthy."
+
+      - name: Write workflow audit summary
+        if: always()
+        run: |
+          {
+            echo "### ECS Rollback Audit Summary"
+            echo "- **Environment:** \`${{ inputs.environment }}\`"
+            echo "- **Actor:** \`${{ github.actor }}\`"
+            echo "- **Reason:** ${{ inputs.reason }}"
+            echo "- **Previous Revision:** \`${{ steps.resolve.outputs.current }}\`"
+            echo "- **Target Revision:** \`${{ steps.resolve.outputs.target }}\`"
+            echo "- **Outcome:** \`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify Slack (optional)
+        if: always() && secrets.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          PAYLOAD="$(jq -nc --arg text "ECS rollback [${{ inputs.environment }}] ${{ job.status }} -> ${{ steps.resolve.outputs.target }} (reason: ${REASON})" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

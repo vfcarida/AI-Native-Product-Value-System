@@ -1,0 +1,101 @@
+name: Scheduled RDS PostgreSQL Backup
+
+on:
+  schedule:
+    # Nightly manual RDS verification snapshot at 02:00 UTC (supplements continuous RDS PITR)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment database to snapshot'
+        required: true
+        default: 'prod'
+        type: choice
+        options:
+          - staging
+          - prod
+      retention_days:
+        description: 'Days to retain workflow-created manual RDS snapshots'
+        required: false
+        default: '30'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  TARGET_ENV: ${{ inputs.environment || 'prod' }}
+  RETENTION_DAYS: ${{ inputs.retention_days || '30' }}
+
+jobs:
+  rds-snapshot:
+    name: Create & Prune RDS Snapshot (${{ env.TARGET_ENV }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: github.event_name == 'workflow_dispatch' || vars.AWS_ECS_DEPLOY_ROLE_ARN != ''
+    steps:
+      - name: Verify OIDC role is configured
+        env:
+          ROLE_ARN: ${{ vars.AWS_BACKUP_ROLE_ARN || vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -z "${ROLE_ARN:-}" ]; then
+            echo "::error::Set AWS_BACKUP_ROLE_ARN or AWS_ECS_DEPLOY_ROLE_ARN repository variable."
+            exit 1
+          fi
+
+      - name: Authenticate to AWS via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_BACKUP_ROLE_ARN || vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-pvs-rds-backup-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Create tagged RDS manual snapshot and wait for availability
+        id: snap
+        run: |
+          DB_ID="${TARGET_ENV}-product-value-system-rds"
+          STAMP="$(date -u +%Y%m%d-%H%M)"
+          SNAP_ID="${TARGET_ENV}-product-value-system-nightly-${STAMP}"
+          aws rds create-db-snapshot \
+            --db-instance-identifier "${DB_ID}" \
+            --db-snapshot-identifier "${SNAP_ID}" \
+            --tags Key=ManagedBy,Value=GitHubActions Key=Environment,Value="${TARGET_ENV}" Key=RetentionDays,Value="${RETENTION_DAYS}" >/dev/null
+          aws rds wait db-snapshot-available --db-snapshot-identifier "${SNAP_ID}"
+          echo "snapshot_id=${SNAP_ID}" >> "$GITHUB_OUTPUT"
+          echo "Verified available snapshot: ${SNAP_ID}"
+
+      - name: Prune expired workflow-managed manual snapshots
+        run: |
+          DB_ID="${TARGET_ENV}-product-value-system-rds"
+          PREFIX="${TARGET_ENV}-product-value-system-nightly-"
+          CUTOFF="$(date -u -d "${RETENTION_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)"
+          OLD_SNAPS="$(aws rds describe-db-snapshots \
+            --db-instance-identifier "${DB_ID}" \
+            --snapshot-type manual \
+            --query "DBSnapshots[?starts_with(DBSnapshotIdentifier, '${PREFIX}') && SnapshotCreateTime < '${CUTOFF}'].DBSnapshotIdentifier" \
+            --output text)"
+          for snap in ${OLD_SNAPS}; do
+            echo "Deleting expired snapshot: ${snap}"
+            aws rds delete-db-snapshot --db-snapshot-identifier "${snap}" >/dev/null
+          done
+
+      - name: Write backup summary
+        if: always()
+        run: |
+          {
+            echo "### RDS Nightly Snapshot Report"
+            echo "- **Environment:** \`${TARGET_ENV}\`"
+            echo "- **Snapshot ID:** \`${{ steps.snap.outputs.snapshot_id || 'N/A' }}\`"
+            echo "- **Retention:** \`${RETENTION_DAYS}\` days"
+            echo "- **Status:** \`${{ job.status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify Slack on failure (optional)
+        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          PAYLOAD="$(jq -nc --arg text "ALERT: Nightly RDS snapshot failed for ${TARGET_ENV} (run ${GITHUB_RUN_ID})" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

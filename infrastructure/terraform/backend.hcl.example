@@ -1,0 +1,8 @@
+# Copy to `backend.hcl` (git-ignored) and replace placeholders with outputs from
+# `./scripts/setup-terraform-backend.sh`.
+
+bucket         = "product-value-system-terraform-state-<ACCOUNT_ID>"
+key            = "ecs-prod/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "product-value-system-terraform-lock"
+encrypt        = true

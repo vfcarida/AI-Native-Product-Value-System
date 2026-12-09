@@ -1,0 +1,247 @@
+name: Deploy to AWS ECS Fargate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Dockerfile'
+      - 'pyproject.toml'
+      - 'alembic/**'
+      - 'migrations/**'
+      - 'config/**'
+      - 'policies/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target ECS Fargate environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - prod
+      run_migrations:
+        description: 'Execute one-shot Alembic upgrade head task before service update'
+        required: false
+        default: true
+        type: boolean
+      image_tag:
+        description: 'Optional override container tag (defaults to commit SHA)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ecs-${{ inputs.environment || 'prod' }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  TARGET_ENV: ${{ inputs.environment || 'prod' }}
+  PROJECT_NAME: product-value-system
+
+jobs:
+  build-and-scan:
+    name: Build, Scan (Trivy) & Push Immutable ECR Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'workflow_dispatch' || vars.AWS_ECS_DEPLOY_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+    outputs:
+      image_uri: ${{ steps.meta.outputs.image_uri }}
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Verify OIDC deploy role is configured
+        run: |
+          if [ -z "${AWS_ECS_DEPLOY_ROLE_ARN:-}" ]; then
+            echo "::error::Configure repository variable AWS_ECS_DEPLOY_ROLE_ARN before running ECS deploy."
+            exit 1
+          fi
+        env:
+          AWS_ECS_DEPLOY_ROLE_ARN: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Authenticate to AWS via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-pvs-ecs-build-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226  # v3.0.0
+
+      - name: Compute immutable image URI
+        id: meta
+        run: |
+          TAG="${INPUT_TAG:-${GITHUB_SHA}}"
+          REPO="${TARGET_ENV}-${PROJECT_NAME}"
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "image_uri=${REGISTRY}/${REPO}:${TAG}" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+
+      - name: Build production runtime Docker image (non-root, port 8000)
+        run: |
+          docker build --target runtime -t "${IMAGE_URI}" .
+        env:
+          IMAGE_URI: ${{ steps.meta.outputs.image_uri }}
+
+      - name: Scan container image with Trivy (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image_uri }}
+          format: sarif
+          output: trivy-ecs-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - name: Upload Trivy SARIF to GitHub Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-ecs-results.sarif
+
+      - name: Push immutable image to Amazon ECR
+        run: docker push "${IMAGE_URI}"
+        env:
+          IMAGE_URI: ${{ steps.meta.outputs.image_uri }}
+
+  deploy:
+    name: Roll Out ECS Service (${{ env.TARGET_ENV }})
+    needs: [build-and-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: ${{ env.TARGET_ENV == 'prod' && 'production-ecs' || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLUSTER_NAME: ${{ env.TARGET_ENV }}-${{ env.PROJECT_NAME }}
+      SERVICE_NAME: ${{ env.TARGET_ENV }}-${{ env.PROJECT_NAME }}-service
+      TASK_FAMILY: ${{ env.TARGET_ENV }}-${{ env.PROJECT_NAME }}
+      MIGRATION_FAMILY: ${{ env.TARGET_ENV }}-${{ env.PROJECT_NAME }}-migrations
+      IMAGE_URI: ${{ needs.build-and-scan.outputs.image_uri }}
+    steps:
+      - name: Authenticate to AWS via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-pvs-ecs-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Record current active task definition for deterministic rollback
+        id: prev
+        run: |
+          PREV_ARN="$(aws ecs describe-services \
+            --cluster "${CLUSTER_NAME}" \
+            --services "${SERVICE_NAME}" \
+            --query 'services[0].taskDefinition' \
+            --output text)"
+          echo "task_definition_arn=${PREV_ARN}" >> "$GITHUB_OUTPUT"
+          echo "Previous active revision: ${PREV_ARN}"
+
+      - name: Run one-shot Alembic migration task
+        if: inputs.run_migrations == '' || inputs.run_migrations == true
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "${MIGRATION_FAMILY}" \
+            --query 'taskDefinition | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' \
+            > mig-def.json
+          jq --arg img "${IMAGE_URI}" '.containerDefinitions[0].image = $img' mig-def.json > mig-def-new.json
+          MIG_ARN="$(aws ecs register-task-definition --cli-input-json file://mig-def-new.json --query 'taskDefinition.taskDefinitionArn' --output text)"
+          NET_CFG="$(aws ecs describe-services --cluster "${CLUSTER_NAME}" --services "${SERVICE_NAME}" --query 'services[0].networkConfiguration' --output json)"
+          TASK_ARN="$(aws ecs run-task --cluster "${CLUSTER_NAME}" --launch-type FARGATE --task-definition "${MIG_ARN}" --network-configuration "${NET_CFG}" --query 'tasks[0].taskArn' --output text)"
+          aws ecs wait tasks-stopped --cluster "${CLUSTER_NAME}" --tasks "${TASK_ARN}"
+          EXIT_CODE="$(aws ecs describe-tasks --cluster "${CLUSTER_NAME}" --tasks "${TASK_ARN}" --query 'tasks[0].containers[0].exitCode' --output text)"
+          if [ "${EXIT_CODE}" != "0" ]; then
+            echo "::error::Alembic migration task exited with code ${EXIT_CODE}."
+            exit 1
+          fi
+          echo "Alembic migrations completed cleanly."
+
+      - name: Render updated ECS task definition
+        id: task-def
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "${TASK_FAMILY}" \
+            --query 'taskDefinition' > task-definition.json
+
+      - name: Inject new immutable image URI
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: product-value-system
+          image: ${{ env.IMAGE_URI }}
+
+      - name: Deploy task definition and wait for ECS stability
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ env.SERVICE_NAME }}
+          cluster: ${{ env.CLUSTER_NAME }}
+          wait-for-service-stability: true
+
+      - name: Verify /health/live, /health/ready, and /.well-known/agent.json
+        env:
+          SERVICE_BASE_URL: ${{ vars.ECS_SERVICE_BASE_URL }}
+        run: |
+          BASE="${SERVICE_BASE_URL}"
+          if [ -z "${BASE}" ]; then
+            ALB_NAME="$(printf '%s' "${CLUSTER_NAME}-alb" | cut -c1-32)"
+            ALB_DNS="$(aws elbv2 describe-load-balancers --names "${ALB_NAME}" --query 'LoadBalancers[0].DNSName' --output text)"
+            BASE="https://${ALB_DNS}"
+          fi
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 5 "${BASE}/health/live" >/dev/null && \
+               curl -fsS --max-time 5 "${BASE}/health/ready" >/dev/null; then
+              echo "Readiness checks passed on attempt ${attempt}."
+              curl -fsS --max-time 5 "${BASE}/.well-known/agent.json" | jq -e '.name' >/dev/null
+              curl -fsS --max-time 5 "${BASE}/slos" >/dev/null
+              echo "Smoke checks passed against ${BASE}."
+              exit 0
+            fi
+            echo "Attempt ${attempt}/30 pending; retrying in 10s..."
+            sleep 10
+          done
+          echo "::error::Deployment health/smoke check timed out against ${BASE}."
+          exit 1
+
+      - name: Automatic rollback to previous revision on deployment failure
+        if: failure() && steps.prev.outputs.task_definition_arn != '' && steps.prev.outputs.task_definition_arn != 'None'
+        run: |
+          echo "::warning::Rolling back ${SERVICE_NAME} to ${PREV_ARN}"
+          aws ecs update-service \
+            --cluster "${CLUSTER_NAME}" \
+            --service "${SERVICE_NAME}" \
+            --task-definition "${PREV_ARN}" \
+            --force-new-deployment >/dev/null
+          aws ecs wait services-stable --cluster "${CLUSTER_NAME}" --services "${SERVICE_NAME}"
+          echo "Rollback completed to ${PREV_ARN}."
+        env:
+          PREV_ARN: ${{ steps.prev.outputs.task_definition_arn }}
+
+      - name: Notify Slack (optional)
+        if: always() && secrets.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          PAYLOAD="$(jq -nc --arg text "ECS deploy [${TARGET_ENV}] ${JOB_STATUS} — image ${IMAGE_URI} (run ${GITHUB_RUN_ID})" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

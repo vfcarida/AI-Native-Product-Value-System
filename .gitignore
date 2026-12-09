@@ -45,6 +45,8 @@ Thumbs.db
 
 # Environment
 .env
+.env.*
+!.env.example
 .venv
 venv/
 ENV/
@@ -83,3 +85,8 @@ tfplan
 deploy/terraform/**/backend.tf
 deploy/terraform/**/backend.hcl
 deploy/terraform/**/terraform.tfvars
+infrastructure/terraform/backend.hcl
+infrastructure/terraform/*.tfvars
+!infrastructure/terraform/terraform.tfvars.example
+tfplan.binary
+*.tfstate.backup

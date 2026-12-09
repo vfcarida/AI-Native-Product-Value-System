@@ -1,0 +1,236 @@
+name: Terraform ECS Infrastructure (OIDC + Approval)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/infrastructure.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/infrastructure.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      action:
+        description: 'Terraform operation'
+        required: true
+        default: 'plan'
+        type: choice
+        options:
+          - plan
+          - apply
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-ecs-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: '1.9.8'
+  TF_IN_AUTOMATION: 'true'
+  TF_DIR: infrastructure/terraform
+
+jobs:
+  validate:
+    name: Format & Validate HCL ($0, No AWS Creds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Check canonical terraform fmt
+        run: terraform fmt -check -recursive ${{ env.TF_DIR }}
+
+      - name: Initialize without backend and validate syntax
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  plan:
+    name: Terraform Plan (${{ inputs.environment || 'prod' }})
+    needs: [validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: vars.AWS_ECS_TF_ROLE_ARN != '' && vars.TF_STATE_BUCKET != ''
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECS_TF_ROLE_ARN }}
+          role-session-name: gha-pvs-ecs-tf-plan-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Initialize remote S3 + DynamoDB state backend
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          TARGET_ENV: ${{ inputs.environment || 'prod' }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_STATE_LOCK_TABLE: ${{ vars.TF_STATE_LOCK_TABLE || 'product-value-system-terraform-lock' }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=ecs-${TARGET_ENV}/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}" \
+            -backend-config="dynamodb_table=${TF_STATE_LOCK_TABLE}" \
+            -backend-config="encrypt=true"
+
+      - name: Compute Terraform plan and SHA-256 digest
+        id: plan
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          TARGET_ENV: ${{ inputs.environment || 'prod' }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode \
+            -var="environment=${TARGET_ENV}" \
+            -var="aws_region=${AWS_REGION}" \
+            -out=tfplan.binary | tee tfplan.stdout.txt
+          RC=$?
+          set -e
+          if [ "$RC" -eq 1 ]; then
+            echo "::error::Terraform plan failed."
+            exit 1
+          fi
+          echo "has_changes=$([ "$RC" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          terraform show -no-color tfplan.binary > tfplan.txt
+          echo "plan_sha256=$(sha256sum tfplan.binary | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
+        with:
+          name: ecs-tfplan-${{ inputs.environment || 'prod' }}
+          path: |
+            ${{ env.TF_DIR }}/tfplan.binary
+            ${{ env.TF_DIR }}/tfplan.txt
+          retention-days: 5
+
+      - name: Post idempotent PR comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- pvs-ecs-tf-plan -->';
+            const raw = fs.readFileSync('${{ env.TF_DIR }}/tfplan.txt', 'utf8');
+            const trimmed = raw.length > 55000 ? raw.slice(0, 55000) + '\n... (truncated)' : raw;
+            const body = [
+              marker,
+              '### Terraform ECS Plan (`${{ inputs.environment || "prod" }}`)',
+              `- **Has Changes:** \`${{ steps.plan.outputs.has_changes }}\``,
+              `- **Plan SHA-256:** \`${{ steps.plan.outputs.plan_sha256 }}\``,
+              '',
+              '<details><summary>Show Terraform plan output</summary>',
+              '',
+              '```hcl',
+              trimmed,
+              '```',
+              '</details>',
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.data.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+  apply:
+    name: Terraform Apply (${{ inputs.environment || 'prod' }})
+    needs: [plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ (inputs.environment || 'prod') == 'prod' && 'production-ecs' || 'staging' }}
+    if: >-
+      needs.plan.outputs.has_changes == 'true' &&
+      (github.event_name == 'push' || inputs.action == 'apply')
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+        with:
+          persist-credentials: false
+
+      - name: Download reviewed plan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ecs-tfplan-${{ inputs.environment || 'prod' }}
+          path: ${{ env.TF_DIR }}
+
+      - name: Verify plan SHA-256 matches approved digest
+        working-directory: ${{ env.TF_DIR }}
+        run: echo "${{ needs.plan.outputs.plan_sha256 }}  tfplan.binary" | sha256sum -c -
+
+      - name: Authenticate via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECS_TF_APPLY_ROLE_ARN || vars.AWS_ECS_TF_ROLE_ARN }}
+          role-session-name: gha-pvs-ecs-tf-apply-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Initialize remote state backend and apply plan
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          TARGET_ENV: ${{ inputs.environment || 'prod' }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_STATE_LOCK_TABLE: ${{ vars.TF_STATE_LOCK_TABLE || 'product-value-system-terraform-lock' }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=ecs-${TARGET_ENV}/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}" \
+            -backend-config="dynamodb_table=${TF_STATE_LOCK_TABLE}" \
+            -backend-config="encrypt=true"
+          terraform apply -input=false -auto-approve tfplan.binary

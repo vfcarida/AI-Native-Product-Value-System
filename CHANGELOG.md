@@ -5,6 +5,22 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-09
+
+### Added (W2-04 — Comprehensive Deployment Runbooks & AWS ECS Fargate Terraform Stack)
+
+- **Unified Deployment Guide & 8 Operational Runbooks (`docs/DEPLOYMENT.md`, `docs/runbooks/deployment/`)**:
+  - Added `docs/DEPLOYMENT.md` comparing both supported AWS topologies (**ECS Fargate** via `infrastructure/terraform/` and the preserved enterprise **AWS EKS** stack via `deploy/terraform/` + Helm), documenting real runtime port `8000` (non-root `pvs:10001`), real probes (`/health`, `/health/live`, `/health/ready`, `/slos`, `/.well-known/agent.json`), IC1/IC2/IC3 contracts, OIDC GitHub Actions configuration, and illustrative baseline `us-east-1` Multi-AZ monthly costs (~`$469/mo`).
+  - Added 8 step-by-step runbooks under `docs/runbooks/deployment/`: `01-initial-deployment.md`, `02-upgrade-deployment.md`, `03-rollback-deployment.md`, `04-disaster-recovery.md` (RPO `<= 15m` via continuous RDS PITR, RTO `<= 60m`, 4 recovery scenarios, pending Q1 DR drill log), `05-scaling.md`, `06-security-hardening.md` (CIS AWS Foundations Benchmark v3.0 checklist), `monitoring-setup.md` (6-panel dashboard, 12 alarms, SNS routing), and `troubleshooting.md` (Mermaid decision tree, 24 failure modes, Logs Insights cookbook, escalation matrix).
+- **AWS ECS Fargate Infrastructure-as-Code (`infrastructure/terraform/`)**:
+  - Added `backend.tf`, `variables.tf`, `main.tf`, `vpc.tf`, `ecs.tf`, `rds.tf`, `elasticache.tf`, `s3.tf`, `iam.tf`, `cloudwatch.tf`, `outputs.tf`, plus `terraform.tfvars.example`, `backend.hcl.example`, `README.md`, and opt-in `tests/terraform_test.go` (`Terraform >= 1.5.0`, `hashicorp/aws ~> 5.70`).
+  - Hardened defaults aligned with `Dockerfile`: 3-tier Multi-AZ VPC (public/private/isolated subnets, locked default SG, isolated NACL, S3 Gateway endpoint, optional PrivateLink endpoints, VPC Flow Logs), 3 rotating CMKs, Secrets Manager shells with `manage_master_user_password = true` on RDS (`rds.force_ssl = 1`), ElastiCache Redis 7 with KMS + mandatory TLS + rotated AUTH token, immutable KMS-encrypted ECR repository, non-root `10001:10001` read-only root filesystem tasks on port `8000` with Python `urllib.request` health check (lean image omits `curl`), rolling update (`200%`/`100%`) with circuit-breaker rollback, one-shot Alembic migration task definition, CPU/Memory/ALB auto-scaling, 12 CloudWatch alarms, 6-panel dashboard, monthly AWS Budgets alert, and Terraform 1.5+ HA `check` block.
+- **OIDC CI/CD Workflows, Helper Scripts & Structural Unit Tests**:
+  - Added `.github/workflows/infrastructure.yml`, `.github/workflows/deploy.yml`, `.github/workflows/rollback.yml`, and `.github/workflows/backup.yml` (least-privilege permissions, GitHub OIDC authentication with zero static AWS keys, SHA-pinned core actions, SHA-256 plan digest verification, Trivy SARIF scan, automatic rollback on failure, and safe variable guards for unconfigured repositories).
+  - Added `scripts/setup-terraform-backend.sh` and `scripts/validate-cis-benchmark.sh`.
+  - Added `tests/unit/test_deployment_artifacts.py` verifying HCL structural balance, IC1 outputs, Dockerfile alignment, 12 CloudWatch alarms, workflow YAML/OIDC/pinning hygiene, script guards, documentation coverage, and troubleshooting catalog count.
+  - Updated `.gitignore`, `.env.example`, `README.md`, and `docs/README.md`.
+
 ## [4.9.0] - 2026-12-09
 
 ### Added (W2-03 — Consumer-Driven Pact v3 Contract Testing for All 6 LLM Adapters)
