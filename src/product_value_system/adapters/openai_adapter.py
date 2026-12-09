@@ -53,6 +53,9 @@ class OpenAIModelAdapter:
         "gpt-3.5-turbo": {"input": 0.50, "output": 1.50},
     }
 
+    FLAG_MODEL_KEY = "enable_gpt4o"
+    FLAG_MODEL_OVERRIDE = "gpt-4o"
+
     def __init__(
         self,
         api_key: str | None = None,
@@ -64,6 +67,8 @@ class OpenAIModelAdapter:
         client: httpx.AsyncClient | None = None,
         cache: "PromptCache | None" = None,
         cache_max_temperature: float = 0.3,
+        feature_flag_client: Any | None = None,
+        prompt_variant_prefixes: dict[str, str] | None = None,
     ) -> None:
         """
         Initialize OpenAI adapter.
@@ -76,6 +81,8 @@ class OpenAIModelAdapter:
             max_retries: Max retry attempts for transient failures
             transport: Optional custom httpx transport (for testing)
             client: Optional pre-configured httpx.AsyncClient (for testing)
+            feature_flag_client: Optional FeatureFlagClient for dynamic model/prompt selection
+            prompt_variant_prefixes: Optional mapping of A/B variant keys to prompt prefixes
         """
         self.api_key = resolve_secret(
             vault_path="product-value-system/openai",
@@ -94,6 +101,8 @@ class OpenAIModelAdapter:
         self.max_retries = max_retries
         self.cache = cache
         self.cache_max_temperature = float(cache_max_temperature)
+        self.feature_flag_client = feature_flag_client
+        self.prompt_variant_prefixes = prompt_variant_prefixes
         self._secret_detector = SecretDetector()
 
         if client is not None:
@@ -124,9 +133,30 @@ class OpenAIModelAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> ModelResponse:
-        """Invoke OpenAI chat completion API (with optional deterministic token cache)."""
-        model_name = str(kwargs.get("model") or self.model)
-        should_cache = self.cache is not None and temperature < self.cache_max_temperature
+        """Invoke OpenAI chat completion API with optional token cache and feature flags."""
+        from product_value_system.feature_flags.client import resolve_adapter_flags
+
+        explicit_model = kwargs.get("model")
+        flag_res = resolve_adapter_flags(
+            self.feature_flag_client,
+            default_model=self.model,
+            explicit_model=str(explicit_model) if explicit_model else None,
+            messages=list(messages),
+            model_flag_key=self.FLAG_MODEL_KEY,
+            flag_model_override=self.FLAG_MODEL_OVERRIDE,
+            kwargs=kwargs,
+            prompt_variant_prefixes=self.prompt_variant_prefixes,
+        )
+        model_name = flag_res.model
+        messages = flag_res.messages
+        if flag_res.model != self.model and "model" not in kwargs:
+            kwargs["model"] = flag_res.model
+        max_attempts = max(1, self.max_retries) if flag_res.enable_retry_logic else 1
+        should_cache = (
+            self.cache is not None
+            and flag_res.enable_caching
+            and temperature < self.cache_max_temperature
+        )
         if should_cache and self.cache is not None:
             from product_value_system.caching.prompt_cache import deserialize_model_response
 
@@ -143,13 +173,13 @@ class OpenAIModelAdapter:
 
         payload = self._build_payload(messages, tools, temperature, max_tokens, **kwargs)
 
-        for attempt in range(self.max_retries):
+        for attempt in range(max_attempts):
             try:
                 response = await self._client.post("/chat/completions", json=payload)
 
                 if response.status_code == 429:
                     retry_after = float(response.headers.get("Retry-After", 5))
-                    if attempt < self.max_retries - 1:
+                    if attempt < max_attempts - 1:
                         await asyncio.sleep(retry_after)
                         continue
                     raise RateLimitError(retry_after)
@@ -174,7 +204,7 @@ class OpenAIModelAdapter:
                 return model_response
 
             except httpx.RequestError as e:
-                if attempt < self.max_retries - 1:
+                if attempt < max_attempts - 1:
                     await asyncio.sleep(2**attempt)
                     continue
                 raise NetworkError(f"Request failed: {e}") from e

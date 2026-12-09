@@ -48,6 +48,7 @@ class BedrockAdapter:
 
     # USD per 1M tokens (AWS Bedrock On-Demand reference pricing)
     PRICING: dict[str, dict[str, float]] = {
+        "anthropic.claude-opus-4-20250514-v1:0": {"input": 15.00, "output": 75.00},
         "anthropic.claude-3-7-sonnet-20250219-v1:0": {"input": 3.00, "output": 15.00},
         "anthropic.claude-3-5-sonnet-20241022-v2:0": {"input": 3.00, "output": 15.00},
         "anthropic.claude-3-5-haiku-20241022-v1:0": {"input": 0.80, "output": 4.00},
@@ -58,6 +59,8 @@ class BedrockAdapter:
     }
 
     provider = "bedrock"
+    FLAG_MODEL_KEY = "enable_claude_opus"
+    FLAG_MODEL_OVERRIDE = "anthropic.claude-opus-4-20250514-v1:0"
 
     def __init__(
         self,
@@ -68,6 +71,8 @@ class BedrockAdapter:
         profile_name: str | None = None,
         max_retries: int = 3,
         client: Any | None = None,
+        feature_flag_client: Any | None = None,
+        prompt_variant_prefixes: dict[str, str] | None = None,
     ) -> None:
         self.default_model = (
             model
@@ -88,6 +93,8 @@ class BedrockAdapter:
         self.profile_name = profile_name or os.environ.get("AWS_PROFILE") or None
         self.max_retries = max(1, int(max_retries))
         self._client: Any | None = client
+        self.feature_flag_client = feature_flag_client
+        self.prompt_variant_prefixes = prompt_variant_prefixes
 
     def _get_client(self) -> Any:
         if self._client is not None:
@@ -215,7 +222,22 @@ class BedrockAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> ModelResponse:
-        model_id = str(kwargs.pop("model", None) or self.default_model)
+        from product_value_system.feature_flags.client import resolve_adapter_flags
+
+        explicit_model = kwargs.pop("model", None)
+        flag_res = resolve_adapter_flags(
+            self.feature_flag_client,
+            default_model=self.default_model,
+            explicit_model=str(explicit_model) if explicit_model else None,
+            messages=list(messages),
+            model_flag_key=self.FLAG_MODEL_KEY,
+            flag_model_override=self.FLAG_MODEL_OVERRIDE,
+            kwargs=kwargs,
+            prompt_variant_prefixes=self.prompt_variant_prefixes,
+        )
+        model_id = flag_res.model
+        messages = flag_res.messages
+        max_attempts = self.max_retries if flag_res.enable_retry_logic else 1
         system_blocks, converse_msgs = self._normalize_messages(messages)
         inference_cfg: dict[str, Any] = {"temperature": float(temperature)}
         if max_tokens is not None:
@@ -236,7 +258,7 @@ class BedrockAdapter:
         raw_resp: dict[str, Any] | None = None
         last_err: Exception | None = None
 
-        for attempt in range(self.max_retries):
+        for attempt in range(max_attempts):
             try:
                 raw_resp = await asyncio.to_thread(client.converse, **req)
                 break
@@ -244,7 +266,7 @@ class BedrockAdapter:
                 classified = self._classify_error(exc)
                 last_err = classified
                 if isinstance(classified, (RateLimitError, NetworkError)) and (
-                    attempt + 1 < self.max_retries
+                    attempt + 1 < max_attempts
                 ):
                     backoff = (0.25 * (2**attempt)) + random.uniform(0.0, 0.1)
                     await asyncio.sleep(backoff)

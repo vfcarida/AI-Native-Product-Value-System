@@ -1,0 +1,29 @@
+# W3-03: Self-Hosted Feature Flag Service & SDK Configuration
+# Supply FEATURE_FLAG_API_KEY and DATABASE_URL via environment variables or Vault/ESO.
+
+api:
+  url: http://localhost:8000
+  api_key: ${FEATURE_FLAG_API_KEY}
+  timeout_sec: 5
+  rate_limit_per_minute: 1000
+
+cache:
+  ttl_sec: 10
+  max_size: 10000
+
+defaults:
+  default_enabled: false  # Fail-safe default: flags stay OFF when unreachable
+
+database:
+  url: ${DATABASE_URL}
+  pool_min_size: 5
+  pool_max_size: 20
+
+websocket:
+  ping_interval_sec: 30
+  reconnect_delay_sec: 5
+
+analytics:
+  enabled: true
+  batch_size: 100
+  flush_interval_sec: 10

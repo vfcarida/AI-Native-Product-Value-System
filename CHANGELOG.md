@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.13.0] - 2026-12-09
+
+### Added (W3-03 — Self-Hosted LaunchDarkly-Compatible Feature Flag Service & Web UI)
+
+- **Feature Flag SDK & Evaluation Engine (`src/product_value_system/feature_flags/`)**:
+  - Extended EVO-015 (`FeatureFlagService`, `RolloutController`, `create_admin_app` preserved unchanged) with `FlagCache` (thread-safe TTL + LRU in-memory cache with stale-read fallback and hit-rate metrics), `FlagEvaluator` (soft-delete and master switch checks, user whitelist/blacklist, cohort AND/OR attribute targeting with 14 operators including bounded regex, nested compound custom rules, consistent monotonic SHA-256 10,000-slot rollout, and weighted A/B variant allocation), `FlagAnalyticsTracker` (evaluation ledger, variant outcomes, batch flush with retry re-queue, optional outcome callback, and Prometheus exposition), `store.py` (`FlagRepository` protocol, `InMemoryFlagRepository`, and parameterized `asyncpg` `PostgresFlagRepository`), and `FeatureFlagClient` (sync + async evaluation without `asyncio.run()`, LaunchDarkly `bool_variation`/`string_variation` aliases, auto-reconnecting WebSocket listener, and `resolve_adapter_flags()` helper).
+- **FastAPI REST & WebSocket Service (`src/product_value_system/api/feature_flags_api.py`)**:
+  - Added fail-closed constant-time API key auth (`admin` and read-only `viewer` RBAC roles, zero hardcoded credentials), per-key sliding-window rate limiting (`1000 req/min`, HTTP `429` + `Retry-After`), OWASP security headers, CORS, `lifespan` cleanup, HTTP `400` validation handler, all 8 core flag endpoints (`GET/POST /api/flags`, `GET/PUT/DELETE /api/flags/{flag_key}`, `POST /toggle`, `GET /evaluate`, `GET /analytics`), supporting `/targeting-rules`, `/evaluations`, `/audit`, `/health`, `/metrics`, and authenticated real-time `WS /ws/flags` broadcast hub.
+- **PostgreSQL Schema, Strict Config & Adapter Integration**:
+  - Added `migrations/postgres/007_feature_flags.sql` (6 tables: `feature_flags` with `deleted_at`, `flag_targeting_rules`, `flag_rollouts` with unique active partial index, `flag_variants`, `flag_evaluations`, `flag_audit_log`, GIN/composite indexes, `CHECK` constraints, and `updated_at` trigger).
+  - Added `config/feature_flags.yaml` (env-interpolated credentials only) registered in `FeatureFlagsConfigFile` (`contracts/config_schemas.py`), plus optional `[feature-flags]` extra in `pyproject.toml`.
+  - Integrated optional `feature_flag_client` into `BedrockAdapter`, `GeminiModelAdapter`, and `OpenAIModelAdapter` for model override, A/B prompt prefixes, and `enable_caching`/`enable_retry_logic` toggles while keeping existing signatures and defaults untouched.
+- **Gradual Rollout Automation, React Admin UI, Docs & Tests**:
+  - Added `scripts/gradual_rollout.py` (`GradualRolloutRunner` + W3-01 `PrometheusSLOHealthChecker` with automatic kill-switch rollback and `--dry-run`) and opt-in `workflow_dispatch` rollout inputs in `.github/workflows/deploy.yml`.
+  - Added standalone React + TypeScript Admin UI under `web_ui/feature_flags/` (`FlagList`, `FlagDetails`, `CreateFlag`, `FlagToggle`, `RolloutSlider`, `TargetingRules`, `VariantEditor`, `flagsApi.ts`, `useWebSocket.ts`).
+  - Added 5 guides under `docs/feature_flags/` and offline unit, integration, and E2E test suites (`tests/unit/test_{cache,evaluator,feature_flag_client}.py`, `tests/integration/test_feature_flags_{api,e2e}.py`).
+
 ## [4.12.0] - 2026-12-09
 
 ### Added (W3-02 — Progressive Delivery with Istio & Flagger Canary Deployments)

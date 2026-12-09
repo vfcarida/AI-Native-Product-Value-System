@@ -748,6 +748,59 @@ class PagerDutyScheduleConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 17. config/feature_flags.yaml (W3-03)
+# ---------------------------------------------------------------------------
+
+
+class FeatureFlagsApiSchema(StrictConfigModel):
+    url: str = Field(default="http://localhost:8000", min_length=1)
+    api_key: str = Field(default="${FEATURE_FLAG_API_KEY}", min_length=1)
+    timeout_sec: float = Field(default=5.0, gt=0.0, le=60.0)
+    rate_limit_per_minute: int = Field(default=1000, ge=1, le=100_000)
+
+
+class FeatureFlagsCacheSchema(StrictConfigModel):
+    ttl_sec: float = Field(default=10.0, ge=0.0, le=3600.0)
+    max_size: int = Field(default=10_000, ge=1, le=1_000_000)
+
+
+class FeatureFlagsDefaultsSchema(StrictConfigModel):
+    default_enabled: bool = False
+
+
+class FeatureFlagsDatabaseSchema(StrictConfigModel):
+    url: str = Field(default="${DATABASE_URL}", min_length=1)
+    pool_min_size: int = Field(default=5, ge=1, le=200)
+    pool_max_size: int = Field(default=20, ge=1, le=500)
+
+    @model_validator(mode="after")
+    def _validate_pool_bounds(self) -> FeatureFlagsDatabaseSchema:
+        if self.pool_min_size > self.pool_max_size:
+            raise ValueError("pool_min_size must be <= pool_max_size")
+        return self
+
+
+class FeatureFlagsWebSocketSchema(StrictConfigModel):
+    ping_interval_sec: float = Field(default=30.0, gt=0.0, le=300.0)
+    reconnect_delay_sec: float = Field(default=5.0, gt=0.0, le=120.0)
+
+
+class FeatureFlagsAnalyticsSchema(StrictConfigModel):
+    enabled: bool = True
+    batch_size: int = Field(default=100, ge=1, le=10_000)
+    flush_interval_sec: float = Field(default=10.0, gt=0.0, le=600.0)
+
+
+class FeatureFlagsConfigFile(StrictConfigModel):
+    api: FeatureFlagsApiSchema = Field(default_factory=FeatureFlagsApiSchema)
+    cache: FeatureFlagsCacheSchema = Field(default_factory=FeatureFlagsCacheSchema)
+    defaults: FeatureFlagsDefaultsSchema = Field(default_factory=FeatureFlagsDefaultsSchema)
+    database: FeatureFlagsDatabaseSchema = Field(default_factory=FeatureFlagsDatabaseSchema)
+    websocket: FeatureFlagsWebSocketSchema = Field(default_factory=FeatureFlagsWebSocketSchema)
+    analytics: FeatureFlagsAnalyticsSchema = Field(default_factory=FeatureFlagsAnalyticsSchema)
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -769,6 +822,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "model_adapters.yaml": ModelAdaptersConfigFile,
     "analytics_adapters.yaml": AnalyticsAdaptersConfigFile,
     "secret_detection_allowlist.yaml": SecretDetectionAllowlistConfigFile,
+    "feature_flags.yaml": FeatureFlagsConfigFile,
 }
 
 

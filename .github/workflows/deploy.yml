@@ -33,6 +33,14 @@ on:
         description: 'Optional override container tag (defaults to commit SHA)'
         required: false
         default: ''
+      feature_flag_key:
+        description: 'Optional W3-03 feature flag key to gradually roll out after healthy deploy'
+        required: false
+        default: ''
+      feature_flag_stages:
+        description: 'Comma-separated rollout stages (used when feature_flag_key is set)'
+        required: false
+        default: '0,10,50,100'
         type: string
 
 permissions:
@@ -225,6 +233,24 @@ jobs:
           done
           echo "::error::Deployment health/smoke check timed out against ${BASE}."
           exit 1
+
+      - name: Gradual feature flag rollout (optional W3-03)
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.feature_flag_key != ''
+        env:
+          FEATURE_FLAG_API_URL: ${{ vars.FEATURE_FLAG_API_URL }}
+          FEATURE_FLAG_API_KEY: ${{ secrets.FEATURE_FLAG_API_KEY }}
+          PROMETHEUS_URL: ${{ vars.PROMETHEUS_URL }}
+          FLAG_KEY: ${{ inputs.feature_flag_key }}
+          FLAG_STAGES: ${{ inputs.feature_flag_stages }}
+        run: |
+          if [ -z "${FEATURE_FLAG_API_URL}" ] || [ -z "${FEATURE_FLAG_API_KEY}" ]; then
+            echo "::error::FEATURE_FLAG_API_URL var and FEATURE_FLAG_API_KEY secret are required."
+            exit 1
+          fi
+          python3 scripts/gradual_rollout.py \
+            --flag-key "${FLAG_KEY}" \
+            --stages "${FLAG_STAGES}" \
+            --stage-duration-sec 300
 
       - name: Automatic rollback to previous revision on deployment failure
         if: failure() && steps.prev.outputs.task_definition_arn != '' && steps.prev.outputs.task_definition_arn != 'None'

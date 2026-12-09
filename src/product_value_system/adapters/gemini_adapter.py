@@ -65,6 +65,9 @@ class GeminiModelAdapter:
         "gemini-1.5-flash": {"input": 0.075, "output": 0.30},
     }
 
+    FLAG_MODEL_KEY = "enable_gemini_pro"
+    FLAG_MODEL_OVERRIDE = "gemini-2.5-pro"
+
     def __init__(
         self,
         api_key: str | None = None,
@@ -76,6 +79,8 @@ class GeminiModelAdapter:
         client: httpx.AsyncClient | None = None,
         cache: PromptCache | None = None,
         cache_max_temperature: float = 0.3,
+        feature_flag_client: Any | None = None,
+        prompt_variant_prefixes: dict[str, str] | None = None,
     ) -> None:
         resolved_key = resolve_secret(
             vault_path="product-value-system/gemini",
@@ -96,6 +101,8 @@ class GeminiModelAdapter:
         self.max_retries = max(1, int(max_retries))
         self.cache = cache
         self.cache_max_temperature = float(cache_max_temperature)
+        self.feature_flag_client = feature_flag_client
+        self.prompt_variant_prefixes = prompt_variant_prefixes
         self._secret_detector = SecretDetector()
 
         if client is not None:
@@ -126,9 +133,28 @@ class GeminiModelAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> ModelResponse:
-        """Invoke Gemini ``:generateContent`` API with optional deterministic caching."""
-        model_name = str(kwargs.pop("model", None) or self.model)
-        should_cache = self.cache is not None and temperature < self.cache_max_temperature
+        """Invoke Gemini ``:generateContent`` API with optional caching and feature flags."""
+        from product_value_system.feature_flags.client import resolve_adapter_flags
+
+        explicit_model = kwargs.pop("model", None)
+        flag_res = resolve_adapter_flags(
+            self.feature_flag_client,
+            default_model=self.model,
+            explicit_model=str(explicit_model) if explicit_model else None,
+            messages=list(messages),
+            model_flag_key=self.FLAG_MODEL_KEY,
+            flag_model_override=self.FLAG_MODEL_OVERRIDE,
+            kwargs=kwargs,
+            prompt_variant_prefixes=self.prompt_variant_prefixes,
+        )
+        model_name = flag_res.model
+        messages = flag_res.messages
+        max_attempts = self.max_retries if flag_res.enable_retry_logic else 1
+        should_cache = (
+            self.cache is not None
+            and flag_res.enable_caching
+            and temperature < self.cache_max_temperature
+        )
         if should_cache and self.cache is not None:
             from product_value_system.caching.prompt_cache import deserialize_model_response
 
@@ -146,18 +172,18 @@ class GeminiModelAdapter:
         payload = self._build_payload(messages, tools, temperature, max_tokens, **kwargs)
         endpoint = f"/models/{model_name}:generateContent"
 
-        for attempt in range(self.max_retries):
+        for attempt in range(max_attempts):
             try:
                 response = await self._client.post(endpoint, json=payload)
 
                 if response.status_code == 429:
                     retry_after = float(response.headers.get("Retry-After", 5))
-                    if attempt < self.max_retries - 1:
+                    if attempt < max_attempts - 1:
                         await asyncio.sleep(retry_after)
                         continue
                     raise RateLimitError(retry_after)
 
-                if response.status_code >= 500 and attempt < self.max_retries - 1:
+                if response.status_code >= 500 and attempt < max_attempts - 1:
                     await asyncio.sleep(float(2**attempt))
                     continue
 
@@ -182,7 +208,7 @@ class GeminiModelAdapter:
                 return model_response
 
             except httpx.RequestError as exc:
-                if attempt < self.max_retries - 1:
+                if attempt < max_attempts - 1:
                     await asyncio.sleep(float(2**attempt))
                     continue
                 raise NetworkError(f"Gemini request failed: {exc}") from exc
