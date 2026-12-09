@@ -1,0 +1,72 @@
+version: 1
+metadata:
+  provider: anthropic
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "claude-3-5-haiku-20241022", "stream": true, "messages": [{"role": "user", "content":
+        "Count"}]}'
+    headers:
+      anthropic-version:
+      - '2023-06-01'
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+      x-api-key:
+      - REDACTED
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: 'event: message_start
+
+        data: {"type":"message_start","message":{"id":"msg_w202_str","type":"message","role":"assistant","model":"claude-3-5-haiku-20241022","content":[],"usage":{"input_tokens":14,"output_tokens":0}}}
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"1 "}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"2 "}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"3"}}
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":0}
+
+
+        event: message_delta
+
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
+
+
+        event: message_stop
+
+        data: {"type":"message_stop"}
+
+        '
+    headers:
+      content-type:
+      - text/event-stream; charset=utf-8
+    status:
+      code: 200
+      message: OK

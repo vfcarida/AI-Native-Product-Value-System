@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.0] - 2026-12-09
+
+### Added (W2-02 — Real LLM Integration Tests, VCR.py Replay, Pact v3 Contracts & Benchmarks)
+
+- **VCR.py v1 Async HTTP Transport & Fixtures (`tests/integration_real/vcr_transport.py`, `conftest.py`, `tests/fixtures/sample_prompts.py`)**:
+  - Added `VCRCassetteTransport` (`none` / `once` / `new_episodes` / `all` via `VCR_RECORD_MODE`) natively supporting async `httpx` JSON and incremental SSE streaming with VCR.py YAML v1 serialization, automatic credential scrubbing (auth headers, query keys, JSON body keys, bearer/provider prefixes), `AsyncTokenBucketRateLimiter`, `call_with_rate_limit_retry()`, `build_vcr_instance()`, and cross-OS LF-normalized SHA-256 hashing.
+  - Added repository-root `conftest.py` (`vcr_config`, `cassette_dir`, `provider_rate_limiters`, `openai_adapter_real`, `anthropic_adapter_real`, `gemini_adapter_real`) and shared `tests/fixtures/sample_prompts.py`.
+- **Adapter Integration & Parity Suite + 43 Sanitized Cassettes (`tests/integration_real/`, `tests/cassettes/`)**:
+  - Added **63 tests** across `test_openai_adapter_real.py` (`16`), `test_anthropic_adapter_real.py` (`16`), `test_gemini_adapter_real.py` (`15`), `test_adapter_parity.py` (`11`), and `test_cassettes_integrity.py` (`5`), covering `invoke()`, `chat()`, SSE `stream()`, early termination, embeddings (`1536`-dim OpenAI, `768`-dim Gemini, `NotImplementedError` Anthropic), tool calling, prompt caching & HTTP `400` fallback, multimodal vision, Gemini `SAFETY -> content_filter`, retries, timeouts, auth/404/400/529 errors, and concurrency.
+  - Added **43 sanitized wire-accurate VCR.py v1 YAML cassettes** (`48` interactions, `115.3 KB`, `0` secrets leaked) locked via `tests/cassettes/.hashes.json` (documented in `.secretignore`), plus CLI utilities `scripts/record_cassettes.py` and `scripts/validate_cassettes.py`.
+- **Pact v3 Consumer Contracts & Latency Benchmarks (`tests/contracts/`, `tests/benchmarks/`)**:
+  - Added Pact Specification `3.0.0` contracts (`openai_contract.json`, `anthropic_contract.json`, `gemini_contract.json`) with `apiVersionCompatibility` metadata and `test_contract_verification.py` (`15` offline HTTP consumer checks + `3` opt-in live provider checks).
+  - Added `tests/benchmarks/test_adapter_performance.py` (`7` tests validating `P95 < 5s`, cross-adapter parity `< 10s`, concurrent throughput speedup `>= 2.0x`, streaming throughput, and timeout cancellation).
+- **CI/CD, Packaging & Documentation**:
+  - Added `contract-tests` (blocking on PR/push) and opt-in `integration-tests-real` (`workflow_dispatch` or `integration-real` PR label, `VCR_RECORD_MODE=none`) to `.github/workflows/ci.yml`, plus nightly `vcr-replay-and-benchmarks` in `.github/workflows/integration-real.yml`.
+  - Registered markers (`contract`, `benchmark`, `openai`, `gemini`, `parity`, `error`) in `pytest.ini`, added optional `[integration-test]` extra (`vcrpy>=6.0.0`, `pact-python>=2.2.0`, `pytest-benchmark>=4.0`) in `pyproject.toml`, expanded `.env.example`, and added 4 guides under `docs/testing/`.
+
 ## [4.7.0] - 2026-12-08
 
 ### Added (W2-01 — Golden Dataset Evaluation Framework & Statistical Regression Gate)

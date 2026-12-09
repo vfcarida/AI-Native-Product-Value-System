@@ -9,6 +9,10 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Product Value Golden Dataset Guide (W2-01, 260 samples)](testing/golden-dataset-guide.md)
 - [CI/CD Evaluation Gate Integration](testing/eval-gate-integration.md)
 - [Statistical Regression Detection Methodology](testing/regression-detection.md)
+- [Real Integration Tests Guide (W2-02, OpenAI / Anthropic / Gemini)](testing/real-integration-tests-guide.md)
+- [VCR.py Cassette Management](testing/vcr-cassette-management.md)
+- [Contract Testing Guide (Pact v3)](testing/contract-testing-guide.md)
+- [API Key Setup & Security](testing/api-key-setup.md)
 - [Test Suite & 4-Tier Verification Guide](../tests/README.md)
 
 ## 2. Architecture & Design Decisions

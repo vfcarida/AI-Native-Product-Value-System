@@ -5,6 +5,7 @@ on:
     branches: [main, feature/**]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -143,6 +144,73 @@ jobs:
     uses: ./.github/workflows/eval-gate.yml
     with:
       mode: deterministic
+
+  contract-tests:
+    name: Pact v3 Adapter Contracts & Cassette Hygiene (W2-02)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up Python
+        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Validate VCR.py cassettes (YAML schema, zero leaked keys, SHA-256 lock)
+        run: python scripts/validate_cassettes.py --check-hashes
+
+      - name: Run Pact v3 consumer contract verification tests
+        run: pytest tests/contracts/ -v -m "contract and not integration_real"
+
+      - name: Upload Pact v3 contract artifacts
+        if: always()
+        uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
+        with:
+          name: pact-contracts
+          path: tests/contracts/*.json
+
+  integration-tests-real:
+    name: Adapter Integration Suite — VCR Replay (W2-02)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'integration-real')
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up Python
+        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Run adapter real integration tests in strict VCR replay mode
+        env:
+          VCR_RECORD_MODE: none
+        run: |
+          pytest \
+            tests/integration_real/test_openai_adapter_real.py \
+            tests/integration_real/test_anthropic_adapter_real.py \
+            tests/integration_real/test_gemini_adapter_real.py \
+            tests/integration_real/test_adapter_parity.py \
+            tests/integration_real/test_cassettes_integrity.py \
+            -v -m integration_real --tb=short
+
+      - name: Upload cassettes on failure
+        if: failure()
+        uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
+        with:
+          name: failed-cassettes
+          path: tests/cassettes/
 
   build:
     name: Hardened Multi-Stage Docker Build & Smoke Test

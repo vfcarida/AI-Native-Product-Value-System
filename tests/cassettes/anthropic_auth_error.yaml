@@ -1,0 +1,32 @@
+version: 1
+metadata:
+  provider: anthropic
+  category: error
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "claude-3-5-haiku-20241022", "messages": [{"role": "user", "content": "Hello"}]}'
+    headers:
+      anthropic-version:
+      - '2023-06-01'
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+      x-api-key:
+      - REDACTED
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: '{"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 401
+      message: Unauthorized

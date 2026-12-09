@@ -1,0 +1,32 @@
+version: 1
+metadata:
+  provider: openai
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Call calculate_roi"}]}'
+    headers:
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: '{"id": "chatcmpl-w202-tool", "object": "chat.completion", "model": "gpt-4o-mini-2024-07-18",
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": null, "tool_calls": [{"id":
+        "call_roi_001", "type": "function", "function": {"name": "calculate_roi", "arguments": "{\"feature_name\":
+        \"Feature A\", \"cost_usd\": 10000, \"annual_revenue_usd\": 50000}"}}]}, "finish_reason": "tool_calls"}],
+        "usage": {"prompt_tokens": 68, "completion_tokens": 24, "total_tokens": 92}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK

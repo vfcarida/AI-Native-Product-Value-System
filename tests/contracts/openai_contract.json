@@ -1,0 +1,248 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "OpenAI"
+  },
+  "interactions": [
+    {
+      "description": "a chat completion request",
+      "providerStates": [
+        {
+          "name": "OpenAI API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [{"match": "regex", "regex": "^Bearer .+$"}]
+            }
+          },
+          "body": {
+            "$.model": {"matchers": [{"match": "type"}]},
+            "$.messages": {"matchers": [{"match": "type", "min": 1}]}
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-contract-001",
+          "object": "chat.completion",
+          "model": "gpt-3.5-turbo-0125",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Hello! How can I help you?"
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 9,
+            "completion_tokens": 7,
+            "total_tokens": 16
+          }
+        }
+      }
+    },
+    {
+      "description": "a streaming chat completion request",
+      "providerStates": [
+        {
+          "name": "OpenAI streaming API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "stream": true,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Count"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream; charset=utf-8"
+        },
+        "body": "data: {\"id\":\"chatcmpl-s\",\"choices\":[{\"delta\":{\"content\":\"1 \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-s\",\"choices\":[{\"delta\":{\"content\":\"2\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":2,\"total_tokens\":10}}\n\ndata: [DONE]\n"
+      }
+    },
+    {
+      "description": "an embeddings request",
+      "providerStates": [
+        {
+          "name": "OpenAI embeddings API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/embeddings",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "text-embedding-3-small",
+          "input": ["Hello world"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "object": "list",
+          "model": "text-embedding-3-small",
+          "data": [
+            {
+              "object": "embedding",
+              "index": 0,
+              "embedding": [0.1, 0.2, 0.3, 0.4]
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 2,
+            "total_tokens": 2
+          }
+        }
+      }
+    },
+    {
+      "description": "a rate-limited chat completion request",
+      "providerStates": [
+        {
+          "name": "OpenAI rate limit exceeded"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "retry-after": "0.01"
+        },
+        "body": {
+          "error": {
+            "message": "Rate limit reached.",
+            "type": "requests",
+            "code": "rate_limit_exceeded"
+          }
+        }
+      }
+    },
+    {
+      "description": "a chat completion request for a nonexistent model",
+      "providerStates": [
+        {
+          "name": "Requested OpenAI model does not exist"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-999-nonexistent",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "message": "The model `gpt-999-nonexistent` does not exist",
+            "type": "invalid_request_error",
+            "code": "model_not_found"
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.openai_adapter.OpenAIModelAdapter",
+    "embeddingAdapterClass": "product_value_system.adapters.embedding_adapter.OpenAIEmbeddingAdapter",
+    "apiVersionCompatibility": {
+      "baseUrl": "https://api.openai.com/v1",
+      "apiVersion": "v1",
+      "supportedModels": [
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-4-turbo",
+        "gpt-4",
+        "gpt-3.5-turbo"
+      ],
+      "embeddingModels": [
+        "text-embedding-3-small",
+        "text-embedding-3-large",
+        "text-embedding-ada-002"
+      ],
+      "verifiedDate": "2026-12-09"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+version: 1
+metadata:
+  provider: gemini
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"contents": [{"role": "user", "parts": [{"text": "Count from 1 to 3"}]}]}'
+    headers:
+      content-type:
+      - application/json
+      x-goog-api-key:
+      - REDACTED
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse
+  response:
+    body:
+      string: 'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"1 "}]}}]}
+
+
+        data: {"candidates":[{"content":{"role":"model","parts":[{"text":"2 "}]}}]}
+
+
+        data: {"candidates":[{"content":{"role":"model","parts":[{"text":"3"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":13,"candidatesTokenCount":5,"totalTokenCount":18}}
+
+        '
+    headers:
+      content-type:
+      - text/event-stream; charset=utf-8
+    status:
+      code: 200
+      message: OK

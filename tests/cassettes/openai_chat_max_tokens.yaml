@@ -1,0 +1,32 @@
+version: 1
+metadata:
+  provider: openai
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "gpt-3.5-turbo", "max_tokens": 8, "messages": [{"role": "user", "content": "Explain
+        ROI"}]}'
+    headers:
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: '{"id": "chatcmpl-w202-max", "object": "chat.completion", "model": "gpt-3.5-turbo-0125",
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": "Return on investment compares
+        annual gain"}, "finish_reason": "length"}], "usage": {"prompt_tokens": 12, "completion_tokens":
+        8, "total_tokens": 20}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK

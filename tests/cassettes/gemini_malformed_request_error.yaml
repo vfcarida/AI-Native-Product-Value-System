@@ -1,0 +1,29 @@
+version: 1
+metadata:
+  provider: gemini
+  category: error
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"contents": []}'
+    headers:
+      content-type:
+      - application/json
+      x-goog-api-key:
+      - REDACTED
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent
+  response:
+    body:
+      string: '{"error": {"code": 400, "message": "Invalid value at contents: must not be empty.", "status":
+        "INVALID_ARGUMENT"}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 400
+      message: Bad Request

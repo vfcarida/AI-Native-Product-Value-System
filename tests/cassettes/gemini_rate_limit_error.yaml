@@ -1,0 +1,31 @@
+version: 1
+metadata:
+  provider: gemini
+  category: error
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}'
+    headers:
+      content-type:
+      - application/json
+      x-goog-api-key:
+      - REDACTED
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent
+  response:
+    body:
+      string: '{"error": {"code": 429, "message": "Resource has been exhausted (RESOURCE_EXHAUSTED).",
+        "status": "RESOURCE_EXHAUSTED"}}'
+    headers:
+      content-type:
+      - application/json
+      retry-after:
+      - '0.01'
+    status:
+      code: 429
+      message: Too Many Requests

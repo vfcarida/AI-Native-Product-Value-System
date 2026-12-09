@@ -1,0 +1,35 @@
+version: 1
+metadata:
+  provider: anthropic
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "claude-3-5-haiku-20241022", "temperature": 0.0, "messages": [{"role": "user",
+        "content": "test"}]}'
+    headers:
+      anthropic-version:
+      - '2023-06-01'
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+      x-api-key:
+      - REDACTED
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: '{"id": "msg_w202_tmp", "type": "message", "role": "assistant", "model": "claude-3-5-haiku-20241022",
+        "content": [{"type": "text", "text": "test"}], "stop_reason": "end_turn", "usage": {"input_tokens":
+        12, "output_tokens": 2}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK

@@ -1,0 +1,61 @@
+version: 1
+metadata:
+  provider: anthropic
+  category: success
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "claude-3-5-haiku-20241022", "messages": [{"role": "user", "content": "turn 1"}]}'
+    headers:
+      anthropic-version: &id001
+      - '2023-06-01'
+      authorization: &id002
+      - REDACTED
+      content-type: &id003
+      - application/json
+      x-api-key: &id004
+      - REDACTED
+      anthropic-beta:
+      - prompt-caching-2024-07-31
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: '{"id": "msg_w202_cache1", "type": "message", "role": "assistant", "model": "claude-3-5-haiku-20241022",
+        "content": [{"type": "text", "text": "Rubric loaded (cache write)."}], "stop_reason": "end_turn",
+        "usage": {"input_tokens": 40, "cache_creation_input_tokens": 5200, "cache_read_input_tokens":
+        0, "output_tokens": 9}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body:
+      string: '{"model": "claude-3-5-haiku-20241022", "messages": [{"role": "user", "content": "turn 2"}]}'
+    headers:
+      anthropic-version: *id001
+      authorization: *id002
+      content-type: *id003
+      x-api-key: *id004
+      anthropic-beta:
+      - prompt-caching-2024-07-31
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: '{"id": "msg_w202_cache2", "type": "message", "role": "assistant", "model": "claude-3-5-haiku-20241022",
+        "content": [{"type": "text", "text": "Rubric applied (cache hit)."}], "stop_reason": "end_turn",
+        "usage": {"input_tokens": 40, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 5200,
+        "output_tokens": 9}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK

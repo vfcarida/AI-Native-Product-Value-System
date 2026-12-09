@@ -1,0 +1,28 @@
+version: 1
+metadata:
+  provider: openai
+  category: error
+  recording_source: synthetic_wire_fixture
+  created_at: '2026-12-09'
+  note: Wire-accurate sanitized baseline cassette. Re-record against live APIs with `python scripts/record_cassettes.py
+    --provider all --mode all`.
+interactions:
+- request:
+    body:
+      string: '{"model": "gpt-3.5-turbo", "messages": [{"role": "user", "content": "Hello"}]}'
+    headers:
+      authorization:
+      - REDACTED
+      content-type:
+      - application/json
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: '{"error": {"message": "The server is temporarily overloaded.", "type": "server_error"}}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 503
+      message: Service Unavailable
