@@ -1,0 +1,222 @@
+groups:
+  - name: slo_violation_alerts
+    interval: 60s
+    rules:
+      # ===================================================================
+      # Category 1: Availability (3 SLOs)
+      # ===================================================================
+      - alert: SLO_Availability_Overall_Violated
+        expr: product_value:availability:ratio:5m < 0.999 and sum(rate(product_value_request_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+          slo_id: slo-availability-overall
+          category: availability
+        annotations:
+          summary: "Overall Availability SLO Violated (< 99.9%)"
+          description: "Current availability is {{ $value | humanizePercentage }} (target >= 99.9%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-overall.md"
+
+      - alert: SLO_Availability_Per_Adapter_Violated
+        expr: product_value:availability_per_adapter:ratio:5m < 0.995 and sum by (adapter) (rate(llm_request_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: high
+          slo_id: slo-availability-per-adapter
+          category: availability
+        annotations:
+          summary: "Adapter {{ $labels.adapter }} Availability SLO Violated (< 99.5%)"
+          description: "Adapter {{ $labels.adapter }} availability is {{ $value | humanizePercentage }} (target >= 99.5%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-per-adapter.md"
+
+      - alert: SLO_Availability_Per_UseCase_Violated
+        expr: product_value:availability_per_usecase:ratio:5m < 0.99 and sum by (use_case) (rate(product_value_request_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: medium
+          slo_id: slo-availability-per-usecase
+          category: availability
+        annotations:
+          summary: "Use Case {{ $labels.use_case }} Availability SLO Violated (< 99.0%)"
+          description: "Use case {{ $labels.use_case }} success rate is {{ $value | humanizePercentage }} (target >= 99.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-per-usecase.md"
+
+      # ===================================================================
+      # Category 2: Latency (4 SLOs)
+      # ===================================================================
+      - alert: SLO_Latency_P50_Violated
+        expr: product_value:latency:p50:5m > 2.5
+        for: 10m
+        labels:
+          severity: low
+          slo_id: slo-latency-p50
+          category: latency
+        annotations:
+          summary: "P50 Latency SLO Violated (> 2.5s budget ceiling)"
+          description: "Median request latency is {{ printf \"%.2f\" $value }}s (target <= 2.0s, tolerance 0.5s)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p50.md"
+
+      - alert: SLO_Latency_P95_Violated
+        expr: product_value:latency:p95:5m > 5.0
+        for: 5m
+        labels:
+          severity: critical
+          slo_id: slo-latency-p95
+          category: latency
+        annotations:
+          summary: "P95 Latency SLO Violated (> 5.0s)"
+          description: "P95 latency is {{ printf \"%.2f\" $value }}s (target <= 5.0s)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p95.md"
+
+      - alert: SLO_Latency_P99_Violated
+        expr: product_value:latency:p99:5m > 10.0
+        for: 10m
+        labels:
+          severity: medium
+          slo_id: slo-latency-p99
+          category: latency
+        annotations:
+          summary: "P99 Latency SLO Violated (> 10.0s)"
+          description: "P99 tail latency is {{ printf \"%.2f\" $value }}s (target <= 10.0s)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p99.md"
+
+      - alert: SLO_Latency_P100_Violated
+        expr: product_value:latency:max:5m > 30.0
+        for: 1m
+        labels:
+          severity: high
+          slo_id: slo-latency-p100
+          category: latency
+        annotations:
+          summary: "Max Request Latency SLO Violated (> 30.0s)"
+          description: "Maximum observed latency is {{ printf \"%.2f\" $value }}s (target <= 30.0s)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p100.md"
+
+      # ===================================================================
+      # Category 3: Quality (5 SLOs)
+      # ===================================================================
+      - alert: SLO_Quality_Correctness_Violated
+        expr: product_value:quality:correctness:ratio:1h < 0.95 and sum(rate(product_value_eval_correctness_total[1h])) > 0
+        for: 15m
+        labels:
+          severity: critical
+          slo_id: slo-quality-correctness
+          category: quality
+        annotations:
+          summary: "Correctness Rate SLO Violated (< 95.0%)"
+          description: "Evaluated correctness is {{ $value | humanizePercentage }} (target >= 95.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-correctness.md"
+
+      - alert: SLO_Quality_Relevance_Violated
+        expr: product_value:quality:relevance:avg:1h < 0.85
+        for: 30m
+        labels:
+          severity: medium
+          slo_id: slo-quality-relevance
+          category: quality
+        annotations:
+          summary: "Relevance Score SLO Violated (< 0.85 ceiling)"
+          description: "Mean relevance score dropped to {{ printf \"%.3f\" $value }} (target >= 0.90, tolerance 0.05)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-relevance.md"
+
+      - alert: SLO_Quality_Coherence_Violated
+        expr: product_value:quality:coherence:avg:1h < 0.85
+        for: 30m
+        labels:
+          severity: medium
+          slo_id: slo-quality-coherence
+          category: quality
+        annotations:
+          summary: "Coherence Score SLO Violated (< 0.85 ceiling)"
+          description: "Mean coherence score dropped to {{ printf \"%.3f\" $value }} (target >= 0.90, tolerance 0.05)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-coherence.md"
+
+      - alert: SLO_Quality_Hallucination_Violated
+        expr: product_value:quality:hallucination:ratio:1h > 0.05 and sum(rate(product_value_request_total[1h])) > 0
+        for: 15m
+        labels:
+          severity: high
+          slo_id: slo-quality-hallucination
+          category: quality
+        annotations:
+          summary: "Hallucination Rate SLO Violated (> 5.0%)"
+          description: "Hallucination rate is {{ $value | humanizePercentage }} (target <= 5.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-hallucination.md"
+
+      - alert: SLO_Quality_Intent_Accuracy_Violated
+        expr: product_value:quality:intent_accuracy:ratio:1h < 0.95 and sum(rate(product_value_intent_classification_total[1h])) > 0
+        for: 15m
+        labels:
+          severity: high
+          slo_id: slo-quality-intent-accuracy
+          category: quality
+        annotations:
+          summary: "Intent Accuracy SLO Violated (< 95.0%)"
+          description: "Intent classification accuracy is {{ $value | humanizePercentage }} (target >= 95.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-intent-accuracy.md"
+
+      # ===================================================================
+      # Category 4: Business Outcomes (3 SLOs)
+      # ===================================================================
+      - alert: SLO_Business_Value_Calc_Success_Violated
+        expr: product_value:business:value_calc_success:ratio:5m < 0.98 and sum(rate(product_value_calculation_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+          slo_id: slo-business-value-calc-success
+          category: business
+        annotations:
+          summary: "Value Calculation Success Rate SLO Violated (< 98.0%)"
+          description: "Completion rate is {{ $value | humanizePercentage }} (target >= 98.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-value-calc-success.md"
+
+      - alert: SLO_Business_Feature_Comparison_Violated
+        expr: product_value:business:feature_comparison:ratio:1h < 0.95 and sum(rate(product_value_comparison_total[1h])) > 0
+        for: 30m
+        labels:
+          severity: high
+          slo_id: slo-business-feature-comparison
+          category: business
+        annotations:
+          summary: "Feature Comparison Accuracy SLO Violated (< 95.0%)"
+          description: "Recommendation accuracy is {{ $value | humanizePercentage }} (target >= 95.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-feature-comparison.md"
+
+      - alert: SLO_Business_ROI_Correctness_Violated
+        expr: product_value:business:roi_correctness:ratio:1h < 0.98 and sum(rate(product_value_roi_calculation_total[1h])) > 0
+        for: 15m
+        labels:
+          severity: critical
+          slo_id: slo-business-roi-correctness
+          category: business
+        annotations:
+          summary: "ROI Calculation Correctness SLO Violated (< 98.0%)"
+          description: "Within-tolerance ROI accuracy is {{ $value | humanizePercentage }} (target >= 98.0%)."
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-roi-correctness.md"
+
+  - name: slo_error_budget_alerts
+    interval: 60s
+    rules:
+      - alert: SLO_Error_Budget_Warning
+        expr: product_value_slo_error_budget_remaining <= 0.50 and product_value_slo_error_budget_remaining > 0.10
+        for: 5m
+        labels:
+          severity: medium
+          category: error_budget
+        annotations:
+          summary: "Error budget 50% consumed for {{ $labels.slo_name }}"
+          description: "Remaining error budget for {{ $labels.slo_id }} is {{ $value | humanizePercentage }}."
+          error_budget_remaining: "{{ $value | humanizePercentage }}"
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/monitoring/error-budget.md"
+
+      - alert: SLO_Error_Budget_Critical_Freeze
+        expr: product_value_slo_error_budget_remaining <= 0.10
+        for: 5m
+        labels:
+          severity: critical
+          category: error_budget
+        annotations:
+          summary: "FREEZE DEPLOYS: Error budget <= 10% remaining for {{ $labels.slo_name }}"
+          description: "Remaining error budget for {{ $labels.slo_id }} is {{ $value | humanizePercentage }}. Halt non-critical changes immediately."
+          error_budget_remaining: "{{ $value | humanizePercentage }}"
+          runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/monitoring/error-budget.md"

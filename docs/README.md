@@ -58,6 +58,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 
 ## 6. Operations, SRE & FinOps
 - [Production SLOs & Alerting](operations/slos.md)
+- [15-SLO Monitoring Guide (W3-01)](monitoring/slo-guide.md) · [Error Budget Policy](monitoring/error-budget.md) · [AlertManager Routing](monitoring/alerting.md) · [Grafana SLO Dashboards](monitoring/grafana-dashboards.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

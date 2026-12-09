@@ -2,6 +2,11 @@
 Production monitoring, SLI/SLO definitions, error budgets, metrics, and rollback (EVO-014).
 """
 
+from product_value_system.monitoring.alert_manager import (
+    BufferedAlert,
+    SLOAlertManager,
+    format_alertmanager_payload,
+)
 from product_value_system.monitoring.alert_router import (
     Alert,
     AlertRoutingEngine,
@@ -12,7 +17,9 @@ from product_value_system.monitoring.alert_router import (
 from product_value_system.monitoring.error_budget import (
     DEFAULT_ERROR_BUDGET_ACTIONS,
     ErrorBudgetPolicy,
+    ErrorBudgetSnapshot,
     ErrorBudgetStatus,
+    ErrorBudgetTracker,
 )
 from product_value_system.monitoring.incident_manager import (
     SEVERITY_POLICIES,
@@ -55,6 +62,15 @@ from product_value_system.monitoring.slo import (
     SAFETY_SLO,
     SLO,
 )
+from product_value_system.monitoring.slo_engine import (
+    SLIResult,
+    SLODefinition,
+    SLOEngine,
+    SLOViolation,
+    compute_slo_config_sha256,
+    load_slo_definitions,
+    parse_window,
+)
 from product_value_system.monitoring.slo_evaluator import AlertRuleEvaluation, SLOEvaluator
 
 __all__ = [
@@ -65,6 +81,7 @@ __all__ = [
     "Alert",
     "AlertRoutingEngine",
     "AlertRuleEvaluation",
+    "BufferedAlert",
     "COST_PER_OUTCOME_SLI",
     "COST_SLO",
     "DEFAULT_ERROR_BUDGET_ACTIONS",
@@ -73,7 +90,9 @@ __all__ = [
     "ERROR_RATE_SLI",
     "ERROR_RATE_SLO",
     "ErrorBudgetPolicy",
+    "ErrorBudgetSnapshot",
     "ErrorBudgetStatus",
+    "ErrorBudgetTracker",
     "HALLUCINATION_FREE_SLI",
     "HALLUCINATION_SLO",
     "IncidentManager",
@@ -92,8 +111,13 @@ __all__ = [
     "SATURATION_SLI",
     "SEVERITY_POLICIES",
     "SLI",
+    "SLIResult",
     "SLO",
+    "SLOAlertManager",
+    "SLODefinition",
+    "SLOEngine",
     "SLOEvaluator",
+    "SLOViolation",
     "SLIType",
     "SeverityPolicy",
     "Silence",
@@ -102,7 +126,11 @@ __all__ = [
     "TRADITIONAL_SLIS",
     "TimelineEvent",
     "classify_alert_severity",
+    "compute_slo_config_sha256",
+    "format_alertmanager_payload",
     "get_metrics",
+    "load_slo_definitions",
+    "parse_window",
     "reset_metrics",
     "sanitize_alert_payload",
     "sanitize_incident_text",

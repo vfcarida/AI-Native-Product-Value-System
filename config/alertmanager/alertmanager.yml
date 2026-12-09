@@ -1,0 +1,107 @@
+# AlertManager 0.26+/0.27+ routing configuration for W3-01 SLO monitoring.
+# Mount secret files read-only at runtime (never commit real webhooks or routing keys):
+#   - /etc/alertmanager/secrets/slack_webhook_url
+#   - /etc/alertmanager/secrets/pagerduty_service_key
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by:
+    - alertname
+    - slo_id
+    - category
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: default
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: pagerduty-critical
+      group_wait: 15s
+      repeat_interval: 1h
+      continue: true
+
+    - matchers:
+        - severity=~"critical|high"
+      receiver: slack-sre-alerts
+
+    - matchers:
+        - severity=~"medium|low"
+      receiver: slack-sre-warnings
+      mute_time_intervals:
+        - off-hours-low-priority
+
+receivers:
+  - name: default
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: "#sre-general"
+        send_resolved: true
+        title: "SLO Alert: {{ .GroupLabels.alertname }}"
+        text: |
+          *SLO ID:* {{ .GroupLabels.slo_id }}
+          *Category:* {{ .GroupLabels.category }}
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+          *Error Budget Remaining:* {{ .CommonAnnotations.error_budget_remaining }}
+          *Runbook:* {{ .CommonAnnotations.runbook_url }}
+
+  - name: pagerduty-critical
+    pagerduty_configs:
+      - service_key_file: /etc/alertmanager/secrets/pagerduty_service_key
+        severity: critical
+        description: "{{ .GroupLabels.alertname }}: {{ .CommonAnnotations.summary }}"
+        client: Product Value System SLO Engine
+        client_url: https://grafana.internal.example/d/slo-overview
+        details:
+          slo_id: "{{ .GroupLabels.slo_id }}"
+          category: "{{ .GroupLabels.category }}"
+          description: "{{ .CommonAnnotations.description }}"
+          error_budget_remaining: "{{ .CommonAnnotations.error_budget_remaining }}"
+          burn_rate: "{{ .CommonAnnotations.burn_rate }}"
+          runbook_url: "{{ .CommonAnnotations.runbook_url }}"
+
+  - name: slack-sre-alerts
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: "#sre-alerts"
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+        text: |
+          *Severity:* {{ .CommonLabels.severity }}
+          *SLO ID:* {{ .GroupLabels.slo_id }}
+          *Category:* {{ .GroupLabels.category }}
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+          *Runbook:* {{ .CommonAnnotations.runbook_url }}
+
+  - name: slack-sre-warnings
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+        channel: "#sre-warnings"
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+        send_resolved: true
+        title: '[WARN/{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+        text: |
+          *SLO ID:* {{ .GroupLabels.slo_id }}
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+          *Runbook:* {{ .CommonAnnotations.runbook_url }}
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity=~"high|medium|low"
+    equal:
+      - slo_id
+
+mute_time_intervals:
+  - name: off-hours-low-priority
+    time_intervals:
+      - weekdays:
+          - saturday
+          - sunday

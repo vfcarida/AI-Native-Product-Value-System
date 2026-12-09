@@ -140,6 +140,9 @@ class PVSMetrics:
             self._policy_violations = 0
             self._active_runs = 0
             self._error_budgets: dict[str, float] = {}
+            self._slo_compliance: dict[str, tuple[float, str, str]] = {}
+            self._slo_burn_rates: dict[str, float] = {}
+            self._slo_violations: dict[tuple[str, str, str], int] = {}
 
     def record_request(
         self,
@@ -255,6 +258,32 @@ class PVSMetrics:
             self._error_budgets[slo_name] = float(remaining)
         self.error_budget_counter.add(delta, attributes={"slo": slo_name})
 
+    def record_slo_compliance(
+        self,
+        *,
+        slo_id: str,
+        compliant: bool,
+        remaining: float | None = None,
+        burn_rate: float | None = None,
+        slo_name: str = "",
+        category: str = "availability",
+        severity: str = "medium",
+        increment_violation: bool = False,
+    ) -> None:
+        """Record W3-01 SLO compliance, remaining error budget, burn rate, and violations."""
+        if not self.enabled:
+            return
+        label_name = slo_name or slo_id
+        with self._lock:
+            self._slo_compliance[slo_id] = (1.0 if compliant else 0.0, label_name, category)
+            if burn_rate is not None:
+                self._slo_burn_rates[slo_id] = float(burn_rate)
+            if increment_violation:
+                v_key = (slo_id, label_name, severity)
+                self._slo_violations[v_key] = self._slo_violations.get(v_key, 0) + 1
+        if remaining is not None:
+            self.set_error_budget(slo_id, max(0.0, min(1.0, float(remaining))))
+
     def track_active_run(self, delta: int) -> None:
         """Adjust active concurrent run count (+1 on start, -1 on completion)."""
         if not self.enabled:
@@ -333,6 +362,9 @@ class PVSMetrics:
                 "safety_compliance": round(safety_compliance, 6),
                 "active_runs": self._active_runs,
                 "error_budgets": dict(self._error_budgets),
+                "slo_compliance": {k: v[0] for k, v in self._slo_compliance.items()},
+                "slo_burn_rates": dict(self._slo_burn_rates),
+                "slo_violations": {k[0]: cnt for k, cnt in self._slo_violations.items()},
             }
         return snapshot
 
@@ -346,31 +378,70 @@ class PVSMetrics:
             f'pvs_requests_total{{status="error"}} {snap["requests_error"]}',
             "# HELP pvs_errors_total Total agent/model errors",
             "# TYPE pvs_errors_total counter",
-            f'pvs_errors_total {snap["requests_error"]}',
+            f"pvs_errors_total {snap['requests_error']}",
             "# HELP pvs_latency_p95_seconds 95th percentile request latency in seconds",
             "# TYPE pvs_latency_p95_seconds gauge",
-            f'pvs_latency_p95_seconds {snap["latency_p95_seconds"]}',
+            f"pvs_latency_p95_seconds {snap['latency_p95_seconds']}",
             "# HELP pvs_cost_usd_total Cumulative LLM and agent USD spend",
             "# TYPE pvs_cost_usd_total counter",
-            f'pvs_cost_usd_total {snap["total_cost_usd"]}',
+            f"pvs_cost_usd_total {snap['total_cost_usd']}",
             "# HELP pvs_tokens_total Cumulative tokens consumed",
             "# TYPE pvs_tokens_total counter",
-            f'pvs_tokens_total {snap["total_tokens"]}',
+            f"pvs_tokens_total {snap['total_tokens']}",
             "# HELP pvs_quality_pass_rate Evaluation quality gate pass rate (0-1)",
             "# TYPE pvs_quality_pass_rate gauge",
-            f'pvs_quality_pass_rate {snap["eval_pass_rate"]}',
+            f"pvs_quality_pass_rate {snap['eval_pass_rate']}",
             "# HELP pvs_hallucination_free_rate Hallucination-free fact rate (0-1)",
             "# TYPE pvs_hallucination_free_rate gauge",
-            f'pvs_hallucination_free_rate {snap["hallucination_free_rate"]}',
+            f"pvs_hallucination_free_rate {snap['hallucination_free_rate']}",
             "# HELP pvs_policy_violations_total Total policy/security violations",
             "# TYPE pvs_policy_violations_total counter",
-            f'pvs_policy_violations_total {snap["policy_violations"]}',
+            f"pvs_policy_violations_total {snap['policy_violations']}",
             "# HELP pvs_active_runs Currently active concurrent value stream runs",
             "# TYPE pvs_active_runs gauge",
-            f'pvs_active_runs {snap["active_runs"]}',
+            f"pvs_active_runs {snap['active_runs']}",
         ]
         for slo_name, remaining in sorted(snap["error_budgets"].items()):
             lines.append(f'pvs_error_budget_remaining{{slo="{slo_name}"}} {remaining}')
+
+        with self._lock:
+            compliance_items = sorted(self._slo_compliance.items())
+            burn_items = sorted(self._slo_burn_rates.items())
+            violation_items = sorted(self._slo_violations.items())
+            budgets_copy = dict(self._error_budgets)
+
+        if compliance_items:
+            lines.append(
+                "# HELP product_value_slo_compliance SLO compliance status (1=ok, 0=breach)"
+            )
+            lines.append("# TYPE product_value_slo_compliance gauge")
+            for slo_id, (status_val, label_name, category) in compliance_items:
+                lines.append(
+                    f'product_value_slo_compliance{{slo_id="{slo_id}",'
+                    f'slo_name="{label_name}",category="{category}"}} {status_val}'
+                )
+        if budgets_copy:
+            lines.append(
+                "# HELP product_value_slo_error_budget_remaining Remaining error budget (0.0-1.0)"
+            )
+            lines.append("# TYPE product_value_slo_error_budget_remaining gauge")
+            for slo_id, remaining in sorted(budgets_copy.items()):
+                lines.append(
+                    f'product_value_slo_error_budget_remaining{{slo_id="{slo_id}"}} {remaining}'
+                )
+        if burn_items:
+            lines.append("# HELP product_value_slo_burn_rate Error budget burn rate multiplier")
+            lines.append("# TYPE product_value_slo_burn_rate gauge")
+            for slo_id, burn_val in burn_items:
+                lines.append(f'product_value_slo_burn_rate{{slo_id="{slo_id}"}} {burn_val}')
+        if violation_items:
+            lines.append("# HELP product_value_slo_violations_total Total SLO violations detected")
+            lines.append("# TYPE product_value_slo_violations_total counter")
+            for (slo_id, label_name, severity), count in violation_items:
+                lines.append(
+                    f'product_value_slo_violations_total{{slo_id="{slo_id}",'
+                    f'slo_name="{label_name}",severity="{severity}"}} {count}'
+                )
 
         body = ("\n".join(lines) + "\n").encode("utf-8")
         try:

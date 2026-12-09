@@ -1,0 +1,338 @@
+schema_version: "1.0.0"
+service: product-value-system
+repository: https://github.com/vfcarida/AI-Native-Product-Value-System
+error_budget_policy:
+  warning_remaining_threshold: 0.50
+  critical_remaining_threshold: 0.10
+  freeze_deploys_below_remaining: 0.10
+
+slos:
+  # =========================================================================
+  # Category 1: Availability (3 SLOs)
+  # =========================================================================
+  - id: slo-availability-overall
+    name: Overall Availability
+    category: availability
+    description: Percentage of successful product value calculation requests across all adapters and use cases
+    comparison: gte
+    recording_rule: product_value:availability:ratio:5m
+    sli:
+      metric_query: |
+        sum(rate(product_value_request_total{status="success"}[5m]))
+        /
+        sum(rate(product_value_request_total[5m]))
+      unit: ratio
+    target: 0.999
+    measurement_window: 30d
+    error_budget:
+      total: 0.001
+      alert_on_burn_rate: 10.0
+    severity: critical
+    business_impact: Prolonged outage (>43.2 min/month) breaches platform SLA and blocks automated prioritization workflows.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-overall.md
+    enabled: true
+
+  - id: slo-availability-per-adapter
+    name: Availability per LLM Adapter
+    category: availability
+    description: Independent request success rate per configured LLM adapter (bedrock, openai, anthropic, gemini, azure_openai, ollama)
+    comparison: gte
+    recording_rule: product_value:availability_per_adapter:ratio:5m
+    sli:
+      metric_query: |
+        sum by (adapter) (rate(llm_request_total{status="success"}[5m]))
+        /
+        sum by (adapter) (rate(llm_request_total[5m]))
+      unit: ratio
+    target: 0.995
+    measurement_window: 7d
+    error_budget:
+      total: 0.005
+      alert_on_burn_rate: 5.0
+    severity: high
+    business_impact: Degraded adapter increases fallback latency, concentrates TPM load, and raises per-outcome cost.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-per-adapter.md
+    enabled: true
+
+  - id: slo-availability-per-usecase
+    name: Availability per Use Case
+    category: availability
+    description: Request success rate segmented by product value use case (comparison, calculation, prioritization, risk_assessment)
+    comparison: gte
+    recording_rule: product_value:availability_per_usecase:ratio:5m
+    sli:
+      metric_query: |
+        sum by (use_case) (rate(product_value_request_total{status="success"}[5m]))
+        /
+        sum by (use_case) (rate(product_value_request_total[5m]))
+      unit: ratio
+    target: 0.99
+    measurement_window: 7d
+    error_budget:
+      total: 0.01
+      alert_on_burn_rate: 10.0
+    severity: medium
+    business_impact: Localized workflow regression impairs a specific product decision stage while overall traffic stays green.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-per-usecase.md
+    enabled: true
+
+  # =========================================================================
+  # Category 2: Latency (4 SLOs)
+  # =========================================================================
+  - id: slo-latency-p50
+    name: Latency p50
+    category: latency
+    description: 50th percentile end-to-end product value request latency
+    comparison: lte
+    recording_rule: product_value:latency:p50:5m
+    sli:
+      metric_query: |
+        histogram_quantile(0.50, sum(rate(product_value_request_duration_seconds_bucket[5m])) by (le))
+      unit: seconds
+    target: 2.0
+    measurement_window: 7d
+    error_budget:
+      tolerance: 0.5
+      alert_on_violations: 0.05
+    severity: low
+    business_impact: Elevated median responsiveness slows interactive planning sessions for product managers.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p50.md
+    enabled: true
+
+  - id: slo-latency-p95
+    name: Latency p95
+    category: latency
+    description: 95th percentile end-to-end product value request latency
+    comparison: lte
+    recording_rule: product_value:latency:p95:5m
+    sli:
+      metric_query: |
+        histogram_quantile(0.95, sum(rate(product_value_request_duration_seconds_bucket[5m])) by (le))
+      unit: seconds
+    target: 5.0
+    measurement_window: 7d
+    error_budget:
+      tolerance: 1.0
+      alert_on_violations: 0.01
+    severity: critical
+    business_impact: 5% of callers experience >5s waits, triggering webhook retries and degrading Slack/Jira UX.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p95.md
+    enabled: true
+
+  - id: slo-latency-p99
+    name: Latency p99
+    category: latency
+    description: 99th percentile tail latency for complex multi-feature analyses
+    comparison: lte
+    recording_rule: product_value:latency:p99:5m
+    sli:
+      metric_query: |
+        histogram_quantile(0.99, sum(rate(product_value_request_duration_seconds_bucket[5m])) by (le))
+      unit: seconds
+    target: 10.0
+    measurement_window: 7d
+    error_budget:
+      tolerance: 2.0
+      alert_on_violations: 0.05
+    severity: medium
+    business_impact: Tail latency spikes stall batch evaluation jobs and tie up concurrent Uvicorn workers.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p99.md
+    enabled: true
+
+  - id: slo-latency-p100
+    name: Latency p100 (Max)
+    category: latency
+    description: Maximum observed single-request latency guarding against unbounded hangs
+    comparison: lte
+    recording_rule: product_value:latency:max:5m
+    sli:
+      metric_query: |
+        max(product_value_request_duration_seconds)
+      unit: seconds
+    target: 30.0
+    measurement_window: 1d
+    error_budget:
+      tolerance: 10.0
+      alert_on_violations: 0.001
+    severity: high
+    business_impact: Requests exceeding 30s risk upstream gateway timeouts and leaked HTTP/DB connection slots.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-latency-p100.md
+    enabled: true
+
+  # =========================================================================
+  # Category 3: Quality (5 SLOs)
+  # =========================================================================
+  - id: slo-quality-correctness
+    name: Correctness Rate
+    category: quality
+    description: Share of evaluated responses passing correctness checks aligned with the W2-01 golden dataset baseline
+    comparison: gte
+    recording_rule: product_value:quality:correctness:ratio:1h
+    sli:
+      metric_query: |
+        sum(rate(product_value_eval_correctness_total{result="pass"}[1h]))
+        /
+        sum(rate(product_value_eval_correctness_total[1h]))
+      unit: ratio
+    target: 0.95
+    measurement_window: 7d
+    error_budget:
+      total: 0.05
+      alert_on_burn_rate: 5.0
+    severity: critical
+    business_impact: Incorrect outputs undermine roadmap investment decisions and violate the W2-01 release gate baseline.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-correctness.md
+    enabled: true
+
+  - id: slo-quality-relevance
+    name: Relevance Score
+    category: quality
+    description: Mean relevance judge score (0.0-1.0) verifying outputs directly address user prompts
+    comparison: gte
+    recording_rule: product_value:quality:relevance:avg:1h
+    sli:
+      metric_query: |
+        avg(product_value_eval_relevance_score)
+      unit: ratio
+    target: 0.90
+    measurement_window: 7d
+    error_budget:
+      tolerance: 0.05
+      alert_on_violations: 0.10
+    severity: medium
+    business_impact: Off-topic recommendations force manual rework and lower stakeholder adoption.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-relevance.md
+    enabled: true
+
+  - id: slo-quality-coherence
+    name: Coherence Score
+    category: quality
+    description: Mean coherence judge score (0.0-1.0) confirming metric-to-recommendation logical consistency
+    comparison: gte
+    recording_rule: product_value:quality:coherence:avg:1h
+    sli:
+      metric_query: |
+        avg(product_value_eval_coherence_score)
+      unit: ratio
+    target: 0.90
+    measurement_window: 7d
+    error_budget:
+      tolerance: 0.05
+      alert_on_violations: 0.10
+    severity: medium
+    business_impact: Contradictory rankings erode executive trust in generated specification artifacts.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-coherence.md
+    enabled: true
+
+  - id: slo-quality-hallucination
+    name: Hallucination Rate
+    category: quality
+    description: Fraction of responses flagged for unsupported or fabricated claims (lower is better; inverted SLO)
+    comparison: lte
+    recording_rule: product_value:quality:hallucination:ratio:1h
+    sli:
+      metric_query: |
+        sum(rate(product_value_hallucination_total[1h]))
+        /
+        sum(rate(product_value_request_total[1h]))
+      unit: ratio
+    target: 0.05
+    measurement_window: 7d
+    error_budget:
+      total: 0.05
+      alert_on_burn_rate: 2.0
+    severity: high
+    business_impact: Fabricated citations or financials introduce compliance, audit, and executive decision risk.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-hallucination.md
+    enabled: true
+
+  - id: slo-quality-intent-accuracy
+    name: Intent Accuracy
+    category: quality
+    description: Share of incoming requests routed to the intended analytical workflow and agent
+    comparison: gte
+    recording_rule: product_value:quality:intent_accuracy:ratio:1h
+    sli:
+      metric_query: |
+        sum(rate(product_value_intent_classification_total{result="correct"}[1h]))
+        /
+        sum(rate(product_value_intent_classification_total[1h]))
+      unit: ratio
+    target: 0.95
+    measurement_window: 7d
+    error_budget:
+      total: 0.05
+      alert_on_burn_rate: 5.0
+    severity: high
+    business_impact: Misclassified intents invoke inappropriate agents, wasting LLM budget and returning unhelpful artifacts.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-intent-accuracy.md
+    enabled: true
+
+  # =========================================================================
+  # Category 4: Business Outcomes (3 SLOs)
+  # =========================================================================
+  - id: slo-business-value-calc-success
+    name: Value Calculation Success Rate
+    category: business
+    description: Share of end-to-end product value calculations completing with a persisted valid result
+    comparison: gte
+    recording_rule: product_value:business:value_calc_success:ratio:5m
+    sli:
+      metric_query: |
+        sum(rate(product_value_calculation_total{result="success"}[5m]))
+        /
+        sum(rate(product_value_calculation_total[5m]))
+      unit: ratio
+    target: 0.98
+    measurement_window: 7d
+    error_budget:
+      total: 0.02
+      alert_on_burn_rate: 10.0
+    severity: critical
+    business_impact: Directly blocks value-stream prioritization runs and quarterly portfolio scoring outputs.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-value-calc-success.md
+    enabled: true
+
+  - id: slo-business-feature-comparison
+    name: Feature Comparison Accuracy
+    category: business
+    description: Share of multi-feature trade-off comparisons producing the expected top recommendation
+    comparison: gte
+    recording_rule: product_value:business:feature_comparison:ratio:1h
+    sli:
+      metric_query: |
+        sum(rate(product_value_comparison_total{result="correct"}[1h]))
+        /
+        sum(rate(product_value_comparison_total[1h]))
+      unit: ratio
+    target: 0.95
+    measurement_window: 7d
+    error_budget:
+      total: 0.05
+      alert_on_burn_rate: 5.0
+    severity: high
+    business_impact: Misranked initiatives divert engineering sprint capacity away from highest-ROI features.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-feature-comparison.md
+    enabled: true
+
+  - id: slo-business-roi-correctness
+    name: ROI Calculation Correctness
+    category: business
+    description: Share of ROI estimates falling within the calibrated ±10% accuracy tolerance (W2-01 contract)
+    comparison: gte
+    recording_rule: product_value:business:roi_correctness:ratio:1h
+    sli:
+      metric_query: |
+        sum(rate(product_value_roi_calculation_total{accuracy="within_tolerance"}[1h]))
+        /
+        sum(rate(product_value_roi_calculation_total[1h]))
+      unit: ratio
+    target: 0.98
+    measurement_window: 7d
+    error_budget:
+      total: 0.02
+      alert_on_burn_rate: 10.0
+    severity: critical
+    business_impact: Inaccurate ROI projections distort FinOps investment approvals and executive business cases.
+    runbook_url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-business-roi-correctness.md
+    enabled: true

@@ -1,0 +1,117 @@
+groups:
+  - name: slo_recording_rules
+    interval: 60s
+    rules:
+      # -------------------------------------------------------------------
+      # Category 1: Availability SLIs (3)
+      # -------------------------------------------------------------------
+      - record: product_value:availability:ratio:5m
+        expr: >-
+          sum(rate(product_value_request_total{status="success"}[5m]))
+          /
+          clamp_min(sum(rate(product_value_request_total[5m])), 1e-9)
+
+      - record: product_value:availability:error_ratio:5m
+        expr: 1 - product_value:availability:ratio:5m
+
+      - record: product_value:availability:burn_rate:5m
+        expr: clamp_min((1 - product_value:availability:ratio:5m) / 0.001, 0)
+
+      - record: product_value:availability_per_adapter:ratio:5m
+        expr: >-
+          sum by (adapter) (rate(llm_request_total{status="success"}[5m]))
+          /
+          clamp_min(sum by (adapter) (rate(llm_request_total[5m])), 1e-9)
+
+      - record: product_value:availability_per_usecase:ratio:5m
+        expr: >-
+          sum by (use_case) (rate(product_value_request_total{status="success"}[5m]))
+          /
+          clamp_min(sum by (use_case) (rate(product_value_request_total[5m])), 1e-9)
+
+      # -------------------------------------------------------------------
+      # Category 2: Latency SLIs (4)
+      # -------------------------------------------------------------------
+      - record: product_value:latency:p50:5m
+        expr: >-
+          histogram_quantile(
+            0.50,
+            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+          )
+
+      - record: product_value:latency:p95:5m
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+          )
+
+      - record: product_value:latency:p99:5m
+        expr: >-
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+          )
+
+      - record: product_value:latency:max:5m
+        expr: max(product_value_request_duration_seconds)
+
+      # -------------------------------------------------------------------
+      # Category 3: Quality SLIs (5)
+      # -------------------------------------------------------------------
+      - record: product_value:quality:correctness:ratio:1h
+        expr: >-
+          sum(rate(product_value_eval_correctness_total{result="pass"}[1h]))
+          /
+          clamp_min(sum(rate(product_value_eval_correctness_total[1h])), 1e-9)
+
+      - record: product_value:quality:relevance:avg:1h
+        expr: avg(product_value_eval_relevance_score)
+
+      - record: product_value:quality:coherence:avg:1h
+        expr: avg(product_value_eval_coherence_score)
+
+      - record: product_value:quality:hallucination:ratio:1h
+        expr: >-
+          sum(rate(product_value_hallucination_total[1h]))
+          /
+          clamp_min(sum(rate(product_value_request_total[1h])), 1e-9)
+
+      - record: product_value:quality:intent_accuracy:ratio:1h
+        expr: >-
+          sum(rate(product_value_intent_classification_total{result="correct"}[1h]))
+          /
+          clamp_min(sum(rate(product_value_intent_classification_total[1h])), 1e-9)
+
+      # -------------------------------------------------------------------
+      # Category 4: Business Outcome SLIs (3)
+      # -------------------------------------------------------------------
+      - record: product_value:business:value_calc_success:ratio:5m
+        expr: >-
+          sum(rate(product_value_calculation_total{result="success"}[5m]))
+          /
+          clamp_min(sum(rate(product_value_calculation_total[5m])), 1e-9)
+
+      - record: product_value:business:feature_comparison:ratio:1h
+        expr: >-
+          sum(rate(product_value_comparison_total{result="correct"}[1h]))
+          /
+          clamp_min(sum(rate(product_value_comparison_total[1h])), 1e-9)
+
+      - record: product_value:business:roi_correctness:ratio:1h
+        expr: >-
+          sum(rate(product_value_roi_calculation_total{accuracy="within_tolerance"}[1h]))
+          /
+          clamp_min(sum(rate(product_value_roi_calculation_total[1h])), 1e-9)
+
+      # -------------------------------------------------------------------
+      # Rollup Summary Metrics
+      # -------------------------------------------------------------------
+      - record: product_value:slo:compliant_ratio
+        expr: >-
+          sum(product_value_slo_compliance)
+          /
+          clamp_min(count(product_value_slo_compliance), 1)
+
+      - record: product_value:slo:min_error_budget_remaining
+        expr: min(product_value_slo_error_budget_remaining)

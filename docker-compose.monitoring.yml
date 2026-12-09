@@ -20,12 +20,40 @@ services:
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./config/prometheus/recording_rules.yml:/etc/prometheus/recording_rules.yml:ro
+      - ./config/prometheus/alerting_rules.yml:/etc/prometheus/alerting_rules.yml:ro
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.retention.time=30d"
     depends_on:
       - pvs-app
       - alertmanager
+
+  slo-engine:
+    build: .
+    command:
+      - "python"
+      - "-m"
+      - "product_value_system.monitoring.slo_engine"
+      - "--config"
+      - "/app/config/slo/slo_definitions.yaml"
+      - "--prometheus-url"
+      - "http://prometheus:9090"
+      - "--alertmanager-url"
+      - "http://alertmanager:9093"
+      - "--metrics-port"
+      - "8001"
+      - "--interval"
+      - "${SLO_EVALUATION_INTERVAL:-60}"
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./config/slo:/app/config/slo:ro
+    depends_on:
+      - prometheus
+      - alertmanager
+    profiles:
+      - slo-engine
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
@@ -46,6 +74,7 @@ services:
     volumes:
       - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
       - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./dashboards:/var/lib/grafana/dashboards/slo:ro
     depends_on:
       - prometheus
 

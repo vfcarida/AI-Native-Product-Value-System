@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.11.0] - 2026-12-09
+
+### Added (W3-01 — 15-SLO/SLI Monitoring System with Prometheus, Grafana & AlertManager)
+
+- **15 Declarative Production SLOs (`config/slo/slo_definitions.yaml` + `tests/fixtures/.slo_definitions_hash`)**:
+  - Defined 15 SHA-256-locked SLOs across 4 categories: Availability (`3`), Latency (`4`), Quality (`5`, including explicit inverted `comparison: lte` for `slo-quality-hallucination <= 5%`), and Business Outcomes (`3`), reusing zero high-cardinality labels.
+- **SLO Engine, Error Budget Tracker & Resilient AlertManager v2 Client (`src/product_value_system/monitoring/`)**:
+  - Extended `error_budget.py` with `ErrorBudgetTracker` and `ErrorBudgetSnapshot` (preserving existing `ErrorBudgetPolicy`/`ErrorBudgetStatus`), handling higher-is-better ratios, inverted lower-is-better ratios, tolerance-based SLOs, zero-budget strict `100%` SLOs (`burn_rate = inf`), Google SRE windowed burn rate, negative burn clamping, alert tiers, and `< 10%` deploy-freeze detection.
+  - Added `alert_manager.py` (`SLOAlertManager`, `BufferedAlert`, `format_alertmanager_payload`) posting AlertManager v2 `/api/v2/alerts` batches with deduplication, retries, bounded offline buffering/flush (EH2), and structured local fallback logging.
+  - Added `slo_engine.py` (`SLOEngine`, `SLODefinition`, `SLIResult`, `SLOViolation`, `load_slo_definitions`, `parse_window`, `compute_slo_config_sha256`, CLI entrypoint) with isolated `CollectorRegistry` default, retry + exponential backoff (EH1), `NaN`/empty-series `"unknown"` handling, multi-series worst-offender selection, and optional `PVSMetrics` bridge.
+  - Extended `metrics.py` additively with `record_slo_compliance()` exposing `product_value_slo_compliance`, `product_value_slo_error_budget_remaining`, `product_value_slo_burn_rate`, and `product_value_slo_violations_total` while keeping all `pvs_*` outputs intact, and updated `monitoring/__init__.py`.
+- **Prometheus, AlertManager, 7 Grafana Dashboards, 15 Runbooks, Scripts & Docs**:
+  - Added `config/prometheus/{prometheus,recording_rules,alerting_rules}.yml` (`19` recording rules, all `15` SLO violation alerts + `2` error-budget consumption alerts at `50%` and `90%`) and `config/alertmanager/alertmanager.yml` (PagerDuty + Slack routing via read-only `*_file` secret mounts, inhibition rules, weekend low-priority mute timing); mounted SLO rules, dashboards, and optional `slo-engine` profile in `docker-compose.monitoring.yml`.
+  - Added 7 Grafana v39 dashboards under `dashboards/` (`slo_overview.json`, `slo_availability.json`, `slo_latency.json`, `slo_quality.json`, `slo_business.json`, `error_budget_tracking.json`, `alert_dashboard.json` — `111` total panels).
+  - Added 15 tailored SLO response runbooks (`docs/runbooks/slo-*.md`), 4 guides under `docs/monitoring/`, and 4 CLI scripts under `scripts/monitoring/` (`validate_slos.py`, `simulate_slo_violation.py`, `setup_monitoring.sh`, `import_dashboards.sh`).
+  - Added unit and offline/opt-in-live integration test suites (`tests/unit/{test_slo_engine,test_error_budget,test_metrics}.py`, `tests/integration/{test_prometheus_integration,test_alertmanager_integration,test_grafana_dashboards}.py`).
+
 ## [4.10.0] - 2026-12-09
 
 ### Added (W2-04 — Comprehensive Deployment Runbooks & AWS ECS Fargate Terraform Stack)
