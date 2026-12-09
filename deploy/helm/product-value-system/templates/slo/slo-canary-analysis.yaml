@@ -1,0 +1,160 @@
+{{- if .Values.canary.enabled }}
+# Flagger v1beta1 MetricTemplates integrated with W3-01 Prometheus metrics.
+# Go template placeholders ({{ namespace }}, {{ target }}, {{ interval }}) are escaped
+# so Helm emits them verbatim for runtime interpolation by the Flagger controller.
+apiVersion: flagger.app/v1beta1
+kind: MetricTemplate
+metadata:
+  name: {{ include "pvs.fullname" . }}-request-success-rate
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: canary
+spec:
+  provider:
+    type: prometheus
+    address: {{ .Values.prometheus.url | default "http://prometheus.monitoring:9090" | quote }}
+  query: |
+    (
+      sum(
+        rate(
+          product_value_request_total{
+            namespace="{{ "{{ namespace }}" }}",
+            workload=~"{{ "{{ target }}" }}-canary.*",
+            status="success"
+          }[{{ "{{ interval }}" }}]
+        )
+      )
+      /
+      clamp_min(
+        sum(
+          rate(
+            product_value_request_total{
+              namespace="{{ "{{ namespace }}" }}",
+              workload=~"{{ "{{ target }}" }}-canary.*"
+            }[{{ "{{ interval }}" }}]
+          )
+        ),
+        1e-9
+      )
+    ) * 100
+---
+apiVersion: flagger.app/v1beta1
+kind: MetricTemplate
+metadata:
+  name: {{ include "pvs.fullname" . }}-request-duration-p95
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: canary
+spec:
+  provider:
+    type: prometheus
+    address: {{ .Values.prometheus.url | default "http://prometheus.monitoring:9090" | quote }}
+  query: |
+    histogram_quantile(
+      0.95,
+      sum by (le) (
+        rate(
+          product_value_request_duration_seconds_bucket{
+            namespace="{{ "{{ namespace }}" }}",
+            workload=~"{{ "{{ target }}" }}-canary.*"
+          }[{{ "{{ interval }}" }}]
+        )
+      )
+    ) * 1000
+---
+apiVersion: flagger.app/v1beta1
+kind: MetricTemplate
+metadata:
+  name: {{ include "pvs.fullname" . }}-error-rate
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: canary
+spec:
+  provider:
+    type: prometheus
+    address: {{ .Values.prometheus.url | default "http://prometheus.monitoring:9090" | quote }}
+  query: |
+    (
+      sum(
+        rate(
+          product_value_request_errors_total{
+            namespace="{{ "{{ namespace }}" }}",
+            workload=~"{{ "{{ target }}" }}-canary.*"
+          }[{{ "{{ interval }}" }}]
+        )
+      )
+      /
+      clamp_min(
+        sum(
+          rate(
+            product_value_request_total{
+              namespace="{{ "{{ namespace }}" }}",
+              workload=~"{{ "{{ target }}" }}-canary.*"
+            }[{{ "{{ interval }}" }}]
+          )
+        ),
+        1e-9
+      )
+    ) * 100
+{{- if .Values.slo.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "pvs.fullname" . }}-canary-slo-alerts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: canary
+spec:
+  groups:
+    - name: pvs_canary_slo_analysis
+      interval: 30s
+      rules:
+        - alert: CanarySLOBreachErrorRate
+          expr: >-
+            (
+              sum(rate(product_value_request_errors_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
+              /
+              clamp_min(sum(rate(product_value_request_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])), 1e-9)
+            ) * 100 > {{ .Values.canary.slo.errorRatePercent | default 1 }}
+            and sum(rate(product_value_request_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])) > 0
+          for: 1m
+          labels:
+            severity: critical
+            component: canary
+            slo_id: slo-availability-overall
+          annotations:
+            summary: "Canary error rate exceeded {{ .Values.canary.slo.errorRatePercent | default 1 }}%"
+            description: 'Canary deployment in {{ .Release.Namespace }} is returning {{ `{{ printf "%.2f" $value }}` }}% errors; Flagger auto-rollback pending.'
+            runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/deployment/rollback-playbook.md"
+        - alert: CanarySLOBreachLatencyP95
+          expr: >-
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
+            ) * 1000 > {{ .Values.canary.slo.latencyP95Ms | default 5000 }}
+          for: 2m
+          labels:
+            severity: critical
+            component: canary
+            slo_id: slo-latency-p95
+          annotations:
+            summary: "Canary P95 latency exceeded {{ .Values.canary.slo.latencyP95Ms | default 5000 }}ms"
+            description: 'Canary P95 latency is {{ `{{ printf "%.0f" $value }}` }}ms in {{ .Release.Namespace }}.'
+            runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/deployment/rollback-playbook.md"
+        - alert: CanaryRolloutFailed
+          expr: flagger_canary_status{namespace="{{ .Release.Namespace }}",name="{{ include "pvs.fullname" . }}"} == 2
+          for: 1m
+          labels:
+            severity: critical
+            component: canary
+          annotations:
+            summary: "Flagger canary rolled back for {{ include "pvs.fullname" . }}"
+            description: "Flagger transitioned canary {{ include "pvs.fullname" . }} to Failed (status=2) and restored 100% traffic to primary."
+            runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/deployment/rollback-playbook.md"
+{{- end }}
+{{- end }}

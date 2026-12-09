@@ -511,3 +511,75 @@ topologySpreadConstraints:
   - maxSkew: 1
     topologyKey: kubernetes.io/hostname
     whenUnsatisfiable: ScheduleAnyway
+
+# ==========================================
+# Progressive Delivery — Flagger Canary & Istio (W3-02, ADR-012)
+# Disabled by default so standard Kubernetes RollingUpdate remains active
+# on clusters without Istio + Flagger installed.
+# ==========================================
+canary:
+  enabled: false
+  versionLabel: "stable"
+  canaryMode: "false"
+  progressDeadlineSeconds: 600
+  analysis:
+    interval: "1m"                # Use "20s" with threshold 5 (or "30s" x 3) for <2m auto-rollback
+    metricInterval: "1m"
+    threshold: 5                  # Consecutive failed checks before automatic rollback
+    maxWeight: 100
+    stepWeights: [5, 25, 50, 100] # Geometric progression minimizing blast radius
+  slo:
+    successRate: 99               # Minimum canary success rate (%) — aligned with W3-01
+    latencyP95Ms: 5000            # Max P95 latency (ms) — matches W3-01 slo-latency-p95 (5.0s); lower to 500 for non-LLM routes
+    errorRatePercent: 1           # Max canary error rate (%)
+  alertProvider:
+    enabled: false
+    severity: "error"
+    name: ""                      # Flagger AlertProvider CRD referencing a Kubernetes Secret
+  webhooks:
+    manualGate:
+      enabled: false
+      url: ""
+    slack:
+      enabled: false
+      url: ""                     # Inject webhook URL at deploy time (never commit credentials)
+    pagerduty:
+      enabled: false
+      url: ""                     # Inject Events API / relay URL via deploy secret
+
+istio:
+  enabled: false
+  sidecarInject: true
+  pinServiceToStable: false
+  trafficManagement:
+    # Set true for manual Istio VirtualService/DestinationRule management (when canary.enabled=false).
+    # Keep false alongside canary.enabled=true because Flagger reconciles those objects directly.
+    enabled: false
+    stableWeight: 100
+    canaryWeight: 0
+  gateway:
+    enabled: false
+    ingressControllerLabel: "ingressgateway"
+    host: "product-value.example.com"
+    tlsCredentialName: ""
+  trafficPolicy:
+    tlsMode: "ISTIO_MUTUAL"
+    timeout: "30s"
+    retries:
+      attempts: 3
+      perTryTimeout: "5s"
+      retryOn: "5xx,reset,connect-failure,refused-stream"
+    connectionPool:
+      maxConnections: 100
+      http1MaxPendingRequests: 50
+      http2MaxRequests: 100
+      maxRequestsPerConnection: 2
+    outlierDetection:
+      consecutiveErrors: 5
+      interval: "30s"
+      baseEjectionTime: "30s"
+      maxEjectionPercent: 50
+      minHealthPercent: 50
+
+prometheus:
+  url: "http://prometheus.monitoring:9090"

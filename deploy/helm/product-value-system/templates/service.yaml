@@ -14,7 +14,11 @@ spec:
     - port: {{ .Values.service.port }}
       targetPort: {{ .Values.service.targetPort }}
       protocol: TCP
+      appProtocol: http
       name: http
   selector:
     {{- include "pvs.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: api
+    {{- if and (.Values.istio).enabled (.Values.istio).pinServiceToStable }}
+    version: stable
+    {{- end }}

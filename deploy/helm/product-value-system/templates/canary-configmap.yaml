@@ -1,0 +1,19 @@
+{{- if .Values.canary.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pvs.fullname" . }}-canary-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: canary
+data:
+  CANARY_ENABLED: {{ .Values.canary.enabled | quote }}
+  CANARY_ANALYSIS_INTERVAL: {{ .Values.canary.analysis.interval | default "1m" | quote }}
+  CANARY_FAILURE_THRESHOLD: {{ .Values.canary.analysis.threshold | default 5 | quote }}
+  CANARY_STEP_WEIGHTS: {{ toJson (.Values.canary.analysis.stepWeights | default (list 5 25 50 100)) | quote }}
+  CANARY_SLO_SUCCESS_RATE_MIN_PCT: {{ .Values.canary.slo.successRate | default 99 | quote }}
+  CANARY_SLO_LATENCY_P95_MAX_MS: {{ .Values.canary.slo.latencyP95Ms | default 5000 | quote }}
+  CANARY_SLO_ERROR_RATE_MAX_PCT: {{ .Values.canary.slo.errorRatePercent | default 1 | quote }}
+  PROMETHEUS_URL: {{ .Values.prometheus.url | default "http://prometheus.monitoring:9090" | quote }}
+{{- end }}

@@ -486,6 +486,112 @@
         "existingSecret": { "type": "string" },
         "create": { "type": "boolean" }
       }
+    },
+    "canary": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "versionLabel": { "type": "string", "minLength": 1 },
+        "canaryMode": { "type": "string", "enum": ["true", "false"] },
+        "progressDeadlineSeconds": { "type": "integer", "minimum": 60, "maximum": 7200 },
+        "analysis": {
+          "type": "object",
+          "properties": {
+            "interval": { "type": "string", "pattern": "^[0-9]+[smh]$" },
+            "metricInterval": { "type": "string", "pattern": "^[0-9]+[smh]$" },
+            "threshold": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "maxWeight": { "type": "integer", "minimum": 10, "maximum": 100 },
+            "stepWeights": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 1, "maximum": 100 }
+            }
+          }
+        },
+        "slo": {
+          "type": "object",
+          "properties": {
+            "successRate": { "type": "number", "minimum": 50, "maximum": 100 },
+            "latencyP95Ms": { "type": "number", "exclusiveMinimum": 0 },
+            "errorRatePercent": { "type": "number", "minimum": 0, "maximum": 50 }
+          }
+        },
+        "alertProvider": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "severity": { "type": "string", "enum": ["info", "warn", "error"] },
+            "name": { "type": "string" }
+          }
+        },
+        "webhooks": {
+          "type": "object",
+          "properties": {
+            "manualGate": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "url": { "type": "string" }
+              }
+            },
+            "slack": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "url": { "type": "string" }
+              }
+            },
+            "pagerduty": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "url": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "istio": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "sidecarInject": { "type": "boolean" },
+        "pinServiceToStable": { "type": "boolean" },
+        "trafficManagement": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "stableWeight": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "canaryWeight": { "type": "integer", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "gateway": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "ingressControllerLabel": { "type": "string", "minLength": 1 },
+            "host": { "type": "string", "minLength": 1 },
+            "tlsCredentialName": { "type": "string" }
+          }
+        },
+        "trafficPolicy": {
+          "type": "object",
+          "properties": {
+            "tlsMode": { "type": "string", "enum": ["DISABLE", "SIMPLE", "MUTUAL", "ISTIO_MUTUAL"] },
+            "timeout": { "type": "string", "pattern": "^[0-9]+[smh]$" },
+            "retries": { "type": "object" },
+            "connectionPool": { "type": "object" },
+            "outlierDetection": { "type": "object" }
+          }
+        }
+      }
+    },
+    "prometheus": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "pattern": "^https?://" }
+      }
     }
   }
 }

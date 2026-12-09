@@ -1,0 +1,246 @@
+name: Progressive Deployment (Istio + Flagger Canary)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Dockerfile'
+      - 'pyproject.toml'
+      - 'config/**'
+      - 'policies/**'
+      - 'deploy/helm/product-value-system/**'
+  workflow_dispatch:
+    inputs:
+      namespace:
+        description: 'Target Kubernetes namespace'
+        required: true
+        default: 'production'
+        type: string
+      release_name:
+        description: 'Helm release and Flagger Canary name'
+        required: true
+        default: 'product-value-system'
+        type: string
+      analysis_interval:
+        description: 'Flagger metric evaluation interval (e.g. 1m or 20s for <2m rollback)'
+        required: false
+        default: '1m'
+        type: string
+      force_rollback:
+        description: 'Execute emergency manual rollback to stable instead of deploying'
+        required: false
+        default: false
+        type: boolean
+      force_promote:
+        description: 'Force immediate promotion of an active canary to 100%'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: progressive-deploy-${{ inputs.namespace || 'production' }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  HELM_CHART_PATH: deploy/helm/product-value-system
+  TARGET_NAMESPACE: ${{ inputs.namespace || 'production' }}
+  RELEASE_NAME: ${{ inputs.release_name || 'product-value-system' }}
+
+jobs:
+  build-and-push:
+    name: Build & Push Immutable Runtime Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: >-
+      (github.event_name == 'workflow_dispatch' && !inputs.force_rollback && !inputs.force_promote) ||
+      (github.event_name == 'push' && vars.ENABLE_PROGRESSIVE_CANARY == 'true')
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226  # v3.0.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute immutable SHA tag
+        id: meta
+        run: |
+          LOWER_REPO="$(printf '%s' "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')"
+          TAG="main-${GITHUB_SHA::12}"
+          echo "image_repo=${REGISTRY}/${LOWER_REPO}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push multi-stage runtime image (non-root, port 8000)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          target: runtime
+          push: true
+          tags: ${{ steps.meta.outputs.image_repo }}:${{ steps.meta.outputs.image_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-canary:
+    name: Canary Rollout & Flagger Analysis (${{ env.TARGET_NAMESPACE }})
+    needs: [build-and-push]
+    if: >-
+      always() &&
+      (
+        (github.event_name == 'workflow_dispatch' && (inputs.force_rollback || inputs.force_promote)) ||
+        needs.build-and-push.result == 'success'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: ${{ env.TARGET_NAMESPACE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.30.0'
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'v3.16.0'
+
+      - name: Configure kubeconfig from secret
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          if [ -z "${KUBE_CONFIG_B64}" ]; then
+            echo "::error::KUBE_CONFIG secret is required for progressive canary delivery."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "${KUBE_CONFIG_B64}" | base64 -d > "${RUNNER_TEMP}/kubeconfig"
+          echo "KUBECONFIG=${RUNNER_TEMP}/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Execute emergency rollback override
+        if: github.event_name == 'workflow_dispatch' && inputs.force_rollback
+        env:
+          PAGERDUTY_INTEGRATION_KEY: ${{ secrets.PAGERDUTY_INTEGRATION_KEY }}
+        run: bash scripts/canary/rollback_canary.sh "${TARGET_NAMESPACE}" "${RELEASE_NAME}"
+
+      - name: Execute manual promotion override
+        if: github.event_name == 'workflow_dispatch' && inputs.force_promote && !inputs.force_rollback
+        run: bash scripts/canary/promote_canary.sh "${TARGET_NAMESPACE}" "${RELEASE_NAME}"
+
+      - name: Trigger Flagger canary via Helm upgrade
+        if: "!(github.event_name == 'workflow_dispatch' && (inputs.force_rollback || inputs.force_promote))"
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          ANALYSIS_INTERVAL: ${{ inputs.analysis_interval || '1m' }}
+        run: |
+          LOWER_REPO="$(printf '%s' "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')"
+          helm upgrade --install "${RELEASE_NAME}" "${HELM_CHART_PATH}" \
+            --namespace "${TARGET_NAMESPACE}" \
+            --create-namespace \
+            --set "image.repository=${REGISTRY}/${LOWER_REPO}" \
+            --set "image.tag=${IMAGE_TAG}" \
+            --set "canary.enabled=true" \
+            --set "canary.analysis.interval=${ANALYSIS_INTERVAL}" \
+            --set "istio.enabled=true" \
+            --set "istio.trafficManagement.enabled=false" \
+            --wait \
+            --timeout 10m
+
+      - name: Poll Flagger canary analysis until Succeeded or Failed
+        if: "!(github.event_name == 'workflow_dispatch' && (inputs.force_rollback || inputs.force_promote))"
+        run: |
+          for attempt in $(seq 1 40); do
+            PHASE="$(kubectl get canary "${RELEASE_NAME}" -n "${TARGET_NAMESPACE}" -o jsonpath='{.status.phase}')"
+            WEIGHT="$(kubectl get canary "${RELEASE_NAME}" -n "${TARGET_NAMESPACE}" -o jsonpath='{.status.canaryWeight}')"
+            FAILED="$(kubectl get canary "${RELEASE_NAME}" -n "${TARGET_NAMESPACE}" -o jsonpath='{.status.failedChecks}')"
+            echo "[${attempt}/40] phase=${PHASE:-Pending} canaryWeight=${WEIGHT:-0}% failedChecks=${FAILED:-0}"
+            case "${PHASE}" in
+              Succeeded)
+                echo "Canary rollout promoted cleanly to 100%."
+                exit 0
+                ;;
+              Failed)
+                echo "::error::Canary rollout failed — Flagger reverted traffic to primary."
+                exit 1
+                ;;
+              *)
+                sleep 30
+                ;;
+            esac
+          done
+          echo "::error::Timed out waiting for Flagger analysis (20 minutes)."
+          exit 1
+
+      - name: Record final canary status in job summary
+        if: always() && env.KUBECONFIG != ''
+        run: |
+          {
+            echo "### Flagger Canary Rollout Summary"
+            echo "- **Release:** \`${RELEASE_NAME}\` (\`${TARGET_NAMESPACE}\`)"
+            echo "- **Image Tag:** \`${{ needs.build-and-push.outputs.image_tag || 'override' }}\`"
+            echo "- **Outcome:** \`${{ job.status }}\`"
+            echo ""
+            echo '```json'
+            kubectl get canary "${RELEASE_NAME}" -n "${TARGET_NAMESPACE}" -o jsonpath='{.status}' | jq . || echo '{}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify Slack on success (optional)
+        if: success() && secrets.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag || 'override' }}
+        run: |
+          BODY="$(jq -nc --arg text "Canary succeeded: ${RELEASE_NAME} (${TARGET_NAMESPACE}) tag=${IMAGE_TAG} sha=${GITHUB_SHA::12} by ${GITHUB_ACTOR}" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${BODY}" "${SLACK_WEBHOOK_URL}"
+
+      - name: Trigger PagerDuty on failure (optional)
+        if: failure() && secrets.PAGERDUTY_INTEGRATION_KEY != ''
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        env:
+          PD_KEY: ${{ secrets.PAGERDUTY_INTEGRATION_KEY }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag || 'override' }}
+        with:
+          script: |
+            const payload = {
+              routing_key: process.env.PD_KEY,
+              event_action: 'trigger',
+              payload: {
+                summary: `Canary rollout failed for ${process.env.RELEASE_NAME} (${process.env.TARGET_NAMESPACE})`,
+                severity: 'critical',
+                source: 'github-actions-progressive-deploy',
+                custom_details: {
+                  image_tag: process.env.IMAGE_TAG,
+                  commit: context.sha,
+                  actor: context.actor,
+                  run_id: String(context.runId),
+                },
+              },
+            };
+            const res = await fetch('https://events.pagerduty.com/v2/enqueue', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+              core.warning(`PagerDuty enqueue returned HTTP ${res.status}`);
+            }

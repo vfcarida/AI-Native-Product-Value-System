@@ -1,3 +1,6 @@
+# AWS ECS Fargate OIDC deployment workflow (W2-04).
+# For Kubernetes / AWS EKS progressive canary rollouts (Istio + Flagger, W3-02),
+# see `.github/workflows/progressive-deploy.yml`.
 name: Deploy to AWS ECS Fargate
 
 on:

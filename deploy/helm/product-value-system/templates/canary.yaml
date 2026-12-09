@@ -1,0 +1,118 @@
+{{- if .Values.canary.enabled }}
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: {{ include "pvs.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  provider: istio
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "pvs.fullname" . }}
+  {{- if .Values.autoscaling.enabled }}
+  autoscalerRef:
+    apiVersion: autoscaling/v2
+    kind: HorizontalPodAutoscaler
+    name: {{ include "pvs.fullname" . }}
+  {{- end }}
+  progressDeadlineSeconds: {{ .Values.canary.progressDeadlineSeconds | default 600 }}
+  revertOnDeletion: true
+  service:
+    port: {{ .Values.service.port }}
+    targetPort: {{ .Values.service.targetPort }}
+    portDiscovery: true
+    {{- if and .Values.istio.enabled .Values.istio.gateway.enabled }}
+    gateways:
+      - {{ include "pvs.fullname" . }}-gateway
+    hosts:
+      - {{ .Values.istio.gateway.host | quote }}
+    {{- end }}
+    match:
+      - uri:
+          prefix: /
+    retries:
+      attempts: {{ .Values.istio.trafficPolicy.retries.attempts | default 3 }}
+      perTryTimeout: {{ .Values.istio.trafficPolicy.retries.perTryTimeout | default "5s" }}
+      retryOn: {{ .Values.istio.trafficPolicy.retries.retryOn | default "5xx,reset,connect-failure,refused-stream" | quote }}
+    timeout: {{ .Values.istio.trafficPolicy.timeout | default "30s" }}
+    trafficPolicy:
+      tls:
+        mode: {{ .Values.istio.trafficPolicy.tlsMode | default "ISTIO_MUTUAL" }}
+      loadBalancer:
+        simple: LEAST_REQUEST
+      outlierDetection:
+        consecutive5xxErrors: {{ .Values.istio.trafficPolicy.outlierDetection.consecutiveErrors | default 5 }}
+        interval: {{ .Values.istio.trafficPolicy.outlierDetection.interval | default "30s" }}
+        baseEjectionTime: {{ .Values.istio.trafficPolicy.outlierDetection.baseEjectionTime | default "30s" }}
+        maxEjectionPercent: {{ .Values.istio.trafficPolicy.outlierDetection.maxEjectionPercent | default 50 }}
+        minHealthPercent: {{ .Values.istio.trafficPolicy.outlierDetection.minHealthPercent | default 50 }}
+  analysis:
+    interval: {{ .Values.canary.analysis.interval | default "1m" | quote }}
+    threshold: {{ .Values.canary.analysis.threshold | default 5 }}
+    maxWeight: {{ .Values.canary.analysis.maxWeight | default 100 }}
+    stepWeights:
+      {{- range (.Values.canary.analysis.stepWeights | default (list 5 25 50 100)) }}
+      - {{ . }}
+      {{- end }}
+    metrics:
+      - name: request-success-rate
+        templateRef:
+          name: {{ include "pvs.fullname" . }}-request-success-rate
+          namespace: {{ .Release.Namespace }}
+        thresholdRange:
+          min: {{ .Values.canary.slo.successRate | default 99 }}
+        interval: {{ .Values.canary.analysis.metricInterval | default "1m" | quote }}
+      - name: request-duration-p95
+        templateRef:
+          name: {{ include "pvs.fullname" . }}-request-duration-p95
+          namespace: {{ .Release.Namespace }}
+        thresholdRange:
+          max: {{ .Values.canary.slo.latencyP95Ms | default 5000 }}
+        interval: {{ .Values.canary.analysis.metricInterval | default "1m" | quote }}
+      - name: error-rate
+        templateRef:
+          name: {{ include "pvs.fullname" . }}-error-rate
+          namespace: {{ .Release.Namespace }}
+        thresholdRange:
+          max: {{ .Values.canary.slo.errorRatePercent | default 1 }}
+        interval: {{ .Values.canary.analysis.metricInterval | default "1m" | quote }}
+    {{- if .Values.canary.alertProvider.enabled }}
+    alerts:
+      - name: canary-slo-notifications
+        severity: {{ .Values.canary.alertProvider.severity | default "error" }}
+        providerRef:
+          name: {{ .Values.canary.alertProvider.name | default (printf "%s-flagger-alerts" (include "pvs.fullname" .)) }}
+          namespace: {{ .Release.Namespace }}
+    {{- end }}
+    {{- if or .Values.canary.webhooks.manualGate.enabled .Values.canary.webhooks.slack.enabled .Values.canary.webhooks.pagerduty.enabled }}
+    webhooks:
+      {{- if .Values.canary.webhooks.manualGate.enabled }}
+      - name: manual-promotion-gate
+        type: confirm-promotion
+        url: {{ .Values.canary.webhooks.manualGate.url | quote }}
+        timeout: 15s
+      {{- end }}
+      {{- if and .Values.canary.webhooks.slack.enabled .Values.canary.webhooks.slack.url }}
+      - name: slack-notification
+        type: post-rollout
+        url: {{ .Values.canary.webhooks.slack.url | quote }}
+        timeout: 10s
+        metadata:
+          type: slack
+          message: "Canary rollout finished for {{ include "pvs.fullname" . }} in {{ .Release.Namespace }}"
+      {{- end }}
+      {{- if and .Values.canary.webhooks.pagerduty.enabled .Values.canary.webhooks.pagerduty.url }}
+      - name: pagerduty-rollback-alert
+        type: rollback
+        url: {{ .Values.canary.webhooks.pagerduty.url | quote }}
+        timeout: 10s
+        metadata:
+          severity: critical
+          message: "Canary rollback triggered for {{ include "pvs.fullname" . }} in {{ .Release.Namespace }}"
+      {{- end }}
+    {{- end }}
+{{- end }}

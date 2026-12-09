@@ -38,6 +38,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [AWS EKS Production Bootstrap & Deployment Guide](operations/eks-bootstrap-and-deploy.md)
 - [Terraform AWS EKS Modules (VPC PrivateLink, Aurora, Redis, IRSA, ESO)](../deploy/terraform/README.md)
 - [Kubernetes & AWS EKS Helm Deployment](../deploy/helm/product-value-system/README.md)
+- [Progressive Delivery — Istio & Flagger Canary (W3-02)](deployment/progressive-delivery-guide.md) · [Rollback Playbook](deployment/rollback-playbook.md) · [Canary Configuration](deployment/canary-configuration.md)
 
 ## 4. Reference
 - [API, Package & Contract Reference Index](reference/README.md)

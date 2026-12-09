@@ -5,6 +5,20 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.12.0] - 2026-12-09
+
+### Added (W3-02 — Progressive Delivery with Istio & Flagger Canary Deployments)
+
+- **Istio & Flagger Helm Chart Templates (`deploy/helm/product-value-system/templates/`)**:
+  - Added opt-in Istio `v1beta1` traffic templates (`istio/virtualservice.yaml` with `x-canary-test: "true"` header override and weighted `stable`/`canary` routing on port `8000`, `istio/destinationrule.yaml` with `ISTIO_MUTUAL`, connection pool limits, `LEAST_REQUEST`, and `outlierDetection`, and `istio/gateway.yaml` with TLS 1.2+ and HTTP→HTTPS redirect).
+  - Added `canary.yaml` (`flagger.app/v1beta1` `Canary`, `stepWeights: [5, 25, 50, 100]`, single canonical `spec.analysis` block, `revertOnDeletion: true`, optional `autoscalerRef`, `alertProvider`, and webhook hooks), `canary-configmap.yaml`, and `slo/slo-canary-analysis.yaml` (3 Helm-escaped Flagger `MetricTemplate`s integrated with W3-01 metrics plus `PrometheusRule` alerts `CanarySLOBreachErrorRate`, `CanarySLOBreachLatencyP95`, and `CanaryRolloutFailed`).
+  - Updated `deployment.yaml` (real `containerPort: 8000`, `version` metadata/pod labels kept out of immutable `selector.matchLabels`, `RollingUpdate` retained when `canary.enabled=false`, conditional Istio sidecar/Prometheus annotations, unified `env:` with `APP_VERSION` & `CANARY_MODE`), `service.yaml` (`appProtocol: http`, optional stable pin), `values.yaml` (`canary.enabled: false` and `istio.enabled: false` by default, zero webhook secrets), and `values.schema.json`.
+- **CI/CD Workflows, Override Scripts, Dashboard, Docs & Tests**:
+  - Added `.github/workflows/progressive-deploy.yml` (SHA-pinned core actions, gated push activation via `vars.ENABLE_PROGRESSIVE_CANARY`, Flagger poll loop, `force_rollback` / `force_promote` inputs, optional Slack/PagerDuty alerts) and `.github/workflows/test-canary-e2e.yml` (PR Helm strict lint/render for all modes + opt-in `kind` Istio/Flagger smoke job); cross-referenced `progressive-deploy.yml` from `.github/workflows/deploy.yml` (preserving ECS Fargate untouched).
+  - Added `scripts/canary/{promote_canary,rollback_canary,get_canary_status,simulate_slo_breach}.sh` (`rollback_canary.sh` dynamically locates the weighted non-`match` route via `jq`; `simulate_slo_breach.sh` uses auto-cleaned Istio `HTTPFaultInjection` instead of an app debug endpoint) and `scripts/setup-local-canary-env.sh`.
+  - Added `deploy/monitoring/grafana-canary-dashboard.json` (Grafana v39, 18 panels comparing stable vs. canary traffic weight, success rate, latency P50/P95/P99, error rate, outlier ejections, replicas, and firing alerts).
+  - Added `docs/deployment/{progressive-delivery-guide,rollback-playbook,canary-configuration}.md` and `tests/deployment/{test_canary_config.py,test_manual_scripts.sh,test_automated_rollback.sh}`.
+
 ## [4.11.0] - 2026-12-09
 
 ### Added (W3-01 — 15-SLO/SLI Monitoring System with Prometheus, Grafana & AlertManager)

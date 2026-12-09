@@ -4,16 +4,19 @@ metadata:
   name: {{ include "pvs.fullname" . }}
   labels:
     {{- include "pvs.labels" . | nindent 4 }}
+    version: {{ (.Values.canary).versionLabel | default "stable" | quote }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: 5
+  {{- if not (.Values.canary).enabled }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 0
       maxSurge: 1
+  {{- end }}
   selector:
     matchLabels:
       {{- include "pvs.selectorLabels" . | nindent 6 }}
@@ -24,6 +27,12 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- if and .Values.secrets.create (not .Values.secrets.existingSecret) }}
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if or (.Values.istio).enabled (.Values.canary).enabled }}
+        sidecar.istio.io/inject: {{ (.Values.istio).sidecarInject | default true | quote }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
         {{- end }}
         {{- if and .Values.vault.enabled .Values.vault.agentInject }}
         vault.hashicorp.com/agent-inject: "true"
@@ -41,6 +50,7 @@ spec:
       labels:
         {{- include "pvs.labels" . | nindent 8 }}
         app.kubernetes.io/component: api
+        version: {{ (.Values.canary).versionLabel | default "stable" | quote }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -90,13 +100,22 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "pvs.fullname" . }}-config
+            {{- if (.Values.canary).enabled }}
+            - configMapRef:
+                name: {{ include "pvs.fullname" . }}-canary-config
+                optional: true
+            {{- end }}
             {{- if or .Values.secrets.existingSecret .Values.secrets.create }}
             - secretRef:
                 name: {{ include "pvs.secretName" . }}
                 optional: true
             {{- end }}
-          {{- if .Values.vault.enabled }}
           env:
+            - name: APP_VERSION
+              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
+            - name: CANARY_MODE
+              value: {{ (.Values.canary).canaryMode | default "false" | quote }}
+            {{- if .Values.vault.enabled }}
             - name: VAULT_ADDR
               value: {{ .Values.vault.address | quote }}
             - name: VAULT_AUTH_METHOD
@@ -107,7 +126,7 @@ spec:
             - name: VAULT_NAMESPACE
               value: {{ .Values.vault.namespace | quote }}
             {{- end }}
-          {{- end }}
+            {{- end }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}

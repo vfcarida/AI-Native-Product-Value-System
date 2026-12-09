@@ -1,0 +1,56 @@
+{{- if and .Values.istio.enabled .Values.istio.trafficManagement.enabled }}
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "pvs.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  hosts:
+    - {{ include "pvs.fullname" . }}
+    {{- if .Values.istio.gateway.enabled }}
+    - {{ .Values.istio.gateway.host | quote }}
+    {{- end }}
+  {{- if .Values.istio.gateway.enabled }}
+  gateways:
+    - {{ include "pvs.fullname" . }}-gateway
+  {{- end }}
+  http:
+    # Deterministic header-based routing for QA and pre-promotion canary checks
+    - name: canary-header-override
+      match:
+        - headers:
+            x-canary-test:
+              exact: "true"
+      route:
+        - destination:
+            host: {{ include "pvs.fullname" . }}
+            subset: canary
+            port:
+              number: {{ .Values.service.port }}
+          weight: 100
+      timeout: {{ .Values.istio.trafficPolicy.timeout | default "30s" }}
+
+    # Primary weighted route (100/0 baseline; adjusted progressively 5 -> 25 -> 50 -> 100)
+    - name: weighted-primary-canary
+      route:
+        - destination:
+            host: {{ include "pvs.fullname" . }}
+            subset: stable
+            port:
+              number: {{ .Values.service.port }}
+          weight: {{ .Values.istio.trafficManagement.stableWeight | default 100 }}
+        - destination:
+            host: {{ include "pvs.fullname" . }}
+            subset: canary
+            port:
+              number: {{ .Values.service.port }}
+          weight: {{ .Values.istio.trafficManagement.canaryWeight | default 0 }}
+      retries:
+        attempts: {{ .Values.istio.trafficPolicy.retries.attempts | default 3 }}
+        perTryTimeout: {{ .Values.istio.trafficPolicy.retries.perTryTimeout | default "5s" }}
+        retryOn: {{ .Values.istio.trafficPolicy.retries.retryOn | default "5xx,reset,connect-failure,refused-stream" | quote }}
+      timeout: {{ .Values.istio.trafficPolicy.timeout | default "30s" }}
+{{- end }}
