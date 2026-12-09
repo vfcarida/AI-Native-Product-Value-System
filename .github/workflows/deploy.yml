@@ -102,7 +102,7 @@ jobs:
           IMAGE_URI: ${{ steps.meta.outputs.image_uri }}
 
       - name: Scan container image with Trivy (CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.image_uri }}
           format: sarif
