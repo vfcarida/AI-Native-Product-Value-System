@@ -11,7 +11,10 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Statistical Regression Detection Methodology](testing/regression-detection.md)
 - [Real Integration Tests Guide (W2-02, OpenAI / Anthropic / Gemini)](testing/real-integration-tests-guide.md)
 - [VCR.py Cassette Management](testing/vcr-cassette-management.md)
-- [Contract Testing Guide (Pact v3)](testing/contract-testing-guide.md)
+- [Contract Testing Guide — All 6 LLM Adapters (Pact v3, W2-03)](testing/contract-testing-guide.md)
+- [Pact Broker Setup Guide (Docker Compose & PactFlow)](testing/pact-broker-setup.md)
+- [Contract Versioning Strategy & Compatibility Matrix](testing/contract-versioning-strategy.md)
+- [Contract Breaking-Change Detection Guide](testing/breaking-change-detection.md)
 - [API Key Setup & Security](testing/api-key-setup.md)
 - [Test Suite & 4-Tier Verification Guide](../tests/README.md)
 

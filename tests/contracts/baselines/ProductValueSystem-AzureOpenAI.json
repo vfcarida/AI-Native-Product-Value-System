@@ -1,0 +1,796 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "AzureOpenAI"
+  },
+  "interactions": [
+    {
+      "description": "a chat request for a missing deployment",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI deployment does not exist"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/missing-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "api-key": "REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "DeploymentNotFound",
+            "message": "The API deployment for this resource does not exist."
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a deployment chat completion request with Entra ID token",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI accepts Microsoft Entra ID bearer tokens"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/gpt-4o-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-azad01",
+          "model": "gpt-4o",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Entra OK"
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 8,
+            "completion_tokens": 2,
+            "total_tokens": 10
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^chatcmpl-[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.completion_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a deployment chat completion request with api-key header",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI deployment is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/gpt-4o-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "api-key": "REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.0
+        },
+        "matchingRules": {
+          "header": {
+            "api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.temperature": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-az001",
+          "object": "chat.completion",
+          "model": "gpt-4o",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Hello from Azure OpenAI."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 11,
+            "completion_tokens": 6,
+            "total_tokens": 17
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^chatcmpl-[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].finish_reason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.completion_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a deployment chat request when rate limited",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI deployment quota is exceeded"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/gpt-4o-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "api-key": "REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "0.01"
+        },
+        "body": {
+          "error": {
+            "code": "429",
+            "message": "Requests throttled"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a deployment chat request with tools",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI deployment supports function calling"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/gpt-4o-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "api-key": "REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "ROI"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "fn"
+              }
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-azt01",
+          "model": "gpt-4o",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_az_1",
+                    "type": "function",
+                    "function": {
+                      "name": "calculate_roi",
+                      "arguments": "{\"cost_usd\": 10000}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 15,
+            "total_tokens": 55
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^chatcmpl-[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].id": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].function.arguments": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.completion_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a streaming deployment chat completion request",
+      "providerStates": [
+        {
+          "name": "Azure OpenAI streaming is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/openai/deployments/gpt-4o-deploy/chat/completions",
+        "query": {
+          "api-version": [
+            "2024-10-21"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "api-key": "REDACTED"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Stream"
+            }
+          ],
+          "stream": true
+        },
+        "matchingRules": {
+          "header": {
+            "api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/event-stream; charset=utf-8"
+        },
+        "body": "data: {\"id\":\"chatcmpl-azs\",\"choices\":[{\"delta\":{\"content\":\"Az \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-azs\",\"choices\":[{\"delta\":{\"content\":\"stream\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":6,\"completion_tokens\":2,\"total_tokens\":8}}\n\ndata: [DONE]\n"
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.azure_openai_adapter.AzureOpenAIModelAdapter",
+    "apiVersion": "2024-10-21",
+    "baseUrl": "https://<resource>.openai.azure.com"
+  }
+}

@@ -17,11 +17,30 @@ if _REPO_ROOT not in sys.path:
 from product_value_system.adapters.anthropic_adapter import AnthropicAdapter  # noqa: E402
 from product_value_system.adapters.gemini_adapter import GeminiAdapter  # noqa: E402
 from product_value_system.adapters.openai_adapter import OpenAIAdapter  # noqa: E402
+from tests.contracts.pact_dsl import BASELINES_DIR, MATRIX_PATH, PACTS_DIR  # noqa: E402
 from tests.integration_real.vcr_transport import (  # noqa: E402
     DEFAULT_CASSETTE_DIR,
     AsyncTokenBucketRateLimiter,
     get_vcr_config,
 )
+
+
+@pytest.fixture(scope="session")
+def pact_dir() -> Path:
+    """Directory holding generated Pact Specification v3.0.0 JSON contracts (W2-03)."""
+    return PACTS_DIR
+
+
+@pytest.fixture(scope="session")
+def pact_baseline_dir() -> Path:
+    """Directory holding committed Pact v3 baseline snapshots for breaking-change diffs."""
+    return BASELINES_DIR
+
+
+@pytest.fixture(scope="session")
+def compatibility_matrix_path() -> Path:
+    """Path to the 6-adapter provider API version compatibility matrix JSON."""
+    return MATRIX_PATH
 
 
 @pytest.fixture(scope="session")

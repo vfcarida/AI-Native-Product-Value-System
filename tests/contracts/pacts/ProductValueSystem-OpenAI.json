@@ -1,0 +1,986 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "OpenAI"
+  },
+  "interactions": [
+    {
+      "description": "a chat completion request",
+      "providerStates": [
+        {
+          "name": "OpenAI API is available and accepting requests"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.0
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.temperature": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-pact001",
+          "object": "chat.completion",
+          "created": 1733700000,
+          "model": "gpt-3.5-turbo-0125",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Hello! How can I help you?"
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 10,
+            "completion_tokens": 8,
+            "total_tokens": 18
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^chatcmpl-[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.created": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].finish_reason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.completion_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a chat completion request when rate limited",
+      "providerStates": [
+        {
+          "name": "OpenAI API rate limit is exceeded"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "0.01"
+        },
+        "body": {
+          "error": {
+            "message": "Rate limit exceeded",
+            "type": "rate_limit_error",
+            "code": "rate_limit_exceeded"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.error.type": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.error.code": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a chat completion request with invalid credentials",
+      "providerStates": [
+        {
+          "name": "OpenAI rejects invalid bearer credentials"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": {
+            "message": "Incorrect API key provided",
+            "type": "invalid_request_error",
+            "code": "invalid_api_key"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a chat completion request with invalid model",
+      "providerStates": [
+        {
+          "name": "Requested OpenAI model does not exist"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-999-nonexistent",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": {
+            "message": "The model `gpt-999-nonexistent` does not exist",
+            "type": "invalid_request_error",
+            "code": "model_not_found"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a chat completion request with tools",
+      "providerStates": [
+        {
+          "name": "OpenAI tool calling is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-4o-mini",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calc ROI"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "fn"
+              }
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "chatcmpl-tool01",
+          "object": "chat.completion",
+          "model": "gpt-4o-mini-2024-07-18",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_001",
+                    "type": "function",
+                    "function": {
+                      "name": "calculate_roi",
+                      "arguments": "{\"feature_name\": \"Feature A\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 16,
+            "total_tokens": 56
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^chatcmpl-[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].id": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.choices[*].message.tool_calls[*].function.arguments": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.completion_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a streaming chat completion request",
+      "providerStates": [
+        {
+          "name": "OpenAI streaming API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "gpt-3.5-turbo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "stream": true
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/event-stream; charset=utf-8"
+        },
+        "body": "data: {\"id\":\"chatcmpl-s1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-s1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"world\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":2,\"total_tokens\":10}}\n\ndata: [DONE]\n"
+      }
+    },
+    {
+      "description": "an embeddings generation request",
+      "providerStates": [
+        {
+          "name": "OpenAI embeddings endpoint is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/embeddings",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "text-embedding-3-small",
+          "input": [
+            "Hello world"
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.input": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.input[*]": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "object": "list",
+          "model": "text-embedding-3-small",
+          "data": [
+            {
+              "object": "embedding",
+              "index": 0,
+              "embedding": [
+                0.125
+              ]
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 2,
+            "total_tokens": 2
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.data": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.data[*].index": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.data[*].embedding": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.data[*].embedding[*]": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.prompt_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.total_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "an embeddings request with invalid input",
+      "providerStates": [
+        {
+          "name": "OpenAI embeddings rejects oversized input"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/embeddings",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "text-embedding-3-small",
+          "input": [
+            "bad"
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.input": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.input[*]": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": {
+            "message": "Invalid input",
+            "type": "invalid_request_error"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.openai_adapter.OpenAIModelAdapter",
+    "apiVersion": "v1",
+    "baseUrl": "https://api.openai.com/v1"
+  }
+}

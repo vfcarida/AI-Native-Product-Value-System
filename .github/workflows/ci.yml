@@ -146,7 +146,7 @@ jobs:
       mode: deterministic
 
   contract-tests:
-    name: Pact v3 Adapter Contracts & Cassette Hygiene (W2-02)
+    name: Pact v3 Adapter Contracts & Cassette Hygiene (W2-02 / W2-03)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
@@ -164,7 +164,7 @@ jobs:
       - name: Validate VCR.py cassettes (YAML schema, zero leaked keys, SHA-256 lock)
         run: python scripts/validate_cassettes.py --check-hashes
 
-      - name: Run Pact v3 consumer contract verification tests
+      - name: Run Pact v3 consumer contract verification & breaking-change tests
         run: pytest tests/contracts/ -v -m "contract and not integration_real"
 
       - name: Upload Pact v3 contract artifacts
@@ -172,7 +172,10 @@ jobs:
         uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
         with:
           name: pact-contracts
-          path: tests/contracts/*.json
+          path: |
+            tests/contracts/*.json
+            tests/contracts/pacts/*.json
+            tests/contracts/compatibility_matrix.json
 
   integration-tests-real:
     name: Adapter Integration Suite — VCR Replay (W2-02)

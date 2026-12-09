@@ -1,0 +1,629 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "Ollama"
+  },
+  "interactions": [
+    {
+      "description": "a non-streaming Ollama chat request",
+      "providerStates": [
+        {
+          "name": "Ollama daemon is running with llama3.2 pulled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "stream": false,
+          "options": {
+            "temperature": 0.0
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.options.temperature": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "message": {
+            "role": "assistant",
+            "content": "Hello from Ollama."
+          },
+          "done": true,
+          "done_reason": "stop",
+          "prompt_eval_count": 12,
+          "eval_count": 5
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.message.content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.done_reason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.prompt_eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a streaming Ollama chat request",
+      "providerStates": [
+        {
+          "name": "Ollama daemon supports NDJSON streaming"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Stream"
+            }
+          ],
+          "stream": true
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/x-ndjson"
+        },
+        "body": "{\"model\": \"llama3.2\", \"message\": {\"role\": \"assistant\", \"content\": \"Local \"}, \"done\": false}\n{\"model\": \"llama3.2\", \"message\": {\"role\": \"assistant\", \"content\": \"LLM\"}, \"done\": true, \"done_reason\": \"stop\", \"prompt_eval_count\": 9, \"eval_count\": 3}\n"
+      }
+    },
+    {
+      "description": "an Ollama chat request for missing model",
+      "providerStates": [
+        {
+          "name": "Requested Ollama model is not pulled locally"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "nonexistent-model:latest",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ],
+          "stream": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "model 'nonexistent-model:latest' not found"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "an Ollama chat request when rate limited",
+      "providerStates": [
+        {
+          "name": "Ollama proxy rate limit is exceeded"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ],
+          "stream": false
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "0.01"
+        },
+        "body": {
+          "error": "rate limit exceeded"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "an Ollama chat request with tools",
+      "providerStates": [
+        {
+          "name": "Ollama model supports native tool calling"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "messages": [
+            {
+              "role": "user",
+              "content": "ROI"
+            }
+          ],
+          "stream": false,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "fn"
+              }
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "llama3.2",
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "function": {
+                  "name": "calculate_roi",
+                  "arguments": {
+                    "feature_name": "Feature A"
+                  }
+                }
+              }
+            ]
+          },
+          "done": true,
+          "prompt_eval_count": 35,
+          "eval_count": 14
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.message.tool_calls": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.message.tool_calls[*].function.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.message.tool_calls[*].function.arguments": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.prompt_eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "an authenticated Ollama chat request",
+      "providerStates": [
+        {
+          "name": "Self-hosted Ollama gateway requires bearer authentication"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer REDACTED"
+        },
+        "body": {
+          "model": "mistral",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ping"
+            }
+          ],
+          "stream": false
+        },
+        "matchingRules": {
+          "header": {
+            "authorization": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "mistral",
+          "message": {
+            "role": "assistant",
+            "content": "Pong"
+          },
+          "done": true,
+          "prompt_eval_count": 5,
+          "eval_count": 2
+        },
+        "matchingRules": {
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.message.content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.prompt_eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eval_count": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.ollama_adapter.OllamaModelAdapter",
+    "apiVersion": "v0.1",
+    "baseUrl": "http://localhost:11434"
+  }
+}

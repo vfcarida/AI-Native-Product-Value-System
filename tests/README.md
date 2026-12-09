@@ -39,7 +39,7 @@ The AI-Native Product Value System uses a **4-tier test pyramid** complemented b
 | **Real Integration** | `tests/integration_real/` | 26 | 10–15 min | ~$0.33 (cap $0.50) | Validating live LLM APIs, Docker sandbox isolation, Cedar CLI |
 | **Eval** | `tests/eval/` | 7 | <10s (framework) | Free (mocked) / ~$5 (live golden) | Testing deterministic/AI judges and golden dataset scoring |
 | **E2E Golden Gate (W2-01)** | `tests/e2e/` | 273 | <5s (deterministic) | Free (`$0`) / opt-in live | 260 stratified product-value golden samples + chi-square regression gate |
-| **Pact v3 Contracts (W2-02)** | `tests/contracts/` | 18 | <2s (consumer) | Free (`$0`) / opt-in live | Consumer-driven HTTP contracts for OpenAI, Anthropic, and Gemini (`15` offline + `3` live) |
+| **Pact v3 Contracts (W2-02 / W2-03)** | `tests/contracts/` | 92 | <3s (offline) | Free (`$0`) / opt-in live | All 6 LLM adapters (OpenAI, Anthropic, Gemini, Bedrock, Azure OpenAI, Ollama): `38` consumer (`41` interactions), `30` breaking-change/matrix/CLI, `15` W2-02 wire checks, `9` opt-in live |
 | **Adapter VCR Replay & Benchmarks (W2-02)** | `tests/integration_real/`, `tests/benchmarks/` | 70 | <5s (VCR replay) | Free (`$0`) / opt-in record | `43` sanitized VCR.py YAML v1 cassettes across OpenAI/Anthropic/Gemini + P50/P95/P99 latency gates |
 
 ---

@@ -5,6 +5,27 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.0] - 2026-12-09
+
+### Added (W2-03 — Consumer-Driven Pact v3 Contract Testing for All 6 LLM Adapters)
+
+- **Pact Specification v3.0.0 DSL & Deep Breaking-Change Detector (`tests/contracts/pact_dsl.py`, `tests/contracts/breaking_change_detector.py`)**:
+  - Added `Like`, `EachLike`, and `Term` matcher builders compiling Pact v3 `matchingRules` (`type`, `min`, `regex`), `assert_matches_pact_body()`, `PactHttpTransport`, `PactBedrockClient` (with `BedrockServiceError`), `PactBuilder` (deterministic LF JSON output with filtered-run merge preservation and automatic header redaction to `REDACTED`), and optional native `create_native_pact()` wrapper.
+  - Added deep recursive `BreakingChangeDetector` classifying diffs into `breaking`, `non-breaking`, and `addition`, `generate_report()`, fail-safe `detect_breaking_changes_safe()`, and standalone CLI (`--old`, `--new`, `--out`, `--fail-on-breaking`).
+- **6 Consumer Contract Suites & Generated Pact/Baseline Files (`tests/contracts/consumer/`, `pacts/`, `baselines/`)**:
+  - Added **38 offline consumer contract tests** generating **6 sanitized Pact v3 contracts** (`41` total interactions, zero changes to `src/`) and matching LF-normalized baseline snapshots for `OpenAI` (`8`), `Anthropic` (`7`), `Gemini` (`7`), `Bedrock` (`7`), `AzureOpenAI` (`6`), and `Ollama` (`6`), covering chat completions, streaming (SSE & NDJSON), tool/function calling, prompt caching (`cache_control` and `cachePoint`), embeddings (`OpenAI`, `Gemini`; `NotImplementedError` on `Anthropic`), auth modes (`api-key`, Bearer, Entra ID, `x-goog-api-key`, keyless local Ollama), safety filter handling, and HTTP/service errors.
+- **Opt-In Live Provider Verification Suites (`tests/contracts/provider/`)**:
+  - Added shared verification helpers (`ProviderStateHandler`, `verify_http_interaction()`, optional `verify_with_native_pact()`, `publish_verification_result()`) and 6 opt-in live provider suites (`test_verify_{openai,anthropic,gemini,bedrock,azure_openai,ollama}.py`) gated by `RUN_REAL_INTEGRATION_TESTS=1` and provider credentials.
+- **Compatibility Matrix, Pact Broker Stack & Automation Scripts**:
+  - Added `tests/contracts/compatibility_matrix.json` synchronized with real adapter model registries across all 6 providers (`verified_consumer_only` baseline honesty, deprecated version tracking) plus `tests/contracts/README.md`.
+  - Added `docker-compose.pact-broker.yml` (PostgreSQL 16-alpine + `pactfoundation/pact-broker:2`, fail-fast env-var credentials with zero hardcoded passwords, healthchecks).
+  - Added `scripts/update_compatibility_matrix.py`, `scripts/publish_contracts.py`, `scripts/verify_provider.py`, and `scripts/can_i_deploy.py` (graceful exit `0` + warning when `PACT_BROKER_BASE_URL` is unset unless `--strict` is specified).
+- **Regression Suite, CI/CD & Documentation**:
+  - Added `tests/contracts/test_breaking_changes.py` (**30 tests**: PR baseline diff gate, 12 breaking mutations, fail-safe error paths, 10 non-breaking/additive mutations asserting **0% false-positive rate**, report formatting, matrix consistency regression guard, 100% adapter operation coverage, Pact v3 matcher & live selector verification, secret redaction + `detect_secrets` scan, and offline script CLI checks).
+  - Registered markers (`contract_consumer`, `contract_provider`, `contract_verification`, `breaking_change`, `bedrock`, `azure_openai`, `ollama`) in `pytest.ini` and exposed session fixtures (`pact_dir`, `pact_baseline_dir`, `compatibility_matrix_path`) in root `conftest.py`.
+  - Added `.github/workflows/contract-tests.yml` (SHA-pinned actions, `consumer-contracts`, per-file `origin/main` `breaking-change-detection` with idempotent PR comment, `can-i-deploy`, nightly/manual 6-provider `provider-verification` matrix with P0 failure issue alert) and expanded `contract-tests` artifact uploads in `.github/workflows/ci.yml`.
+  - Updated `docs/testing/contract-testing-guide.md`, `README.md`, `docs/README.md`, and `tests/README.md`; added `docs/testing/pact-broker-setup.md`, `docs/testing/contract-versioning-strategy.md`, and `docs/testing/breaking-change-detection.md`.
+
 ## [4.8.0] - 2026-12-09
 
 ### Added (W2-02 — Real LLM Integration Tests, VCR.py Replay, Pact v3 Contracts & Benchmarks)

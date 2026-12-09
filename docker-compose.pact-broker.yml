@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pvs-pact-broker-db
+    environment:
+      POSTGRES_USER: ${PACT_BROKER_DB_USER:-pactbroker}
+      POSTGRES_PASSWORD: ${PACT_BROKER_DB_PASSWORD:?set PACT_BROKER_DB_PASSWORD in environment or .env}
+      POSTGRES_DB: ${PACT_BROKER_DB_NAME:-pactbroker}
+    volumes:
+      - pact_broker_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${PACT_BROKER_DB_USER:-pactbroker} -d ${PACT_BROKER_DB_NAME:-pactbroker}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pact-broker-net
+    restart: unless-stopped
+
+  pact-broker:
+    image: pactfoundation/pact-broker:2
+    container_name: pvs-pact-broker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PACT_BROKER_PORT:-9292}:9292"
+    environment:
+      PACT_BROKER_DATABASE_USERNAME: ${PACT_BROKER_DB_USER:-pactbroker}
+      PACT_BROKER_DATABASE_PASSWORD: ${PACT_BROKER_DB_PASSWORD:?set PACT_BROKER_DB_PASSWORD in environment or .env}
+      PACT_BROKER_DATABASE_HOST: postgres
+      PACT_BROKER_DATABASE_NAME: ${PACT_BROKER_DB_NAME:-pactbroker}
+      PACT_BROKER_BASE_URL: ${PACT_BROKER_PUBLIC_URL:-http://localhost:9292}
+      PACT_BROKER_LOG_LEVEL: ${PACT_BROKER_LOG_LEVEL:-INFO}
+      PACT_BROKER_ALLOW_PUBLIC_READ: ${PACT_BROKER_ALLOW_PUBLIC_READ:-true}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "ruby -rnet/http -e 'exit(Net::HTTP.get_response(URI(\"http://localhost:9292/diagnostic/status/heartbeat\")).is_a?(Net::HTTPSuccess) ? 0 : 1)'",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pact-broker-net
+    restart: unless-stopped
+
+volumes:
+  pact_broker_pgdata:
+
+networks:
+  pact-broker-net:
+    driver: bridge

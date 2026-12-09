@@ -1,0 +1,891 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "Anthropic"
+  },
+  "interactions": [
+    {
+      "description": "a messages completion request",
+      "providerStates": [
+        {
+          "name": "Anthropic Messages API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "max_tokens": 64,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.max_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "msg_pact001",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-3-5-haiku-20241022",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hello from Claude."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 12,
+            "output_tokens": 5
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^msg_[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.stop_reason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.input_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.output_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a messages request when rate limited",
+      "providerStates": [
+        {
+          "name": "Anthropic API rate limit is exceeded"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "retry-after": "0.01"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "rate_limit_error",
+            "message": "Rate limit exceeded"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a messages request with cache_control breakpoints",
+      "providerStates": [
+        {
+          "name": "Anthropic ephemeral prompt caching is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED",
+          "anthropic-beta": "prompt-caching-2024-07-31"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "system": [
+            {
+              "type": "text",
+              "text": "rubric",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Evaluate"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.system": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.system[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "msg_cache01",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-3-5-haiku-20241022",
+          "content": [
+            {
+              "type": "text",
+              "text": "Cached ok"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 30,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 5200,
+            "output_tokens": 4
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^msg_[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.input_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.cache_creation_input_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.cache_read_input_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.output_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a messages request with invalid credentials",
+      "providerStates": [
+        {
+          "name": "Anthropic rejects invalid x-api-key header"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "authentication_error",
+            "message": "invalid x-api-key"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a messages request with invalid model",
+      "providerStates": [
+        {
+          "name": "Requested Anthropic model does not exist"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-999-nonexistent",
+          "messages": [
+            {
+              "role": "user",
+              "content": "test"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "not_found_error",
+            "message": "model not found"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a messages request with tools",
+      "providerStates": [
+        {
+          "name": "Anthropic tool use is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "tools": [
+            {
+              "name": "calculate_roi",
+              "input_schema": {}
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calc ROI"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools[*].input_schema": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": "msg_tool01",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-3-5-haiku-20241022",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_001",
+              "name": "calculate_roi",
+              "input": {
+                "feature_name": "Feature A"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 55,
+            "output_tokens": 20
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^msg_[A-Za-z0-9_-]+$"
+                }
+              ]
+            },
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.content[*].id": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.content[*].name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.content[*].input": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.input_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.output_tokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a streaming messages request",
+      "providerStates": [
+        {
+          "name": "Anthropic streaming API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": "REDACTED"
+        },
+        "body": {
+          "model": "claude-3-5-haiku-20241022",
+          "stream": true,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hi"
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.model": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/event-stream; charset=utf-8"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_s1\",\"usage\":{\"input_tokens\":8,\"output_tokens\":0}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi \"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"there\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":2}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n"
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.anthropic_adapter.AnthropicModelAdapter",
+    "apiVersion": "2023-06-01",
+    "baseUrl": "https://api.anthropic.com"
+  }
+}

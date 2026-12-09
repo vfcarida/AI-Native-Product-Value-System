@@ -1,0 +1,224 @@
+{
+  "schema_version": "1.0.0",
+  "pact_specification": "3.0.0",
+  "consumer": "ProductValueSystem",
+  "consumer_version": "4.9.0",
+  "last_updated": "2026-12-09T14:26:00Z",
+  "adapters": {
+    "openai": {
+      "provider_name": "OpenAI",
+      "adapter_class": "product_value_system.adapters.openai_adapter.OpenAIModelAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-OpenAI.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-OpenAI.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "v1",
+      "supported_api_versions": [
+        "v1"
+      ],
+      "deprecated_api_versions": [
+        {
+          "version": "v1-legacy-completions",
+          "sunset_date": "2024-01-04",
+          "migration_note": "Migrate from /v1/completions to /v1/chat/completions."
+        }
+      ],
+      "models": [
+        "gpt-4",
+        "gpt-4-turbo",
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-3.5-turbo"
+      ],
+      "covered_operations": [
+        "chat",
+        "stream",
+        "tools",
+        "embed",
+        "errors"
+      ],
+      "interaction_count": 8,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "Consumer contract verified offline; run verify_provider.py --provider openai --live with OPENAI_API_KEY for live verification."
+    },
+    "anthropic": {
+      "provider_name": "Anthropic",
+      "adapter_class": "product_value_system.adapters.anthropic_adapter.AnthropicModelAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-Anthropic.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-Anthropic.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "2023-06-01",
+      "supported_api_versions": [
+        "2023-06-01"
+      ],
+      "deprecated_api_versions": [
+        {
+          "version": "2023-01-01",
+          "sunset_date": "2024-09-01",
+          "migration_note": "Send header anthropic-version: 2023-06-01 against /v1/messages."
+        }
+      ],
+      "models": [
+        "claude-3-5-sonnet-20241022",
+        "claude-3-5-sonnet-latest",
+        "claude-3-5-haiku-20241022",
+        "claude-3-5-haiku-latest",
+        "claude-sonnet-4-20250514",
+        "claude-opus-4-20250514",
+        "claude-3-sonnet-20240229",
+        "claude-3-opus-20240229",
+        "claude-3-haiku-20240307"
+      ],
+      "covered_operations": [
+        "chat",
+        "stream",
+        "tools",
+        "prompt_caching",
+        "errors"
+      ],
+      "embed_supported": false,
+      "interaction_count": 7,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "Anthropic does not offer a native embeddings endpoint; embed() raises NotImplementedError."
+    },
+    "gemini": {
+      "provider_name": "Gemini",
+      "adapter_class": "product_value_system.adapters.gemini_adapter.GeminiModelAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-Gemini.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-Gemini.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "v1beta",
+      "supported_api_versions": [
+        "v1beta"
+      ],
+      "deprecated_api_versions": [],
+      "models": [
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-1.5-pro",
+        "gemini-1.5-flash"
+      ],
+      "covered_operations": [
+        "chat",
+        "stream",
+        "tools",
+        "safety_filter",
+        "embed",
+        "errors"
+      ],
+      "interaction_count": 7,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "API keys are sent exclusively via the x-goog-api-key header (never query strings)."
+    },
+    "bedrock": {
+      "provider_name": "Bedrock",
+      "adapter_class": "product_value_system.adapters.bedrock_adapter.BedrockAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-Bedrock.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-Bedrock.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "2024-05-converse",
+      "supported_api_versions": [
+        "2024-05-converse"
+      ],
+      "deprecated_api_versions": [],
+      "models": [
+        "anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "anthropic.claude-3-5-sonnet-20241022-v2:0",
+        "anthropic.claude-3-5-haiku-20241022-v1:0",
+        "amazon.nova-pro-v1:0",
+        "amazon.nova-lite-v1:0",
+        "amazon.nova-micro-v1:0",
+        "meta.llama3-3-70b-instruct-v1:0"
+      ],
+      "covered_operations": [
+        "chat",
+        "stream",
+        "tools",
+        "prompt_caching",
+        "errors"
+      ],
+      "embed_supported": false,
+      "interaction_count": 7,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "Uses unified AWS Bedrock Runtime Converse and ConverseStream operations via boto3."
+    },
+    "azure_openai": {
+      "provider_name": "AzureOpenAI",
+      "adapter_class": "product_value_system.adapters.azure_openai_adapter.AzureOpenAIModelAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-AzureOpenAI.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-AzureOpenAI.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "2024-10-21",
+      "supported_api_versions": [
+        "2024-10-21"
+      ],
+      "deprecated_api_versions": [
+        {
+          "version": "2023-05-15",
+          "sunset_date": "2025-04-02",
+          "migration_note": "Upgrade AZURE_OPENAI_API_VERSION to 2024-10-21 for deployment tool calls and usage schema parity."
+        }
+      ],
+      "models": [
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-4-turbo",
+        "gpt-4",
+        "gpt-35-turbo",
+        "gpt-3.5-turbo"
+      ],
+      "covered_operations": [
+        "chat",
+        "entra_id_auth",
+        "stream",
+        "tools",
+        "errors"
+      ],
+      "embed_supported": false,
+      "interaction_count": 6,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "Supports both api-key header and Microsoft Entra ID Authorization Bearer tokens."
+    },
+    "ollama": {
+      "provider_name": "Ollama",
+      "adapter_class": "product_value_system.adapters.ollama_adapter.OllamaModelAdapter",
+      "pact_file": "tests/contracts/pacts/ProductValueSystem-Ollama.json",
+      "baseline_file": "tests/contracts/baselines/ProductValueSystem-Ollama.json",
+      "contract_version": "1.0.0",
+      "current_api_version": "v0.1",
+      "supported_api_versions": [
+        "v0.1"
+      ],
+      "deprecated_api_versions": [],
+      "models": [
+        "llama3.2",
+        "qwen2.5",
+        "mistral"
+      ],
+      "covered_operations": [
+        "chat",
+        "stream",
+        "tools",
+        "gateway_bearer_auth",
+        "errors"
+      ],
+      "embed_supported": false,
+      "interaction_count": 6,
+      "compatibility_status": "verified_consumer_only",
+      "last_verified": "2026-12-09T14:26:00Z",
+      "last_live_verified": null,
+      "notes": "Accepts any model pulled into the local/gateway Ollama daemon (default $0 local inference cost)."
+    }
+  }
+}

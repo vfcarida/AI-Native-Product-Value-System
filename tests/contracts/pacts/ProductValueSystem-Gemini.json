@@ -1,0 +1,870 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "Gemini"
+  },
+  "interactions": [
+    {
+      "description": "a generateContent request",
+      "providerStates": [
+        {
+          "name": "Gemini API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-1.5-flash:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "temperature": 0.0
+          }
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.generationConfig.temperature": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "candidates": [
+            {
+              "content": {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "Hello from Gemini."
+                  }
+                ]
+              },
+              "finishReason": "STOP"
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 9,
+            "candidatesTokenCount": 4,
+            "totalTokenCount": 13
+          },
+          "modelVersion": "gemini-1.5-flash-002"
+        },
+        "matchingRules": {
+          "body": {
+            "$.candidates": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.candidates[*].content.parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.candidates[*].content.parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.candidates[*].finishReason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.promptTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.candidatesTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.totalTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.modelVersion": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a generateContent request triggering safety filter",
+      "providerStates": [
+        {
+          "name": "Gemini safety filter blocks a candidate"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-1.5-flash:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "x"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "candidates": [
+            {
+              "content": {
+                "role": "model",
+                "parts": []
+              },
+              "finishReason": "SAFETY"
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 10,
+            "candidatesTokenCount": 0,
+            "totalTokenCount": 10
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.candidates": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.usageMetadata.promptTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.candidatesTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.totalTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a generateContent request when rate limited",
+      "providerStates": [
+        {
+          "name": "Gemini quota is exhausted"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-1.5-flash:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "x"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "0.01"
+        },
+        "body": {
+          "error": {
+            "code": 429,
+            "message": "Quota exceeded",
+            "status": "RESOURCE_EXHAUSTED"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a generateContent request with functionDeclarations",
+      "providerStates": [
+        {
+          "name": "Gemini function calling is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-1.5-flash:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "x"
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "name": "fn"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].functionDeclarations": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.tools[*].functionDeclarations[*].name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "candidates": [
+            {
+              "content": {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "name": "calculate_roi",
+                      "args": {
+                        "feature_name": "Feature A"
+                      }
+                    }
+                  }
+                ]
+              },
+              "finishReason": "STOP"
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 45,
+            "candidatesTokenCount": 18,
+            "totalTokenCount": 63
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.candidates": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.candidates[*].content.parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.candidates[*].content.parts[*].functionCall.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.candidates[*].content.parts[*].functionCall.args": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.promptTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.candidatesTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usageMetadata.totalTokenCount": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a generateContent request with invalid model",
+      "providerStates": [
+        {
+          "name": "Requested Gemini model does not exist"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-999-nonexistent:generateContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "x"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "message": "Not found",
+            "status": "NOT_FOUND"
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a streamGenerateContent SSE request",
+      "providerStates": [
+        {
+          "name": "Gemini streaming SSE endpoint is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/gemini-1.5-flash:streamGenerateContent",
+        "query": {
+          "alt": [
+            "sse"
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Count"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.contents": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.contents[*].parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.contents[*].parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/event-stream; charset=utf-8"
+        },
+        "body": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"One \"}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"two\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":6,\"candidatesTokenCount\":2,\"totalTokenCount\":8}}\n"
+      }
+    },
+    {
+      "description": "an embedContent request",
+      "providerStates": [
+        {
+          "name": "Gemini embedding endpoint is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v1beta/models/text-embedding-004:embedContent",
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "REDACTED"
+        },
+        "body": {
+          "content": {
+            "parts": [
+              {
+                "text": "Hello world"
+              }
+            ]
+          }
+        },
+        "matchingRules": {
+          "header": {
+            "x-goog-api-key": {
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^.+$"
+                }
+              ]
+            }
+          },
+          "body": {
+            "$.content.parts": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.content.parts[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "embedding": {
+            "values": [
+              0.25
+            ]
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.embedding.values": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.embedding.values[*]": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.gemini_adapter.GeminiModelAdapter",
+    "apiVersion": "v1beta",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta"
+  }
+}

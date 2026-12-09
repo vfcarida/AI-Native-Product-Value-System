@@ -1,0 +1,839 @@
+{
+  "consumer": {
+    "name": "ProductValueSystem"
+  },
+  "provider": {
+    "name": "Bedrock"
+  },
+  "interactions": [
+    {
+      "description": "a Bedrock converse completion request",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock Runtime Converse API is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "inferenceConfig": {
+            "temperature": 0.0,
+            "maxTokens": 64
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.inferenceConfig.temperature": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.inferenceConfig.maxTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "output": {
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "text": "Hello from Bedrock."
+                }
+              ]
+            }
+          },
+          "stopReason": "end_turn",
+          "usage": {
+            "inputTokens": 14,
+            "outputTokens": 6,
+            "totalTokens": 20
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.output.message.content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.output.message.content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.stopReason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.inputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.outputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.totalTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse request during outage",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock service is temporarily unavailable"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "test"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 503,
+        "body": {
+          "Error": {
+            "Code": "ServiceUnavailableException",
+            "Message": "Service temporarily unavailable"
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse request when throttled",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock rate limit throttles requests"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "test"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "Error": {
+            "Code": "ThrottlingException",
+            "Message": "Too many requests"
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse request with cachePoint",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock prompt caching cachePoint is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "system": [
+            {
+              "text": "System instructions"
+            },
+            {
+              "cachePoint": {
+                "type": "default"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "Evaluate"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.system[0].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "output": {
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "text": "Cached"
+                }
+              ]
+            }
+          },
+          "stopReason": "end_turn",
+          "usage": {
+            "inputTokens": 20,
+            "outputTokens": 5,
+            "totalTokens": 25,
+            "cacheReadInputTokens": 2000,
+            "cacheWriteInputTokens": 0
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.usage.inputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.outputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.totalTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.cacheReadInputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.cacheWriteInputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse request with toolConfig",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock Converse tool use is enabled"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "ROI"
+                }
+              ]
+            }
+          ],
+          "toolConfig": {
+            "tools": [
+              {
+                "toolSpec": {
+                  "name": "calculate_roi",
+                  "inputSchema": {
+                    "json": {}
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.toolConfig.tools": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.toolConfig.tools[*].toolSpec.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.toolConfig.tools[*].toolSpec.inputSchema.json": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "output": {
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "toolUse": {
+                    "toolUseId": "tu_001",
+                    "name": "calculate_roi",
+                    "input": {
+                      "feature_name": "Feature A"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "stopReason": "tool_use",
+          "usage": {
+            "inputTokens": 50,
+            "outputTokens": 18,
+            "totalTokens": 68
+          }
+        },
+        "matchingRules": {
+          "body": {
+            "$.output.message.content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.output.message.content[*].toolUse.toolUseId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.output.message.content[*].toolUse.name": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.output.message.content[*].toolUse.input": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.inputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.outputTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.usage.totalTokens": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse request with validation error",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock rejects invalid model parameters"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "bad"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "Error": {
+            "Code": "ValidationException",
+            "Message": "Invalid input payload"
+          }
+        }
+      }
+    },
+    {
+      "description": "a Bedrock converse_stream request",
+      "providerStates": [
+        {
+          "name": "AWS Bedrock Runtime streaming is available"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/model/anthropic.claude-3-5-sonnet-20241022-v2:0/converse-stream",
+        "body": {
+          "modelId": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "text": "Count"
+                }
+              ]
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.modelId": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].role": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.messages[*].content": {
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.messages[*].content[*].text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "contentBlockDelta": {
+                "delta": {
+                  "text": "Alpha "
+                }
+              }
+            },
+            {
+              "contentBlockDelta": {
+                "delta": {
+                  "text": "Beta"
+                }
+              }
+            },
+            {
+              "messageStop": {
+                "stopReason": "end_turn"
+              }
+            }
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.stream[0].contentBlockDelta.delta.text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.stream[1].contentBlockDelta.delta.text": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.stream[2].messageStop.stopReason": {
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {
+      "version": "3.0.0"
+    },
+    "contractVersion": "1.0.0",
+    "adapterClass": "product_value_system.adapters.bedrock_adapter.BedrockAdapter",
+    "apiVersion": "2024-05-converse",
+    "baseUrl": "https://bedrock-runtime.us-east-1.amazonaws.com"
+  }
+}
