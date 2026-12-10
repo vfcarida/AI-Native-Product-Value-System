@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "trajectory_id": "poor-eff-12",
+    "task": "Evaluate subscription billing invoice accuracy and churn",
+    "agent_type": "discovery",
+    "expected_min_steps": 2,
+    "success": true,
+    "profile": "redundant_actions"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Task: Evaluate subscription billing invoice accuracy and churn.",
+      "thought": "try",
+      "action": "query_billing_metrics",
+      "action_input": {
+        "domain": "billing"
+      },
+      "result": {
+        "domain": "billing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Task: Evaluate subscription billing invoice accuracy and churn.",
+      "thought": "hmm",
+      "action": "query_billing_metrics",
+      "action_input": {
+        "domain": "billing"
+      },
+      "result": {
+        "domain": "billing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Task: Evaluate subscription billing invoice accuracy and churn.",
+      "thought": "hmm",
+      "action": "query_billing_metrics",
+      "action_input": {
+        "domain": "billing"
+      },
+      "result": {
+        "domain": "billing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Task: Evaluate subscription billing invoice accuracy and churn.",
+      "thought": "hmm",
+      "action": "query_billing_metrics",
+      "action_input": {
+        "domain": "billing"
+      },
+      "result": {
+        "domain": "billing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "metadata": {
+    "trajectory_id": "good-06",
+    "task": "Compare enterprise pricing tier retention and upgrade impact",
+    "agent_type": "discovery",
+    "expected_min_steps": 4,
+    "success": true,
+    "profile": "thorough"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Compare enterprise pricing tier retention and upgrade impact.",
+      "thought": "Based on the task to analyze pricing, first I will gather baseline pricing metrics and evidence.",
+      "action": "query_pricing_metrics",
+      "action_input": {
+        "domain": "pricing",
+        "window_days": 30
+      },
+      "result": {
+        "domain": "pricing",
+        "p95_ms": 420,
+        "issue_rate": 0.042
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Baseline pricing metrics returned p95_ms=420 and issue_rate=0.042.",
+      "thought": "Now that we have pricing metrics showing 0.042 issue rate, next I will inspect customer feedback for pricing.",
+      "action": "fetch_pricing_feedback",
+      "action_input": {
+        "domain": "pricing",
+        "limit": 20
+      },
+      "result": {
+        "top_theme": "pricing slow step",
+        "mentions": 17
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Feedback highlights 'pricing slow step' across 17 mentions for pricing.",
+      "thought": "Next, using the pricing feedback and metrics, I will compare estimated ROI and effort before finalizing.",
+      "action": "compare_pricing_roi",
+      "action_input": {
+        "domain": "pricing",
+        "initiative": "slow_step_fix"
+      },
+      "result": {
+        "roi": 2.4,
+        "effort_weeks": 3
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 4,
+      "observation": "ROI comparison for pricing returned roi=2.4 and effort_weeks=3.",
+      "thought": "Finally, based on pricing metrics, customer feedback, and 2.4 ROI evidence, I will synthesize the prioritized recommendation.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Optimize pricing slow step to lower 0.042 issue rate."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

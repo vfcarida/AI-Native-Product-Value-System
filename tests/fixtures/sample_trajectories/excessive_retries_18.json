@@ -1,0 +1,104 @@
+{
+  "metadata": {
+    "trajectory_id": "retries-18",
+    "task": "Validate quarterly demand forecast drift monitoring plan",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": false,
+    "error_message": "Connection refused after 7 attempts",
+    "profile": "excessive_retries"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:10Z",
+      "step_number": 5,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:12Z",
+      "step_number": 6,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:14Z",
+      "step_number": 7,
+      "observation": "Request failed.",
+      "thought": "try",
+      "action": "fetch_forecast_api",
+      "action_input": {
+        "domain": "forecast"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "ConnectionError: refused"
+    }
+  ]
+}

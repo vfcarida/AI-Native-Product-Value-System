@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.14.0] - 2026-12-10
+
+### Added (W4-01 — Trajectory Evaluation Framework)
+
+- **Trajectory Data Model & EVO-012 Bridge (`src/product_value_system/evaluation/trajectory.py`)**:
+  - Added `TrajectoryStep` and `Trajectory` dataclasses with summary stats (`total_steps`, `tool_calls`, `successful_tool_calls`, `failed_steps`, `retries`, `success_rate`), compact JSON/JSONL roundtrip helpers (`save_jsonl` / `load_jsonl`), and bidirectional interop (`from_agent_trajectory` / `to_agent_trajectory`) with EVO-012 `AgentTrajectory` (existing EVO-012 modules preserved untouched).
+- **Async-Safe Capture Middleware (`src/product_value_system/orchestrator/trajectory_recorder.py`)**:
+  - Added opt-in `TrajectoryRecorder` gated by `ENABLE_TRAJECTORY_CAPTURE` (default `false`), using `ContextVar` state isolation for concurrent agent runs, lightweight regex secret redaction, partial trajectory capture on interruption (`capture_errors`), and optional size-capped JSONL persistence with graceful I/O error handling.
+  - Added a non-breaking guarded hook inside `Harness.invoke_model()` mirroring steps only when an active `TrajectoryRecorder` is bound to the current context.
+- **Pluggable Rubric Judges (`src/product_value_system/evaluation/judges/`)**:
+  - Added `BaseJudge` ABC, `JudgeResult` (1–5 native scale with 0–100 `normalized_score`), `ReasoningQualityJudge`, `EfficiencyJudge`, `ErrorRecoveryJudge`, and `CoherenceJudge`.
+- **Weighted Aggregator, Anti-Patterns, Config & CI Gate**:
+  - Added `src/product_value_system/evaluation/trajectory_evaluator.py` (`TrajectoryEvaluator` with `from_config()`, `evaluate()`, `evaluate_batch()`, `format_report()`, fault tolerance requiring `>= 50%` judge success, 5 anti-pattern detectors via `detect_anti_patterns()`, and `compute_agreement_metrics()` reusing `judge_calibration.compute_cohens_kappa`).
+  - Added `config/trajectory_evaluation.yaml` (`trajectory_capture.enabled: false`) registered in `TrajectoryEvaluationConfigFile` (`contracts/config_schemas.py`), extended `golden_datasets/schema.json` and `GoldenSample` with optional `expected_trajectory` (leaving `product_value_v1.jsonl` SHA-256 unchanged), and wired the deterministic trajectory test step into `.github/workflows/eval-gate.yml`.
+- **Fixtures, Documentation & Tests**:
+  - Added 50 synthetic rubric-reference trajectories (`tests/fixtures/golden_datasets/discovery_agent_trajectories.jsonl`, clearly labeled `"label_source": "synthetic_rubric_reference"`) and 20 sample trajectories (`tests/fixtures/sample_trajectories/`).
+  - Added `docs/evaluation/trajectory-evaluation.md` (with 6 good vs. bad trajectory examples, rubrics, API reference, and human calibration protocol) and test suites across `tests/unit/evaluation/`, `tests/integration/test_trajectory_evaluation.py`, `tests/validation/test_human_agreement.py`, and `tests/performance/test_trajectory_overhead.py`.
+
 ## [4.13.0] - 2026-12-09
 
 ### Added (W3-03 — Self-Hosted LaunchDarkly-Compatible Feature Flag Service & Web UI)

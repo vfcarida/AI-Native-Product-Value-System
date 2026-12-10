@@ -1,0 +1,181 @@
+{
+  "metadata": {
+    "trajectory_id": "loop-15",
+    "task": "Design self-service revenue reporting export roadmap",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": false,
+    "error_message": "Iteration budget exceeded",
+    "profile": "infinite_loop"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:10Z",
+      "step_number": 5,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:12Z",
+      "step_number": 6,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:14Z",
+      "step_number": 7,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:16Z",
+      "step_number": 8,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:18Z",
+      "step_number": 9,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:20Z",
+      "step_number": 10,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:22Z",
+      "step_number": 11,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:24Z",
+      "step_number": 12,
+      "observation": "No change observed.",
+      "thought": "Repeating the same check again.",
+      "action": "poll_reporting_status",
+      "action_input": {
+        "job": "j-1"
+      },
+      "result": {
+        "state": "pending"
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

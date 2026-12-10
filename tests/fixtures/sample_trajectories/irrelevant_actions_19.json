@@ -1,0 +1,54 @@
+{
+  "metadata": {
+    "trajectory_id": "irrelevant-19",
+    "task": "Analyze checkout funnel latency and conversion drop",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": false,
+    "profile": "irrelevant_actions"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User asked: Analyze checkout funnel latency and conversion drop.",
+      "thought": "Weather looks sunny outside today.",
+      "action": "forecast_penguin_weather",
+      "action_input": {
+        "glacier": "antarctica"
+      },
+      "result": {
+        "temp_c": -18
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Glacier temperature is -18C.",
+      "thought": "Banana smoothie recipes sound appealing.",
+      "action": "bake_sourdough_bread",
+      "action_input": {
+        "flour": "rye"
+      },
+      "result": {
+        "loaf": "crispy"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Loaf is ready.",
+      "thought": "Play chess opening moves instead.",
+      "action": "shuffle_guitar_chords",
+      "action_input": {
+        "key": "minor"
+      },
+      "result": {
+        "tempo": 120
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

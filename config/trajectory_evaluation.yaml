@@ -1,0 +1,36 @@
+# W4-01: Agent Trajectory Evaluation Framework Configuration
+# Trajectory capture defaults to false (opt-in via ENABLE_TRAJECTORY_CAPTURE=true).
+
+trajectory_capture:
+  enabled: false
+  storage:
+    type: file  # file | memory
+    path: data/trajectories/
+    max_size_mb: 1000
+  performance:
+    max_overhead_percent: 5
+
+judges:
+  reasoning_quality:
+    enabled: true
+    weight: 0.35
+  efficiency:
+    enabled: true
+    weight: 0.25
+  error_recovery:
+    enabled: true
+    weight: 0.20
+  coherence:
+    enabled: true
+    weight: 0.20
+
+anti_patterns:
+  infinite_loop_threshold: 10
+  retry_threshold: 5
+  circular_reasoning_enabled: true
+  context_loss_enabled: true
+  irrelevant_action_enabled: true
+
+thresholds:
+  acceptable_quality_score: 70
+  human_agreement_target: 0.85

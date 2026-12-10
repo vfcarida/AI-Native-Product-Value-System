@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "trajectory_id": "good-02",
+    "task": "Evaluate subscription billing invoice accuracy and churn",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": true,
+    "profile": "optimal"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Evaluate subscription billing invoice accuracy and churn.",
+      "thought": "Based on the task to analyze billing, first I will gather baseline billing metrics and evidence.",
+      "action": "query_billing_metrics",
+      "action_input": {
+        "domain": "billing",
+        "window_days": 30
+      },
+      "result": {
+        "domain": "billing",
+        "p95_ms": 420,
+        "issue_rate": 0.042
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Baseline billing metrics returned p95_ms=420 and issue_rate=0.042.",
+      "thought": "Now that we have billing metrics showing 0.042 issue rate, next I will inspect customer feedback for billing.",
+      "action": "fetch_billing_feedback",
+      "action_input": {
+        "domain": "billing",
+        "limit": 20
+      },
+      "result": {
+        "top_theme": "billing slow step",
+        "mentions": 17
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Feedback highlights 'billing slow step' across 17 customer mentions.",
+      "thought": "Therefore, combining the billing metrics evidence with customer feedback, I will summarize prioritized recommendations.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Optimize billing slow step to lower 0.042 issue rate."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

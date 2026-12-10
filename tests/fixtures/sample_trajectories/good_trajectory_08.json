@@ -1,0 +1,73 @@
+{
+  "metadata": {
+    "trajectory_id": "good-08",
+    "task": "Analyze automated code review latency across repositories",
+    "agent_type": "discovery",
+    "expected_min_steps": 4,
+    "success": true,
+    "profile": "thorough"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Analyze automated code review latency across repositories.",
+      "thought": "Based on the task to analyze reviews, first I will gather baseline reviews metrics and evidence.",
+      "action": "query_reviews_metrics",
+      "action_input": {
+        "domain": "reviews",
+        "window_days": 30
+      },
+      "result": {
+        "domain": "reviews",
+        "p95_ms": 420,
+        "issue_rate": 0.042
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Baseline reviews metrics returned p95_ms=420 and issue_rate=0.042.",
+      "thought": "Now that we have reviews metrics showing 0.042 issue rate, next I will inspect customer feedback for reviews.",
+      "action": "fetch_reviews_feedback",
+      "action_input": {
+        "domain": "reviews",
+        "limit": 20
+      },
+      "result": {
+        "top_theme": "reviews slow step",
+        "mentions": 17
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Feedback highlights 'reviews slow step' across 17 mentions for reviews.",
+      "thought": "Next, using the reviews feedback and metrics, I will compare estimated ROI and effort before finalizing.",
+      "action": "compare_reviews_roi",
+      "action_input": {
+        "domain": "reviews",
+        "initiative": "slow_step_fix"
+      },
+      "result": {
+        "roi": 2.4,
+        "effort_weeks": 3
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 4,
+      "observation": "ROI comparison for reviews returned roi=2.4 and effort_weeks=3.",
+      "thought": "Finally, based on reviews metrics, customer feedback, and 2.4 ROI evidence, I will synthesize the prioritized recommendation.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Optimize reviews slow step to lower 0.042 issue rate."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

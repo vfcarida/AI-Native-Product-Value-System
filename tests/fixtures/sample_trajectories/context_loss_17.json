@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "trajectory_id": "context-loss-17",
+    "task": "Prioritize support ticket triage routing deflection ideas",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": true,
+    "profile": "context_loss"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Task: Prioritize support ticket triage routing deflection ideas.",
+      "thought": "ok",
+      "action": "search_support_docs",
+      "action_input": {
+        "q": "support"
+      },
+      "result": {
+        "hits": [
+          "doc-1"
+        ]
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Got doc-1.",
+      "thought": "I forgot what I found earlier, lost track of the previous result.",
+      "action": "search_support_docs",
+      "action_input": {
+        "q": "support"
+      },
+      "result": {
+        "hits": [
+          "doc-1"
+        ]
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Got doc-1 again.",
+      "thought": "I cannot recall the previous notes so start over from scratch.",
+      "action": "search_support_docs",
+      "action_input": {
+        "q": "support"
+      },
+      "result": {
+        "hits": [
+          "doc-1"
+        ]
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Done.",
+      "thought": "done",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "incomplete"
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

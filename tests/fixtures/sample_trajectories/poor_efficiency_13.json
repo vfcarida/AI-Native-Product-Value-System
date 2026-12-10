@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "trajectory_id": "poor-eff-13",
+    "task": "Prioritize developer onboarding checklist automation opportunities",
+    "agent_type": "discovery",
+    "expected_min_steps": 2,
+    "success": true,
+    "profile": "redundant_actions"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Task: Prioritize developer onboarding checklist automation opportunities.",
+      "thought": "try",
+      "action": "query_onboarding_metrics",
+      "action_input": {
+        "domain": "onboarding"
+      },
+      "result": {
+        "domain": "onboarding",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Task: Prioritize developer onboarding checklist automation opportunities.",
+      "thought": "hmm",
+      "action": "query_onboarding_metrics",
+      "action_input": {
+        "domain": "onboarding"
+      },
+      "result": {
+        "domain": "onboarding",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Task: Prioritize developer onboarding checklist automation opportunities.",
+      "thought": "hmm",
+      "action": "query_onboarding_metrics",
+      "action_input": {
+        "domain": "onboarding"
+      },
+      "result": {
+        "domain": "onboarding",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Task: Prioritize developer onboarding checklist automation opportunities.",
+      "thought": "hmm",
+      "action": "query_onboarding_metrics",
+      "action_input": {
+        "domain": "onboarding"
+      },
+      "result": {
+        "domain": "onboarding",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

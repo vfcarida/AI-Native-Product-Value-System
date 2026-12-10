@@ -61,6 +61,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Production SLOs & Alerting](operations/slos.md)
 - [15-SLO Monitoring Guide (W3-01)](monitoring/slo-guide.md) · [Error Budget Policy](monitoring/error-budget.md) · [AlertManager Routing](monitoring/alerting.md) · [Grafana SLO Dashboards](monitoring/grafana-dashboards.md)
 - [Feature Flags Quickstart (W3-03)](feature_flags/quickstart.md) · [Admin UI Guide](feature_flags/admin-ui-guide.md) · [Gradual Rollout Guide](feature_flags/gradual-rollout-guide.md) · [Targeting Rules](feature_flags/targeting-rules.md) · [API Reference](feature_flags/api-reference.md)
+- [Trajectory Evaluation Framework (W4-01)](evaluation/trajectory-evaluation.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

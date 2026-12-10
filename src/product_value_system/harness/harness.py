@@ -520,6 +520,32 @@ class Harness:
                 policy_decision="ALLOW",
             )
 
+        # W4-01: opt-in ContextVar trajectory recorder hook (zero overhead when inactive)
+        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
+
+        active_recorder = get_active_recorder()
+        if active_recorder is not None:
+            try:
+                obs_text = normalized[-1].content if normalized else ""
+                thought_text = self._extract_thought(normalized, response.content)
+                if response.tool_calls:
+                    first_call = response.tool_calls[0]
+                    act_name = first_call.name
+                    act_input = dict(first_call.arguments)
+                else:
+                    act_name = "final_answer"
+                    act_input = {}
+                active_recorder.record_step_sync(
+                    observation=obs_text,
+                    thought=thought_text,
+                    action=act_name,
+                    action_input=act_input,
+                    result=response.content,
+                    duration_ms=elapsed_sec * 1000.0,
+                )
+            except Exception as rec_exc:
+                logger.warning("TrajectoryRecorder hook error ignored: %s", rec_exc)
+
         return response
 
     async def execute_tool(

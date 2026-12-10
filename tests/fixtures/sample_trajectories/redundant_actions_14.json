@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "trajectory_id": "redundant-14",
+    "task": "Compare enterprise pricing tier retention and upgrade impact",
+    "agent_type": "discovery",
+    "expected_min_steps": 2,
+    "success": true,
+    "profile": "redundant_actions"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Task: Compare enterprise pricing tier retention and upgrade impact.",
+      "thought": "try",
+      "action": "query_pricing_metrics",
+      "action_input": {
+        "domain": "pricing"
+      },
+      "result": {
+        "domain": "pricing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Task: Compare enterprise pricing tier retention and upgrade impact.",
+      "thought": "hmm",
+      "action": "query_pricing_metrics",
+      "action_input": {
+        "domain": "pricing"
+      },
+      "result": {
+        "domain": "pricing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Task: Compare enterprise pricing tier retention and upgrade impact.",
+      "thought": "hmm",
+      "action": "query_pricing_metrics",
+      "action_input": {
+        "domain": "pricing"
+      },
+      "result": {
+        "domain": "pricing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Task: Compare enterprise pricing tier retention and upgrade impact.",
+      "thought": "hmm",
+      "action": "query_pricing_metrics",
+      "action_input": {
+        "domain": "pricing"
+      },
+      "result": {
+        "domain": "pricing",
+        "p95_ms": 400
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

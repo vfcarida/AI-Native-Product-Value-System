@@ -1,0 +1,73 @@
+{
+  "metadata": {
+    "trajectory_id": "good-05",
+    "task": "Assess instant payment alert delivery reliability metrics",
+    "agent_type": "discovery",
+    "expected_min_steps": 4,
+    "success": true,
+    "profile": "thorough"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Assess instant payment alert delivery reliability metrics.",
+      "thought": "Based on the task to analyze alerts, first I will gather baseline alerts metrics and evidence.",
+      "action": "query_alerts_metrics",
+      "action_input": {
+        "domain": "alerts",
+        "window_days": 30
+      },
+      "result": {
+        "domain": "alerts",
+        "p95_ms": 420,
+        "issue_rate": 0.042
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Baseline alerts metrics returned p95_ms=420 and issue_rate=0.042.",
+      "thought": "Now that we have alerts metrics showing 0.042 issue rate, next I will inspect customer feedback for alerts.",
+      "action": "fetch_alerts_feedback",
+      "action_input": {
+        "domain": "alerts",
+        "limit": 20
+      },
+      "result": {
+        "top_theme": "alerts slow step",
+        "mentions": 17
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Feedback highlights 'alerts slow step' across 17 mentions for alerts.",
+      "thought": "Next, using the alerts feedback and metrics, I will compare estimated ROI and effort before finalizing.",
+      "action": "compare_alerts_roi",
+      "action_input": {
+        "domain": "alerts",
+        "initiative": "slow_step_fix"
+      },
+      "result": {
+        "roi": 2.4,
+        "effort_weeks": 3
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 4,
+      "observation": "ROI comparison for alerts returned roi=2.4 and effort_weeks=3.",
+      "thought": "Finally, based on alerts metrics, customer feedback, and 2.4 ROI evidence, I will synthesize the prioritized recommendation.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Optimize alerts slow step to lower 0.042 issue rate."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

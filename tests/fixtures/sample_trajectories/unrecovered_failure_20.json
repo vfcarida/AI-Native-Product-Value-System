@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "trajectory_id": "unrecovered-20",
+    "task": "Identify catalog search ranking gaps for mobile shoppers",
+    "agent_type": "discovery",
+    "success": false,
+    "error_message": "HTTP 503 Service Unavailable",
+    "profile": "unrecovered_failure"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Task: Identify catalog search ranking gaps for mobile shoppers.",
+      "thought": "First I will query search metrics.",
+      "action": "query_search_metrics",
+      "action_input": {
+        "domain": "search"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "HTTP 503 Service Unavailable"
+    }
+  ]
+}

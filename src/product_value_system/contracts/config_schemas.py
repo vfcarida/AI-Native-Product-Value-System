@@ -801,6 +801,71 @@ class FeatureFlagsConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 18. config/trajectory_evaluation.yaml (W4-01)
+# ---------------------------------------------------------------------------
+
+
+class TrajectoryStorageSchema(StrictConfigModel):
+    type: Literal["file", "memory", "database"] = "file"
+    path: str = Field(default="data/trajectories/", min_length=1)
+    max_size_mb: float = Field(default=1000.0, gt=0.0)
+
+
+class TrajectoryPerformanceSchema(StrictConfigModel):
+    max_overhead_percent: float = Field(default=5.0, gt=0.0, le=100.0)
+
+
+class TrajectoryCaptureConfigSchema(StrictConfigModel):
+    enabled: bool = False
+    storage: TrajectoryStorageSchema = Field(default_factory=TrajectoryStorageSchema)
+    performance: TrajectoryPerformanceSchema = Field(default_factory=TrajectoryPerformanceSchema)
+
+
+class TrajectoryJudgeEntrySchema(StrictConfigModel):
+    enabled: bool = True
+    weight: float = Field(default=0.25, ge=0.0, le=1.0)
+
+
+class TrajectoryJudgesConfigSchema(StrictConfigModel):
+    reasoning_quality: TrajectoryJudgeEntrySchema = Field(
+        default_factory=lambda: TrajectoryJudgeEntrySchema(enabled=True, weight=0.35)
+    )
+    efficiency: TrajectoryJudgeEntrySchema = Field(
+        default_factory=lambda: TrajectoryJudgeEntrySchema(enabled=True, weight=0.25)
+    )
+    error_recovery: TrajectoryJudgeEntrySchema = Field(
+        default_factory=lambda: TrajectoryJudgeEntrySchema(enabled=True, weight=0.20)
+    )
+    coherence: TrajectoryJudgeEntrySchema = Field(
+        default_factory=lambda: TrajectoryJudgeEntrySchema(enabled=True, weight=0.20)
+    )
+
+
+class TrajectoryAntiPatternsSchema(StrictConfigModel):
+    infinite_loop_threshold: int = Field(default=10, ge=2, le=1000)
+    retry_threshold: int = Field(default=5, ge=1, le=500)
+    circular_reasoning_enabled: bool = True
+    context_loss_enabled: bool = True
+    irrelevant_action_enabled: bool = True
+
+
+class TrajectoryThresholdsSchema(StrictConfigModel):
+    acceptable_quality_score: float = Field(default=70.0, ge=0.0, le=100.0)
+    human_agreement_target: float = Field(default=0.85, ge=0.0, le=1.0)
+
+
+class TrajectoryEvaluationConfigFile(StrictConfigModel):
+    trajectory_capture: TrajectoryCaptureConfigSchema = Field(
+        default_factory=TrajectoryCaptureConfigSchema
+    )
+    judges: TrajectoryJudgesConfigSchema = Field(default_factory=TrajectoryJudgesConfigSchema)
+    anti_patterns: TrajectoryAntiPatternsSchema = Field(
+        default_factory=TrajectoryAntiPatternsSchema
+    )
+    thresholds: TrajectoryThresholdsSchema = Field(default_factory=TrajectoryThresholdsSchema)
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -823,6 +888,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "analytics_adapters.yaml": AnalyticsAdaptersConfigFile,
     "secret_detection_allowlist.yaml": SecretDetectionAllowlistConfigFile,
     "feature_flags.yaml": FeatureFlagsConfigFile,
+    "trajectory_evaluation.yaml": TrajectoryEvaluationConfigFile,
 }
 
 

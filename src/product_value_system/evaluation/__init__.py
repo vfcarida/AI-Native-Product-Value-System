@@ -47,6 +47,18 @@ from product_value_system.evaluation.golden_dataset_loader import (
     GoldenSample,
 )
 from product_value_system.evaluation.judge import Judge, JudgeResult
+from product_value_system.evaluation.judges import (
+    BaseJudge as TrajectoryBaseJudge,
+)
+from product_value_system.evaluation.judges import (
+    CoherenceJudge,
+    EfficiencyJudge,
+    ErrorRecoveryJudge,
+    ReasoningQualityJudge,
+)
+from product_value_system.evaluation.judges import (
+    JudgeResult as TrajectoryJudgeResult,
+)
 from product_value_system.evaluation.pipeline import (
     EvaluationPipeline,
     EvaluationResult,
@@ -56,6 +68,12 @@ from product_value_system.evaluation.regression_eval import (
     RegressionEvaluator,
     RubricComplianceJudge,
     SampleEvalResult,
+)
+from product_value_system.evaluation.trajectory import (
+    Trajectory,
+)
+from product_value_system.evaluation.trajectory import (
+    TrajectoryStep as ReActTrajectoryStep,
 )
 from product_value_system.evaluation.trajectory_capture import (
     AgentTrajectory,
@@ -67,6 +85,15 @@ from product_value_system.evaluation.trajectory_capture import (
 from product_value_system.evaluation.trajectory_eval import (
     TrajectoryEvalResult,
     TrajectoryEvaluator,
+)
+from product_value_system.evaluation.trajectory_evaluator import (
+    AntiPatternConfig,
+    TrajectoryEvaluation,
+    compute_agreement_metrics,
+    detect_anti_patterns,
+)
+from product_value_system.evaluation.trajectory_evaluator import (
+    TrajectoryEvaluator as RubricTrajectoryEvaluator,
 )
 from product_value_system.evaluation.trajectory_judges import (
     TrajectoryEfficiencyJudge,
@@ -82,6 +109,7 @@ __all__ = [
     "TERMINAL_STATUSES",
     "AgentTrajectory",
     "AnthropicBatchAdapter",
+    "AntiPatternConfig",
     "AzureOpenAIBatchAdapter",
     "BatchAdapter",
     "BatchCostSummary",
@@ -92,7 +120,10 @@ __all__ = [
     "BatchPoller",
     "BatchResult",
     "ClarityJudge",
+    "CoherenceJudge",
     "CompletenessJudge",
+    "EfficiencyJudge",
+    "ErrorRecoveryJudge",
     "EvalRunSummary",
     "EvalRunner",
     "EvaluationPipeline",
@@ -107,20 +138,29 @@ __all__ = [
     "LegacyGoldenSample",
     "OpenAIBatchAdapter",
     "PythonSyntaxJudge",
+    "ReActTrajectoryStep",
+    "ReasoningQualityJudge",
     "RegressionEvalResult",
     "RegressionEvaluator",
     "RubricComplianceJudge",
+    "RubricTrajectoryEvaluator",
     "SampleEvalResult",
     "SchemaValidationJudge",
     "TestCoverageJudge",
+    "Trajectory",
+    "TrajectoryBaseJudge",
     "TrajectoryCapture",
     "TrajectoryEfficiencyJudge",
     "TrajectoryEvalResult",
+    "TrajectoryEvaluation",
     "TrajectoryEvaluator",
+    "TrajectoryJudgeResult",
     "TrajectoryReasoningJudge",
     "TrajectorySafetyJudge",
     "TrajectoryStep",
     "TrajectoryToolUseJudge",
+    "compute_agreement_metrics",
+    "detect_anti_patterns",
     "estimate_batch_savings",
     "load_golden_trajectories",
     "load_golden_trajectory",

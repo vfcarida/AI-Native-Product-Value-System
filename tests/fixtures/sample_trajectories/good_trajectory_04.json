@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "trajectory_id": "good-04",
+    "task": "Prioritize developer onboarding checklist automation opportunities",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": true,
+    "profile": "optimal"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Prioritize developer onboarding checklist automation opportunities.",
+      "thought": "Based on the task to analyze onboarding, first I will gather baseline onboarding metrics and evidence.",
+      "action": "query_onboarding_metrics",
+      "action_input": {
+        "domain": "onboarding",
+        "window_days": 30
+      },
+      "result": {
+        "domain": "onboarding",
+        "p95_ms": 420,
+        "issue_rate": 0.042
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Baseline onboarding metrics returned p95_ms=420 and issue_rate=0.042.",
+      "thought": "Now that we have onboarding metrics showing 0.042 issue rate, next I will inspect customer feedback for onboarding.",
+      "action": "fetch_onboarding_feedback",
+      "action_input": {
+        "domain": "onboarding",
+        "limit": 20
+      },
+      "result": {
+        "top_theme": "onboarding slow step",
+        "mentions": 17
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Feedback highlights 'onboarding slow step' across 17 customer mentions.",
+      "thought": "Therefore, combining the onboarding metrics evidence with customer feedback, I will summarize prioritized recommendations.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Optimize onboarding slow step to lower 0.042 issue rate."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

@@ -38,6 +38,7 @@ class GoldenSample:
     pass_threshold: float = 0.75
     created: str | None = None
     validated: str | None = None
+    expected_trajectory: dict[str, Any] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -48,6 +49,7 @@ class GoldenSample:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "GoldenSample":
         """Parse a ``GoldenSample`` from a JSON object."""
+        raw_traj = data.get("expected_trajectory")
         return cls(
             id=str(data["id"]),
             version=int(data.get("version", 1)),
@@ -59,6 +61,7 @@ class GoldenSample:
             pass_threshold=float(data.get("pass_threshold", 0.7)),
             created=data.get("created"),
             validated=data.get("validated"),
+            expected_trajectory=dict(raw_traj) if isinstance(raw_traj, dict) else None,
             metadata=dict(data.get("metadata", {})) if data.get("metadata") else {},
         )
 
@@ -76,6 +79,8 @@ class GoldenSample:
             "evaluation_rubric": self.evaluation_rubric,
             "pass_threshold": self.pass_threshold,
         }
+        if self.expected_trajectory is not None:
+            payload["expected_trajectory"] = dict(self.expected_trajectory)
         if self.metadata:
             payload["metadata"] = dict(self.metadata)
         return payload

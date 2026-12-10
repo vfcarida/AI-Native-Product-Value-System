@@ -1,0 +1,68 @@
+{
+  "metadata": {
+    "trajectory_id": "circular-16",
+    "task": "Analyze automated code review latency across repositories",
+    "agent_type": "discovery",
+    "expected_min_steps": 3,
+    "success": false,
+    "profile": "circular_reasoning"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "Waiting on reviews data.",
+      "thought": "We should re-check the same reviews assumption because it is true for the same reason as before.",
+      "action": "check_reviews",
+      "action_input": {
+        "pass": 1
+      },
+      "result": {
+        "status": "unchanged"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Waiting on reviews data.",
+      "thought": "We should re-check the same reviews assumption because it is true for the same reason as before.",
+      "action": "check_reviews",
+      "action_input": {
+        "pass": 1
+      },
+      "result": {
+        "status": "unchanged"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Waiting on reviews data.",
+      "thought": "We should re-check the same reviews assumption because it is true for the same reason as before.",
+      "action": "check_reviews",
+      "action_input": {
+        "pass": 1
+      },
+      "result": {
+        "status": "unchanged"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Waiting on reviews data.",
+      "thought": "We should re-check the same reviews assumption because it is true for the same reason as before.",
+      "action": "check_reviews",
+      "action_input": {
+        "pass": 1
+      },
+      "result": {
+        "status": "unchanged"
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}

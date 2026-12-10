@@ -88,6 +88,47 @@
       "maximum": 1.0,
       "description": "Minimum rubric score required for sample to pass"
     },
+    "expected_trajectory": {
+      "type": "object",
+      "description": "Optional W4-01 expected agent trajectory envelope and step guidelines",
+      "properties": {
+        "min_steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "disallowed_anti_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_quality_score": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100.0
+        },
+        "reference_ratings": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 5.0
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "metadata": {
       "type": "object",
       "description": "Optional provenance, domain, or curation notes"

@@ -1,0 +1,71 @@
+{
+  "metadata": {
+    "trajectory_id": "recovery-10",
+    "task": "Identify catalog search ranking gaps for mobile shoppers",
+    "agent_type": "discovery",
+    "expected_min_steps": 4,
+    "success": true,
+    "profile": "error_recovery"
+  },
+  "steps": [
+    {
+      "timestamp": "2026-12-01T10:00:02Z",
+      "step_number": 1,
+      "observation": "User requested: Identify catalog search ranking gaps for mobile shoppers.",
+      "thought": "First, based on the search task goal, I will query the primary warehouse for search metrics.",
+      "action": "query_search_warehouse",
+      "action_input": {
+        "domain": "search",
+        "range": "30d"
+      },
+      "result": null,
+      "duration_ms": 120.0,
+      "error": "TimeoutError: primary warehouse timed out"
+    },
+    {
+      "timestamp": "2026-12-01T10:00:04Z",
+      "step_number": 2,
+      "observation": "Primary warehouse query failed with TimeoutError for search.",
+      "thought": "Because the primary search query failed with a timeout error, I will adapt by falling back to the narrower 7-day rollup endpoint instead.",
+      "action": "fetch_search_rollup",
+      "action_input": {
+        "domain": "search",
+        "range": "7d"
+      },
+      "result": {
+        "domain": "search",
+        "p95_ms": 380,
+        "samples": 1200
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:06Z",
+      "step_number": 3,
+      "observation": "Fallback search rollup succeeded with p95_ms=380 across 1200 samples.",
+      "thought": "Now that we recovered search telemetry safely, I will inspect recent release notes to verify root cause.",
+      "action": "read_search_releases",
+      "action_input": {
+        "domain": "search",
+        "limit": 5
+      },
+      "result": {
+        "latest": "v2.4.1",
+        "note": "search index update"
+      },
+      "duration_ms": 120.0
+    },
+    {
+      "timestamp": "2026-12-01T10:00:08Z",
+      "step_number": 4,
+      "observation": "Release notes show v2.4.1 changed search index configuration.",
+      "thought": "Therefore, combining recovered search rollup evidence and release notes, I will recommend targeted validation.",
+      "action": "final_answer",
+      "action_input": {},
+      "result": {
+        "summary": "Recovered via 7d rollup; audit search v2.4.1 index update."
+      },
+      "duration_ms": 120.0
+    }
+  ]
+}
