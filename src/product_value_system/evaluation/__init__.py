@@ -25,11 +25,34 @@ from product_value_system.evaluation.batch_runner import (
     BatchEvalRunner,
     estimate_batch_savings,
 )
+from product_value_system.evaluation.behavioral_evaluator import (
+    BEHAVIORAL_EVAL_ENV_VAR,
+    BehavioralEvaluator,
+    is_behavioral_evaluation_enabled,
+    load_trajectories_from_jsonl,
+)
+from product_value_system.evaluation.behavioral_metrics import (
+    BehavioralComparison,
+    BehavioralProfile,
+    BehavioralRegression,
+    ConsistencyMetrics,
+    ErrorRecoveryMetrics,
+    OptimizationRecommendation,
+    ReasoningPatternMetrics,
+    ToolUsageMetrics,
+)
+from product_value_system.evaluation.behavioral_regression_detector import (
+    BehavioralRegressionDetector,
+)
+from product_value_system.evaluation.decision_consistency_checker import (
+    DecisionConsistencyChecker,
+)
 from product_value_system.evaluation.deterministic_judges import (
     PythonSyntaxJudge,
     SchemaValidationJudge,
     TestCoverageJudge,
 )
+from product_value_system.evaluation.error_recovery_evaluator import ErrorRecoveryEvaluator
 from product_value_system.evaluation.eval_runner import (
     DEFAULT_JUDGE_TEMPLATE,
     EvalRunner,
@@ -63,12 +86,14 @@ from product_value_system.evaluation.pipeline import (
     EvaluationPipeline,
     EvaluationResult,
 )
+from product_value_system.evaluation.reasoning_pattern_detector import ReasoningPatternDetector
 from product_value_system.evaluation.regression_eval import (
     RegressionEvalResult,
     RegressionEvaluator,
     RubricComplianceJudge,
     SampleEvalResult,
 )
+from product_value_system.evaluation.tool_usage_analyzer import ToolUsageAnalyzer
 from product_value_system.evaluation.trajectory import (
     Trajectory,
 )
@@ -118,12 +143,22 @@ __all__ = [
     "BatchJob",
     "BatchPollTimeoutError",
     "BatchPoller",
+    "BEHAVIORAL_EVAL_ENV_VAR",
     "BatchResult",
+    "BehavioralComparison",
+    "BehavioralEvaluator",
+    "BehavioralProfile",
+    "BehavioralRegression",
+    "BehavioralRegressionDetector",
     "ClarityJudge",
     "CoherenceJudge",
     "CompletenessJudge",
+    "ConsistencyMetrics",
+    "DecisionConsistencyChecker",
     "EfficiencyJudge",
+    "ErrorRecoveryEvaluator",
     "ErrorRecoveryJudge",
+    "ErrorRecoveryMetrics",
     "EvalRunSummary",
     "EvalRunner",
     "EvaluationPipeline",
@@ -137,8 +172,11 @@ __all__ = [
     "LegacyGoldenDatasetLoader",
     "LegacyGoldenSample",
     "OpenAIBatchAdapter",
+    "OptimizationRecommendation",
     "PythonSyntaxJudge",
     "ReActTrajectoryStep",
+    "ReasoningPatternDetector",
+    "ReasoningPatternMetrics",
     "ReasoningQualityJudge",
     "RegressionEvalResult",
     "RegressionEvaluator",
@@ -147,6 +185,8 @@ __all__ = [
     "SampleEvalResult",
     "SchemaValidationJudge",
     "TestCoverageJudge",
+    "ToolUsageAnalyzer",
+    "ToolUsageMetrics",
     "Trajectory",
     "TrajectoryBaseJudge",
     "TrajectoryCapture",
@@ -162,6 +202,8 @@ __all__ = [
     "compute_agreement_metrics",
     "detect_anti_patterns",
     "estimate_batch_savings",
+    "is_behavioral_evaluation_enabled",
     "load_golden_trajectories",
     "load_golden_trajectory",
+    "load_trajectories_from_jsonl",
 ]

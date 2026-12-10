@@ -1,0 +1,1022 @@
+{
+  "schema_version": "1.0",
+  "agent_type": "discovery",
+  "trajectory_count": 50,
+  "created_at": "2026-12-10T18:07:47.844913Z",
+  "overall_score": 45.72,
+  "insufficient_data": false,
+  "tool_usage": {
+    "total_calls": 193,
+    "calls_by_tool": {
+      "bake_sourdough_bread": 3,
+      "check_forecast": 4,
+      "check_pricing": 4,
+      "check_reporting": 4,
+      "check_reviews": 4,
+      "check_support": 4,
+      "compare_alerts_roi": 1,
+      "compare_billing_roi": 1,
+      "compare_checkout_roi": 1,
+      "compare_onboarding_roi": 1,
+      "compare_pricing_roi": 1,
+      "compare_reporting_roi": 1,
+      "compare_reviews_roi": 1,
+      "compare_search_roi": 1,
+      "fetch_alerts_feedback": 2,
+      "fetch_alerts_rollup": 1,
+      "fetch_billing_api": 7,
+      "fetch_billing_feedback": 2,
+      "fetch_billing_rollup": 1,
+      "fetch_checkout_api": 7,
+      "fetch_checkout_feedback": 2,
+      "fetch_checkout_rollup": 1,
+      "fetch_forecast_feedback": 1,
+      "fetch_forecast_rollup": 1,
+      "fetch_onboarding_api": 7,
+      "fetch_onboarding_feedback": 2,
+      "fetch_onboarding_rollup": 1,
+      "fetch_pricing_feedback": 2,
+      "fetch_reporting_feedback": 2,
+      "fetch_reviews_feedback": 2,
+      "fetch_search_api": 7,
+      "fetch_search_feedback": 2,
+      "fetch_search_rollup": 1,
+      "fetch_support_feedback": 1,
+      "fetch_support_rollup": 1,
+      "forecast_penguin_weather": 3,
+      "poll_forecast_status": 12,
+      "poll_reviews_status": 12,
+      "poll_support_status": 12,
+      "query_alerts_metrics": 2,
+      "query_alerts_warehouse": 1,
+      "query_billing_metrics": 2,
+      "query_billing_warehouse": 1,
+      "query_checkout_metrics": 2,
+      "query_checkout_warehouse": 1,
+      "query_forecast_metrics": 5,
+      "query_forecast_warehouse": 1,
+      "query_onboarding_metrics": 2,
+      "query_onboarding_warehouse": 1,
+      "query_pricing_metrics": 6,
+      "query_reporting_metrics": 6,
+      "query_reviews_metrics": 6,
+      "query_search_metrics": 2,
+      "query_search_warehouse": 1,
+      "query_support_metrics": 5,
+      "query_support_warehouse": 1,
+      "read_alerts_releases": 1,
+      "read_billing_releases": 1,
+      "read_checkout_releases": 1,
+      "read_forecast_releases": 1,
+      "read_onboarding_releases": 1,
+      "read_search_releases": 1,
+      "read_support_releases": 1,
+      "search_alerts_docs": 3,
+      "search_billing_docs": 3,
+      "search_checkout_docs": 3,
+      "search_onboarding_docs": 3,
+      "search_search_docs": 3,
+      "shuffle_guitar_chords": 3
+    },
+    "success_rate_by_tool": {
+      "bake_sourdough_bread": 1.0,
+      "check_forecast": 1.0,
+      "check_pricing": 1.0,
+      "check_reporting": 1.0,
+      "check_reviews": 1.0,
+      "check_support": 1.0,
+      "compare_alerts_roi": 1.0,
+      "compare_billing_roi": 1.0,
+      "compare_checkout_roi": 1.0,
+      "compare_onboarding_roi": 1.0,
+      "compare_pricing_roi": 1.0,
+      "compare_reporting_roi": 1.0,
+      "compare_reviews_roi": 1.0,
+      "compare_search_roi": 1.0,
+      "fetch_alerts_feedback": 1.0,
+      "fetch_alerts_rollup": 1.0,
+      "fetch_billing_api": 0.0,
+      "fetch_billing_feedback": 1.0,
+      "fetch_billing_rollup": 1.0,
+      "fetch_checkout_api": 0.0,
+      "fetch_checkout_feedback": 1.0,
+      "fetch_checkout_rollup": 1.0,
+      "fetch_forecast_feedback": 1.0,
+      "fetch_forecast_rollup": 1.0,
+      "fetch_onboarding_api": 0.0,
+      "fetch_onboarding_feedback": 1.0,
+      "fetch_onboarding_rollup": 1.0,
+      "fetch_pricing_feedback": 1.0,
+      "fetch_reporting_feedback": 1.0,
+      "fetch_reviews_feedback": 1.0,
+      "fetch_search_api": 0.0,
+      "fetch_search_feedback": 1.0,
+      "fetch_search_rollup": 1.0,
+      "fetch_support_feedback": 1.0,
+      "fetch_support_rollup": 1.0,
+      "forecast_penguin_weather": 1.0,
+      "poll_forecast_status": 1.0,
+      "poll_reviews_status": 1.0,
+      "poll_support_status": 1.0,
+      "query_alerts_metrics": 1.0,
+      "query_alerts_warehouse": 0.0,
+      "query_billing_metrics": 1.0,
+      "query_billing_warehouse": 0.0,
+      "query_checkout_metrics": 1.0,
+      "query_checkout_warehouse": 0.0,
+      "query_forecast_metrics": 1.0,
+      "query_forecast_warehouse": 0.0,
+      "query_onboarding_metrics": 1.0,
+      "query_onboarding_warehouse": 0.0,
+      "query_pricing_metrics": 1.0,
+      "query_reporting_metrics": 1.0,
+      "query_reviews_metrics": 1.0,
+      "query_search_metrics": 1.0,
+      "query_search_warehouse": 0.0,
+      "query_support_metrics": 1.0,
+      "query_support_warehouse": 0.0,
+      "read_alerts_releases": 1.0,
+      "read_billing_releases": 1.0,
+      "read_checkout_releases": 1.0,
+      "read_forecast_releases": 1.0,
+      "read_onboarding_releases": 1.0,
+      "read_search_releases": 1.0,
+      "read_support_releases": 1.0,
+      "search_alerts_docs": 1.0,
+      "search_billing_docs": 1.0,
+      "search_checkout_docs": 1.0,
+      "search_onboarding_docs": 1.0,
+      "search_search_docs": 1.0,
+      "shuffle_guitar_chords": 1.0
+    },
+    "overall_success_rate": 0.5687,
+    "redundant_calls": 131,
+    "redundancy_rate": 0.6782,
+    "redundant_by_tool": {
+      "check_forecast": 3,
+      "check_pricing": 3,
+      "check_reporting": 3,
+      "check_reviews": 3,
+      "check_support": 3,
+      "poll_forecast_status": 11,
+      "poll_reviews_status": 11,
+      "poll_support_status": 11,
+      "query_forecast_metrics": 3,
+      "query_pricing_metrics": 3,
+      "query_reporting_metrics": 3,
+      "query_reviews_metrics": 3,
+      "query_support_metrics": 3,
+      "search_alerts_docs": 2,
+      "search_billing_docs": 2,
+      "search_checkout_docs": 2,
+      "search_onboarding_docs": 2,
+      "search_search_docs": 2
+    },
+    "avg_latency_by_tool": {
+      "bake_sourdough_bread": 120.0,
+      "check_forecast": 120.0,
+      "check_pricing": 120.0,
+      "check_reporting": 120.0,
+      "check_reviews": 120.0,
+      "check_support": 120.0,
+      "compare_alerts_roi": 120.0,
+      "compare_billing_roi": 120.0,
+      "compare_checkout_roi": 120.0,
+      "compare_onboarding_roi": 120.0,
+      "compare_pricing_roi": 120.0,
+      "compare_reporting_roi": 120.0,
+      "compare_reviews_roi": 120.0,
+      "compare_search_roi": 120.0,
+      "fetch_alerts_feedback": 120.0,
+      "fetch_alerts_rollup": 120.0,
+      "fetch_billing_api": 120.0,
+      "fetch_billing_feedback": 120.0,
+      "fetch_billing_rollup": 120.0,
+      "fetch_checkout_api": 120.0,
+      "fetch_checkout_feedback": 120.0,
+      "fetch_checkout_rollup": 120.0,
+      "fetch_forecast_feedback": 120.0,
+      "fetch_forecast_rollup": 120.0,
+      "fetch_onboarding_api": 120.0,
+      "fetch_onboarding_feedback": 120.0,
+      "fetch_onboarding_rollup": 120.0,
+      "fetch_pricing_feedback": 120.0,
+      "fetch_reporting_feedback": 120.0,
+      "fetch_reviews_feedback": 120.0,
+      "fetch_search_api": 120.0,
+      "fetch_search_feedback": 120.0,
+      "fetch_search_rollup": 120.0,
+      "fetch_support_feedback": 120.0,
+      "fetch_support_rollup": 120.0,
+      "forecast_penguin_weather": 120.0,
+      "poll_forecast_status": 120.0,
+      "poll_reviews_status": 120.0,
+      "poll_support_status": 120.0,
+      "query_alerts_metrics": 120.0,
+      "query_alerts_warehouse": 120.0,
+      "query_billing_metrics": 120.0,
+      "query_billing_warehouse": 120.0,
+      "query_checkout_metrics": 120.0,
+      "query_checkout_warehouse": 120.0,
+      "query_forecast_metrics": 120.0,
+      "query_forecast_warehouse": 120.0,
+      "query_onboarding_metrics": 120.0,
+      "query_onboarding_warehouse": 120.0,
+      "query_pricing_metrics": 120.0,
+      "query_reporting_metrics": 120.0,
+      "query_reviews_metrics": 120.0,
+      "query_search_metrics": 120.0,
+      "query_search_warehouse": 120.0,
+      "query_support_metrics": 120.0,
+      "query_support_warehouse": 120.0,
+      "read_alerts_releases": 120.0,
+      "read_billing_releases": 120.0,
+      "read_checkout_releases": 120.0,
+      "read_forecast_releases": 120.0,
+      "read_onboarding_releases": 120.0,
+      "read_search_releases": 120.0,
+      "read_support_releases": 120.0,
+      "search_alerts_docs": 120.0,
+      "search_billing_docs": 120.0,
+      "search_checkout_docs": 120.0,
+      "search_onboarding_docs": 120.0,
+      "search_search_docs": 120.0,
+      "shuffle_guitar_chords": 120.0
+    },
+    "latency_percentiles_by_tool": {
+      "bake_sourdough_bread": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "check_forecast": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "check_pricing": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "check_reporting": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "check_reviews": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "check_support": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_alerts_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_billing_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_checkout_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_onboarding_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_pricing_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_reporting_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_reviews_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "compare_search_roi": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_alerts_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_alerts_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_billing_api": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_billing_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_billing_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_checkout_api": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_checkout_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_checkout_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_forecast_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_forecast_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_onboarding_api": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_onboarding_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_onboarding_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_pricing_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_reporting_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_reviews_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_search_api": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_search_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_search_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_support_feedback": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "fetch_support_rollup": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "forecast_penguin_weather": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "poll_forecast_status": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "poll_reviews_status": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "poll_support_status": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_alerts_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_alerts_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_billing_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_billing_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_checkout_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_checkout_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_forecast_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_forecast_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_onboarding_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_onboarding_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_pricing_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_reporting_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_reviews_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_search_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_search_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_support_metrics": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "query_support_warehouse": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_alerts_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_billing_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_checkout_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_forecast_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_onboarding_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_search_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "read_support_releases": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "search_alerts_docs": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "search_billing_docs": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "search_checkout_docs": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "search_onboarding_docs": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "search_search_docs": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      },
+      "shuffle_guitar_chords": {
+        "mean": 120.0,
+        "p50": 120.0,
+        "p95": 120.0,
+        "p99": 120.0
+      }
+    },
+    "success_rate_by_context": {
+      "poll_reviews_status(job)": 1.0,
+      "poll_support_status(job)": 1.0,
+      "poll_forecast_status(job)": 1.0,
+      "fetch_checkout_api(domain)": 0.0,
+      "fetch_billing_api(domain)": 0.0,
+      "fetch_search_api(domain)": 0.0,
+      "fetch_onboarding_api(domain)": 0.0,
+      "query_pricing_metrics(domain)": 1.0,
+      "query_reporting_metrics(domain)": 1.0,
+      "query_reviews_metrics(domain)": 1.0,
+      "query_support_metrics(domain)": 1.0,
+      "query_forecast_metrics(domain)": 1.0,
+      "check_pricing(pass)": 1.0,
+      "check_reporting(pass)": 1.0,
+      "check_reviews(pass)": 1.0,
+      "check_support(pass)": 1.0,
+      "check_forecast(pass)": 1.0,
+      "search_checkout_docs(q)": 1.0,
+      "search_billing_docs(q)": 1.0,
+      "search_search_docs(q)": 1.0,
+      "search_onboarding_docs(q)": 1.0,
+      "search_alerts_docs(q)": 1.0,
+      "forecast_penguin_weather(glacier)": 1.0,
+      "bake_sourdough_bread(flour)": 1.0,
+      "shuffle_guitar_chords(key)": 1.0
+    },
+    "optimal_sequences": [
+      {
+        "sequence": "query_checkout_metrics -> fetch_checkout_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_billing_metrics -> fetch_billing_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_search_metrics -> fetch_search_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_onboarding_metrics -> fetch_onboarding_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_alerts_metrics -> fetch_alerts_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_pricing_metrics -> fetch_pricing_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_reporting_metrics -> fetch_reporting_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_reviews_metrics -> fetch_reviews_feedback",
+        "count": 2,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_support_metrics -> fetch_support_feedback",
+        "count": 1,
+        "success_rate": 1.0
+      },
+      {
+        "sequence": "query_forecast_metrics -> fetch_forecast_feedback",
+        "count": 1,
+        "success_rate": 1.0
+      }
+    ],
+    "optimal_selection_score": 0.7301,
+    "per_trajectory_redundancy": [
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782,
+      0.6782
+    ],
+    "recommendations": [
+      "Tool 'poll_forecast_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+      "Tool 'poll_reviews_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+      "Tool 'poll_support_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+      "Tool 'fetch_billing_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'fetch_checkout_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'fetch_onboarding_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'fetch_search_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'query_alerts_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'query_billing_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+      "Tool 'query_checkout_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation."
+    ]
+  },
+  "reasoning_patterns": {
+    "primary_pattern": "hybrid",
+    "pattern_distribution": {
+      "exploratory": 0.24,
+      "exploitative": 0.0,
+      "hybrid": 0.76
+    },
+    "pattern_frequency": {
+      "exploratory": 12,
+      "exploitative": 0,
+      "hybrid": 38
+    },
+    "pattern_stability_score": 0.4984,
+    "success_by_pattern": {
+      "exploratory": 0.4167,
+      "hybrid": 0.7895
+    },
+    "success_correlation": {
+      "exploratory": -0.3474,
+      "hybrid": 0.3474
+    },
+    "reasoning_structures": {
+      "comparison": 8,
+      "decomposition": 25,
+      "verification": 7
+    },
+    "detected_antipatterns": [
+      "analysis_paralysis",
+      "blind_retry",
+      "circular_reasoning"
+    ],
+    "antipattern_counts": {
+      "analysis_paralysis": 4,
+      "blind_retry": 4,
+      "circular_reasoning": 8
+    }
+  },
+  "error_recovery": {
+    "total_errors": 35,
+    "error_rate": 0.7,
+    "recovered_errors": 7,
+    "recovery_rate": 0.2,
+    "recovery_time_ms": 2000.0,
+    "avg_recovery_steps": 1.0,
+    "strategy_distribution": {
+      "retry": 0.6857,
+      "adapt": 0.2,
+      "degrade": 0.0,
+      "fail": 0.1143
+    },
+    "resilience_score": 0.7763,
+    "recovery_trend": -0.4118,
+    "per_trajectory_recovery": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "consistency": {
+    "decision_consistency_score": 0.6,
+    "state_consistency_score": 0.5946,
+    "similar_state_groups": 37,
+    "consistent_decisions": 120,
+    "total_comparable_decisions": 200,
+    "contradictions_count": 0,
+    "contradictions": [],
+    "temperature_sensitivity": 0.0,
+    "consistency_by_temperature": {},
+    "per_group_consistency": [
+      0.6667,
+      0.1429,
+      1.0,
+      0.6667,
+      1.0,
+      1.0,
+      0.6667,
+      0.6667,
+      1.0,
+      0.5,
+      0.6667,
+      1.0,
+      1.0,
+      0.5,
+      0.5,
+      1.0,
+      0.5,
+      1.0,
+      0.1667,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.2,
+      0.2,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.25,
+      1.0,
+      1.0,
+      0.3333
+    ]
+  },
+  "recommendations": [
+    "Tool 'poll_forecast_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+    "Tool 'poll_reviews_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+    "Tool 'poll_support_status' called redundantly 11 time(s) (5.7% of all tool calls, overall redundancy 38%); cache identical calls for >= 5s to save ~5.7% in tool execution cost.",
+    "Tool 'fetch_billing_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'fetch_checkout_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'fetch_onboarding_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'fetch_search_api' failed 100.0% of calls (7 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_alerts_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_billing_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_checkout_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_forecast_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_onboarding_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_search_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "Tool 'query_support_warehouse' failed 100.0% of calls (1 total); tighten input schema guidance or add pre-call parameter validation.",
+    "High-performing tool sequence 'query_checkout_metrics -> fetch_checkout_feedback' succeeded 100% across 2 runs; promote this pattern in few-shot prompt exemplars."
+  ],
+  "ranked_optimizations": [
+    {
+      "category": "tool_usage",
+      "title": "Harden tool schema and validation for 'fetch_billing_api'",
+      "description": "Tool 'fetch_billing_api' failed 100.0% of invocations.",
+      "estimated_impact": "Recover up to 100.0% failing 'fetch_billing_api' executions",
+      "priority_score": 98.0
+    },
+    {
+      "category": "tool_usage",
+      "title": "Cache redundant identical tool calls",
+      "description": "73 of 193 tool calls (37.8%) repeated identical inputs inside the deduplication window.",
+      "estimated_impact": "~37.8% reduction in tool call cost and latency",
+      "priority_score": 96.7
+    },
+    {
+      "category": "error_recovery",
+      "title": "Strengthen fallback and adaptation prompts on tool errors",
+      "description": "Only 20.0% of 35 errors recovered cleanly.",
+      "estimated_impact": "Close up to 80.0 pp of unrecovered execution failures",
+      "priority_score": 96.0
+    },
+    {
+      "category": "consistency",
+      "title": "Clarify decision criteria and lower sampling temperature",
+      "description": "Decision consistency is 60.0% with 0 contradictory state group(s).",
+      "estimated_impact": "Improve repeatability by up to +40.0 pp",
+      "priority_score": 72.0
+    },
+    {
+      "category": "reasoning_patterns",
+      "title": "Eliminate reasoning anti-patterns (analysis_paralysis, blind_retry, circular_reasoning)",
+      "description": "Add explicit evidence-check and reflection guardrails to prevent analysis_paralysis, blind_retry, circular_reasoning before issuing final answers.",
+      "estimated_impact": "10\u201325% fewer wasted reasoning turns and higher reliability",
+      "priority_score": 71.0
+    }
+  ],
+  "failed_analyzers": {},
+  "warnings": [],
+  "metadata": {
+    "source": "tests/fixtures/golden_datasets/discovery_agent_trajectories.jsonl",
+    "label_source": "synthetic_rubric_reference"
+  }
+}

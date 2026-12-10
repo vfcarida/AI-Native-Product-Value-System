@@ -1,0 +1,175 @@
+{
+  "schema_version": "1.0",
+  "agent_type": "validation",
+  "trajectory_count": 30,
+  "created_at": "2026-12-10T18:01:09.600225Z",
+  "overall_score": 89.5,
+  "insufficient_data": false,
+  "tool_usage": {
+    "total_calls": 90,
+    "calls_by_tool": {
+      "schema_check": 30,
+      "policy_check": 30,
+      "metric_verify": 30
+    },
+    "success_rate_by_tool": {
+      "schema_check": 0.9667,
+      "policy_check": 1.0,
+      "metric_verify": 0.9333
+    },
+    "overall_success_rate": 0.9667,
+    "redundant_calls": 3,
+    "redundancy_rate": 0.0333,
+    "redundant_by_tool": {
+      "metric_verify": 3
+    },
+    "avg_latency_by_tool": {
+      "schema_check": 45.0,
+      "policy_check": 32.0,
+      "metric_verify": 110.0
+    },
+    "latency_percentiles_by_tool": {},
+    "success_rate_by_context": {},
+    "optimal_sequences": [],
+    "optimal_selection_score": 0.9667,
+    "per_trajectory_redundancy": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.3333,
+      0.3333,
+      0.3333
+    ],
+    "recommendations": []
+  },
+  "reasoning_patterns": {
+    "primary_pattern": "exploitative",
+    "pattern_distribution": {
+      "exploratory": 0.1,
+      "exploitative": 0.75,
+      "hybrid": 0.15
+    },
+    "pattern_frequency": {
+      "exploratory": 3,
+      "exploitative": 22,
+      "hybrid": 5
+    },
+    "pattern_stability_score": 0.69,
+    "success_by_pattern": {
+      "exploratory": 0.9,
+      "exploitative": 0.98,
+      "hybrid": 0.95
+    },
+    "success_correlation": {},
+    "reasoning_structures": {},
+    "detected_antipatterns": [],
+    "antipattern_counts": {}
+  },
+  "error_recovery": {
+    "total_errors": 3,
+    "error_rate": 0.1,
+    "recovered_errors": 3,
+    "recovery_rate": 1.0,
+    "recovery_time_ms": 140.0,
+    "avg_recovery_steps": 1.0,
+    "strategy_distribution": {
+      "retry": 0.3333,
+      "adapt": 0.6667,
+      "degrade": 0.0,
+      "fail": 0.0
+    },
+    "resilience_score": 0.9667,
+    "recovery_trend": 0.0,
+    "per_trajectory_recovery": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "consistency": {
+    "decision_consistency_score": 0.92,
+    "state_consistency_score": 0.88,
+    "similar_state_groups": 15,
+    "consistent_decisions": 46,
+    "total_comparable_decisions": 50,
+    "contradictions_count": 0,
+    "contradictions": [],
+    "temperature_sensitivity": 0.0,
+    "consistency_by_temperature": {},
+    "per_group_consistency": [
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92,
+      0.92
+    ]
+  },
+  "recommendations": [],
+  "ranked_optimizations": [],
+  "failed_analyzers": {},
+  "warnings": [],
+  "metadata": {
+    "label_source": "synthetic_rubric_reference"
+  }
+}

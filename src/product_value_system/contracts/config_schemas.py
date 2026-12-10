@@ -1055,6 +1055,79 @@ class EnhancedHarnessConfigFile(StrictConfigModel):
     )
 
 
+class BehavioralToolUsageSchema(StrictConfigModel):
+    enabled: bool = True
+    redundancy_threshold_seconds: float = Field(default=5.0, ge=0.0, le=3600.0)
+    weight: float = Field(default=0.30, ge=0.0, le=1.0)
+
+
+class BehavioralWeightedDimensionSchema(StrictConfigModel):
+    enabled: bool = True
+    weight: float = Field(default=0.25, ge=0.0, le=1.0)
+
+
+class BehavioralConsistencySchema(StrictConfigModel):
+    enabled: bool = True
+    similarity_threshold: float = Field(default=0.85, gt=0.0, le=1.0)
+    weight: float = Field(default=0.20, ge=0.0, le=1.0)
+
+
+class BehavioralEvaluationSectionSchema(StrictConfigModel):
+    enabled: bool = False
+    min_trajectories: int = Field(default=10, ge=1, le=100000)
+    tool_usage: BehavioralToolUsageSchema = Field(default_factory=BehavioralToolUsageSchema)
+    reasoning_patterns: BehavioralWeightedDimensionSchema = Field(
+        default_factory=BehavioralWeightedDimensionSchema
+    )
+    error_recovery: BehavioralWeightedDimensionSchema = Field(
+        default_factory=BehavioralWeightedDimensionSchema
+    )
+    consistency: BehavioralConsistencySchema = Field(default_factory=BehavioralConsistencySchema)
+
+
+class BehavioralRegressionThresholdsSchema(StrictConfigModel):
+    tool_usage_redundancy_increase: float = Field(default=0.15, ge=0.0, le=1.0)
+    tool_success_rate_decrease: float = Field(default=0.10, ge=0.0, le=1.0)
+    consistency_score_decrease: float = Field(default=0.10, ge=0.0, le=1.0)
+    error_recovery_rate_decrease: float = Field(default=0.20, ge=0.0, le=1.0)
+    resilience_score_decrease: float = Field(default=0.15, ge=0.0, le=1.0)
+    pattern_stability_decrease: float = Field(default=0.25, ge=0.0, le=1.0)
+    overall_score_decrease: float = Field(default=10.0, ge=0.0, le=100.0)
+
+
+class BehavioralBlockingSchema(StrictConfigModel):
+    enabled: bool = True
+    severity_to_block: list[str] = Field(default_factory=lambda: ["critical"])
+
+
+class BehavioralRegressionDetectionSchema(StrictConfigModel):
+    enabled: bool = True
+    statistical_test: str = Field(
+        default="mann_whitney", pattern="^(mann_whitney|kolmogorov_smirnov)$"
+    )
+    significance_level: float = Field(default=0.05, gt=0.0, lt=1.0)
+    thresholds: BehavioralRegressionThresholdsSchema = Field(
+        default_factory=BehavioralRegressionThresholdsSchema
+    )
+    blocking: BehavioralBlockingSchema = Field(default_factory=BehavioralBlockingSchema)
+
+
+class BehavioralBaselinesSchema(StrictConfigModel):
+    storage_path: str = "data/behavioral_baselines/"
+    max_age_days: int = Field(default=30, ge=1, le=3650)
+    auto_update: bool = True
+
+
+class BehavioralEvaluationConfigFile(StrictConfigModel):
+    behavioral_evaluation: BehavioralEvaluationSectionSchema = Field(
+        default_factory=BehavioralEvaluationSectionSchema
+    )
+    regression_detection: BehavioralRegressionDetectionSchema = Field(
+        default_factory=BehavioralRegressionDetectionSchema
+    )
+    baselines: BehavioralBaselinesSchema = Field(default_factory=BehavioralBaselinesSchema)
+
+
 # ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
@@ -1081,6 +1154,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "trajectory_evaluation.yaml": TrajectoryEvaluationConfigFile,
     "patterns.yaml": PatternsConfigFile,
     "enhanced_harness.yaml": EnhancedHarnessConfigFile,
+    "behavioral_evaluation.yaml": BehavioralEvaluationConfigFile,
 }
 
 

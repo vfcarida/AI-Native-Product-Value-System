@@ -77,6 +77,15 @@ jobs:
         run: |
           pytest tests/unit/evaluation/ tests/integration/test_trajectory_evaluation.py tests/validation/test_human_agreement.py -v --tb=short --benchmark-disable
 
+      - name: Run W4-04 deterministic behavioral evaluation & regression gate
+        run: |
+          pytest tests/integration/test_behavioral_evaluation.py tests/validation/test_regression_detection_validation.py tests/validation/test_tool_optimization_validation.py -v --tb=short --benchmark-disable
+          python scripts/behavioral_eval_gate.py \
+            --trajectories tests/fixtures/golden_datasets/discovery_agent_trajectories.jsonl \
+            --baseline tests/fixtures/behavioral_baselines/discovery_agent_baseline.json \
+            --agent-type discovery \
+            --output behavioral_eval_results.json
+
       - name: Run Golden Dataset E2E Regression Evaluation (260 samples)
         id: golden_eval
         env:

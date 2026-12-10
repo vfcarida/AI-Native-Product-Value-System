@@ -5,6 +5,25 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.17.0] - 2026-12-10
+
+### Added (W4-04 — Behavioral Agent Evaluation Framework)
+
+- **Compact Behavioral Metrics & Models (`src/product_value_system/evaluation/behavioral_metrics.py`)**:
+  - Added `ToolUsageMetrics`, `ReasoningPatternMetrics`, `ErrorRecoveryMetrics`, `ConsistencyMetrics`, `OptimizationRecommendation`, `BehavioralProfile` (with deterministic sample downsampling keeping JSON `< 50 KiB` per agent and `to_json` / `from_json` / `save` / `load` roundtrips), `BehavioralRegression`, and `BehavioralComparison`.
+- **Cross-Trajectory Stateless Analyzers (`src/product_value_system/evaluation/`)**:
+  - Added `ToolUsageAnalyzer` (`tool_usage_analyzer.py`): call/context aggregation, `mean`/`p50`/`p95`/`p99` latencies, time-window redundant-call detection (excluding retries after errors), winning sequence ranking, and quantified caching/schema/latency recommendations.
+  - Added `ReasoningPatternDetector` (`reasoning_pattern_detector.py`): classifies `exploratory`, `exploitative`, and `hybrid` trajectories, detects 6 reasoning thought structures and 5 anti-patterns (`hasty_generalization`, `circular_reasoning`, `analysis_paralysis`, `blind_retry`, `ungrounded_conclusion`), computes Shannon-entropy stability and binary success correlation.
+  - Added `ErrorRecoveryEvaluator` (`error_recovery_evaluator.py`): classifies immediate responses (`retry`, `adapt`, `degrade`, `fail`), measures recovery rate, steps/ms to recovery, resilience score (`0–1`), and recovery trend.
+  - Added `DecisionConsistencyChecker` (`decision_consistency_checker.py`): fast anchor-bucketed canonical text clustering for similar states, majority-action consistency score, opposite-action contradiction detection, and `temperature_sensitivity`.
+- **Regression Detection, Aggregator, Config & CI Gate**:
+  - Added `BehavioralRegressionDetector` (`behavioral_regression_detector.py`) supporting `mann_whitney` (default) and `kolmogorov_smirnov` tests via `scipy.stats`, directional warning/critical severities, missing-baseline bootstrap mode, 30-day staleness warnings, `reset_baseline()`, and `should_block_deployment()`.
+  - Added `BehavioralEvaluator` (`behavioral_evaluator.py`) with opt-in `ENABLE_BEHAVIORAL_EVALUATION` helper (default `false`), `from_config()`, `>= 60%` analyzer fault tolerance, `< min_trajectories` insufficient-data flagging, extensible `extra_analyzers`, composite `0–100` scoring, top-5 ranked optimizations, PM-friendly `format_report()`, and `load_trajectories_from_jsonl()`.
+  - Re-exported all W4-04 symbols from `src/product_value_system/evaluation/__init__.py`, added strict `config/behavioral_evaluation.yaml` (`BehavioralEvaluationConfigFile` in `contracts/config_schemas.py`), created `scripts/behavioral_eval_gate.py`, and wired the deterministic W4-04 gate step into `.github/workflows/eval-gate.yml`.
+- **Fixtures, Documentation & Tests**:
+  - Added zero-PII baselines (`tests/fixtures/behavioral_baselines/{discovery,validation}_agent_baseline.json`) and synthetic regression fixtures (`tests/fixtures/synthetic_regressions/{tool_usage,consistency}_regression.json`).
+  - Added `docs/evaluation/behavioral-evaluation.md` and `docs/evaluation/optimization-playbook.md` (12 actionable techniques), updated `README.md` and `docs/README.md`, and added unit, integration, validation (regression detection, tool redundancy optimization, pattern/consistency accuracy), and performance test suites.
+
 ## [4.16.0] - 2026-12-10
 
 ### Added (W4-03 — Enhanced Agent Harness: Checkpoint/Restore, Memory & Quality Tracking)

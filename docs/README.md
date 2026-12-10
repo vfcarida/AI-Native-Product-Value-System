@@ -64,6 +64,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Trajectory Evaluation Framework (W4-01)](evaluation/trajectory-evaluation.md)
 - [Cognitive Reasoning Pattern Library — ReAct, Reflexion & ToT (W4-02)](agents/pattern-library.md)
 - [Enhanced Agent Harness — Checkpoint/Restore, Memory & Quality (W4-03)](orchestration/enhanced-harness.md)
+- [Behavioral Agent Evaluation (W4-04)](evaluation/behavioral-evaluation.md) · [Optimization Playbook](evaluation/optimization-playbook.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

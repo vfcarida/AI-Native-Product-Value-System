@@ -1,0 +1,50 @@
+# Behavioral Agent Evaluation Configuration (W4-04 / ADR-008)
+# Opt-in default (enabled: false) for Wave 4; override via ENABLE_BEHAVIORAL_EVALUATION=true.
+# Validated strictly by BehavioralEvaluationConfigFile in
+# src/product_value_system/contracts/config_schemas.py.
+
+behavioral_evaluation:
+  enabled: false
+  min_trajectories: 10
+
+  tool_usage:
+    enabled: true
+    redundancy_threshold_seconds: 5.0
+    weight: 0.30
+
+  reasoning_patterns:
+    enabled: true
+    weight: 0.25
+
+  error_recovery:
+    enabled: true
+    weight: 0.25
+
+  consistency:
+    enabled: true
+    similarity_threshold: 0.85
+    weight: 0.20
+
+regression_detection:
+  enabled: true
+  statistical_test: mann_whitney  # mann_whitney | kolmogorov_smirnov
+  significance_level: 0.05
+
+  thresholds:
+    tool_usage_redundancy_increase: 0.15
+    tool_success_rate_decrease: 0.10
+    consistency_score_decrease: 0.10
+    error_recovery_rate_decrease: 0.20
+    resilience_score_decrease: 0.15
+    pattern_stability_decrease: 0.25
+    overall_score_decrease: 10.0
+
+  blocking:
+    enabled: true
+    severity_to_block:
+      - critical
+
+baselines:
+  storage_path: data/behavioral_baselines/
+  max_age_days: 30
+  auto_update: true
