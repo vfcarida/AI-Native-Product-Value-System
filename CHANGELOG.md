@@ -5,6 +5,26 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.15.0] - 2026-12-10
+
+### Added (W4-02 — Agent Pattern Library: ReAct, Reflexion & Tree-of-Thoughts)
+
+- **Pattern Abstraction & Prompt Templates (`src/product_value_system/agents/patterns/`)**:
+  - Added `BasePattern`, `PatternConfig`, `PatternResult`, `LLMCallResult`, and `load_prompt_template()` in `base_pattern.py` with normalized `ModelAdapter.invoke()` / `.generate()` dispatch, exponential backoff retry on rate-limit errors, `ToolRegistry` / callable mapping invocation with timeouts and `difflib` missing-tool suggestions, and `pattern.tokens` telemetry logging.
+  - Added structured prompt templates in `prompts/{react,reflexion,tot}_template.txt`.
+- **Cognitive Reasoning Strategies (Async-Safe via `ContextVar`)**:
+  - Added `ReActPattern` (`react_pattern.py`): `Thought -> Action -> Observation` loop supporting bracket JSON, paren, LangChain two-line `Action Input:`, `key=value`, bare tool, and `finish[...]` syntax, malformed-output clarification retry, max-iteration cap, and consecutive no-progress stall detection.
+  - Added `ReflexionPattern` (`reflexion_pattern.py`): bounded per-task episodic reflection memory, sync/async external verifier support, heuristic fallback reflection on LLM failure, `[After reflection]` trajectory tagging, and `compute_trajectory_diff()`.
+  - Added `TreeOfThoughtsPattern` and `ThoughtNode` (`tree_of_thoughts.py`): `K`-branch expansion, `1.0–10.0` JSON/regex promise scoring, `top_k_branches` and `min_branch_score` pruning, FIFO `bfs` and max-heap `best_first` search strategies, and backtrack accounting.
+- **Selector, Unified Orchestrator, Config & Agent Hook**:
+  - Added deterministic heuristic `PatternSelector`, `PatternRecommendation`, and `normalize_pattern_name()` (`"tot"` alias -> `"tree_of_thoughts"`).
+  - Added `PatternOrchestrator` (`src/product_value_system/orchestrator/pattern_orchestrator.py`) with `from_config()`, dynamic `register_pattern()`, `list_patterns()`, `asyncio.wait_for` timeout guard, lazy W4-01 `TrajectoryRecorder` wrapping, and automatic fallback to `react`.
+  - Added `config/patterns.yaml` registered strictly under `PatternsConfigFile` in `src/product_value_system/contracts/config_schemas.py`, plus the non-breaking optional lazy helper `BaseAgent.select_reasoning_pattern()`.
+- **Fixtures, Comparative Benchmark Harness & Documentation**:
+  - Added 100 synthetic zero-PII labeled selector tasks (`tests/unit/agents/patterns/fixtures/sample_tasks.json`).
+  - Added `tests/benchmarks/pattern_comparison.py` (`--mode simulated` `$0` offline stub and `--mode live` adapter entry point over 50 stratified samples from `product_value_v1.jsonl` using `scipy.stats.ttest_rel`) and exported `mode=simulated` CSV reports (`tests/benchmarks/results/{pattern_performance,task_affinity_matrix}.csv`).
+  - Added `docs/agents/pattern-library.md` (architecture mapping, Mermaid decision tree, tuning guide, explicit `mode=simulated` disclosure, API reference, 15 usage examples — 5 per pattern — and rollback guide), updated `README.md` and `docs/README.md`, and added unit, offline integration, selector validation, and simulated comparative benchmark test suites.
+
 ## [4.14.0] - 2026-12-10
 
 ### Added (W4-01 — Trajectory Evaluation Framework)

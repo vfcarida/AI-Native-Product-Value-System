@@ -1,0 +1,5 @@
+mode,category,sample_count,baseline_pass_rate,react_pass_rate,reflexion_pass_rate,tree_of_thoughts_pass_rate,best_pattern
+simulated,simple_qa,13,0.9231,0.9231,0.9231,0.9231,react
+simulated,multi_step,13,0.6923,0.9231,0.8462,0.8462,react
+simulated,exploration,12,0.5833,0.75,0.75,0.9167,tree_of_thoughts
+simulated,error_recovery,12,0.5,0.6667,0.9167,0.75,reflexion

@@ -55,6 +55,7 @@ def expand_env_vars(
     environ: Mapping[str, str] = os.environ if env is None else env
 
     if isinstance(value, str):
+
         def _replace(match: re.Match[str]) -> str:
             var_name = match.group(1)
             default_val = match.group(2)
@@ -656,9 +657,9 @@ class ComplianceControlsSchema(StrictConfigModel):
 class ComplianceArchiveSchema(StrictConfigModel):
     bucket: str = Field(default="pvs-audit-archive", min_length=3)
     region: str = Field(default="us-east-1", min_length=2)
-    storage_class: Literal[
-        "STANDARD", "STANDARD_IA", "GLACIER", "GLACIER_IR", "DEEP_ARCHIVE"
-    ] = "GLACIER"
+    storage_class: Literal["STANDARD", "STANDARD_IA", "GLACIER", "GLACIER_IR", "DEEP_ARCHIVE"] = (
+        "GLACIER"
+    )
     encryption: Literal["AES256", "aws:kms"] = "AES256"
 
 
@@ -865,6 +866,84 @@ class TrajectoryEvaluationConfigFile(StrictConfigModel):
     thresholds: TrajectoryThresholdsSchema = Field(default_factory=TrajectoryThresholdsSchema)
 
 
+class ReActPatternConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    max_iterations: int = Field(default=15, ge=1, le=100)
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    stop_on_no_progress_steps: int = Field(default=3, ge=2, le=25)
+    max_tokens: int = Field(default=1024, ge=64, le=32768)
+    max_llm_retries: int = Field(default=3, ge=0, le=10)
+    retry_base_delay_seconds: float = Field(default=1.0, ge=0.0, le=60.0)
+    tool_timeout_seconds: float = Field(default=30.0, gt=0.0, le=600.0)
+    timeout_seconds: float = Field(default=180.0, gt=0.0, le=3600.0)
+    prompt_template: str = "react_template.txt"
+
+
+class ReflexionPatternConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    max_reflections: int = Field(default=3, ge=0, le=10)
+    max_iterations: int = Field(default=12, ge=1, le=100)
+    temperature: float = Field(default=0.6, ge=0.0, le=2.0)
+    stop_on_no_progress_steps: int = Field(default=3, ge=2, le=25)
+    max_tokens: int = Field(default=1024, ge=64, le=32768)
+    max_llm_retries: int = Field(default=3, ge=0, le=10)
+    retry_base_delay_seconds: float = Field(default=1.0, ge=0.0, le=60.0)
+    tool_timeout_seconds: float = Field(default=30.0, gt=0.0, le=600.0)
+    timeout_seconds: float = Field(default=240.0, gt=0.0, le=3600.0)
+    prompt_template: str = "reflexion_template.txt"
+
+
+class TreeOfThoughtsPatternConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    branching_factor: int = Field(default=3, ge=1, le=10)
+    top_k_branches: int = Field(default=2, ge=1, le=10)
+    max_depth: int = Field(default=3, ge=1, le=8)
+    search_strategy: str = Field(default="best_first", pattern="^(bfs|best_first)$")
+    temperature: float = Field(default=0.8, ge=0.0, le=2.0)
+    evaluation_temperature: float = Field(default=0.3, ge=0.0, le=2.0)
+    min_branch_score: float = Field(default=4.0, ge=1.0, le=10.0)
+    max_tokens: int = Field(default=1024, ge=64, le=32768)
+    max_llm_retries: int = Field(default=3, ge=0, le=10)
+    retry_base_delay_seconds: float = Field(default=1.0, ge=0.0, le=60.0)
+    timeout_seconds: float = Field(default=300.0, gt=0.0, le=3600.0)
+    prompt_template: str = "tot_template.txt"
+
+
+class PatternsGroupConfigSchema(StrictConfigModel):
+    react: ReActPatternConfigSchema = Field(default_factory=ReActPatternConfigSchema)
+    reflexion: ReflexionPatternConfigSchema = Field(default_factory=ReflexionPatternConfigSchema)
+    tree_of_thoughts: TreeOfThoughtsPatternConfigSchema = Field(
+        default_factory=TreeOfThoughtsPatternConfigSchema
+    )
+
+
+class PatternSelectorConfigSchema(StrictConfigModel):
+    default_pattern: str = Field(
+        default="react", pattern="^(react|reflexion|tree_of_thoughts|tot)$"
+    )
+    confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    low_confidence_warn_threshold: float = Field(default=0.3, ge=0.0, le=1.0)
+
+
+class PatternOrchestratorConfigSchema(StrictConfigModel):
+    enable_fallback: bool = True
+    fallback_pattern: str = Field(
+        default="react", pattern="^(react|reflexion|tree_of_thoughts|tot)$"
+    )
+    timeout_seconds: float = Field(default=300.0, gt=0.0, le=3600.0)
+    enable_trajectory_recording: bool = True
+
+
+class PatternsConfigFile(StrictConfigModel):
+    patterns: PatternsGroupConfigSchema = Field(default_factory=PatternsGroupConfigSchema)
+    pattern_selector: PatternSelectorConfigSchema = Field(
+        default_factory=PatternSelectorConfigSchema
+    )
+    orchestrator: PatternOrchestratorConfigSchema = Field(
+        default_factory=PatternOrchestratorConfigSchema
+    )
+
+
 # ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
@@ -889,6 +968,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "secret_detection_allowlist.yaml": SecretDetectionAllowlistConfigFile,
     "feature_flags.yaml": FeatureFlagsConfigFile,
     "trajectory_evaluation.yaml": TrajectoryEvaluationConfigFile,
+    "patterns.yaml": PatternsConfigFile,
 }
 
 

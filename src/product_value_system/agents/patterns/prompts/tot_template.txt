@@ -1,0 +1,20 @@
+# EXPAND
+You are performing deliberate Tree-of-Thoughts exploration.
+Task: {task}
+Current reasoning depth: {depth}/{max_depth}
+Reasoning path so far:
+{path}
+
+Propose exactly {k} distinct, concrete next reasoning steps or candidate approaches.
+Prefix any candidate that provides a complete final solution with "SOLUTION: ".
+Return a numbered list (1. through {k}.), one candidate per line.
+
+# EVALUATE
+Rate the promise of the candidate reasoning step below for solving the task.
+Task: {task}
+Path context:
+{path}
+Candidate thought: {thought}
+
+Score from 1 (dead end / irrelevant) to 10 (optimal / complete verified solution).
+Respond strictly as JSON: {{"score": <number 1-10>, "is_solution": <true|false>, "reason": "<brief note>"}}

@@ -259,3 +259,24 @@ class BaseAgent:
         """
         if not isinstance(artifact, dict):
             raise ValidationError("Output must be dictionary")
+
+    async def select_reasoning_pattern(
+        self,
+        task: str,
+        context: dict[str, Any] | None = None,
+        *,
+        preferred_pattern: str = "auto",
+    ) -> Any:
+        """Optionally recommend a cognitive reasoning pattern for ``task`` (W4-02).
+
+        Uses lazy imports so existing agent initialization and import costs remain unchanged.
+        """
+        from product_value_system.agents.patterns.pattern_selector import PatternSelector
+
+        selector_context: dict[str, Any] = dict(context or {})
+        if self.required_tools and "tools_available" not in selector_context:
+            selector_context["tools_available"] = list(self.required_tools)
+        if preferred_pattern and preferred_pattern != "auto":
+            selector_context["preferred_pattern"] = preferred_pattern
+        selector = PatternSelector()
+        return await selector.select(task, selector_context)

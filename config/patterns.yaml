@@ -1,0 +1,55 @@
+# Cognitive Reasoning Pattern Library Configuration (W4-02 / ADR-007)
+# Validated strictly by PatternsConfigFile in
+# src/product_value_system/contracts/config_schemas.py.
+
+patterns:
+  react:
+    enabled: true
+    max_iterations: 15
+    temperature: 0.7
+    stop_on_no_progress_steps: 3
+    max_tokens: 1024
+    max_llm_retries: 3
+    retry_base_delay_seconds: 1.0
+    tool_timeout_seconds: 30.0
+    timeout_seconds: 180.0
+    prompt_template: react_template.txt
+
+  reflexion:
+    enabled: true
+    max_reflections: 3
+    max_iterations: 12
+    temperature: 0.6
+    stop_on_no_progress_steps: 3
+    max_tokens: 1024
+    max_llm_retries: 3
+    retry_base_delay_seconds: 1.0
+    tool_timeout_seconds: 30.0
+    timeout_seconds: 240.0
+    prompt_template: reflexion_template.txt
+
+  tree_of_thoughts:
+    enabled: true
+    branching_factor: 3
+    top_k_branches: 2
+    max_depth: 3
+    search_strategy: best_first
+    temperature: 0.8
+    evaluation_temperature: 0.3
+    min_branch_score: 4.0
+    max_tokens: 1024
+    max_llm_retries: 3
+    retry_base_delay_seconds: 1.0
+    timeout_seconds: 300.0
+    prompt_template: tot_template.txt
+
+pattern_selector:
+  default_pattern: react
+  confidence_threshold: 0.5
+  low_confidence_warn_threshold: 0.3
+
+orchestrator:
+  enable_fallback: true
+  fallback_pattern: react
+  timeout_seconds: 300.0
+  enable_trajectory_recording: true

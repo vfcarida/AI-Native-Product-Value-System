@@ -1,0 +1,1084 @@
+{
+  "version": "1.0.0",
+  "description": "Synthetic zero-PII 100-task validation benchmark for PatternSelector (W4-02 / ADR-007).",
+  "counts": {
+    "total": 100,
+    "react_explicit": 35,
+    "reflexion": 25,
+    "tree_of_thoughts": 30,
+    "ambiguous_default_react": 10,
+    "critical_recovery": 10
+  },
+  "tasks": [
+    {
+      "id": "REACT-QA-01",
+      "task": "What is the current monthly recurring revenue recorded in the outcome ledger?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-02",
+      "task": "List all active initiatives owned by the Checkout Growth team.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-03",
+      "task": "What is the SLA target for the value-scoring API endpoint?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-04",
+      "task": "Show the latest churn percentage for the Enterprise segment in Q4 2026.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-05",
+      "task": "Who owns the customer onboarding discovery runbook?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-06",
+      "task": "Calculate the payback period when CAC is 1200 and monthly gross margin is 300.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-07",
+      "task": "What is the definition of Net Revenue Retention in our KPI catalog?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-08",
+      "task": "Count the number of approved experiments in the catalog this quarter.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-09",
+      "task": "Fetch the status of ticket PVS-412 from the delivery tracker.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-10",
+      "task": "What is the price of the Pro tier annual subscription?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-11",
+      "task": "Retrieve the schema version for the golden dataset JSONL file.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-12",
+      "task": "Check whether feature flag model_routing_v2 is enabled in staging.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-13",
+      "task": "What is the average onboarding completion time reported last month?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-14",
+      "task": "Summarize the policy rules for sandbox network allowlisting.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-15",
+      "task": "Convert 45000 BRL quarterly savings into USD using today's ledger rate.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-16",
+      "task": "Which metric tracks API p95 latency in config/slo/slo_definitions.yaml?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-17",
+      "task": "Compute the ROI percentage for an initiative costing 50000 with 125000 return.",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-QA-18",
+      "task": "When was the last baseline calibration record stored in the ledger?",
+      "optimal_pattern": "react",
+      "category": "simple_qa",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-01",
+      "task": "Fetch Q3 2026 ARR from the ledger, then calculate the quarter-over-quarter growth rate.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-02",
+      "task": "Look up the top 5 churn reasons in the report and cross-check counts against support tickets.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-03",
+      "task": "Retrieve active feature flags from the service, then list owners for each flag above 50% rollout.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-04",
+      "task": "Query the invoice table for Enterprise renewals, sum total ACV, and verify against dashboard KPI.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-05",
+      "task": "Pull p95 latency metrics for OpenAI and Bedrock adapters, then compute the delta in milliseconds.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-06",
+      "task": "Inspect the discovery stage schema, fetch the latest artifact, and count missing optional fields.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-07",
+      "task": "Calculate LTV for the SMB cohort using latest ARPU and churn percentage from the KPI catalog.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-08",
+      "task": "Look up experiment EXP-204 conversion metrics and check whether sample size reached 5000 users.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-09",
+      "task": "Fetch error budget remaining for SLO-01 and SLO-02, then compute the minimum remaining minutes.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-10",
+      "task": "Retrieve the last 10 outcome ledger entries and compute the average realized impact ratio.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-11",
+      "task": "Check policy status for tool ledger_write, then list agents referencing it in their registry.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-12",
+      "task": "Query quarterly cloud cost by service, sum EKS and Aurora totals, and find the percentage share.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-13",
+      "task": "Pull baseline pass rate from the evaluation report and calculate the variance from today's run.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-14",
+      "task": "List services missing alert runbook links by cross-checking the catalog with the runbook index.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-15",
+      "task": "Fetch deployment timestamps for v4.12.0 and v4.13.0 and count the days between releases.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-16",
+      "task": "Calculate NPV across 3 annual cash flows of 40000 using a 10% discount rate from the finance record.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REACT-MS-17",
+      "task": "Retrieve customer satisfaction scores for Region A and Region B, then verify the sample totals.",
+      "optimal_pattern": "react",
+      "category": "multi_step_retrieval",
+      "context": {
+        "tools_available": [
+          "ledger_query",
+          "calculator"
+        ]
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-CTX-01",
+      "task": "Recompute Q4 ROI forecast after currency conversion mismatch.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Division by zero on empty FX table"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-02",
+      "task": "Generate compliant release checklist for production cutover.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Previous validation rejected missing rollback step"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-03",
+      "task": "Build SQL summary query for weekly active accounts.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Column tenant_region does not exist"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-04",
+      "task": "Update canary rollout weighting for checkout service.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Flagger aborted rollout due to 5xx spike"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-05",
+      "task": "Synthesize experiment readout for pricing tier test.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Sample ratio mismatch flagged by verifier"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-06",
+      "task": "Produce structured discovery JSON artifact for billing squad.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Schema validation failed on field impact_estimate"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-07",
+      "task": "Extract ARR bridge drivers from quarterly ledger rows.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Reconciliation delta of 42000 exceeded tolerance"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-08",
+      "task": "Assign priority tier to security remediation backlog items.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Missed P0 SLA constraint in prior output"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-09",
+      "task": "Draft migration plan for PostgreSQL index rollout.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Dry run failed with lock timeout on outcomes table"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-10",
+      "task": "Evaluate feature adoption delta after onboarding redesign.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Tool timeout caused incomplete cohort aggregation"
+        ],
+        "retry_count": 1,
+        "critical_recovery": true
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": true
+    },
+    {
+      "id": "REFL-CTX-11",
+      "task": "Classify customer support transcripts by product friction.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Low precision reported on batch 1 audit"
+        ],
+        "retry_count": 1
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-CTX-12",
+      "task": "Prepare executive summary for monthly value review.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Stakeholder feedback flagged unsupported claim"
+        ],
+        "retry_count": 1
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-CTX-13",
+      "task": "Summarize unit test telemetry across adapters.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Parser failed on malformed markdown table"
+        ],
+        "retry_count": 1
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-CTX-14",
+      "task": "Score backlog hypotheses using RICE methodology.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Effort denominator omitted QA duration"
+        ],
+        "retry_count": 1
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-CTX-15",
+      "task": "Draft incident timeline from telemetry alerts.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_context",
+      "context": {
+        "failure_history": [
+          "Timestamps mixed UTC and local timezone"
+        ],
+        "retry_count": 1
+      },
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-01",
+      "task": "Our previous attempt failed with a schema mismatch; retry the ledger export with valid field names.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-02",
+      "task": "Recover from the failed validation in the pricing simulation and correct the previous error.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-03",
+      "task": "Why did the quarterly ROI calculation fail with a negative denominator regression?",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-04",
+      "task": "Debug the failure traceback produced by the contract verification step during adapter warmup.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-05",
+      "task": "Analyze the root cause and write a post-mortem for the rollout rollback and fix sequence.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-06",
+      "task": "The reconciliation test keeps failing after migration 007; fix the broken aggregation logic.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-07",
+      "task": "Learn from the mistake in the last build rejection and produce an updated compliance payload.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-08",
+      "task": "Re-run the churn forecasting job to self-correct the outlier clipping error from the prior run.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-09",
+      "task": "Failing tests block the release gate after a flaky failure; diagnose and recover cleanly.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "REFL-LEX-10",
+      "task": "Our prior plan was rejected by audit due to missing retention controls; correct the previous output.",
+      "optimal_pattern": "reflexion",
+      "category": "failure_recovery_lexical",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-01",
+      "task": "Design a new multi-region architecture for real-time product value scoring balancing latency and cost.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-02",
+      "task": "Explore 4 alternative pricing strategies for the Enterprise AI add-on and weigh trade-offs.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-03",
+      "task": "Optimize our annual R&D budget allocation across 6 product bets under competing constraints.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-04",
+      "task": "Brainstorm creative ways to halve time-to-first-value for self-serve developer teams.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-05",
+      "task": "What is the best strategy to expand our B2B platform into two regulated European markets?",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-06",
+      "task": "Compare competing approaches for reducing LLM inference spend by 40% while preserving quality.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-07",
+      "task": "Propose multiple go-to-market designs for launching autonomous discovery agents.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-08",
+      "task": "Run scenario planning for three macro demand contractions and evaluate alternative paths.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-09",
+      "task": "Architect a scalable multi-tenant memory layer with strict isolation and fast semantic recall.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-10",
+      "task": "Design an optimal migration roadmap from monolith scoring scripts to event-driven microservices.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-11",
+      "task": "Generate 5 novel onboarding concepts to increase week-4 retention among mid-market users.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-12",
+      "task": "Balance engineering reliability investments and net-new revenue features for a strategic roadmap.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-13",
+      "task": "Perform what-if scenarios comparing hybrid caching, distillation, and model tiering trade-offs.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-14",
+      "task": "Maximize net dollar retention under a flat headcount constraint by rebalancing squad ownership.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-15",
+      "task": "Minimize cloud tail latency while capping Bedrock spend using multi-objective prioritization.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-16",
+      "task": "Compare alternative architectures for active-active Aurora disaster recovery under 15-minute RPO.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-17",
+      "task": "Design a comprehensive governance framework balancing rapid experimentation and auditability.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-18",
+      "task": "Ideate open-ended monetization angles for anonymized industry benchmark telemetry.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-19",
+      "task": "What is the best approach to consolidate three overlapping analytics portals with minimal churn?",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-20",
+      "task": "Evaluate multiple branching plan options for deprecating legacy v1 scoring contracts safely.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-21",
+      "task": "Pareto optimize recall, precision, and inference latency across guardrails configurations.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-22",
+      "task": "Propose several portfolio strategy options to hedge single-provider LLM dependency risk.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-23",
+      "task": "Design a novel human-in-the-loop review workflow balancing throughput and expert agreement.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-24",
+      "task": "Explore long-term strategy alternatives for integrating partner ecosystems via MCP apps.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-25",
+      "task": "Compare three competing designs for progressive canary evaluation on low-traffic endpoints.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-26",
+      "task": "Brainstorm alternative packaging bundles for startup, growth, and enterprise customer segments.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-27",
+      "task": "Allocate budget across acquisition, activation, and retention levers to maximize 12-month LTV.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-28",
+      "task": "Architect a resilient event replay strategy weighing storage footprint and recovery speed.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-29",
+      "task": "What is the best combination of retrieval chunking and reranking strategies for sparse docs?",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "TOT-30",
+      "task": "Design an end-to-end data residency strategy across US, EU, and LATAM regulatory zones.",
+      "optimal_pattern": "tree_of_thoughts",
+      "category": "exploration_optimization",
+      "context": {},
+      "expect_low_confidence": false,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-01",
+      "task": "help",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-02",
+      "task": "thoughts?",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-03",
+      "task": "update",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-04",
+      "task": "handle it",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-05",
+      "task": "Make it better somehow for the meeting next week.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-06",
+      "task": "Not sure what we need here, maybe we should do something about Q2.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-07",
+      "task": "Sort this out when you get a chance.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-08",
+      "task": "Do whatever makes sense regarding the alpha note.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-09",
+      "task": "Alpha beta workspace alignment.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    },
+    {
+      "id": "AMB-10",
+      "task": "General notes around upcoming themes.",
+      "optimal_pattern": "react",
+      "category": "ambiguous_low_confidence",
+      "context": {},
+      "expect_low_confidence": true,
+      "critical_recovery": false
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+mode,pattern,sample_count,pass_rate,mean_score,delta_vs_baseline_pp,relative_gain_pct,t_statistic,p_value,complex_pass_rate,complex_relative_gain_pct,complex_p_value,avg_tokens,avg_steps,avg_latency_ms
+simulated,baseline,50,0.68,0.68,0.0,0.0,0.0,1.0,0.5946,0.0,1.0,140.0,1.0,0.008
+simulated,react,50,0.82,0.82,14.0,20.59,2.8243,0.006833,0.7838,31.82,0.006352,309.3,1.74,0.268
+simulated,reflexion,50,0.86,0.86,18.0,26.47,3.2796,0.001917,0.8378,40.91,0.001654,328.4,1.24,0.755
+simulated,tree_of_thoughts,50,0.86,0.86,18.0,26.47,3.2796,0.001917,0.8378,40.91,0.001654,789.4,2.14,0.538
