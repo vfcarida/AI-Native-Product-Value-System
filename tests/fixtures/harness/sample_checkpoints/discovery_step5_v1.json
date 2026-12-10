@@ -1,0 +1,25 @@
+{
+  "checkpoint_id": "cp_discovery_s5_v1_sample",
+  "agent_type": "discovery",
+  "step_number": 5,
+  "task": "Prioritize Q4 checkout value initiatives",
+  "user_state": {
+    "target_steps": 10,
+    "phase": "evidence_synthesis",
+    "candidates": [
+      "one_click_checkout",
+      "smart_retries",
+      "usage_alerts"
+    ],
+    "scores": {
+      "one_click_checkout": 8.9,
+      "smart_retries": 7.6,
+      "usage_alerts": 6.4
+    }
+  },
+  "last_output": {
+    "step": 5,
+    "status": "in_progress",
+    "progress": 50.0
+  }
+}

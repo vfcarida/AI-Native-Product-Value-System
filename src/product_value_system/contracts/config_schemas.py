@@ -944,6 +944,117 @@ class PatternsConfigFile(StrictConfigModel):
     )
 
 
+class HarnessStorageConfigSchema(StrictConfigModel):
+    type: str = Field(default="sqlite", pattern="^(sqlite|redis|memory)$")
+    path: str = "data/checkpoints/agent_checkpoints.db"
+    redis_url: str | None = None
+    key_prefix: str = "pvs:checkpoint:"
+    default_ttl_seconds: int | None = Field(default=None, gt=0)
+
+
+class HarnessCheckpointStrategySchema(StrictConfigModel):
+    type: str = Field(default="hybrid", pattern="^(time|step|event|hybrid)$")
+    time_interval_seconds: float = Field(default=300.0, gt=0.0, le=86400.0)
+    step_interval: int = Field(default=10, ge=1, le=10000)
+    checkpoint_on_events: list[str] = Field(
+        default_factory=lambda: ["tool_call_complete", "phase_transition"]
+    )
+
+
+class HarnessCheckpointCleanupSchema(StrictConfigModel):
+    policy: str = Field(
+        default="keep_recent_and_quota",
+        pattern="^(keep_recent|ttl|quota|keep_recent_and_quota|all)$",
+    )
+    keep_recent: int = Field(default=10, ge=0, le=10000)
+    ttl_days: float = Field(default=7.0, gt=0.0, le=3650.0)
+    max_storage_mb: float = Field(default=1000.0, ge=0.0, le=1_000_000.0)
+
+
+class HarnessSerializationSchema(StrictConfigModel):
+    format: str = Field(default="messagepack", pattern="^(messagepack|json)$")
+    compression: str = Field(default="auto", pattern="^(auto|always|never)$")
+    incremental: bool = False
+
+
+class HarnessCheckpointConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    storage: HarnessStorageConfigSchema = Field(default_factory=HarnessStorageConfigSchema)
+    strategy: HarnessCheckpointStrategySchema = Field(
+        default_factory=HarnessCheckpointStrategySchema
+    )
+    cleanup: HarnessCheckpointCleanupSchema = Field(default_factory=HarnessCheckpointCleanupSchema)
+    serialization: HarnessSerializationSchema = Field(default_factory=HarnessSerializationSchema)
+
+
+class HarnessMemoryBudgetSchema(StrictConfigModel):
+    max_working_tokens: int = Field(default=4000, ge=1, le=2_000_000)
+    max_semantic_tokens: int = Field(default=2000, ge=0, le=2_000_000)
+    max_system_tokens: int = Field(default=2000, ge=0, le=2_000_000)
+    total_max_tokens: int = Field(default=8000, ge=1, le=4_000_000)
+    max_working_messages: int = Field(default=20, ge=1, le=10000)
+
+
+class HarnessMemoryPruningSchema(StrictConfigModel):
+    strategy: str = Field(
+        default="relevance_and_recency",
+        pattern="^(recency|relevance|importance|relevance_and_recency)$",
+    )
+    prune_threshold: float = Field(default=0.9, ge=0.1, le=1.0)
+    summarization_enabled: bool = True
+    summarization_llm: str = "gpt-4o-mini"
+
+
+class HarnessMemoryConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    budget: HarnessMemoryBudgetSchema = Field(default_factory=HarnessMemoryBudgetSchema)
+    pruning: HarnessMemoryPruningSchema = Field(default_factory=HarnessMemoryPruningSchema)
+    tokenizer: str = Field(default="tiktoken", pattern="^(tiktoken|simple|simple_char_estimate)$")
+
+
+class HarnessQualityThresholdsSchema(StrictConfigModel):
+    acceptable_task_progress: float = Field(default=20.0, ge=0.0, le=100.0)
+    acceptable_reasoning_quality: float = Field(default=50.0, ge=0.0, le=100.0)
+    acceptable_action_success_rate: float = Field(default=0.5, ge=0.0, le=1.0)
+    degradation_window: int = Field(default=5, ge=1, le=1000)
+    degradation_drop_percent: float = Field(default=20.0, ge=0.0, le=100.0)
+    early_stop_quality: float = Field(default=30.0, ge=0.0, le=100.0)
+    early_stop_consecutive_steps: int = Field(default=10, ge=1, le=1000)
+
+
+class HarnessQualityConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    thresholds: HarnessQualityThresholdsSchema = Field(
+        default_factory=HarnessQualityThresholdsSchema
+    )
+    window_size: int = Field(default=5, ge=1, le=1000)
+    check_interval_steps: int = Field(default=1, ge=1, le=1000)
+    stop_on_early_stop: bool = False
+    telemetry_enabled: bool = True
+
+
+class HarnessPerformanceSchema(StrictConfigModel):
+    max_overhead_percent: float = Field(default=10.0, gt=0.0, le=1000.0)
+    max_quality_check_ms: float = Field(default=50.0, gt=0.0, le=60000.0)
+    max_checkpoint_save_seconds: float = Field(default=5.0, gt=0.0, le=300.0)
+    concurrent_agents_supported: int = Field(default=10, ge=1, le=10000)
+
+
+class EnhancedHarnessSectionSchema(StrictConfigModel):
+    enabled: bool = True
+    graceful_degradation: bool = True
+    checkpoint: HarnessCheckpointConfigSchema = Field(default_factory=HarnessCheckpointConfigSchema)
+    memory: HarnessMemoryConfigSchema = Field(default_factory=HarnessMemoryConfigSchema)
+    quality: HarnessQualityConfigSchema = Field(default_factory=HarnessQualityConfigSchema)
+    performance: HarnessPerformanceSchema = Field(default_factory=HarnessPerformanceSchema)
+
+
+class EnhancedHarnessConfigFile(StrictConfigModel):
+    enhanced_harness: EnhancedHarnessSectionSchema = Field(
+        default_factory=EnhancedHarnessSectionSchema
+    )
+
+
 # ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
@@ -969,6 +1080,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "feature_flags.yaml": FeatureFlagsConfigFile,
     "trajectory_evaluation.yaml": TrajectoryEvaluationConfigFile,
     "patterns.yaml": PatternsConfigFile,
+    "enhanced_harness.yaml": EnhancedHarnessConfigFile,
 }
 
 

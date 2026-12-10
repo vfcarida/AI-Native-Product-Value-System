@@ -5,6 +5,25 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.0] - 2026-12-10
+
+### Added (W4-03 — Enhanced Agent Harness: Checkpoint/Restore, Memory & Quality Tracking)
+
+- **State Serialization & Integrity (`src/product_value_system/harness/serialization.py`)**:
+  - Added `StateSerializer` emitting framed `PVS1` envelopes in MessagePack (default) or JSON with automatic gzip compression (`> 1 MiB`), reversible domain type tags (`datetime`, `date`, `Decimal`, `UUID`, `Path`, `tuple`, `set`, `frozenset`, `bytes`), recursive incremental diff helpers (`compute_state_diff` / `apply_state_diff`), schema version validation, and canonical SHA-256 integrity hashing.
+- **Pluggable Storage Backends (`src/product_value_system/harness/storage/`)**:
+  - Added `BaseStorage` ABC, `retry_storage_op()` (3x exponential backoff on transient errors, fail-fast on auth/permission errors), thread-safe `InMemoryStorage`, WAL-mode stdlib `SQLiteStorage` (via `asyncio.to_thread` and transactional writes), and lazy-imported `RedisStorage` (atomic pipelines, optional TTL, injected async client support).
+- **Checkpoint Manager (`src/product_value_system/harness/checkpoint_manager.py`)**:
+  - Added versioned `CheckpointManager` (re-exported from `harness/__init__.py` as `EnhancedCheckpointManager` so legacy `harness/checkpoint.py` exports remain untouched), `CheckpointMetadata`, scheduling strategies (`TimeBasedStrategy`, `StepBasedStrategy`, `EventBasedStrategy`, `HybridStrategy`), cleanup policies (`KeepRecentPolicy`, `TTLPolicy`, `StorageQuotaPolicy`, `CompositeCleanupPolicy`) preserving active incremental base snapshots, rollback on save failure, and filtering by agent type, timestamp, and status.
+- **Memory Manager (`src/product_value_system/harness/memory_manager.py`)**:
+  - Added 3-tier `MemoryManager` (`system`, `OrderedDict` LRU `working`, cosine/lexical `semantic`) with `MemoryBudget`, `MemoryStats` (`context_reduction_ratio`), automatic threshold pruning (`90%`), 4 pruning strategies (`RecencyStrategy`, `RelevanceStrategy`, `ImportanceStrategy`, `RelevanceAndRecencyStrategy`), optional LLM summarizer with extractive fallback, `truncate_fallback()`, offline-safe `tiktoken_tokenizer` fallback, and `to_state()` / `load_state()` checkpoint integration.
+- **Real-Time Quality Tracker (`src/product_value_system/harness/quality_tracker.py`)**:
+  - Added sub-millisecond `QualityTracker`, `QualityMetrics`, `QualityAlert`, `QualityThresholds`, `TelemetryClient` protocol, and `PVSMetricsTelemetryAdapter` bridging to W3-01 `PVSMetrics`, featuring count- and time-based sliding windows, degradation detection, early-stop recommendation, and auto-disable after 3 consecutive errors.
+- **Enhanced Agent Loop, Config, Fixtures & Docs**:
+  - Added `EnhancedAgentLoop` (alias `EnhancedHarness`), `EnhancedExecutionResult`, and `StepOutcome` in `src/product_value_system/harness/enhanced_harness.py` integrating checkpoint/restore (`run(..., resume_from=...)`, `resume()`, `save_manual_checkpoint()`), memory management, quality tracking, `from_config()`, initialization storage health checks, and graceful degradation.
+  - Added `config/enhanced_harness.yaml` registered strictly as `EnhancedHarnessConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+  - Added zero-PII fixtures under `tests/fixtures/harness/` (including 50 synthetic rubric-reference quality workflows labeled `"label_source": "synthetic_rubric_reference"`), comprehensive guide `docs/orchestration/enhanced-harness.md`, README/docs index updates, and unit, integration, distributed fake-Redis, and performance test suites.
+
 ## [4.15.0] - 2026-12-10
 
 ### Added (W4-02 — Agent Pattern Library: ReAct, Reflexion & Tree-of-Thoughts)

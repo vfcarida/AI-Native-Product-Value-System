@@ -1,0 +1,325 @@
+{
+  "task": "Analyze product market fit and net revenue retention drivers",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Step 0: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 0.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 1: Analyzed retention curve for cohort 1; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 2: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 2.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 3: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 3.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 4: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 4.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 5: Analyzed retention curve for cohort 5; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 6: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 6.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 7: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 7.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 8: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 8.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 9: Analyzed retention curve for cohort 9; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 10: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 10.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 11: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 11.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 12: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 12.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 13: Analyzed retention curve for cohort 13; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 14: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 14.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 15: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 15.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 16: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 16.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 17: Analyzed retention curve for cohort 17; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 18: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 18.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 19: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 19.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 20: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 20.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 21: Analyzed retention curve for cohort 21; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 22: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 22.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 23: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 23.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 24: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 24.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 25: Analyzed retention curve for cohort 25; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 26: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 26.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 27: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 27.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 28: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 28.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 29: Analyzed retention curve for cohort 29; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 30: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 30.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 31: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 31.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 32: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 32.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 33: Analyzed retention curve for cohort 33; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 34: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 34.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 35: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 35.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Step 36: Evaluate product market fit and net revenue retention drivers for Enterprise cohort segment 36.",
+      "metadata": {
+        "importance": "high",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Step 37: Analyzed retention curve for cohort 37; verified expansion revenue offsets logo churn cleanly.",
+      "metadata": {
+        "importance": "medium",
+        "topic": "pmf"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 38: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 38.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Step 39: Verbose raw diagnostic trace payload padding record alpha beta gamma delta epsilon zeta eta theta 39.",
+      "metadata": {
+        "importance": "low",
+        "topic": "noise"
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# Enhanced Agent Harness Configuration (W4-03 / ADR-008)
+# Validated strictly by EnhancedHarnessConfigFile in
+# src/product_value_system/contracts/config_schemas.py.
+
+enhanced_harness:
+  enabled: true
+  graceful_degradation: true
+
+  checkpoint:
+    enabled: true
+    storage:
+      type: sqlite  # sqlite | redis | memory
+      path: data/checkpoints/agent_checkpoints.db
+      # redis_url: redis://localhost:6379/0
+      key_prefix: "pvs:checkpoint:"
+    strategy:
+      type: hybrid  # time | step | event | hybrid
+      time_interval_seconds: 300
+      step_interval: 10
+      checkpoint_on_events:
+        - tool_call_complete
+        - phase_transition
+    cleanup:
+      policy: keep_recent_and_quota  # keep_recent | ttl | quota | keep_recent_and_quota | all
+      keep_recent: 10
+      ttl_days: 7
+      max_storage_mb: 1000
+    serialization:
+      format: messagepack  # messagepack | json
+      compression: auto  # auto (>1 MiB) | always | never
+      incremental: false
+
+  memory:
+    enabled: true
+    budget:
+      max_working_tokens: 4000
+      max_semantic_tokens: 2000
+      max_system_tokens: 2000
+      total_max_tokens: 8000
+      max_working_messages: 20
+    pruning:
+      strategy: relevance_and_recency  # recency | relevance | importance | relevance_and_recency
+      prune_threshold: 0.9
+      summarization_enabled: true
+      summarization_llm: gpt-4o-mini
+    tokenizer: tiktoken  # tiktoken (local cache fallback) | simple_char_estimate
+
+  quality:
+    enabled: true
+    thresholds:
+      acceptable_task_progress: 20
+      acceptable_reasoning_quality: 50
+      acceptable_action_success_rate: 0.5
+      degradation_window: 5
+      degradation_drop_percent: 20
+      early_stop_quality: 30
+      early_stop_consecutive_steps: 10
+    window_size: 5
+    check_interval_steps: 1
+    stop_on_early_stop: false
+    telemetry_enabled: true
+
+  performance:
+    max_overhead_percent: 10
+    max_quality_check_ms: 50
+    max_checkpoint_save_seconds: 5
+    concurrent_agents_supported: 10
