@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "scenario_id": "compensation-lifo-saga",
+  "description": "Zero-PII 5-step saga failing on step 3, rolling back steps 2 and 1 in LIFO order and skipping steps 4 and 5.",
+  "saga_id": "fixture-comp-001",
+  "recovery_strategy": "backward",
+  "metadata": {
+    "domain": "product_release",
+    "synthetic": true
+  },
+  "steps": [
+    {
+      "step_id": "insert_release_record",
+      "action_type": "db.insert",
+      "record_id": "rel-2026-418",
+      "payload": { "version": "4.18.0-synth" },
+      "should_fail": false
+    },
+    {
+      "step_id": "write_release_manifest",
+      "action_type": "file.create",
+      "filename": "manifest-418.json",
+      "payload": { "checksum": "synthetic" },
+      "should_fail": false
+    },
+    {
+      "step_id": "publish_artifact_registry",
+      "action_type": "api.call",
+      "payload": { "target": "synthetic-registry" },
+      "should_fail": true,
+      "error_message": "Simulated registry rejection (permanent validation error)"
+    },
+    {
+      "step_id": "update_catalog_pointer",
+      "action_type": "db.update",
+      "record_id": "catalog-latest",
+      "payload": { "previous_value": "4.17.0-synth", "new_value": "4.18.0-synth" },
+      "should_fail": false
+    },
+    {
+      "step_id": "broadcast_release_summary",
+      "action_type": "llm.call",
+      "payload": { "prompt_id": "release-note-synth" },
+      "should_fail": false
+    }
+  ],
+  "expected": {
+    "status": "COMPENSATED",
+    "failed_step": "publish_artifact_registry",
+    "compensated_steps": [
+      "write_release_manifest",
+      "insert_release_record"
+    ],
+    "skipped_steps": [
+      "update_catalog_pointer",
+      "broadcast_release_summary"
+    ]
+  }
+}

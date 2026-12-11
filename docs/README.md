@@ -65,6 +65,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Cognitive Reasoning Pattern Library — ReAct, Reflexion & ToT (W4-02)](agents/pattern-library.md)
 - [Enhanced Agent Harness — Checkpoint/Restore, Memory & Quality (W4-03)](orchestration/enhanced-harness.md)
 - [Behavioral Agent Evaluation (W4-04)](evaluation/behavioral-evaluation.md) · [Optimization Playbook](evaluation/optimization-playbook.md)
+- [Saga Pattern Architecture (W5-01 / ADR-009)](architecture/saga-pattern.md) · [Compensation Handbook](architecture/compensation-handbook.md) · [Saga Recovery Runbook](operations/saga-recovery-runbook.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

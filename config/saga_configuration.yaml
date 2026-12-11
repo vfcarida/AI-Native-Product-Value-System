@@ -1,0 +1,46 @@
+# Saga Pattern Orchestration Configuration (W5-01 / ADR-009)
+# Opt-in by default in Wave 5. Enable here or via environment variable SAGA_ENABLED=true.
+# For PostgreSQL deployments, switch storage_type to "postgresql" and supply
+# connection_string: "${SAGA_DATABASE_URL}" (never commit credentials in YAML).
+
+saga:
+  enabled: false
+  recovery_strategy: backward
+  default_retry_attempts: 3
+  default_step_timeout_seconds: 30.0
+
+  persistence:
+    storage_type: sqlite
+    connection_string: "sqlite:///data/sagas/sagas.db"
+    retention_days: 30
+    degraded_mode: false
+
+  idempotency:
+    enabled: true
+    max_cache_size: 10000
+    ttl_seconds: 86400.0
+
+  compensation:
+    max_retries: 3
+    backoff_multiplier: 2.0
+    initial_delay_ms: 100.0
+
+  recovery:
+    enabled_on_startup: true
+    zombie_timeout_hours: 24.0
+    concurrency: 10
+    default_strategy: mixed
+
+  performance:
+    max_coordination_overhead_ms: 100.0
+    max_checkpoint_persistence_ms: 50.0
+    max_startup_recovery_seconds: 5.0
+
+  observability:
+    trace_integration: true
+    emit_metrics: true
+    log_transitions: true
+
+  thresholds:
+    min_rollback_consistency_rate: 1.0
+    max_compensation_failure_rate: 0.01

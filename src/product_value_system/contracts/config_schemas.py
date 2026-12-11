@@ -1129,6 +1129,74 @@ class BehavioralEvaluationConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 22. config/saga_configuration.yaml (W5-01 / ADR-009)
+# ---------------------------------------------------------------------------
+
+
+class SagaPersistenceConfigSchema(StrictConfigModel):
+    storage_type: Literal["memory", "sqlite", "postgresql"] = "sqlite"
+    connection_string: str = Field(default="sqlite:///data/sagas/sagas.db", min_length=1)
+    retention_days: int = Field(default=30, ge=0, le=3650)
+    degraded_mode: bool = False
+
+
+class SagaIdempotencyConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    max_cache_size: int = Field(default=10_000, ge=1, le=1_000_000)
+    ttl_seconds: float = Field(default=86400.0, gt=0.0, le=31_536_000.0)
+
+
+class SagaCompensationConfigSchema(StrictConfigModel):
+    max_retries: int = Field(default=3, ge=1, le=20)
+    backoff_multiplier: float = Field(default=2.0, ge=1.0, le=10.0)
+    initial_delay_ms: float = Field(default=100.0, ge=0.0, le=60_000.0)
+
+
+class SagaRecoveryConfigSchema(StrictConfigModel):
+    enabled_on_startup: bool = True
+    zombie_timeout_hours: float = Field(default=24.0, gt=0.0, le=8760.0)
+    concurrency: int = Field(default=10, ge=1, le=1000)
+    default_strategy: Literal["backward", "forward", "mixed"] = "mixed"
+
+
+class SagaPerformanceConfigSchema(StrictConfigModel):
+    max_coordination_overhead_ms: float = Field(default=100.0, gt=0.0, le=60_000.0)
+    max_checkpoint_persistence_ms: float = Field(default=50.0, gt=0.0, le=60_000.0)
+    max_startup_recovery_seconds: float = Field(default=5.0, gt=0.0, le=3600.0)
+
+
+class SagaObservabilityConfigSchema(StrictConfigModel):
+    trace_integration: bool = True
+    emit_metrics: bool = True
+    log_transitions: bool = True
+
+
+class SagaThresholdsConfigSchema(StrictConfigModel):
+    min_rollback_consistency_rate: float = Field(default=1.0, ge=0.0, le=1.0)
+    max_compensation_failure_rate: float = Field(default=0.01, ge=0.0, le=1.0)
+
+
+class SagaSectionConfigSchema(StrictConfigModel):
+    enabled: bool = False
+    recovery_strategy: Literal["backward", "forward", "mixed"] = "backward"
+    default_retry_attempts: int = Field(default=3, ge=1, le=20)
+    default_step_timeout_seconds: float | None = Field(default=30.0, gt=0.0, le=86400.0)
+    persistence: SagaPersistenceConfigSchema = Field(default_factory=SagaPersistenceConfigSchema)
+    idempotency: SagaIdempotencyConfigSchema = Field(default_factory=SagaIdempotencyConfigSchema)
+    compensation: SagaCompensationConfigSchema = Field(default_factory=SagaCompensationConfigSchema)
+    recovery: SagaRecoveryConfigSchema = Field(default_factory=SagaRecoveryConfigSchema)
+    performance: SagaPerformanceConfigSchema = Field(default_factory=SagaPerformanceConfigSchema)
+    observability: SagaObservabilityConfigSchema = Field(
+        default_factory=SagaObservabilityConfigSchema
+    )
+    thresholds: SagaThresholdsConfigSchema = Field(default_factory=SagaThresholdsConfigSchema)
+
+
+class SagaConfigurationConfigFile(StrictConfigModel):
+    saga: SagaSectionConfigSchema = Field(default_factory=SagaSectionConfigSchema)
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -1155,6 +1223,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "patterns.yaml": PatternsConfigFile,
     "enhanced_harness.yaml": EnhancedHarnessConfigFile,
     "behavioral_evaluation.yaml": BehavioralEvaluationConfigFile,
+    "saga_configuration.yaml": SagaConfigurationConfigFile,
 }
 
 

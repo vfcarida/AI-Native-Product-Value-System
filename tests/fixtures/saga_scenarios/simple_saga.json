@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "scenario_id": "simple-booking-saga",
+  "description": "Zero-PII happy-path sequential booking workflow completing without rollback.",
+  "saga_id": "fixture-booking-001",
+  "recovery_strategy": "backward",
+  "metadata": {
+    "domain": "order_fulfillment",
+    "synthetic": true
+  },
+  "steps": [
+    {
+      "step_id": "reserve_inventory",
+      "action_type": "db.insert",
+      "record_id": "inv-sku-100",
+      "payload": { "sku": "SKU-100", "quantity": 2 },
+      "should_fail": false
+    },
+    {
+      "step_id": "create_shipment_label",
+      "action_type": "file.create",
+      "filename": "label-order-001.txt",
+      "payload": { "carrier": "SYNTH-EXPRESS" },
+      "should_fail": false
+    },
+    {
+      "step_id": "notify_partner_gateway",
+      "action_type": "api.call",
+      "payload": { "event": "DISPATCH_READY" },
+      "should_fail": false
+    }
+  ],
+  "expected": {
+    "status": "COMPLETED",
+    "completed_steps": [
+      "reserve_inventory",
+      "create_shipment_label",
+      "notify_partner_gateway"
+    ],
+    "compensated_steps": []
+  }
+}

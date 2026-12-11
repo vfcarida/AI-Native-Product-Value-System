@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "scenario_id": "crash-resume-recovery-saga",
+  "description": "Zero-PII recovery scenario simulating process termination after step 2 checkpoint followed by forward resumption.",
+  "saga_id": "fixture-recovery-001",
+  "recovery_strategy": "mixed",
+  "crash_before_step": "enrich_value_score",
+  "metadata": {
+    "domain": "value_scoring_pipeline",
+    "synthetic": true
+  },
+  "steps": [
+    {
+      "step_id": "ingest_feature_batch",
+      "action_type": "db.insert",
+      "record_id": "batch-synth-900",
+      "payload": { "items": 12 },
+      "should_fail": false
+    },
+    {
+      "step_id": "stage_intermediate_snapshot",
+      "action_type": "file.create",
+      "filename": "batch-synth-900.json",
+      "payload": { "format": "json" },
+      "should_fail": false
+    },
+    {
+      "step_id": "enrich_value_score",
+      "action_type": "agent.tool_call",
+      "payload": { "tool": "rice_scorer" },
+      "should_fail": false
+    },
+    {
+      "step_id": "persist_ranking_summary",
+      "action_type": "api.call",
+      "payload": { "endpoint": "synthetic-rankings" },
+      "should_fail": false
+    }
+  ],
+  "expected": {
+    "status_before_recovery": "RUNNING",
+    "recovery_action": "resumed_forward",
+    "status_after_recovery": "COMPLETED",
+    "single_execution_steps": [
+      "ingest_feature_batch",
+      "stage_intermediate_snapshot",
+      "enrich_value_score",
+      "persist_ranking_summary"
+    ]
+  }
+}

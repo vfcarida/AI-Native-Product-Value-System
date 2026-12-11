@@ -698,6 +698,33 @@ class EnhancedAgentLoop:
             telemetry_client=sink,
         )
 
+    async def execute_with_saga(
+        self,
+        saga_id: str,
+        steps: Any,
+        *,
+        coordinator: Any | None = None,
+        timeout_per_step: float | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> Any:
+        """Optionally execute a sequence of workflow steps under a managed saga (W5-01)."""
+        from product_value_system.orchestrator.saga_coordinator import (
+            SagaCoordinator,
+            execute_workflow_with_saga,
+        )
+
+        active_coordinator = coordinator or SagaCoordinator(
+            telemetry_client=self.telemetry_client,
+        )
+        merged_metadata = {"agent_type": self.agent_type, **dict(metadata or {})}
+        return await execute_workflow_with_saga(
+            active_coordinator,
+            saga_id,
+            steps,
+            timeout_per_step=timeout_per_step,
+            metadata=merged_metadata,
+        )
+
 
 EnhancedHarness = EnhancedAgentLoop
 

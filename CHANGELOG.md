@@ -5,6 +5,29 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.18.0] - 2026-12-11
+
+### Added (W5-01 — Saga Pattern for Distributed Workflows / ADR-009)
+
+- **Core Saga Orchestration (`src/product_value_system/orchestrator/`)**:
+  - `saga_exceptions.py`: Typed exception hierarchy (`SagaError`, `TransientSagaError` / `TransientError`, `SagaStateTransitionError`, `SagaFailedError`, `SagaCompensationError`, `SagaStepTimeoutError`, `SagaNotFoundError`, `SagaAlreadyExistsError`, `SagaPersistenceError`, `SagaOptimisticLockError`, `SagaRecoveryError`).
+  - `saga_state_machine.py`: `SagaState`, `StepStatus`, `RecoveryStrategy` (`backward`, `forward`, `mixed`), `SagaStep`, `StateTransitionRecord`, and thread-safe `SagaStateMachine` with LIFO compensation stack.
+  - `idempotency.py`: `generate_idempotency_key()` (SHA-256 deterministic or UUID4) and thread-safe `IdempotencyStore` (10K-entry LRU cache, 24h TTL default, optional WAL-mode SQLite persistence, concurrent per-key `execute_once()`).
+  - `compensation_registry.py`: Thread-safe `CompensationRegistry` with direct or context-managed `register_builtin_compensations()` covering `db.insert`, `db.update`, `file.create`, `api.call`, `agent.tool_call`, and non-reversible `llm.call` (no-op).
+  - `saga_persistence.py`: `SagaPersistence` and `InMemorySagaPersistence` supporting `memory`, WAL-mode `sqlite`, and lazy `asyncpg`/injected-pool `postgresql` backends with parameterized SQL, atomic step checkpointing, optimistic `version` locking, incomplete saga lookup, and terminal retention cleanup.
+  - `saga_coordinator.py`: Opt-in (`SAGA_ENABLED`, default `false`) `SagaCoordinator` (`execute_saga`, `start_saga`, `compensate_saga`, `get_status`, `get_saga_status`, `get_history`, `sync_degraded_sagas`, `from_config`), exponential-backoff retries for forward & compensation execution, step timeouts, degraded-mode in-memory fallback, OpenTelemetry span correlation, execution metrics snapshot, and `execute_workflow_with_saga()`.
+  - `saga_recovery.py`: `SagaRecovery` for incomplete and zombie (`> 24h`) saga discovery, automatic strategy selection in `mixed` mode, semaphore-bounded `recover_all()`, `RecoveryMetrics`, and manual operator overrides (`force_compensate()`, `force_complete()`).
+- **Integration, Configuration & Schema**:
+  - Re-exported all W5-01 public symbols from `src/product_value_system/orchestrator/__init__.py` without modifying existing contracts.
+  - Added optional lazy helper `EnhancedAgentLoop.execute_with_saga()` in `src/product_value_system/harness/enhanced_harness.py`.
+  - Added opt-in `config/saga_configuration.yaml` (SQLite WAL default, no hardcoded credentials) and registered `SagaConfigurationConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+  - Added idempotent PostgreSQL 14+ schema migration `migrations/postgres/008_saga_tables.sql`.
+  - Registered `chaos` pytest marker in `pytest.ini`.
+- **Fixtures, Documentation & Tests**:
+  - Added 3 zero-PII scenario fixtures under `tests/fixtures/saga_scenarios/` (`simple_saga.json`, `compensation_saga.json`, `recovery_saga.json`).
+  - Added `docs/architecture/saga-pattern.md`, `docs/architecture/compensation-handbook.md`, and `docs/operations/saga-recovery-runbook.md`, indexed from `README.md` and `docs/README.md`.
+  - Added unit (`tests/unit/orchestrator/`), E2E & workflow integration (`tests/integration/test_saga_*.py`), chaos recovery (`tests/chaos/test_saga_recovery.py`), and performance (`tests/performance/test_saga_overhead.py`) test suites.
+
 ## [4.17.0] - 2026-12-10
 
 ### Added (W4-04 — Behavioral Agent Evaluation Framework)
