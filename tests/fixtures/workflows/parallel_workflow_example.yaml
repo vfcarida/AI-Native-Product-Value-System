@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: parallel-discovery-research
+description: Zero-PII example showing fan-out/fan-in parallel research across 5 independent streams.
+parallel_execution:
+  max_concurrency: 5
+  fail_fast: false
+metadata:
+  synthetic: true
+stages:
+  - name: requirements_gathering
+    depends_on: []
+  - name: market_research
+    depends_on: [requirements_gathering]
+  - name: competitor_analysis
+    depends_on: [requirements_gathering]
+  - name: user_interviews
+    depends_on: [requirements_gathering]
+  - name: trend_analysis
+    depends_on: [requirements_gathering]
+  - name: regulatory_research
+    depends_on: [requirements_gathering]
+  - name: synthesis_report
+    depends_on:
+      - market_research
+      - competitor_analysis
+      - user_interviews
+      - trend_analysis
+      - regulatory_research

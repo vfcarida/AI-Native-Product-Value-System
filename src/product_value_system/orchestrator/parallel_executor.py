@@ -9,8 +9,11 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import threading
 import time
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from product_value_system.orchestrator.conflict_resolver import (
@@ -78,41 +81,81 @@ class ParallelExecutionSummary:
             "peak_concurrent_agents": self.peak_concurrent_agents,
             "resource_snapshot": self.resource_snapshot.to_dict(),
             "conflicts": (
-                len(self.resolution_report.conflicts)
-                if self.resolution_report is not None
-                else 0
+                len(self.resolution_report.conflicts) if self.resolution_report is not None else 0
             ),
         }
 
 
+@dataclass(frozen=True, slots=True)
+class ParallelExecutionConfig:
+    """Configuration governing enhanced workflow stage parallelism (W5-02)."""
+
+    max_concurrency: int = 5
+    fail_fast: bool = False
+    timeout_seconds: float | None = None
+    enable_graceful_degradation: bool = True
+
+    def __post_init__(self) -> None:
+        if self.max_concurrency < 1:
+            raise ValueError("ParallelExecutionConfig.max_concurrency must be >= 1")
+        if self.timeout_seconds is not None and self.timeout_seconds <= 0.0:
+            raise ValueError("ParallelExecutionConfig.timeout_seconds must be > 0")
+
+
 class ParallelExecutor:
     """
-    Execute agents concurrently per topological layer of a ``DependencyGraph``.
+    Execute agents concurrently per topological layer of a ``DependencyGraph`` (EVO-028)
+    and execute enhanced workflow ``Stage`` batches with error isolation and fan-out/fan-in
+    (W5-02).
 
     Guarantees:
     - All upstream dependencies finish before any downstream agent starts.
-    - Concurrency never exceeds ``max_concurrent`` or ``ResourceManager`` bounds.
-    - An exception in one agent is isolated and never cancels peer agents.
+    - Concurrency never exceeds ``max_concurrent`` / ``config.max_concurrency`` or
+      ``ResourceManager`` bounds.
+    - An exception in one unit is isolated unless ``fail_fast=True`` is requested.
     - Identical per-agent dependency input shaping in parallel and sequential modes.
     """
 
     def __init__(
         self,
-        resource_manager: ResourceManager | None = None,
+        resource_manager: ResourceManager | ParallelExecutionConfig | None = None,
         conflict_resolver: ConflictResolver | None = None,
         max_concurrent: int = 5,
         *,
+        config: ParallelExecutionConfig | None = None,
         fallback_to_sequential: bool = True,
         enabled: bool = True,
     ) -> None:
-        if max_concurrent < 1:
+        resolved_cfg: ParallelExecutionConfig | None = config
+        resolved_rm: ResourceManager | None
+        if isinstance(resource_manager, ParallelExecutionConfig):
+            resolved_cfg = resource_manager
+            resolved_rm = None
+        else:
+            resolved_rm = resource_manager
+
+        effective_max = resolved_cfg.max_concurrency if resolved_cfg is not None else max_concurrent
+        if effective_max < 1:
             raise ValueError("max_concurrent must be >= 1")
-        self.resource_manager = resource_manager or ResourceManager()
+        self.resource_manager = resolved_rm or ResourceManager()
         self.conflict_resolver = conflict_resolver or ConflictResolver()
-        self.max_concurrent = int(max_concurrent)
-        self.fallback_to_sequential = fallback_to_sequential
+        self.max_concurrent = int(effective_max)
+        self.parallel_config = resolved_cfg or ParallelExecutionConfig(
+            max_concurrency=self.max_concurrent,
+            fail_fast=False,
+            timeout_seconds=None,
+            enable_graceful_degradation=fallback_to_sequential,
+        )
+        self.fallback_to_sequential = (
+            resolved_cfg.enable_graceful_degradation
+            if resolved_cfg is not None
+            else fallback_to_sequential
+        )
         self.enabled = enabled
         self.last_summary: ParallelExecutionSummary | None = None
+        self.last_peak_concurrency: int = 0
+        self.last_used_sequential_fallback: bool = False
+        self._stage_lock = threading.RLock()
 
     async def execute(
         self,
@@ -171,9 +214,7 @@ class ParallelExecutor:
         seq_sum = sum(r.duration_seconds for r in results.values())
         speedup = (seq_sum / total_wall) if total_wall > 0 and seq_sum > 0 else 1.0
 
-        successful_outputs = {
-            name: res.output for name, res in results.items() if res.success
-        }
+        successful_outputs = {name: res.output for name, res in results.items() if res.success}
         output_types = {
             name: dependency_graph.agents[name].output_type
             for name in successful_outputs
@@ -402,3 +443,254 @@ class ParallelExecutor:
                 tracker["current"] = max(0, tracker["current"] - 1)
             if acquired_req is not None:
                 await self.resource_manager.release(acquired_req)
+
+    # ------------------------------------------------------------------
+    # Enhanced Workflow Engine stage-level API (W5-02 / L6-ENH)
+    # ------------------------------------------------------------------
+
+    def identify_independent_stages(self, stages: Sequence[Any]) -> list[list[Any]]:
+        """Partition workflow ``Stage`` instances into topological layers of independent work."""
+        from product_value_system.orchestrator.dynamic_stage_manager import DynamicStageManager
+
+        return DynamicStageManager(list(stages)).get_execution_layers()
+
+    async def execute_parallel(
+        self,
+        stages: Sequence[Any],
+        context: Any,
+        *,
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None = None,
+    ) -> list[Any]:
+        """Execute workflow stages concurrently honoring ``max_concurrency`` and ``fail_fast``."""
+        stage_list = list(stages)
+        with self._stage_lock:
+            self.last_peak_concurrency = 0
+            self.last_used_sequential_fallback = False
+        if not stage_list:
+            return []
+
+        if not self.enabled:
+            with self._stage_lock:
+                self.last_used_sequential_fallback = True
+            return await self._execute_stages_sequential(stage_list, context, stage_runner)
+
+        try:
+            if self.parallel_config.fail_fast:
+                return await self._execute_stages_fail_fast(stage_list, context, stage_runner)
+            return await self._execute_stages_isolated(stage_list, context, stage_runner)
+        except Exception as exc:
+            if not self.parallel_config.enable_graceful_degradation:
+                raise
+            logger.warning(
+                "workflow.parallel.fallback error=%s; degrading gracefully to sequential mode",
+                exc,
+            )
+            with self._stage_lock:
+                self.last_used_sequential_fallback = True
+            return await self._execute_stages_sequential(stage_list, context, stage_runner)
+
+    async def _invoke_workflow_stage(
+        self,
+        stage: Any,
+        context: Any,
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None,
+        state: dict[str, int],
+    ) -> Any:
+        from product_value_system.orchestrator.workflow_result import WorkflowStageResult
+
+        started_dt = datetime.now(UTC)
+        started_mono = time.perf_counter()
+        entered = False
+        try:
+            with self._stage_lock:
+                state["current"] += 1
+                state["peak"] = max(state["peak"], state["current"])
+                self.last_peak_concurrency = max(self.last_peak_concurrency, state["peak"])
+                entered = True
+            coro = (
+                stage_runner(stage, context) if stage_runner is not None else stage.execute(context)
+            )
+            timeout = self.parallel_config.timeout_seconds
+            outcome = (
+                await asyncio.wait_for(coro, timeout=timeout) if timeout is not None else await coro
+            )
+            if isinstance(outcome, WorkflowStageResult):
+                return outcome
+            return WorkflowStageResult(
+                stage_name=str(getattr(stage, "name", "unknown")),
+                output=outcome,
+                succeeded=True,
+                duration_seconds=time.perf_counter() - started_mono,
+                started_at=started_dt,
+                completed_at=datetime.now(UTC),
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            stage_name = str(getattr(stage, "name", "unknown"))
+            logger.error("workflow.parallel.stage_failed stage=%s error=%s", stage_name, exc)
+            failed = WorkflowStageResult(
+                stage_name=stage_name,
+                output=None,
+                succeeded=False,
+                failed=True,
+                error=f"Parallel stage '{stage_name}' failed ({type(exc).__name__}): {exc}",
+                exception_type=type(exc).__name__,
+                duration_seconds=time.perf_counter() - started_mono,
+                started_at=started_dt,
+                completed_at=datetime.now(UTC),
+            )
+            if hasattr(context, "record_result"):
+                context.record_result(failed)
+            return failed
+        finally:
+            if entered:
+                with self._stage_lock:
+                    state["current"] = max(0, state["current"] - 1)
+
+    async def _execute_stages_sequential(
+        self,
+        stages: list[Any],
+        context: Any,
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None,
+    ) -> list[Any]:
+        state = {"current": 0, "peak": 0}
+        results: list[Any] = []
+        for stage in stages:
+            res = await self._invoke_workflow_stage(stage, context, stage_runner, state)
+            results.append(res)
+            if res.failed and self.parallel_config.fail_fast:
+                break
+        return results
+
+    async def _execute_stages_isolated(
+        self,
+        stages: list[Any],
+        context: Any,
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None,
+    ) -> list[Any]:
+        semaphore = asyncio.Semaphore(self.parallel_config.max_concurrency)
+        state = {"current": 0, "peak": 0}
+
+        async def _bounded(stage: Any) -> Any:
+            async with semaphore:
+                return await self._invoke_workflow_stage(stage, context, stage_runner, state)
+
+        gathered = await asyncio.gather(*(_bounded(stage) for stage in stages))
+        with self._stage_lock:
+            return list(gathered)
+
+    async def _execute_stages_fail_fast(
+        self,
+        stages: list[Any],
+        context: Any,
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None,
+    ) -> list[Any]:
+        from product_value_system.orchestrator.workflow_result import WorkflowStageResult
+
+        semaphore = asyncio.Semaphore(self.parallel_config.max_concurrency)
+        state = {"current": 0, "peak": 0}
+        slots: list[Any] = [None] * len(stages)
+
+        async def _bounded(stage: Any) -> Any:
+            async with semaphore:
+                return await self._invoke_workflow_stage(stage, context, stage_runner, state)
+
+        tasks: dict[asyncio.Task[Any], tuple[int, Any]] = {
+            asyncio.create_task(_bounded(stage)): (idx, stage) for idx, stage in enumerate(stages)
+        }
+        pending: set[asyncio.Task[Any]] = set(tasks.keys())
+        triggered_by: str | None = None
+
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for finished in done:
+                idx, stage = tasks[finished]
+                try:
+                    res = finished.result()
+                except Exception as exc:
+                    res = WorkflowStageResult(
+                        stage_name=str(getattr(stage, "name", f"stage-{idx}")),
+                        succeeded=False,
+                        failed=True,
+                        error=str(exc),
+                        exception_type=type(exc).__name__,
+                    )
+                slots[idx] = res
+                if res.failed and triggered_by is None:
+                    triggered_by = res.stage_name
+            if triggered_by is not None and pending:
+                for task in pending:
+                    task.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+                for task in pending:
+                    idx, stage = tasks[task]
+                    slots[idx] = WorkflowStageResult(
+                        stage_name=str(getattr(stage, "name", f"stage-{idx}")),
+                        succeeded=False,
+                        failed=True,
+                        error=f"Cancelled due to fail_fast after '{triggered_by}' failed",
+                        exception_type="CancelledError",
+                        metadata={"cancelled_by": triggered_by},
+                    )
+                pending.clear()
+
+        with self._stage_lock:
+            return slots
+
+    async def fan_out_fan_in(
+        self,
+        fan_out_stages: Sequence[Any],
+        aggregator: Callable[[list[Any]], Any],
+        context: Any,
+        *,
+        name: str = "fan_out_fan_in",
+        stage_runner: Callable[[Any, Any], Awaitable[Any]] | None = None,
+    ) -> Any:
+        """Execute ``fan_out_stages`` in parallel and aggregate results via ``aggregator``."""
+        from product_value_system.orchestrator.workflow_result import WorkflowStageResult
+
+        started_dt = datetime.now(UTC)
+        started_mono = time.perf_counter()
+        branch_results = await self.execute_parallel(
+            fan_out_stages,
+            context,
+            stage_runner=stage_runner,
+        )
+        failed_names = [r.stage_name for r in branch_results if r.failed]
+        try:
+            raw = aggregator(branch_results)
+            aggregated = await raw if inspect.isawaitable(raw) else raw
+            result = WorkflowStageResult(
+                stage_name=name,
+                output=aggregated,
+                succeeded=True,
+                duration_seconds=time.perf_counter() - started_mono,
+                started_at=started_dt,
+                completed_at=datetime.now(UTC),
+                metadata={
+                    "fan_out_count": len(branch_results),
+                    "failed_stages": failed_names,
+                    "peak_concurrency": self.last_peak_concurrency,
+                    "partial_failure": len(failed_names) > 0,
+                },
+            )
+        except Exception as exc:
+            result = WorkflowStageResult(
+                stage_name=name,
+                output=None,
+                succeeded=False,
+                failed=True,
+                error=f"Fan-in aggregator '{name}' failed ({type(exc).__name__}): {exc}",
+                exception_type=type(exc).__name__,
+                duration_seconds=time.perf_counter() - started_mono,
+                started_at=started_dt,
+                completed_at=datetime.now(UTC),
+                metadata={
+                    "fan_out_count": len(branch_results),
+                    "failed_stages": failed_names,
+                },
+            )
+        if hasattr(context, "record_result"):
+            context.record_result(result)
+        return result

@@ -5,6 +5,26 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.19.0] - 2026-12-11
+
+### Added (W5-02 — Enhanced Workflow Engine / L6-ENH)
+
+- **Workflow Models & Policies (`src/product_value_system/orchestrator/`)**:
+  - `workflow_result.py`: Added `WorkflowStageResult` (with module-local `StageResult` alias leaving `state_machine.StageResult` unchanged), `WorkflowExecutionEvent`, thread-safe JSON-serializable `WorkflowContext`, and `WorkflowResult`.
+  - `retry_policy.py`: Added `BackoffStrategy` (`constant`, `linear`, `exponential`, `exponential_jitter`), extensible `register_backoff_strategy()` / `unregister_backoff_strategy()`, thread-safe `CircuitBreaker` & `CircuitBreakerOpenError`, self-sanitizing `RetryPolicy` (exception & result predicates), `SkipConditionType`, `SkipPolicy`, and built-in skip helpers (`already_completed`, `stage_result_exists`, `metadata_flag_set`, `low_priority_if`, `precondition_failed`, `skip_if_stage_succeeded`).
+  - `stage.py`: Added identity-hashable `Stage` (`eq=False`) unifying skip evaluation, circuit-breaker checks, per-stage timeouts, retries with audit history, and remediation-annotated failure reporting.
+- **Branching, Dynamic DAG, Parallel Extension & Templates**:
+  - `conditional_workflow.py`: Added `Condition` (`AND`, `OR`, `NOT`, bitwise operators, logged error fallback), `BranchStage` (if-then-else), `ChoiceStage` (switch/case), W4-01 trajectory step emission when active, and 11 built-in predicates.
+  - `dynamic_stage_manager.py`: Added thread-safe `DynamicStageManager` (`add_stage`, `remove_stage` with edge detachment warnings, `modify_stage_params`, `filter_by_tags`, `validate_workflow` via 3-color DFS with atomic rollback on cycle insertion, stable Kahn topological sort, `get_execution_layers()`, and Graphviz `to_dot()`).
+  - `parallel_executor.py`: Extended existing EVO-028 `ParallelExecutor` backward-compatibly with `ParallelExecutionConfig`, `identify_independent_stages()`, `execute_parallel()` (semaphore concurrency cap, isolated vs `fail_fast` modes, timeout, sequential degradation), and `fan_out_fan_in()`.
+  - `workflow_templates.py`: Added `WorkflowTemplate`, `TemplateParameter`, strict parameter validation with schema diagnostics, `PrototypeWorkflow`, `MVPWorkflow`, `ProductionWorkflow`, conflict-checked `compose_templates()`, `TemplateRegistry`, and `default_template_registry()`.
+  - `workflow_engine.py`: Added `WorkflowEngine` and `WorkflowEngineConfig` with dynamic frontier scheduling, branch ordering barriers, execution history, DOT graph export, `execute_template()`, W4-01 `TrajectoryRecorder` integration, and `from_config()` supporting env overrides (`WORKFLOW_ENABLE_BRANCHING`, `WORKFLOW_ENABLE_PARALLEL`, `WORKFLOW_ENABLE_DYNAMIC_STAGES`).
+- **Configuration, Fixtures, Docs & Tests**:
+  - Added `config/enhanced_workflow.yaml` (safe rollout defaults: branching ON, parallelism OFF) registered via `EnhancedWorkflowConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+  - Added zero-PII fixtures under `tests/fixtures/workflows/` (`conditional_workflow_example.yaml`, `parallel_workflow_example.yaml`, `template_workflow_example.yaml`).
+  - Added `docs/orchestration/enhanced-workflow-engine.md` (with 6 workflow examples, best practices, extensibility, and rollback plan) and updated `README.md` / `docs/README.md`.
+  - Added unit (`tests/unit/orchestrator/test_{conditional_workflow,dynamic_stage_manager,parallel_executor,retry_policy,workflow_templates}.py`), integration (`tests/integration/test_enhanced_workflow_engine.py`), and performance (`tests/performance/test_parallel_speedup.py`) suites.
+
 ## [4.18.0] - 2026-12-11
 
 ### Added (W5-01 — Saga Pattern for Distributed Workflows / ADR-009)

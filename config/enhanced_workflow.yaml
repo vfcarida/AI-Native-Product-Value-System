@@ -1,0 +1,55 @@
+# Enhanced Workflow Engine Configuration (W5-02 / L6-ENH)
+# Safe rollout defaults: conditional branching ON, parallel execution OFF.
+# Override at runtime via WORKFLOW_ENABLE_BRANCHING, WORKFLOW_ENABLE_PARALLEL,
+# and WORKFLOW_ENABLE_DYNAMIC_STAGES without modifying source code.
+
+workflow_engine:
+  enable_conditional_branching: true
+  enable_parallel_execution: false
+  enable_dynamic_stages: true
+
+parallel_execution:
+  max_concurrency: 5
+  fail_fast: false
+  timeout_seconds: 300.0
+  enable_graceful_degradation: true
+
+retry_policies:
+  default:
+    max_attempts: 3
+    backoff_strategy: exponential_jitter
+    base_delay_seconds: 1.0
+    max_delay_seconds: 60.0
+    jitter: true
+
+  circuit_breaker:
+    enabled: true
+    failure_threshold: 5
+    reset_timeout_seconds: 300.0
+
+skip_policies:
+  enable_idempotency: true
+  enable_low_priority_skip: true
+
+templates:
+  prototype:
+    skip_tests: true
+    skip_security_review: true
+    parallel_research: true
+
+  mvp:
+    skip_tests: false
+    skip_security_review: false
+    parallel_research: true
+
+  production:
+    skip_tests: false
+    skip_security_review: false
+    parallel_research: true
+    full_validation: true
+
+observability:
+  log_level: INFO
+  export_execution_graph: true
+  graph_format: dot
+  trajectory_integration: true

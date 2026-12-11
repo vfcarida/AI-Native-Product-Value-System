@@ -1,0 +1,24 @@
+schema_version: "1.0"
+name: template-based-mvp-delivery
+description: Zero-PII example selecting and customizing built-in workflow templates.
+metadata:
+  synthetic: true
+templates:
+  - name: prototype
+    parameters:
+      skip_tests: true
+      skip_security_review: true
+      parallel_research: true
+  - name: mvp
+    parameters:
+      skip_tests: false
+      skip_security_review: true
+      parallel_research: true
+      include_analytics: true
+  - name: production
+    parameters:
+      skip_tests: false
+      skip_security_review: false
+      parallel_research: true
+      full_validation: true
+      enable_canary: true

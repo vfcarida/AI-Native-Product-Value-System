@@ -1197,6 +1197,108 @@ class SagaConfigurationConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 23. config/enhanced_workflow.yaml (W5-02 / L6-ENH)
+# ---------------------------------------------------------------------------
+
+
+class EnhancedWorkflowFlagsSchema(StrictConfigModel):
+    enable_conditional_branching: bool = True
+    enable_parallel_execution: bool = False
+    enable_dynamic_stages: bool = True
+
+
+class EnhancedWorkflowParallelSchema(StrictConfigModel):
+    max_concurrency: int = Field(default=5, ge=1, le=256)
+    fail_fast: bool = False
+    timeout_seconds: float | None = Field(default=300.0, gt=0.0, le=86400.0)
+    enable_graceful_degradation: bool = True
+
+
+class EnhancedWorkflowRetryDefaultSchema(StrictConfigModel):
+    max_attempts: int = Field(default=3, ge=1, le=20)
+    backoff_strategy: Literal["constant", "linear", "exponential", "exponential_jitter"] = (
+        "exponential_jitter"
+    )
+    base_delay_seconds: float = Field(default=1.0, ge=0.0, le=300.0)
+    max_delay_seconds: float = Field(default=60.0, ge=0.0, le=3600.0)
+    jitter: bool = True
+
+
+class EnhancedWorkflowCircuitBreakerSchema(StrictConfigModel):
+    enabled: bool = True
+    failure_threshold: int = Field(default=5, ge=1, le=1000)
+    reset_timeout_seconds: float = Field(default=300.0, ge=0.0, le=86400.0)
+
+
+class EnhancedWorkflowRetryPoliciesSchema(StrictConfigModel):
+    default: EnhancedWorkflowRetryDefaultSchema = Field(
+        default_factory=EnhancedWorkflowRetryDefaultSchema
+    )
+    circuit_breaker: EnhancedWorkflowCircuitBreakerSchema = Field(
+        default_factory=EnhancedWorkflowCircuitBreakerSchema
+    )
+
+
+class EnhancedWorkflowSkipPoliciesSchema(StrictConfigModel):
+    enable_idempotency: bool = True
+    enable_low_priority_skip: bool = True
+
+
+class EnhancedWorkflowTemplatePresetSchema(StrictConfigModel):
+    skip_tests: bool = False
+    skip_security_review: bool = False
+    parallel_research: bool = True
+    full_validation: bool | None = None
+
+
+class EnhancedWorkflowTemplatesSchema(StrictConfigModel):
+    prototype: EnhancedWorkflowTemplatePresetSchema = Field(
+        default_factory=lambda: EnhancedWorkflowTemplatePresetSchema(
+            skip_tests=True, skip_security_review=True, parallel_research=True
+        )
+    )
+    mvp: EnhancedWorkflowTemplatePresetSchema = Field(
+        default_factory=EnhancedWorkflowTemplatePresetSchema
+    )
+    production: EnhancedWorkflowTemplatePresetSchema = Field(
+        default_factory=lambda: EnhancedWorkflowTemplatePresetSchema(
+            skip_tests=False,
+            skip_security_review=False,
+            parallel_research=True,
+            full_validation=True,
+        )
+    )
+
+
+class EnhancedWorkflowObservabilitySchema(StrictConfigModel):
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    export_execution_graph: bool = True
+    graph_format: Literal["dot"] = "dot"
+    trajectory_integration: bool = True
+
+
+class EnhancedWorkflowConfigFile(StrictConfigModel):
+    workflow_engine: EnhancedWorkflowFlagsSchema = Field(
+        default_factory=EnhancedWorkflowFlagsSchema
+    )
+    parallel_execution: EnhancedWorkflowParallelSchema = Field(
+        default_factory=EnhancedWorkflowParallelSchema
+    )
+    retry_policies: EnhancedWorkflowRetryPoliciesSchema = Field(
+        default_factory=EnhancedWorkflowRetryPoliciesSchema
+    )
+    skip_policies: EnhancedWorkflowSkipPoliciesSchema = Field(
+        default_factory=EnhancedWorkflowSkipPoliciesSchema
+    )
+    templates: EnhancedWorkflowTemplatesSchema = Field(
+        default_factory=EnhancedWorkflowTemplatesSchema
+    )
+    observability: EnhancedWorkflowObservabilitySchema = Field(
+        default_factory=EnhancedWorkflowObservabilitySchema
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -1224,6 +1326,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "enhanced_harness.yaml": EnhancedHarnessConfigFile,
     "behavioral_evaluation.yaml": BehavioralEvaluationConfigFile,
     "saga_configuration.yaml": SagaConfigurationConfigFile,
+    "enhanced_workflow.yaml": EnhancedWorkflowConfigFile,
 }
 
 

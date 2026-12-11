@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: conditional-release-validation
+description: Zero-PII example illustrating if-then-else and multi-way choice branching.
+metadata:
+  product_type: production
+  risk_level: high
+  synthetic: true
+stages:
+  - name: data_gathering
+    type: stage
+  - name: validation_branch
+    type: branch
+    depends_on: [data_gathering]
+    condition:
+      op: metadata_equals
+      key: product_type
+      value: production
+    then_stages: [full_validation, security_review]
+    else_stages: [quick_validation]
+  - name: rollout_choice
+    type: choice
+    depends_on: [validation_branch]
+    choices:
+      - condition: { op: metadata_equals, key: risk_level, value: high }
+        stages: [canary_rollout]
+      - condition: { op: metadata_equals, key: risk_level, value: low }
+        stages: [direct_rollout]
+    default_stages: [staged_rollout]
+  - name: deployment_summary
+    type: stage
+    depends_on: [rollout_choice]
