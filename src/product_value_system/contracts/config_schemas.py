@@ -1299,6 +1299,67 @@ class EnhancedWorkflowConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 24. config/policy_testing.yaml (W5-03 / L3-ENH)
+# ---------------------------------------------------------------------------
+
+
+class PolicyTestingCoreSchema(StrictConfigModel):
+    enabled: bool = True
+    policy_dir: str = Field(default="policies/", min_length=1)
+    schema_file: str = Field(default="policies/schema.cedarschema", min_length=1)
+    golden_dataset: str = Field(
+        default="tests/policy/fixtures/golden_authorization_decisions.jsonl",
+        min_length=1,
+    )
+
+
+class PolicyTestingCoverageSchema(StrictConfigModel):
+    target_percent: float = Field(default=100.0, ge=0.0, le=100.0)
+    fail_on_uncovered: bool = True
+    report_format: Literal["html", "json", "both"] = "html"
+    output_dir: str = Field(default="coverage_reports/policy/", min_length=1)
+
+
+class PolicyTestingPropertyBasedSchema(StrictConfigModel):
+    enabled: bool = True
+    examples_per_test: int = Field(default=1000, ge=10, le=100_000)
+    shrink_examples: bool = True
+    max_shrink_steps: int = Field(default=100, ge=1, le=10_000)
+    random_seed: int = 42
+
+
+class PolicyTestingVersioningSchema(StrictConfigModel):
+    enforce_semver: bool = True
+    require_version_comment: bool = True
+    detect_breaking_changes: bool = True
+    block_unversioned_changes: bool = True
+    strict_privilege_escalation: bool = False
+
+
+class PolicyTestingRegressionSchema(StrictConfigModel):
+    golden_dataset_min_size: int = Field(default=200, ge=1, le=100_000)
+    fail_on_decision_change: bool = True
+    allow_snapshot_update: bool = False
+
+
+class PolicyTestingCISchema(StrictConfigModel):
+    run_on_pr: bool = True
+    fail_on_coverage_below: float = Field(default=100.0, ge=0.0, le=100.0)
+    fail_on_breaking_change_without_bump: bool = True
+
+
+class PolicyTestingConfigFile(StrictConfigModel):
+    policy_testing: PolicyTestingCoreSchema = Field(default_factory=PolicyTestingCoreSchema)
+    coverage: PolicyTestingCoverageSchema = Field(default_factory=PolicyTestingCoverageSchema)
+    property_based: PolicyTestingPropertyBasedSchema = Field(
+        default_factory=PolicyTestingPropertyBasedSchema
+    )
+    versioning: PolicyTestingVersioningSchema = Field(default_factory=PolicyTestingVersioningSchema)
+    regression: PolicyTestingRegressionSchema = Field(default_factory=PolicyTestingRegressionSchema)
+    ci_integration: PolicyTestingCISchema = Field(default_factory=PolicyTestingCISchema)
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -1327,6 +1388,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "behavioral_evaluation.yaml": BehavioralEvaluationConfigFile,
     "saga_configuration.yaml": SagaConfigurationConfigFile,
     "enhanced_workflow.yaml": EnhancedWorkflowConfigFile,
+    "policy_testing.yaml": PolicyTestingConfigFile,
 }
 
 

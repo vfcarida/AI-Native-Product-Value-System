@@ -218,6 +218,25 @@ class PolicyEngine:
         self._log_decision(principal, action, resource, context, decision)
         return decision
 
+    def is_authorized(
+        self,
+        request: Any,
+        *,
+        coverage_analyzer: Any | None = None,
+    ) -> AuthorizationDecision:
+        """Convenience wrapper accepting an ``AuthorizationRequest`` (no behavior change)."""
+        kwargs = (
+            request.to_engine_kwargs() if hasattr(request, "to_engine_kwargs") else dict(request)
+        )
+        if coverage_analyzer is not None and getattr(coverage_analyzer, "is_tracking", False):
+            coverage_analyzer.evaluate_policy_file(self.policies_file, request)
+        return self.authorize(
+            principal=kwargs["principal"],
+            action=kwargs["action"],
+            resource=kwargs["resource"],
+            context=kwargs["context"],
+        )
+
     def _build_request(
         self,
         principal: Agent | AgentRole | dict[str, Any] | str,
@@ -485,9 +504,7 @@ class PolicyEngine:
         principal_attrs = request["principal"].get("attrs", {})
         role_info = principal_attrs.get("role", {})
         role_name = (
-            role_info.get("id")
-            if isinstance(role_info, dict)
-            else principal_attrs.get("name", "")
+            role_info.get("id") if isinstance(role_info, dict) else principal_attrs.get("name", "")
         )
         trust_level = principal_attrs.get("trustLevel", "low")
         cost_budget = principal_attrs.get("costBudget")
@@ -621,8 +638,7 @@ class PolicyEngine:
                 return AuthorizationDecision(
                     decision=Decision.ALLOW,
                     reason=(
-                        "High-trust principal permitted to call external_api "
-                        "with human approval"
+                        "High-trust principal permitted to call external_api with human approval"
                     ),
                     policies_matched=["policy_permit_external_api"],
                     timestamp=datetime.now(UTC),

@@ -5,6 +5,25 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.20.0] - 2026-12-11
+
+### Added (W5-03 — Cedar Policy Testing Framework / L3-ENH)
+
+- **Policy Testing Infrastructure (`src/product_value_system/policy/`)**:
+  - `cedar_parser.py`: Added safe recursive-descent Cedar 2.4+ parser and forbid-overrides-permit evaluator (zero `eval()`) with `EntityRef`, `AuthorizationRequest`, `ParsedCondition`, `ParsedPolicy`, `extract_policy_version()`, `parse_cedar_policies()`, and `CedarPolicyEvaluator` supporting atomic condition coverage callbacks.
+  - `policy_coverage_analyzer.py`: Added thread-safe `PolicyCoverageAnalyzer`, `ConditionCoverage`, and `CoverageReport` tracking True/False condition evaluations, incremental `policy_files` scoping, fault-tolerant catalog loading, JSON/HTML reporting, and source line annotation.
+  - `policy_test_generator.py`: Added `CedarSchema` parser, Hypothesis strategy factory (`PolicyTestGenerator`), `edge_case_request_strategy()`, `@PolicyTestGenerator.invariant` decorator, and deduplicating `append_edge_cases_to_golden()`.
+  - `policy_version_manager.py`: Added `PolicyVersionManager`, `VersionChange`, `PolicyChangeReport`, SemVer helpers (`parse_semver`, `compute_next_version`, `observed_bump`), golden-dataset breaking-change diffing (`ALLOW -> DENY` as `MAJOR`, additive `DENY -> ALLOW` as `MINOR` with optional `strict_privilege_escalation`), `bump_version()`, Markdown changelogs, `check_version_compliance()`, and git lineage lookup.
+  - `engine.py` / `__init__.py`: Added non-intrusive `PolicyEngine.is_authorized(request, coverage_analyzer=...)` helper (zero runtime behavior change) and re-exported W5-03 APIs.
+- **Policy Metadata, Config & CI Gate**:
+  - Added `// @version 1.0.0` header comment to `policies/agent_authorization.cedar`.
+  - Added strict `config/policy_testing.yaml` registered via `PolicyTestingConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+  - Added `scripts/check_policy_gates.py` and extended `.github/workflows/policy-validation.yml` to execute W5-03 suites, enforce `100%` dual-outcome policy condition coverage & PR SemVer compliance, and upload `coverage_reports/policy/` artifacts.
+- **Fixtures, Tests & Documentation**:
+  - Added `tests/policy/policy_test_utils.py`, synthetic zero-PII entity/context fixtures (`sample_{principals,resources,contexts}.json`), and `240`-case golden regression dataset `tests/policy/fixtures/golden_authorization_decisions.jsonl`.
+  - Added `tests/policy/test_cedar_policies.py`, `tests/policy/test_policy_property_based.py`, `tests/policy/test_policy_regression.py`, `tests/unit/policy/test_{coverage_analyzer,test_generator,version_manager}.py`, and `tests/performance/test_policy_test_performance.py`.
+  - Added `docs/security/cedar-policy-testing.md`, 3 runnable scripts in `docs/security/examples/`, and index entries in `README.md` and `docs/README.md`.
+
 ## [4.19.0] - 2026-12-11
 
 ### Added (W5-02 — Enhanced Workflow Engine / L6-ENH)

@@ -1,0 +1,9 @@
+[
+  {"type": "ProductValueSystem::Tool", "id": "knowledge_base", "attributes": {"classification": "read", "riskLevel": "low"}},
+  {"type": "ProductValueSystem::Tool", "id": "spec_editor", "attributes": {"classification": "write", "riskLevel": "medium"}},
+  {"type": "ProductValueSystem::Tool", "id": "sandbox", "attributes": {"classification": "write", "riskLevel": "medium"}},
+  {"type": "ProductValueSystem::Tool", "id": "external_api", "attributes": {"classification": "external", "riskLevel": "high"}},
+  {"type": "ProductValueSystem::Environment", "id": "production", "attributes": {"classification": "production", "riskLevel": "high"}},
+  {"type": "ProductValueSystem::Environment", "id": "staging", "attributes": {"classification": "staging", "riskLevel": "medium"}},
+  {"type": "ProductValueSystem::Tool", "id": "artifact_store", "attributes": {"classification": "read", "riskLevel": "low"}}
+]

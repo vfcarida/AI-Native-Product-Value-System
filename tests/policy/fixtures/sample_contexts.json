@@ -1,0 +1,9 @@
+{
+  "sandbox_discovery": {"environment": "sandbox", "has_human_approval": false, "cost_so_far": 1.0, "iteration_count": 0, "stage": "discovery"},
+  "sandbox_specification": {"environment": "sandbox", "has_human_approval": false, "cost_so_far": 5.0, "iteration_count": 2, "stage": "specification"},
+  "sandbox_build": {"environment": "sandbox", "has_human_approval": false, "cost_so_far": 10.0, "iteration_count": 4, "stage": "build"},
+  "production_unapproved": {"environment": "production", "has_human_approval": false, "cost_so_far": 12.0, "iteration_count": 1, "stage": "release"},
+  "production_approved": {"environment": "production", "has_human_approval": true, "cost_so_far": 12.0, "iteration_count": 1, "stage": "release"},
+  "review_stage": {"environment": "staging", "has_human_approval": false, "cost_so_far": 3.0, "iteration_count": 0, "stage": "review"},
+  "budget_exhausted": {"environment": "sandbox", "has_human_approval": true, "cost_so_far": 100.0, "iteration_count": 0, "stage": "build"}
+}

@@ -1,0 +1,8 @@
+[
+  {"type": "ProductValueSystem::Agent", "id": "discovery-synth-01", "attributes": {"role": "discovery", "trustLevel": "low", "costBudget": 50.0}},
+  {"type": "ProductValueSystem::Agent", "id": "specification-synth-01", "attributes": {"role": "specification", "trustLevel": "medium", "costBudget": 75.0}},
+  {"type": "ProductValueSystem::Agent", "id": "build-synth-01", "attributes": {"role": "build", "trustLevel": "high", "costBudget": 200.0}},
+  {"type": "ProductValueSystem::Agent", "id": "arch-review-synth-01", "attributes": {"role": "architecture_review", "trustLevel": "medium", "costBudget": 60.0}},
+  {"type": "ProductValueSystem::Agent", "id": "sec-review-synth-01", "attributes": {"role": "security_review", "trustLevel": "high", "costBudget": 80.0}},
+  {"type": "ProductValueSystem::Agent", "id": "anonymous-synth-00", "attributes": {"role": "anonymous", "trustLevel": "low", "costBudget": 1.0}}
+]

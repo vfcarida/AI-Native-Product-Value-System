@@ -1,0 +1,36 @@
+# Cedar Policy Testing Framework Configuration (W5-03 / L3-ENH)
+policy_testing:
+  enabled: true
+  policy_dir: policies/
+  schema_file: policies/schema.cedarschema
+  golden_dataset: tests/policy/fixtures/golden_authorization_decisions.jsonl
+
+coverage:
+  target_percent: 100.0
+  fail_on_uncovered: true
+  report_format: html
+  output_dir: coverage_reports/policy/
+
+property_based:
+  enabled: true
+  examples_per_test: 1000
+  shrink_examples: true
+  max_shrink_steps: 100
+  random_seed: 42
+
+versioning:
+  enforce_semver: true
+  require_version_comment: true
+  detect_breaking_changes: true
+  block_unversioned_changes: true
+  strict_privilege_escalation: false
+
+regression:
+  golden_dataset_min_size: 200
+  fail_on_decision_change: true
+  allow_snapshot_update: false
+
+ci_integration:
+  run_on_pr: true
+  fail_on_coverage_below: 100.0
+  fail_on_breaking_change_without_bump: true

@@ -56,6 +56,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Custom Presidio Recognizers Guide](security/custom-recognizers.md)
 - [Adversarial Prompt Injection Testing (OWASP LLM01)](security/prompt-injection-testing.md)
 - [HashiCorp Vault Integration](security/vault-integration.md)
+- [Cedar Policy Testing Framework (W5-03 / L3-ENH)](security/cedar-policy-testing.md)
 
 ## 6. Operations, SRE & FinOps
 - [Production SLOs & Alerting](operations/slos.md)

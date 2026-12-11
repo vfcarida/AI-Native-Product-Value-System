@@ -1,3 +1,4 @@
+// @version 1.0.0
 // Allow discovery agent to query or call knowledge base in sandbox
 permit (
     principal in ProductValueSystem::AgentRole::"discovery",

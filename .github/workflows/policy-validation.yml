@@ -45,10 +45,39 @@ jobs:
       - name: Run pytest policy validation suite
         run: pytest tests/policy/test_policy_fallback_sync.py -v
 
-      - name: Upload validation report
+      - name: Run W5-03 Cedar policy unit, regression, and property suites
+        run: |
+          pytest tests/policy/test_cedar_policies.py \
+            tests/policy/test_policy_regression.py \
+            tests/policy/test_policy_property_based.py \
+            tests/unit/policy/ \
+            --benchmark-disable -q
+
+      - name: Enforce 100% policy condition coverage and SemVer compliance
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          BASE_ARG=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch origin "$BASE_REF" --depth=1 || true
+            BASE_ARG="--base-ref origin/$BASE_REF"
+          fi
+          python scripts/check_policy_gates.py \
+            --policy-dir policies \
+            --policy-file policies/agent_authorization.cedar \
+            --golden-dataset tests/policy/fixtures/golden_authorization_decisions.jsonl \
+            --min-coverage 100 \
+            --min-golden-size 200 \
+            --output-dir coverage_reports/policy \
+            $BASE_ARG
+
+      - name: Upload validation and coverage reports
         if: always()
         uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808  # v4.3.3
         with:
           name: policy-validation-report
-          path: policy-validation-report.json
+          path: |
+            policy-validation-report.json
+            coverage_reports/policy/
           if-no-files-found: ignore
