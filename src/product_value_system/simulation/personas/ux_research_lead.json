@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Taylor Kim is a 38-year-old Principal UX Researcher based in Chicago, US (US) with master's degree and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Taylor Kim makes decisions in a collaborative way while focusing on synthesize multi-study themes quickly and avoiding confusing synthetic feedback with real users. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "narrative insights with quotes",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "research repository web app",
+      "weekly stakeholder readouts"
+    ]
+  },
+  "demographics": {
+    "age": 38,
+    "education": "Master's degree",
+    "gender": "non-binary",
+    "income": "high",
+    "location": "Chicago, US",
+    "occupation": "Principal UX Researcher",
+    "region": "US"
+  },
+  "id": "ux_research_lead",
+  "name": "Taylor Kim",
+  "psychographics": {
+    "goals": [
+      "synthesize multi-study themes quickly",
+      "keep synthetic data clearly labeled"
+    ],
+    "pain_points": [
+      "confusing synthetic feedback with real users",
+      "shallow survey bias"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "human-centered truth",
+      "methodological rigor",
+      "accessibility"
+    ]
+  }
+}

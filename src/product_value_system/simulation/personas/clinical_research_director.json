@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Dr. Ananya Rao is a 44-year-old Clinical Trials Director based in Mumbai, India (Asia) with doctorate (phd) and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Dr. Ananya Rao makes decisions in a analytical way while focusing on accelerate site enrollment tracking and avoiding untraceable summary hallucinations. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "peer-reviewed precision",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "secured research laptop",
+      "multi-site committee calls"
+    ]
+  },
+  "demographics": {
+    "age": 44,
+    "education": "Doctorate (PhD)",
+    "gender": "female",
+    "income": "high",
+    "location": "Mumbai, India",
+    "occupation": "Clinical Trials Director",
+    "region": "Asia"
+  },
+  "id": "clinical_research_director",
+  "name": "Dr. Ananya Rao",
+  "psychographics": {
+    "goals": [
+      "accelerate site enrollment tracking",
+      "ensure HIPAA and GDPR readiness"
+    ],
+    "pain_points": [
+      "untraceable summary hallucinations",
+      "fragile permission models"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "scientific integrity",
+      "patient privacy",
+      "protocol rigor"
+    ]
+  }
+}

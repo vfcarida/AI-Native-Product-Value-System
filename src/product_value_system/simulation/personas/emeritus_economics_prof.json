@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Dr. Kenzo Watanabe is a 69-year-old Professor Emeritus of Economics based in Tokyo, Japan (Asia) with doctorate (phd) and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Dr. Kenzo Watanabe makes decisions in a analytical way while focusing on review policy working papers and avoiding unverified AI claims without citations. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "evidence-backed prose",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "study desktop",
+      "PDF annotation tablet"
+    ]
+  },
+  "demographics": {
+    "age": 69,
+    "education": "Doctorate (PhD)",
+    "gender": "male",
+    "income": "high",
+    "location": "Tokyo, Japan",
+    "occupation": "Professor Emeritus of Economics",
+    "region": "Asia"
+  },
+  "id": "emeritus_economics_prof",
+  "name": "Dr. Kenzo Watanabe",
+  "psychographics": {
+    "goals": [
+      "review policy working papers",
+      "advise municipal pension committees"
+    ],
+    "pain_points": [
+      "unverified AI claims without citations",
+      "cluttered flashing widgets"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "intellectual rigor",
+      "clarity",
+      "long-horizon thinking"
+    ]
+  }
+}

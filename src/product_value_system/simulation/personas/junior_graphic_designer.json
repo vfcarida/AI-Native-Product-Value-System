@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Sofia Morales is a 24-year-old Freelance Graphic Designer based in Bogota, Colombia (South America) with associate degree and low-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Sofia Morales makes decisions in a intuitive way while focusing on deliver client mockups faster and avoiding inconsistent export presets. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "visual walkthroughs",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "tablet and laptop switching",
+      "weekend bursts"
+    ]
+  },
+  "demographics": {
+    "age": 24,
+    "education": "Associate degree",
+    "gender": "female",
+    "income": "low",
+    "location": "Bogota, Colombia",
+    "occupation": "Freelance Graphic Designer",
+    "region": "South America"
+  },
+  "id": "junior_graphic_designer",
+  "name": "Sofia Morales",
+  "psychographics": {
+    "goals": [
+      "deliver client mockups faster",
+      "organize brand assets"
+    ],
+    "pain_points": [
+      "inconsistent export presets",
+      "fragmented feedback threads"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "creative craft",
+      "fair pricing",
+      "autonomy"
+    ]
+  }
+}

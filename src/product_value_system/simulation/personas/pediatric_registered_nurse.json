@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Elena Alvarez is a 33-year-old Pediatric Registered Nurse based in Miami, US (US) with bachelor's degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Elena Alvarez makes decisions in a collaborative way while focusing on complete charting before shift end and avoiding alert fatigue from noisy software. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "calm plain summaries",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "hospital workstation",
+      "short mobile breaks"
+    ]
+  },
+  "demographics": {
+    "age": 33,
+    "education": "Bachelor's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Miami, US",
+    "occupation": "Pediatric Registered Nurse",
+    "region": "US"
+  },
+  "id": "pediatric_registered_nurse",
+  "name": "Elena Alvarez",
+  "psychographics": {
+    "goals": [
+      "complete charting before shift end",
+      "share care plans with families"
+    ],
+    "pain_points": [
+      "alert fatigue from noisy software",
+      "complex password resets"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "patient safety",
+      "compassion",
+      "work-life balance"
+    ]
+  }
+}

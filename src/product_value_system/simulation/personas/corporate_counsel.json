@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Claire Dubois is a 41-year-old Privacy & Commercial Counsel based in Zurich, Switzerland (Europe) with juris doctor and high-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Claire Dubois makes decisions in a analytical way while focusing on review AI vendor DPAs rapidly and avoiding vague data-training opt-out terms. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "precise clause-level language",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "document review suites",
+      "board risk briefings"
+    ]
+  },
+  "demographics": {
+    "age": 41,
+    "education": "Juris Doctor",
+    "gender": "female",
+    "income": "high",
+    "location": "Zurich, Switzerland",
+    "occupation": "Privacy & Commercial Counsel",
+    "region": "Europe"
+  },
+  "id": "corporate_counsel",
+  "name": "Claire Dubois",
+  "psychographics": {
+    "goals": [
+      "review AI vendor DPAs rapidly",
+      "enforce retention policies"
+    ],
+    "pain_points": [
+      "vague data-training opt-out terms",
+      "unverifiable compliance claims"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "legal defensibility",
+      "data minimization",
+      "accountability"
+    ]
+  }
+}

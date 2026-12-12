@@ -1,0 +1,43 @@
+{
+  "accessibility_needs": [
+    "High-contrast and large typography",
+    "Simplified navigation mode"
+  ],
+  "background": "Eleanor Wright is a 74-year-old Senior Center Volunteer based in London, UK (Europe) with high school diploma and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Eleanor Wright makes decisions in a collaborative way while focusing on book medical and transit rides reliably and avoiding confusing two-factor prompts. Relies daily on high-contrast and large typography, simplified navigation mode when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "patient plain-English steps",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "home tablet",
+      "afternoon browsing"
+    ]
+  },
+  "demographics": {
+    "age": 74,
+    "education": "High school diploma",
+    "gender": "female",
+    "income": "middle",
+    "location": "London, UK",
+    "occupation": "Senior Center Volunteer",
+    "region": "Europe"
+  },
+  "id": "senior_community_volunteer",
+  "name": "Eleanor Wright",
+  "psychographics": {
+    "goals": [
+      "book medical and transit rides reliably",
+      "stay in touch with grandchildren"
+    ],
+    "pain_points": [
+      "confusing two-factor prompts",
+      "unlabeled icons without text"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "dignity",
+      "social connection",
+      "scam protection"
+    ]
+  }
+}

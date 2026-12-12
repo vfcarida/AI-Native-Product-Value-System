@@ -1,0 +1,43 @@
+{
+  "accessibility_needs": [
+    "Screen reader navigation",
+    "Reduced motion interface"
+  ],
+  "background": "Margaret O'Connor is a 56-year-old Municipal Library Director based in Dublin, Ireland (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Margaret O'Connor makes decisions in a collaborative way while focusing on help patrons navigate digital catalogs and avoiding inaccessible modal popups. Relies daily on screen reader navigation, reduced motion interface when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "clear structured guides",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "library desktop",
+      "patron help desk"
+    ]
+  },
+  "demographics": {
+    "age": 56,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Dublin, Ireland",
+    "occupation": "Municipal Library Director",
+    "region": "Europe"
+  },
+  "id": "public_library_director",
+  "name": "Margaret O'Connor",
+  "psychographics": {
+    "goals": [
+      "help patrons navigate digital catalogs",
+      "run accessible community workshops"
+    ],
+    "pain_points": [
+      "inaccessible modal popups",
+      "vendor contracts with hidden renewals"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "lifelong learning",
+      "civic access",
+      "digital literacy"
+    ]
+  }
+}

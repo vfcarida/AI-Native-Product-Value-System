@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Jean-Luc Moreau is a 67-year-old Retired Aviation Executive based in Paris, France (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Jean-Luc Moreau makes decisions in a analytical way while focusing on plan multi-leg cultural rail trips and avoiding hidden cancellation rules. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "concise itinerary summaries",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "iPad during travel",
+      "home laptop planning"
+    ]
+  },
+  "demographics": {
+    "age": 67,
+    "education": "Master's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Paris, France",
+    "occupation": "Retired Aviation Executive",
+    "region": "Europe"
+  },
+  "id": "active_senior_traveler",
+  "name": "Jean-Luc Moreau",
+  "psychographics": {
+    "goals": [
+      "plan multi-leg cultural rail trips",
+      "compare travel insurance terms"
+    ],
+    "pain_points": [
+      "hidden cancellation rules",
+      "slow customer support escalation"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "reliability",
+      "comfort",
+      "punctuality"
+    ]
+  }
+}

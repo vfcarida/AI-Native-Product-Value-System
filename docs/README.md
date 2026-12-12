@@ -68,6 +68,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Behavioral Agent Evaluation (W4-04)](evaluation/behavioral-evaluation.md) · [Optimization Playbook](evaluation/optimization-playbook.md)
 - [Saga Pattern Architecture (W5-01 / ADR-009)](architecture/saga-pattern.md) · [Compensation Handbook](architecture/compensation-handbook.md) · [Saga Recovery Runbook](operations/saga-recovery-runbook.md)
 - [Enhanced Workflow Engine Guide (W5-02 / L6-ENH)](orchestration/enhanced-workflow-engine.md)
+- [TinyTroupe Synthetic Customer Simulation (W6-01 / CAP-001)](simulation/tinytroupe-integration.md) · [Persona Creation Guide](simulation/persona-creation-guide.md) · [Scenario Design Guide](simulation/scenario-design-guide.md) · [Realism Validation](simulation/realism-validation.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

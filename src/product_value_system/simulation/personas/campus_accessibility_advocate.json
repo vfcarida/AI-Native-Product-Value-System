@@ -1,0 +1,43 @@
+{
+  "accessibility_needs": [
+    "Screen reader navigation",
+    "Full keyboard-only operation"
+  ],
+  "background": "Avery Brooks is a 23-year-old Accessibility Coordinator based in Boston, US (US) with bachelor's degree and low-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Avery Brooks makes decisions in a collaborative way while focusing on audit student portals for WCAG compliance and avoiding unlabeled icon buttons. Relies daily on screen reader navigation, full keyboard-only operation when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "structured headings and alt text",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "screen reader desktop workflow",
+      "daily audits"
+    ]
+  },
+  "demographics": {
+    "age": 23,
+    "education": "Bachelor's degree",
+    "gender": "non-binary",
+    "income": "low",
+    "location": "Boston, US",
+    "occupation": "Accessibility Coordinator",
+    "region": "US"
+  },
+  "id": "campus_accessibility_advocate",
+  "name": "Avery Brooks",
+  "psychographics": {
+    "goals": [
+      "audit student portals for WCAG compliance",
+      "advocate for assistive tooling"
+    ],
+    "pain_points": [
+      "unlabeled icon buttons",
+      "keyboard focus traps"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "universal inclusion",
+      "transparency",
+      "empathy"
+    ]
+  }
+}

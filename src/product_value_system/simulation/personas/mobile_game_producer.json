@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Diego Rojas is a 29-year-old Live-Ops Game Producer based in Santiago, Chile (South America) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a aggressive appetite for change, Diego Rojas makes decisions in a impulsive way while focusing on launch seasonal events on schedule and avoiding slow analytics dashboards. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "punchy metric highlights",
+    "decision_style": "impulsive",
+    "usage_patterns": [
+      "continuous mobile testing",
+      "team standups"
+    ]
+  },
+  "demographics": {
+    "age": 29,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Santiago, Chile",
+    "occupation": "Live-Ops Game Producer",
+    "region": "South America"
+  },
+  "id": "mobile_game_producer",
+  "name": "Diego Rojas",
+  "psychographics": {
+    "goals": [
+      "launch seasonal events on schedule",
+      "lift day-7 retention"
+    ],
+    "pain_points": [
+      "slow analytics dashboards",
+      "rigid approval workflows"
+    ],
+    "risk_tolerance": "aggressive",
+    "tech_savviness": "intermediate",
+    "values": [
+      "player delight",
+      "rapid iteration",
+      "creativity"
+    ]
+  }
+}

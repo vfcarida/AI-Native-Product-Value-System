@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "High-contrast and large typography"
+  ],
+  "background": "Carlos Mendoza is a 48-year-old Regional Fleet Manager based in Lima, Peru (South America) with bachelor's degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Carlos Mendoza makes decisions in a collaborative way while focusing on cut idle route hours across 40 trucks and avoiding tiny font tables on older monitors. Relies daily on high-contrast and large typography when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "direct operational alerts",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "dispatch desktop",
+      "field phone calls"
+    ]
+  },
+  "demographics": {
+    "age": 48,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Lima, Peru",
+    "occupation": "Regional Fleet Manager",
+    "region": "South America"
+  },
+  "id": "logistics_fleet_manager",
+  "name": "Carlos Mendoza",
+  "psychographics": {
+    "goals": [
+      "cut idle route hours across 40 trucks",
+      "simplify dispatch handoffs"
+    ],
+    "pain_points": [
+      "tiny font tables on older monitors",
+      "dropped updates in low signal"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "on-time delivery",
+      "driver welfare",
+      "fuel efficiency"
+    ]
+  }
+}

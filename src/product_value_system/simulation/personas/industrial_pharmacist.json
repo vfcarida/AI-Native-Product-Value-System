@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Meera Krishnan is a 55-year-old Regulatory Quality Pharmacist based in Singapore, Asia (Asia) with master's degree and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Meera Krishnan makes decisions in a analytical way while focusing on maintain GMP validation records and avoiding unlogged configuration changes. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "traceable compliance logs",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "validated workstation",
+      "audit readiness cycles"
+    ]
+  },
+  "demographics": {
+    "age": 55,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "high",
+    "location": "Singapore, Asia",
+    "occupation": "Regulatory Quality Pharmacist",
+    "region": "Asia"
+  },
+  "id": "industrial_pharmacist",
+  "name": "Meera Krishnan",
+  "psychographics": {
+    "goals": [
+      "maintain GMP validation records",
+      "prepare inspection evidence fast"
+    ],
+    "pain_points": [
+      "unlogged configuration changes",
+      "ambiguous approval signatures"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "drug safety",
+      "documentation discipline",
+      "consistency"
+    ]
+  }
+}

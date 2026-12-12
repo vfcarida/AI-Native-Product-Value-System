@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Morgan Stewart is a 45-year-old Community Nonprofit Director based in Atlanta, US (US) with master's degree and low-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Morgan Stewart makes decisions in a collaborative way while focusing on report program outcomes to grant boards and avoiding enterprise pricing out of reach. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "jargon-free summaries",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "shared office Chromebook",
+      "community center tablet"
+    ]
+  },
+  "demographics": {
+    "age": 45,
+    "education": "Master's degree",
+    "gender": "non-binary",
+    "income": "low",
+    "location": "Atlanta, US",
+    "occupation": "Community Nonprofit Director",
+    "region": "US"
+  },
+  "id": "nonprofit_program_head",
+  "name": "Morgan Stewart",
+  "psychographics": {
+    "goals": [
+      "report program outcomes to grant boards",
+      "coordinate 60 volunteers"
+    ],
+    "pain_points": [
+      "enterprise pricing out of reach",
+      "steep setup requiring IT staff"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "community impact",
+      "grant stewardship",
+      "inclusivity"
+    ]
+  }
+}

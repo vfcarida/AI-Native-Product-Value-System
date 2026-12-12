@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Robert Harrison is a 58-year-old Regional Retail Banking Director based in Denver, US (US) with mba and high-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Robert Harrison makes decisions in a analytical way while focusing on modernize branch advisory tools safely and avoiding rapid unannounced UI redesigns. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "formal executive memos",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "corporate desktop browser",
+      "board packet PDFs"
+    ]
+  },
+  "demographics": {
+    "age": 58,
+    "education": "MBA",
+    "gender": "male",
+    "income": "high",
+    "location": "Denver, US",
+    "occupation": "Regional Retail Banking Director",
+    "region": "US"
+  },
+  "id": "regional_bank_director",
+  "name": "Robert Harrison",
+  "psychographics": {
+    "goals": [
+      "modernize branch advisory tools safely",
+      "protect senior account holders"
+    ],
+    "pain_points": [
+      "rapid unannounced UI redesigns",
+      "weak fraud explanations"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "fiduciary trust",
+      "capital preservation",
+      "clear accountability"
+    ]
+  }
+}

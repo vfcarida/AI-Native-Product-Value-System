@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Hannah Lindqvist is a 31-year-old B2B Product Manager based in Stockholm, Sweden (Europe) with master's degree and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Hannah Lindqvist makes decisions in a collaborative way while focusing on prioritize roadmap bets with evidence and avoiding scattered customer interview notes. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "structured executive bullets",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "cross-functional Slack and web apps",
+      "weekly sprints"
+    ]
+  },
+  "demographics": {
+    "age": 31,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "high",
+    "location": "Stockholm, Sweden",
+    "occupation": "B2B Product Manager",
+    "region": "Europe"
+  },
+  "id": "startup_product_manager",
+  "name": "Hannah Lindqvist",
+  "psychographics": {
+    "goals": [
+      "prioritize roadmap bets with evidence",
+      "shorten discovery cycles"
+    ],
+    "pain_points": [
+      "scattered customer interview notes",
+      "unverified stakeholder assumptions"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "customer outcomes",
+      "alignment",
+      "measurable impact"
+    ]
+  }
+}

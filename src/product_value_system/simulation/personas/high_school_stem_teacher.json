@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "Dyslexia-friendly spacing and clear typography"
+  ],
+  "background": "Samuel Okafor is a 32-year-old Secondary Mathematics Teacher based in London, UK (Europe) with postgraduate diploma and middle-tier household budget priorities. Approaching new products with novice technical fluency and a moderate appetite for change, Samuel Okafor makes decisions in a collaborative way while focusing on differentiate lesson worksheets quickly and avoiding steep edtech onboarding curves. Relies daily on dyslexia-friendly spacing and clear typography when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "clear instructional steps",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "classroom whiteboard",
+      "evening prep laptop"
+    ]
+  },
+  "demographics": {
+    "age": 32,
+    "education": "Postgraduate diploma",
+    "gender": "male",
+    "income": "middle",
+    "location": "London, UK",
+    "occupation": "Secondary Mathematics Teacher",
+    "region": "Europe"
+  },
+  "id": "high_school_stem_teacher",
+  "name": "Samuel Okafor",
+  "psychographics": {
+    "goals": [
+      "differentiate lesson worksheets quickly",
+      "track homework mastery"
+    ],
+    "pain_points": [
+      "steep edtech onboarding curves",
+      "student data privacy worries"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "novice",
+    "values": [
+      "student curiosity",
+      "equity in education",
+      "time efficiency"
+    ]
+  }
+}

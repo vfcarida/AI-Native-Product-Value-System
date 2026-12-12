@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "Color-blind safe status indicators"
+  ],
+  "background": "River Chen is a 23-year-old Independent Sound Designer based in Taipei, Taiwan (Asia) with bachelor's degree and low-tier household budget priorities. Approaching new products with intermediate technical fluency and a aggressive appetite for change, River Chen makes decisions in a intuitive way while focusing on promote releases to niche listeners and avoiding hidden platform fees. Relies daily on color-blind safe status indicators when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "casual direct prompts",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "studio desktop evenings",
+      "mobile analytics"
+    ]
+  },
+  "demographics": {
+    "age": 23,
+    "education": "Bachelor's degree",
+    "gender": "non-binary",
+    "income": "low",
+    "location": "Taipei, Taiwan",
+    "occupation": "Independent Sound Designer",
+    "region": "Asia"
+  },
+  "id": "nonbinary_indie_musician",
+  "name": "River Chen",
+  "psychographics": {
+    "goals": [
+      "promote releases to niche listeners",
+      "manage royalty splits clearly"
+    ],
+    "pain_points": [
+      "hidden platform fees",
+      "algorithmic reach drops"
+    ],
+    "risk_tolerance": "aggressive",
+    "tech_savviness": "intermediate",
+    "values": [
+      "artistic expression",
+      "independence",
+      "discovery"
+    ]
+  }
+}

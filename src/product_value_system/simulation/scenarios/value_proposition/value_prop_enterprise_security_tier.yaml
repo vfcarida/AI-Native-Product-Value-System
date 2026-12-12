@@ -1,0 +1,22 @@
+id: value_prop_enterprise_security_tier
+name: Enterprise Compliance & SSO Value Justification
+category: value_proposition
+description: 'W6-01 value proposition simulation scenario: Enterprise Compliance &
+  SSO Value Justification.'
+task: Assess whether SSO, audit logs, and dedicated support justify a 3x enterprise
+  seat premium.
+required_personas: 2
+expected_duration_minutes: 6
+complexity: high
+max_turns: 4
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

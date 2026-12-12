@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Mateo Silva is a 25-year-old Boutique Hotel Shift Lead based in Buenos Aires, Argentina (South America) with technical certificate and middle-tier household budget priorities. Approaching new products with novice technical fluency and a moderate appetite for change, Mateo Silva makes decisions in a collaborative way while focusing on smooth shift handovers across reception and avoiding multi-step login loops. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "brief mobile alerts",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "front-desk tablet",
+      "high-interruption shifts"
+    ]
+  },
+  "demographics": {
+    "age": 25,
+    "education": "Technical certificate",
+    "gender": "male",
+    "income": "middle",
+    "location": "Buenos Aires, Argentina",
+    "occupation": "Boutique Hotel Shift Lead",
+    "region": "South America"
+  },
+  "id": "hospitality_shift_lead",
+  "name": "Mateo Silva",
+  "psychographics": {
+    "goals": [
+      "smooth shift handovers across reception",
+      "resolve booking changes fast"
+    ],
+    "pain_points": [
+      "multi-step login loops",
+      "slow guest lookup search"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "novice",
+    "values": [
+      "guest warmth",
+      "team coordination",
+      "punctuality"
+    ]
+  }
+}

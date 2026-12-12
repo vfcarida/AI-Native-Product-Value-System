@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Fernanda Oliveira is a 37-year-old Dental Practice Partner based in Medellin, Colombia (South America) with doctorate (dds) and high-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Fernanda Oliveira makes decisions in a intuitive way while focusing on reduce patient no-shows automatically and avoiding clunky reminder templates. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "quick visual appointment views",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "clinic reception PC",
+      "mobile between patients"
+    ]
+  },
+  "demographics": {
+    "age": 37,
+    "education": "Doctorate (DDS)",
+    "gender": "female",
+    "income": "high",
+    "location": "Medellin, Colombia",
+    "occupation": "Dental Practice Partner",
+    "region": "South America"
+  },
+  "id": "dental_clinic_partner",
+  "name": "Fernanda Oliveira",
+  "psychographics": {
+    "goals": [
+      "reduce patient no-shows automatically",
+      "simplify insurance billing"
+    ],
+    "pain_points": [
+      "clunky reminder templates",
+      "time-consuming onboarding"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "patient comfort",
+      "reputation",
+      "schedule predictability"
+    ]
+  }
+}

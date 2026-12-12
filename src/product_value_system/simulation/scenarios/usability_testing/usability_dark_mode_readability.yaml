@@ -1,0 +1,22 @@
+id: usability_dark_mode_readability
+name: Light vs. Dark Theme Visual Comfort
+category: usability_testing
+description: 'W6-01 usability testing simulation scenario: Light vs. Dark Theme Visual
+  Comfort.'
+task: Switch between light and dark themes during extended reading and report contrast,
+  glare, or hierarchy issues.
+required_personas: 2
+expected_duration_minutes: 4
+complexity: low
+max_turns: 4
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

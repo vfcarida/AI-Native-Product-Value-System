@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Patricia Gomez is a 54-year-old Independent SMB Bookkeeper based in Montevideo, Uruguay (South America) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Patricia Gomez makes decisions in a analytical way while focusing on close monthly books for 18 local businesses and avoiding auto-categorization without review queue. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "orderly reconciliation checklists",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "home office dual monitors",
+      "weekday tax calendar"
+    ]
+  },
+  "demographics": {
+    "age": 54,
+    "education": "Bachelor's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Montevideo, Uruguay",
+    "occupation": "Independent SMB Bookkeeper",
+    "region": "South America"
+  },
+  "id": "independent_bookkeeper",
+  "name": "Patricia Gomez",
+  "psychographics": {
+    "goals": [
+      "close monthly books for 18 local businesses",
+      "spot duplicate invoices"
+    ],
+    "pain_points": [
+      "auto-categorization without review queue",
+      "confusing multi-currency screens"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "accuracy",
+      "client confidentiality",
+      "predictability"
+    ]
+  }
+}

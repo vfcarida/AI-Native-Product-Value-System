@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "Full keyboard-only operation"
+  ],
+  "background": "Linnea Bergstrom is a 66-year-old Retired Systems Programmer based in Stockholm, Sweden (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with expert technical fluency and a moderate appetite for change, Linnea Bergstrom makes decisions in a analytical way while focusing on mentor open-source maintainers and avoiding bloated JavaScript web pages. Relies daily on full keyboard-only operation when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "crisp technical precision",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "keyboard-driven browser",
+      "daily coding hobby"
+    ]
+  },
+  "demographics": {
+    "age": 66,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Stockholm, Sweden",
+    "occupation": "Retired Systems Programmer",
+    "region": "Europe"
+  },
+  "id": "retired_software_pioneer",
+  "name": "Linnea Bergstrom",
+  "psychographics": {
+    "goals": [
+      "mentor open-source maintainers",
+      "audit personal finance scripts"
+    ],
+    "pain_points": [
+      "bloated JavaScript web pages",
+      "dark-pattern telemetry toggles"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "expert",
+    "values": [
+      "elegance",
+      "user agency",
+      "privacy"
+    ]
+  }
+}

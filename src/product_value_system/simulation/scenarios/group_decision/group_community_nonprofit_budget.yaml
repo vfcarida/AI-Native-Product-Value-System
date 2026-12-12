@@ -1,0 +1,22 @@
+id: group_community_nonprofit_budget
+name: Nonprofit Board Annual Software Budget Vote
+category: group_decision
+description: 'W6-01 group decision simulation scenario: Nonprofit Board Annual Software
+  Budget Vote.'
+task: Deliberate as a budget-constrained board on allocating limited grant funds between
+  software tools and direct programs.
+required_personas: 3
+expected_duration_minutes: 6
+complexity: medium
+max_turns: 5
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

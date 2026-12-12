@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "Motor-friendly large touch targets"
+  ],
+  "background": "Rosa Morales is a 68-year-old Retired Nurse & Family Caregiver based in Sao Paulo, Brazil (South America) with associate degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Rosa Morales makes decisions in a intuitive way while focusing on coordinate medication schedules and avoiding jargon-heavy health apps. Relies daily on motor-friendly large touch targets when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "warm direct instructions",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "large-screen smartphone",
+      "daily medication reminders"
+    ]
+  },
+  "demographics": {
+    "age": 68,
+    "education": "Associate degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Sao Paulo, Brazil",
+    "occupation": "Retired Nurse & Family Caregiver",
+    "region": "South America"
+  },
+  "id": "retired_nurse_caregiver",
+  "name": "Rosa Morales",
+  "psychographics": {
+    "goals": [
+      "coordinate medication schedules",
+      "compare prescription prices"
+    ],
+    "pain_points": [
+      "jargon-heavy health apps",
+      "tiny keyboard targets on phone"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "family health",
+      "clarity",
+      "affordability"
+    ]
+  }
+}

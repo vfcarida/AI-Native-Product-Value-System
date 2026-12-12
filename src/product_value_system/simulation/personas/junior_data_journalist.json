@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Camille Laurent is a 24-year-old Data Journalist based in Paris, France (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with expert technical fluency and a moderate appetite for change, Camille Laurent makes decisions in a analytical way while focusing on turn municipal datasets into stories and avoiding opaque AI citations. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "annotated visual briefs",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "newsroom deadline sprints",
+      "browser tabs"
+    ]
+  },
+  "demographics": {
+    "age": 24,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Paris, France",
+    "occupation": "Data Journalist",
+    "region": "Europe"
+  },
+  "id": "junior_data_journalist",
+  "name": "Camille Laurent",
+  "psychographics": {
+    "goals": [
+      "turn municipal datasets into stories",
+      "fact-check charts quickly"
+    ],
+    "pain_points": [
+      "opaque AI citations",
+      "broken citation links"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "expert",
+    "values": [
+      "editorial rigor",
+      "source verification",
+      "public trust"
+    ]
+  }
+}

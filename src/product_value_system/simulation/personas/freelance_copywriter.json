@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Jordan Ellis is a 27-year-old B2B Content Strategist based in Austin, US (US) with bachelor's degree and low-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Jordan Ellis makes decisions in a intuitive way while focusing on draft landing pages on tight retainers and avoiding generic robotic AI phrasing. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "conversational drafts",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "laptop cafe sessions",
+      "daily writing blocks"
+    ]
+  },
+  "demographics": {
+    "age": 27,
+    "education": "Bachelor's degree",
+    "gender": "non-binary",
+    "income": "low",
+    "location": "Austin, US",
+    "occupation": "B2B Content Strategist",
+    "region": "US"
+  },
+  "id": "freelance_copywriter",
+  "name": "Jordan Ellis",
+  "psychographics": {
+    "goals": [
+      "draft landing pages on tight retainers",
+      "keep brand tone consistent"
+    ],
+    "pain_points": [
+      "generic robotic AI phrasing",
+      "scope creep tracking"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "voice authenticity",
+      "flexibility",
+      "clear briefs"
+    ]
+  }
+}

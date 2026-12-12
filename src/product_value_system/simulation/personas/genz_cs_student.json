@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Maya Lin is a 20-year-old Computer Science Student based in Seattle, US (US) with undergraduate in progress and low-tier household budget priorities. Approaching new products with expert technical fluency and a aggressive appetite for change, Maya Lin makes decisions in a impulsive way while focusing on ship capstone prototypes fast and avoiding paywalled study tools. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "short chat snippets",
+    "decision_style": "impulsive",
+    "usage_patterns": [
+      "nightly browser sessions",
+      "mobile notifications"
+    ]
+  },
+  "demographics": {
+    "age": 20,
+    "education": "Undergraduate in progress",
+    "gender": "female",
+    "income": "low",
+    "location": "Seattle, US",
+    "occupation": "Computer Science Student",
+    "region": "US"
+  },
+  "id": "genz_cs_student",
+  "name": "Maya Lin",
+  "psychographics": {
+    "goals": [
+      "ship capstone prototypes fast",
+      "stay inside student stipend"
+    ],
+    "pain_points": [
+      "paywalled study tools",
+      "bloated desktop installers"
+    ],
+    "risk_tolerance": "aggressive",
+    "tech_savviness": "expert",
+    "values": [
+      "peer learning",
+      "open source",
+      "speed"
+    ]
+  }
+}

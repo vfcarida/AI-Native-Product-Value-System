@@ -23,6 +23,7 @@ from product_value_system.agents.performance_review_agent import PerformanceRevi
 from product_value_system.agents.registry import AgentRegistry
 from product_value_system.agents.security_review_agent import SecurityReviewAgent
 from product_value_system.agents.specification_agent import SpecificationAgent
+from product_value_system.agents.validation_agent import ValidationAgent
 
 __all__ = [
     "Agent",
@@ -44,5 +45,6 @@ __all__ = [
     "SecurityReviewAgent",
     "SpecificationAgent",
     "StaticComplexityAnalyzer",
+    "ValidationAgent",
     "merge_insights",
 ]

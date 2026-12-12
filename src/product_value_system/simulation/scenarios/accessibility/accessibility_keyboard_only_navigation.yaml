@@ -1,0 +1,22 @@
+id: accessibility_keyboard_only_navigation
+name: Zero-Mouse Keyboard-Only Navigation Audit
+category: accessibility
+description: 'W6-01 accessibility simulation scenario: Zero-Mouse Keyboard-Only Navigation
+  Audit.'
+task: Complete core creation, modal dismissal, and menu selection strictly via Tab,
+  Enter, Escape, and arrow keys.
+required_personas: 2
+expected_duration_minutes: 5
+complexity: medium
+max_turns: 4
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

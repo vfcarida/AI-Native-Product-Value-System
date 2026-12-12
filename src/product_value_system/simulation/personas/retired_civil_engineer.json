@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "High-contrast and large typography"
+  ],
+  "background": "Arthur Pendelton is a 71-year-old Retired Civil Engineer based in Boston, US (US) with bachelor's degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Arthur Pendelton makes decisions in a analytical way while focusing on manage retirement accounts safely and avoiding tiny low-contrast buttons. Relies daily on high-contrast and large typography when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "large legible text without slang",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "home desktop PC",
+      "morning coffee reading"
+    ]
+  },
+  "demographics": {
+    "age": 71,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Boston, US",
+    "occupation": "Retired Civil Engineer",
+    "region": "US"
+  },
+  "id": "retired_civil_engineer",
+  "name": "Arthur Pendelton",
+  "psychographics": {
+    "goals": [
+      "manage retirement accounts safely",
+      "compare home contractor bids"
+    ],
+    "pain_points": [
+      "tiny low-contrast buttons",
+      "aggressive upsell popups"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "methodical verification",
+      "thriftiness",
+      "independence"
+    ]
+  }
+}

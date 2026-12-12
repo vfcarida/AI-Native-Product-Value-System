@@ -9,6 +9,10 @@ from product_value_system.validation.gate import (
     ValidationGate,
 )
 from product_value_system.validation.power_analyzer import PowerAnalysis, PowerAnalyzer
+from product_value_system.validation.product_validator import (
+    ProductValidationReport,
+    ProductValidator,
+)
 from product_value_system.validation.stability_checker import StabilityChecker, StabilityResult
 from product_value_system.validation.statistical_validator import (
     StatisticalValidator,
@@ -21,6 +25,8 @@ __all__ = [
     "GateResult",
     "PowerAnalysis",
     "PowerAnalyzer",
+    "ProductValidationReport",
+    "ProductValidator",
     "StabilityChecker",
     "StabilityResult",
     "StatisticalValidator",

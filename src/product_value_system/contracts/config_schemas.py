@@ -1360,6 +1360,87 @@ class PolicyTestingConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 23. config/simulation.yaml (W6-01 — TinyTroupe Synthetic Customer Simulation)
+# ---------------------------------------------------------------------------
+
+
+class SimulationTinyTroupeSchema(StrictConfigModel):
+    enabled: bool = False
+    llm_provider: str = Field(default="openai", min_length=1)
+    model: str = Field(default="gpt-4-turbo", min_length=1)
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens_per_response: int = Field(default=220, ge=32, le=4096)
+    timeout_seconds: int = Field(default=300, ge=5)
+    max_retries: int = Field(default=3, ge=1, le=10)
+    fallback_to_offline: bool = True
+
+
+class SimulationDiversityRequirementsSchema(StrictConfigModel):
+    min_age_groups: int = Field(default=5, ge=1)
+    min_income_levels: int = Field(default=3, ge=1)
+    min_tech_levels: int = Field(default=3, ge=1)
+    min_regions: int = Field(default=4, ge=1)
+    min_entropy: float = Field(default=3.5, ge=0.0)
+    max_pairwise_similarity: float = Field(default=0.70, gt=0.0, le=1.0)
+
+
+class SimulationPersonasSchema(StrictConfigModel):
+    templates_dir: str = Field(min_length=1)
+    min_library_size: int = Field(default=50, ge=1)
+    max_template_file_kb: int = Field(default=50, ge=1)
+    diversity_requirements: SimulationDiversityRequirementsSchema = Field(
+        default_factory=SimulationDiversityRequirementsSchema
+    )
+
+
+class SimulationScenariosSchema(StrictConfigModel):
+    definitions_dir: str = Field(min_length=1)
+    min_library_size: int = Field(default=50, ge=1)
+    max_turns_per_scenario: int = Field(default=20, ge=1)
+    parallel_execution_limit: int = Field(default=5, ge=1)
+    timeout_per_scenario_seconds: int = Field(default=600, ge=10)
+    max_result_size_kb: int = Field(default=100, ge=10)
+
+
+class SimulationRealismWeightsSchema(StrictConfigModel):
+    response_diversity: float = Field(default=0.25, ge=0.0, le=1.0)
+    demographic_consistency: float = Field(default=0.25, ge=0.0, le=1.0)
+    interaction_plausibility: float = Field(default=0.30, ge=0.0, le=1.0)
+    conversational_coherence: float = Field(default=0.20, ge=0.0, le=1.0)
+
+
+class SimulationRealismEvaluationSchema(StrictConfigModel):
+    enabled: bool = True
+    realism_threshold: float = Field(default=70.0, ge=0.0, le=100.0)
+    baseline_comparison_enabled: bool = True
+    baseline_data_dir: str = Field(min_length=1)
+    max_kl_divergence: float = Field(default=0.30, gt=0.0)
+    min_sentiment_alignment: float = Field(default=0.70, ge=0.0, le=1.0)
+    weights: SimulationRealismWeightsSchema = Field(default_factory=SimulationRealismWeightsSchema)
+
+
+class SimulationValidationWorkflowSchema(StrictConfigModel):
+    default_personas_per_validation: int = Field(default=10, ge=1)
+    default_scenarios_per_validation: int = Field(default=4, ge=1)
+    require_realism_check: bool = True
+    always_label_synthetic_output: bool = True
+
+
+class SimulationBlockSchema(StrictConfigModel):
+    tinytroupe: SimulationTinyTroupeSchema = Field(default_factory=SimulationTinyTroupeSchema)
+    personas: SimulationPersonasSchema
+    scenarios: SimulationScenariosSchema
+    realism_evaluation: SimulationRealismEvaluationSchema
+    validation_workflow: SimulationValidationWorkflowSchema = Field(
+        default_factory=SimulationValidationWorkflowSchema
+    )
+
+
+class SimulationConfigFile(StrictConfigModel):
+    simulation: SimulationBlockSchema
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -1389,6 +1470,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "saga_configuration.yaml": SagaConfigurationConfigFile,
     "enhanced_workflow.yaml": EnhancedWorkflowConfigFile,
     "policy_testing.yaml": PolicyTestingConfigFile,
+    "simulation.yaml": SimulationConfigFile,
 }
 
 

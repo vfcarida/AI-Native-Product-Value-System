@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Gabriela Costa is a 30-year-old Quantitative Risk Analyst based in Rio de Janeiro, Brazil (South America) with master's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a conservative appetite for change, Gabriela Costa makes decisions in a analytical way while focusing on detect anomalous merchant transactions and avoiding black-box scoring explanations. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "quantitative evidence and caveats",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "dual-monitor analytics desk",
+      "SQL and Python notebooks"
+    ]
+  },
+  "demographics": {
+    "age": 30,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "high",
+    "location": "Rio de Janeiro, Brazil",
+    "occupation": "Quantitative Risk Analyst",
+    "region": "South America"
+  },
+  "id": "fintech_risk_analyst",
+  "name": "Gabriela Costa",
+  "psychographics": {
+    "goals": [
+      "detect anomalous merchant transactions",
+      "document model governance"
+    ],
+    "pain_points": [
+      "black-box scoring explanations",
+      "unreproducible outputs"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "expert",
+    "values": [
+      "regulatory compliance",
+      "statistical rigor",
+      "data privacy"
+    ]
+  }
+}

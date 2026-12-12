@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "High-contrast and large typography"
+  ],
+  "background": "Jorge Vargas is a 62-year-old Coffee Cooperative Coordinator based in Bogota, Colombia (South America) with associate degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Jorge Vargas makes decisions in a collaborative way while focusing on track harvest lot pricing transparently and avoiding apps requiring constant 5G connectivity. Relies daily on high-contrast and large typography when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "simple mobile summaries",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "rugged Android phone",
+      "weekly cooperative meetings"
+    ]
+  },
+  "demographics": {
+    "age": 62,
+    "education": "Associate degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Bogota, Colombia",
+    "occupation": "Coffee Cooperative Coordinator",
+    "region": "South America"
+  },
+  "id": "agricultural_coop_manager",
+  "name": "Jorge Vargas",
+  "psychographics": {
+    "goals": [
+      "track harvest lot pricing transparently",
+      "share weather advisories with farmers"
+    ],
+    "pain_points": [
+      "apps requiring constant 5G connectivity",
+      "tiny unreadable contrast"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "fair grower income",
+      "harvest quality",
+      "community solidarity"
+    ]
+  }
+}

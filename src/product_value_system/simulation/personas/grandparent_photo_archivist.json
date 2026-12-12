@@ -1,0 +1,42 @@
+{
+  "accessibility_needs": [
+    "Reduced motion interface"
+  ],
+  "background": "Carmen Delgado is a 76-year-old Retired Archivist & Historian based in Madrid, Spain (Europe) (Europe) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Carmen Delgado makes decisions in a intuitive way while focusing on digitize and caption family albums and avoiding accidental cloud deletion fears. Relies daily on reduced motion interface when interacting with digital products.",
+  "behaviors": {
+    "communication_preference": "clear step-by-step captions",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "home desktop",
+      "weekend family sharing"
+    ]
+  },
+  "demographics": {
+    "age": 76,
+    "education": "Bachelor's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Madrid, Spain (Europe)",
+    "occupation": "Retired Archivist & Historian",
+    "region": "Europe"
+  },
+  "id": "grandparent_photo_archivist",
+  "name": "Carmen Delgado",
+  "psychographics": {
+    "goals": [
+      "digitize and caption family albums",
+      "share albums privately with relatives"
+    ],
+    "pain_points": [
+      "accidental cloud deletion fears",
+      "auto-playing videos"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "family heritage",
+      "permanence",
+      "simplicity"
+    ]
+  }
+}

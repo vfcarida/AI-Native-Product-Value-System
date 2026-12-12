@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Wei-Ling Tan is a 35-year-old Cloud Security Architect based in Singapore, Asia (Asia) with master's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a conservative appetite for change, Wei-Ling Tan makes decisions in a analytical way while focusing on enforce least-privilege IAM at scale and avoiding over-permissioned SaaS connectors. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "threat-model matrices",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "security console monitoring",
+      "incident drills"
+    ]
+  },
+  "demographics": {
+    "age": 35,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "high",
+    "location": "Singapore, Asia",
+    "occupation": "Cloud Security Architect",
+    "region": "Asia"
+  },
+  "id": "cloud_security_architect",
+  "name": "Wei-Ling Tan",
+  "psychographics": {
+    "goals": [
+      "enforce least-privilege IAM at scale",
+      "audit vendor SOC2 controls"
+    ],
+    "pain_points": [
+      "over-permissioned SaaS connectors",
+      "incomplete audit logs"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "expert",
+    "values": [
+      "zero trust",
+      "resilience",
+      "compliance"
+    ]
+  }
+}

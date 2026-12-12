@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Beatriz Almeida is a 42-year-old Artisan Bakery Owner based in Lisbon, Portugal (Europe) with associate degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Beatriz Almeida makes decisions in a intuitive way while focusing on plan morning ingredient orders accurately and avoiding complicated accounting dashboards. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "warm practical tips",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "counter POS tablet",
+      "Sunday evening planning"
+    ]
+  },
+  "demographics": {
+    "age": 42,
+    "education": "Associate degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Lisbon, Portugal",
+    "occupation": "Artisan Bakery Owner",
+    "region": "Europe"
+  },
+  "id": "small_bakery_owner",
+  "name": "Beatriz Almeida",
+  "psychographics": {
+    "goals": [
+      "plan morning ingredient orders accurately",
+      "manage loyalty punch cards"
+    ],
+    "pain_points": [
+      "complicated accounting dashboards",
+      "hidden monthly add-on fees"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "neighborhood loyalty",
+      "craftsmanship",
+      "cash-flow stability"
+    ]
+  }
+}

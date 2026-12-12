@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Kenji Takahashi is a 28-year-old E-Commerce Operations Analyst based in Tokyo, Japan (Asia) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Kenji Takahashi makes decisions in a analytical way while focusing on prevent stockouts during flash sales and avoiding inconsistent SKU synchronization. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "precise tables and status codes",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "weekday warehouse dashboards",
+      "alert monitoring"
+    ]
+  },
+  "demographics": {
+    "age": 28,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Tokyo, Japan",
+    "occupation": "E-Commerce Operations Analyst",
+    "region": "Asia"
+  },
+  "id": "ecommerce_ops_specialist",
+  "name": "Kenji Takahashi",
+  "psychographics": {
+    "goals": [
+      "prevent stockouts during flash sales",
+      "reduce fulfillment latency"
+    ],
+    "pain_points": [
+      "inconsistent SKU synchronization",
+      "poor error diagnostics"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "kaizen precision",
+      "zero defects",
+      "inventory visibility"
+    ]
+  }
+}

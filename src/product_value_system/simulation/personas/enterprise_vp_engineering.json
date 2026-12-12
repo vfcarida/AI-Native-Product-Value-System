@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Marcus Vance is a 46-year-old VP of Platform Engineering based in New York, US (US) with master's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a moderate appetite for change, Marcus Vance makes decisions in a analytical way while focusing on reduce cloud unit costs 20% and avoiding vendor lock-in pricing tiers. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "concise ROI and architecture briefs",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "executive review dashboards",
+      "mobile approvals"
+    ]
+  },
+  "demographics": {
+    "age": 46,
+    "education": "Master's degree",
+    "gender": "male",
+    "income": "high",
+    "location": "New York, US",
+    "occupation": "VP of Platform Engineering",
+    "region": "US"
+  },
+  "id": "enterprise_vp_engineering",
+  "name": "Marcus Vance",
+  "psychographics": {
+    "goals": [
+      "reduce cloud unit costs 20%",
+      "standardize platform governance"
+    ],
+    "pain_points": [
+      "vendor lock-in pricing tiers",
+      "tools lacking SSO and audit trails"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "expert",
+    "values": [
+      "organizational leverage",
+      "reliability",
+      "predictable delivery"
+    ]
+  }
+}

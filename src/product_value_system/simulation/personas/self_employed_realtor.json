@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Quinn Gallagher is a 52-year-old Residential Real Estate Broker based in Austin, US (US) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Quinn Gallagher makes decisions in a intuitive way while focusing on qualify buyer preferences quickly and avoiding cluttered CRM fields. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "mobile-first summaries",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "car-side smartphone",
+      "evening laptop follow-ups"
+    ]
+  },
+  "demographics": {
+    "age": 52,
+    "education": "Bachelor's degree",
+    "gender": "non-binary",
+    "income": "middle",
+    "location": "Austin, US",
+    "occupation": "Residential Real Estate Broker",
+    "region": "US"
+  },
+  "id": "self_employed_realtor",
+  "name": "Quinn Gallagher",
+  "psychographics": {
+    "goals": [
+      "qualify buyer preferences quickly",
+      "coordinate inspection timelines"
+    ],
+    "pain_points": [
+      "cluttered CRM fields",
+      "slow mobile photo sharing"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "client responsiveness",
+      "local expertise",
+      "clear pricing"
+    ]
+  }
+}

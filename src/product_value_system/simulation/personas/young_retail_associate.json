@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Lucas Ferreira is a 22-year-old Retail Floor Associate based in Sao Paulo, Brazil (South America) with high school diploma and low-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Lucas Ferreira makes decisions in a intuitive way while focusing on track shifts and overtime cleanly and avoiding confusing English jargon. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "plain voice-friendly guidance",
+    "decision_style": "intuitive",
+    "usage_patterns": [
+      "commute mobile usage",
+      "evening check-ins"
+    ]
+  },
+  "demographics": {
+    "age": 22,
+    "education": "High school diploma",
+    "gender": "male",
+    "income": "low",
+    "location": "Sao Paulo, Brazil",
+    "occupation": "Retail Floor Associate",
+    "region": "South America"
+  },
+  "id": "young_retail_associate",
+  "name": "Lucas Ferreira",
+  "psychographics": {
+    "goals": [
+      "track shifts and overtime cleanly",
+      "avoid surprise billing"
+    ],
+    "pain_points": [
+      "confusing English jargon",
+      "slow mobile checkout screens"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "family support",
+      "simplicity",
+      "reliability"
+    ]
+  }
+}

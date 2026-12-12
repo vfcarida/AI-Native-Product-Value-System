@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Lukas Novak is a 34-year-old Sustainable Urban Architect based in Amsterdam, Netherlands (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Lukas Novak makes decisions in a analytical way while focusing on coordinate municipal permit revisions and avoiding version conflicts across PDF markups. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "visual diagrams with notes",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "CAD workstation",
+      "on-site tablet reviews"
+    ]
+  },
+  "demographics": {
+    "age": 34,
+    "education": "Master's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Amsterdam, Netherlands",
+    "occupation": "Sustainable Urban Architect",
+    "region": "Europe"
+  },
+  "id": "urban_architect",
+  "name": "Lukas Novak",
+  "psychographics": {
+    "goals": [
+      "coordinate municipal permit revisions",
+      "compare material carbon footprints"
+    ],
+    "pain_points": [
+      "version conflicts across PDF markups",
+      "slow cloud uploads"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "sustainability",
+      "civic longevity",
+      "aesthetic rigor"
+    ]
+  }
+}

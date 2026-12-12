@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Priya Nair is a 25-year-old Junior Tax Analyst based in Bengaluru, India (Asia) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Priya Nair makes decisions in a analytical way while focusing on reconcile quarterly ledgers without errors and avoiding ambiguous formula errors. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "concise email summaries",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "weekday desktop spreadsheets",
+      "month-end peaks"
+    ]
+  },
+  "demographics": {
+    "age": 25,
+    "education": "Bachelor's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Bengaluru, India",
+    "occupation": "Junior Tax Analyst",
+    "region": "Asia"
+  },
+  "id": "entry_level_accountant",
+  "name": "Priya Nair",
+  "psychographics": {
+    "goals": [
+      "reconcile quarterly ledgers without errors",
+      "document tax adjustments"
+    ],
+    "pain_points": [
+      "ambiguous formula errors",
+      "lack of CSV export"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "accuracy",
+      "auditability",
+      "career growth"
+    ]
+  }
+}

@@ -5,6 +5,26 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.21.0] - 2026-12-12
+
+### Added (W6-01 — TinyTroupe Synthetic Customer Simulation Integration / CAP-001)
+
+- **Simulation Layer Extensions (`src/product_value_system/simulation/`)** (100% backward-compatible with EVO-009):
+  - `persona_manager.py`: Added `Persona`, `PersonaManager`, `PersonaNotFoundError`, `PersonaValidationError`, natural-language persona parsing, template overrides, multi-criteria filtering, 50KB file-size enforcement, EVO-009 `to_persona_definition()` bridge, and `compute_diversity_metrics()` (Shannon demographic entropy & max pairwise Jaccard similarity).
+  - `personas/` (**50 diverse zero-PII JSON templates**): Exact coverage across 5 age decades (10 each, ages 19–76), income distribution (`20%` low / `50%` middle / `30%` high), tech fluency (`30%` novice / `50%` intermediate / `20%` expert), 4 global regions (`US`, `Europe`, `Asia`, `South America`), 10 accessibility-inclusive profiles, `entropy = 5.5239`, and `max_pairwise_similarity = 0.3043`.
+  - `tinytroupe_integration.py`: Added `TinyTroupeIntegration`, `SimulatedPersonaAgent`, `TinyTroupeUnavailableError`, `get_tinytroupe_version()`, multi-interface LLM adapter invocation (`chat`, `generate(messages=...)`, `generate(prompt)`, callable), exponential-backoff retries, persona unavailability isolation, partial-transcript timeout protection, deterministic persona-grounded `$0` offline fallback, and opt-in W4-01 `TrajectoryRecorder` step capture.
+  - `scenario_runner.py` & `scenarios/` (**50 pre-built YAML scenarios across 6 categories**): Extended `ScenarioRunner` backward-compatibly with declarative `Scenario`, `ScenarioSimulationResult`, `load_scenario()`, `list_scenarios()`, bounded-concurrency `run_batch()`, and 50 YAML scenarios (`feature_validation`: 10, `usability_testing`: 10, `value_proposition`: 10, `edge_cases`: 10, `group_decision`: 5, `accessibility`: 5).
+  - `realism_evaluator.py`: Added `RealismEvaluator` and `RealismScore` scoring `response_diversity`, `demographic_consistency`, `interaction_plausibility`, and `conversational_coherence`, detecting impossible capability hallucinations, prompt leaks, and cross-turn contradictions, computing baseline KL divergence & sentiment alignment, and generating Markdown reports.
+- **Agent, Validation & Config Integrations**:
+  - `src/product_value_system/validation/product_validator.py`: Added `ProductValidator` (`validate()` and A/B `compare_concepts()`) and `ProductValidationReport`.
+  - `src/product_value_system/agents/validation_agent.py`: Added `ValidationAgent` (`simulate_customer_feedback()`, `test_with_personas()`, `validate_with_simulation()`) with W4-01 trajectory step capture.
+  - `src/product_value_system/agents/discovery_agent.py`: Added non-breaking `DiscoveryAgent.get_synthetic_insights()`.
+  - `config/simulation.yaml` & `src/product_value_system/contracts/config_schemas.py`: Added strict `SimulationConfigFile` with safe production opt-in default (`simulation.tinytroupe.enabled: false`).
+- **Fixtures, Tests & Documentation**:
+  - Added clearly-labeled offline proxy reference baselines under `tests/fixtures/real_user_baselines/` (`ai_assistant_feedback.jsonl`, `feature_feedback_baseline.jsonl`).
+  - Added unit (`tests/unit/simulation/test_{persona_manager,tinytroupe_integration,scenario_runner,realism_evaluator}.py`), integration (`tests/integration/test_simulation_integration.py`), and performance (`tests/performance/test_simulation_performance.py`) suites.
+  - Added 4 guides in `docs/simulation/` (`tinytroupe-integration.md`, `persona-creation-guide.md`, `scenario-design-guide.md`, `realism-validation.md`) and updated `README.md` and `docs/README.md`.
+
 ## [4.20.0] - 2026-12-11
 
 ### Added (W5-03 — Cedar Policy Testing Framework / L3-ENH)

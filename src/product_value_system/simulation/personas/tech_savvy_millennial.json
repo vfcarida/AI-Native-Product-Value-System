@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Alex Mercer is a 29-year-old Staff Platform Engineer based in San Francisco, US (US) with master's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a aggressive appetite for change, Alex Mercer makes decisions in a analytical way while focusing on eliminate toil in CI pipelines and avoiding unpredictable API quotas. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "technical changelogs and CLI flags",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "power-user terminal and web",
+      "daily API integration"
+    ]
+  },
+  "demographics": {
+    "age": 29,
+    "education": "Master's degree",
+    "gender": "non-binary",
+    "income": "high",
+    "location": "San Francisco, US",
+    "occupation": "Staff Platform Engineer",
+    "region": "US"
+  },
+  "id": "tech_savvy_millennial",
+  "name": "Alex Mercer",
+  "psychographics": {
+    "goals": [
+      "eliminate toil in CI pipelines",
+      "benchmark developer tools rigorously"
+    ],
+    "pain_points": [
+      "unpredictable API quotas",
+      "missing keyboard shortcuts"
+    ],
+    "risk_tolerance": "aggressive",
+    "tech_savviness": "expert",
+    "values": [
+      "engineering excellence",
+      "automation",
+      "privacy by design"
+    ]
+  }
+}

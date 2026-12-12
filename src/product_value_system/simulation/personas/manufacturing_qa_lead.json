@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Tomasz Kowalski is a 49-year-old Manufacturing Quality Manager based in Warsaw, Poland (Europe) with bachelor's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a conservative appetite for change, Tomasz Kowalski makes decisions in a analytical way while focusing on correlate assembly defects by shift and avoiding unexplained automated classifications. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "defect pareto summaries",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "factory-floor terminal",
+      "morning shift huddles"
+    ]
+  },
+  "demographics": {
+    "age": 49,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "middle",
+    "location": "Warsaw, Poland",
+    "occupation": "Manufacturing Quality Manager",
+    "region": "Europe"
+  },
+  "id": "manufacturing_qa_lead",
+  "name": "Tomasz Kowalski",
+  "psychographics": {
+    "goals": [
+      "correlate assembly defects by shift",
+      "audit supplier batch logs"
+    ],
+    "pain_points": [
+      "unexplained automated classifications",
+      "slow ERP exports"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "intermediate",
+    "values": [
+      "ISO compliance",
+      "process repeatability",
+      "zero recalls"
+    ]
+  }
+}

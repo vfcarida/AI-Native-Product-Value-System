@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Suresh Patel is a 70-year-old Retired Industrialist & Advisor based in Mumbai, India (Asia) with mba and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Suresh Patel makes decisions in a collaborative way while focusing on evaluate early-stage founder decks and avoiding vanity metrics without unit economics. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "structured strategic briefs",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "tablet morning briefings",
+      "video advisory calls"
+    ]
+  },
+  "demographics": {
+    "age": 70,
+    "education": "MBA",
+    "gender": "male",
+    "income": "middle",
+    "location": "Mumbai, India",
+    "occupation": "Retired Industrialist & Advisor",
+    "region": "Asia"
+  },
+  "id": "senior_angel_advisor",
+  "name": "Suresh Patel",
+  "psychographics": {
+    "goals": [
+      "evaluate early-stage founder decks",
+      "review quarterly KPI digests"
+    ],
+    "pain_points": [
+      "vanity metrics without unit economics",
+      "dense unformatted spreadsheets"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "governance",
+      "sustainable growth",
+      "mentorship"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+id: usability_bulk_import_wizard
+name: CSV Bulk Import & Column Mapping Wizard
+category: usability_testing
+description: 'W6-01 usability testing simulation scenario: CSV Bulk Import & Column
+  Mapping Wizard.'
+task: Import a 500-row spreadsheet with mismatched headers and judge the preview,
+  warning, and undo experience.
+required_personas: 2
+expected_duration_minutes: 7
+complexity: high
+max_turns: 4
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

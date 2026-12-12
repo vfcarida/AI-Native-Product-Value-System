@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Rajesh Kulkarni is a 39-year-old Principal Site Reliability Engineer based in Sydney, Australia (Asia-Pacific) (Asia) with bachelor's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a moderate appetite for change, Rajesh Kulkarni makes decisions in a analytical way while focusing on keep p99 latency inside error budget and avoiding noisy non-actionable alerts. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "SLO charts and runbook links",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "Grafana and terminal workflows",
+      "on-call mobile"
+    ]
+  },
+  "demographics": {
+    "age": 39,
+    "education": "Bachelor's degree",
+    "gender": "male",
+    "income": "high",
+    "location": "Sydney, Australia (Asia-Pacific)",
+    "occupation": "Principal Site Reliability Engineer",
+    "region": "Asia"
+  },
+  "id": "devops_sre_principal",
+  "name": "Rajesh Kulkarni",
+  "psychographics": {
+    "goals": [
+      "keep p99 latency inside error budget",
+      "automate safe canary rollbacks"
+    ],
+    "pain_points": [
+      "noisy non-actionable alerts",
+      "undocumented breaking API changes"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "expert",
+    "values": [
+      "observability",
+      "blameless culture",
+      "uptime"
+    ]
+  }
+}

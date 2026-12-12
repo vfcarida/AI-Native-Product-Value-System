@@ -213,14 +213,14 @@ Use data from problem context and business research. Do not hallucinate numbers.
         return f"""Analyze this problem and generate an outcome hypothesis:
 
 ## Problem Statement
-{problem['statement']}
+{problem["statement"]}
 
 ## Context
-User Segment: {problem['context']['user_segment']}
-Business Context: {problem['context']['business_context']}
+User Segment: {problem["context"]["user_segment"]}
+Business Context: {problem["context"]["business_context"]}
 
 ## Constraints
-{json.dumps(problem['constraints'], indent=2)}
+{json.dumps(problem["constraints"], indent=2)}
 
 ## Task
 Generate an outcome hypothesis with:
@@ -280,3 +280,60 @@ Respond in JSON format matching this structure:
         }
 
         return outcome
+
+    async def get_synthetic_insights(
+        self,
+        domain: str,
+        persona_filters: dict[str, Any] | None = None,
+        *,
+        num_personas: int = 6,
+        scenario_category: str = "value_proposition",
+        llm_adapter: Any | None = None,
+        persona_manager: Any | None = None,
+        scenario_runner: Any | None = None,
+    ) -> dict[str, Any]:
+        """Gather synthetic customer perspectives for a problem domain via TinyTroupe (W6-01)."""
+        from product_value_system.simulation.persona_manager import PersonaManager
+        from product_value_system.simulation.realism_evaluator import RealismEvaluator
+        from product_value_system.simulation.scenario_runner import Scenario, ScenarioRunner
+        from product_value_system.validation.product_validator import _select_diverse_personas
+
+        pm = persona_manager or PersonaManager()
+        runner = scenario_runner or ScenarioRunner()
+        pool = await pm.list_personas(persona_filters)
+        personas = _select_diverse_personas(pool, max(1, num_personas))
+
+        candidates = runner.list_scenarios(category=scenario_category)
+        base_task = (
+            candidates[0].task
+            if candidates
+            else "Share your main needs, workflow pain points, and willingness to adopt solutions."
+        )
+        scenario = Scenario(
+            id=f"discovery_insights_{scenario_category}",
+            name=f"Discovery Insights: {domain}",
+            category=scenario_category,
+            task=f"Domain: {domain}. {base_task}",
+            required_personas=len(personas),
+            max_turns=max(4, len(personas) * 2),
+        )
+        result = await runner.run_scenario(
+            scenario,
+            personas,
+            llm_adapter=llm_adapter,
+        )
+        realism = await RealismEvaluator().evaluate(result)
+        return {
+            "domain": domain,
+            "personas_consulted": len(personas),
+            "persona_ids": [p.id for p in personas],
+            "scenario_category": scenario_category,
+            "preferences": list(result.structured_feedback.get("preferences", ())),
+            "concerns": list(result.structured_feedback.get("concerns", ())),
+            "suggestions": list(result.structured_feedback.get("suggestions", ())),
+            "sentiment_counts": dict(result.structured_feedback.get("sentiment_counts", {})),
+            "average_rating": float(result.structured_feedback.get("rating", 3.0)),
+            "realism_score": realism.overall_score,
+            "transcript": result.transcript,
+            "disclaimer": result.disclaimer,
+        }

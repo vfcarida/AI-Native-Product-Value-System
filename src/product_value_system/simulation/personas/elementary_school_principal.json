@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Ingrid Hoffman is a 59-year-old Primary School Principal based in Berlin, Germany (Europe) with master's degree and middle-tier household budget priorities. Approaching new products with novice technical fluency and a conservative appetite for change, Ingrid Hoffman makes decisions in a collaborative way while focusing on communicate school updates to diverse families and avoiding complex permissions for parent portals. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "plain reassuring language",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "office desktop",
+      "parent evening presentations"
+    ]
+  },
+  "demographics": {
+    "age": 59,
+    "education": "Master's degree",
+    "gender": "female",
+    "income": "middle",
+    "location": "Berlin, Germany",
+    "occupation": "Primary School Principal",
+    "region": "Europe"
+  },
+  "id": "elementary_school_principal",
+  "name": "Ingrid Hoffman",
+  "psychographics": {
+    "goals": [
+      "communicate school updates to diverse families",
+      "manage substitute staffing"
+    ],
+    "pain_points": [
+      "complex permissions for parent portals",
+      "non-localized date formats"
+    ],
+    "risk_tolerance": "conservative",
+    "tech_savviness": "novice",
+    "values": [
+      "child wellbeing",
+      "parent trust",
+      "administrative calm"
+    ]
+  }
+}

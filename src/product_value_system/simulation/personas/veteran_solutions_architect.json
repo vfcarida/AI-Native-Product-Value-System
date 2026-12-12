@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Devon Campbell is a 53-year-old Enterprise Solutions Architect based in Seattle, US (US) with master's degree and high-tier household budget priorities. Approaching new products with expert technical fluency and a moderate appetite for change, Devon Campbell makes decisions in a analytical way while focusing on integrate legacy ERPs with modern APIs and avoiding proprietary data silos. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "architecture decision tradeoffs",
+    "decision_style": "analytical",
+    "usage_patterns": [
+      "Linux laptop",
+      "architecture review boards"
+    ]
+  },
+  "demographics": {
+    "age": 53,
+    "education": "Master's degree",
+    "gender": "non-binary",
+    "income": "high",
+    "location": "Seattle, US",
+    "occupation": "Enterprise Solutions Architect",
+    "region": "US"
+  },
+  "id": "veteran_solutions_architect",
+  "name": "Devon Campbell",
+  "psychographics": {
+    "goals": [
+      "integrate legacy ERPs with modern APIs",
+      "de-risk phased migrations"
+    ],
+    "pain_points": [
+      "proprietary data silos",
+      "weak sandbox environments"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "expert",
+    "values": [
+      "maintainability",
+      "open standards",
+      "pragmatism"
+    ]
+  }
+}

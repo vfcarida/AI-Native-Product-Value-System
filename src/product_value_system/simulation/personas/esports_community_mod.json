@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Min-Jun Park is a 19-year-old Esports Community Moderator based in Seoul, South Korea (Asia) with undergraduate in progress and low-tier household budget priorities. Approaching new products with expert technical fluency and a aggressive appetite for change, Min-Jun Park makes decisions in a impulsive way while focusing on automate tournament bracket alerts and avoiding rate-limited webhooks. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "concise markdown notes",
+    "decision_style": "impulsive",
+    "usage_patterns": [
+      "late-night multi-monitor use",
+      "hotkey heavy"
+    ]
+  },
+  "demographics": {
+    "age": 19,
+    "education": "Undergraduate in progress",
+    "gender": "male",
+    "income": "low",
+    "location": "Seoul, South Korea",
+    "occupation": "Esports Community Moderator",
+    "region": "Asia"
+  },
+  "id": "esports_community_mod",
+  "name": "Min-Jun Park",
+  "psychographics": {
+    "goals": [
+      "automate tournament bracket alerts",
+      "filter spam rapidly"
+    ],
+    "pain_points": [
+      "rate-limited webhooks",
+      "clunky mobile moderation panels"
+    ],
+    "risk_tolerance": "aggressive",
+    "tech_savviness": "expert",
+    "values": [
+      "community fairness",
+      "low latency",
+      "customization"
+    ]
+  }
+}

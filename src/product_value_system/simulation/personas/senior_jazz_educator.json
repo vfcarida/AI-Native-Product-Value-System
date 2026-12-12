@@ -1,0 +1,40 @@
+{
+  "accessibility_needs": [],
+  "background": "Samira Haddad is a 66-year-old Retired Music Educator based in Chicago, US (US) with master's degree and middle-tier household budget priorities. Approaching new products with intermediate technical fluency and a moderate appetite for change, Samira Haddad makes decisions in a collaborative way while focusing on host online jazz theory clinics and avoiding inconsistent audio settings. Prefers well-structured digital interfaces that respect focus and avoid clutter.",
+  "behaviors": {
+    "communication_preference": "expressive clear feedback",
+    "decision_style": "collaborative",
+    "usage_patterns": [
+      "home studio laptop",
+      "weekly Zoom classes"
+    ]
+  },
+  "demographics": {
+    "age": 66,
+    "education": "Master's degree",
+    "gender": "non-binary",
+    "income": "middle",
+    "location": "Chicago, US",
+    "occupation": "Retired Music Educator",
+    "region": "US"
+  },
+  "id": "senior_jazz_educator",
+  "name": "Samira Haddad",
+  "psychographics": {
+    "goals": [
+      "host online jazz theory clinics",
+      "curate practice backing tracks"
+    ],
+    "pain_points": [
+      "inconsistent audio settings",
+      "complicated billing tiers"
+    ],
+    "risk_tolerance": "moderate",
+    "tech_savviness": "intermediate",
+    "values": [
+      "creativity",
+      "accessibility",
+      "mentorship"
+    ]
+  }
+}

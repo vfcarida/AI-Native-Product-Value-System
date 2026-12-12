@@ -1,0 +1,22 @@
+id: value_prop_team_referral_incentive
+name: Peer Referral Credit & Team Expansion Offer
+category: value_proposition
+description: 'W6-01 value proposition simulation scenario: Peer Referral Credit &
+  Team Expansion Offer.'
+task: React to an in-app referral banner offering one free month when inviting colleagues
+  from the same organization.
+required_personas: 1
+expected_duration_minutes: 4
+complexity: low
+max_turns: 4
+expected_outcomes:
+- Persona-grounded reaction reflecting demographic and psychographic constraints
+- Explicit articulation of perceived value, friction, or adoption blockers
+- Actionable improvement suggestion usable by product discovery teams
+success_criteria:
+- Realism score >= 70.0 across diversity, consistency, plausibility, and coherence
+- Zero hallucinated impossible product capabilities
+- Clear synthesis of sentiment and concrete product recommendations
+metadata:
+  wave: W6-01
+  synthetic_disclaimer: true

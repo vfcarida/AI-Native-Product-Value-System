@@ -1,0 +1,55 @@
+# Synthetic Customer Simulation Configuration (W6-01 — TinyTroupe Integration)
+#
+# Production safety: external TinyTroupe / live LLM execution defaults to
+# disabled (opt-in) so deployments incur zero unexpected token spend until
+# explicitly enabled via configuration or feature flags.
+
+simulation:
+  tinytroupe:
+    enabled: false
+    llm_provider: "openai"
+    model: "gpt-4-turbo"
+    temperature: 0.7
+    max_tokens_per_response: 220
+    timeout_seconds: 300
+    max_retries: 3
+    fallback_to_offline: true
+
+  personas:
+    templates_dir: "src/product_value_system/simulation/personas"
+    min_library_size: 50
+    max_template_file_kb: 50
+    diversity_requirements:
+      min_age_groups: 5
+      min_income_levels: 3
+      min_tech_levels: 3
+      min_regions: 4
+      min_entropy: 3.5
+      max_pairwise_similarity: 0.70
+
+  scenarios:
+    definitions_dir: "src/product_value_system/simulation/scenarios"
+    min_library_size: 50
+    max_turns_per_scenario: 20
+    parallel_execution_limit: 5
+    timeout_per_scenario_seconds: 600
+    max_result_size_kb: 100
+
+  realism_evaluation:
+    enabled: true
+    realism_threshold: 70.0
+    baseline_comparison_enabled: true
+    baseline_data_dir: "tests/fixtures/real_user_baselines"
+    max_kl_divergence: 0.30
+    min_sentiment_alignment: 0.70
+    weights:
+      response_diversity: 0.25
+      demographic_consistency: 0.25
+      interaction_plausibility: 0.30
+      conversational_coherence: 0.20
+
+  validation_workflow:
+    default_personas_per_validation: 10
+    default_scenarios_per_validation: 4
+    require_realism_check: true
+    always_label_synthetic_output: true
