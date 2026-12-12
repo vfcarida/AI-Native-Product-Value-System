@@ -1,0 +1,74 @@
+# Task Complexity Scoring Thresholds, Feature Weights, and Domain Keywords (W6-04)
+complexity:
+  thresholds:
+    simple: [0, 33]
+    medium: [34, 66]
+    complex: [67, 100]
+
+  features:
+    prompt_length:
+      weight: 0.30
+      short: 100
+      long: 1000
+    sentence_count:
+      weight: 0.20
+      few: 3
+      many: 15
+    has_code:
+      weight: 0.20
+      bonus: 20.0
+    has_structured_data:
+      weight: 0.15
+      bonus: 15.0
+    keyword_complexity:
+      weight: 0.15
+      keywords:
+        simple:
+          - summarize
+          - extract
+          - classify
+          - list
+          - translate
+          - format
+          - count
+          - label
+          - define
+          - convert
+        medium:
+          - compare
+          - explain
+          - refactor
+          - debug
+          - evaluate
+          - recommend
+          - plan
+          - review
+          - outline
+          - troubleshoot
+        complex:
+          - analyze
+          - reason
+          - prove
+          - design
+          - optimize
+          - architect
+          - architecture
+          - distributed
+          - consensus
+          - theorem
+          - scalability
+          - tradeoff
+          - formal
+          - synthesize
+
+  domains:
+    coding:
+      keywords: [function, class, code, bug, implement, python, typescript, sql, api, algorithm, refactor, optimize]
+    math:
+      keywords: [calculate, equation, proof, theorem, integral, derivative, matrix, probability, bayesian, prove]
+    reasoning:
+      keywords: [analyze, explain, why, cause, infer, architecture, distributed, consensus, strategy, tradeoff, design, scalability]
+    creative:
+      keywords: [write, story, poem, creative, narrative, slogan, blog, essay, brainstorm]
+    extraction:
+      keywords: [extract, find, get, retrieve, summarize, classify, list, parse, entities, email, json]

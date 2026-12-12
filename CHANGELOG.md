@@ -5,6 +5,28 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.24.0] - 2026-12-12
+
+### Added (W6-04 — Advanced Model Routing Framework / PERF-002 / COST-001)
+
+- **Advanced Routing Layer (`src/product_value_system/routing/`)** (100% backward-compatible with EVO-026 `ModelRouter`, `RoutingDecision`, and EVO-P3-11 `ContextualBanditRouter`):
+  - `types.py`: Added `ComplexityTier`, `ComplexityAnalysis`, `QualityPrediction`, `CostEstimate`, `ParetoModel`, `BanditContext`, `BanditState`, `ModelMetadata`, `RoutingStrategy`, `AdvancedRoutingDecision` (aliased `RoutingDecision` inside W6-04 modules), `RoutingOutcome`, `RoutingConfigError`, and `NoEligibleModelError`.
+  - `model_registry.py`: Added thread-safe `ModelRegistry` with default multi-provider catalog, model versioning, runtime enable/disable, 1-hour sliding-window health checks (`>10%`) & circuit breaker (`>50%`), escalation chains, and running performance averages.
+  - `complexity_analyzer.py`: Added sub-5ms `TaskComplexityAnalyzer` scoring prompts `0–100` (`SIMPLE` / `MEDIUM` / `COMPLEX`) using prompt length, sentence count, code/structured-data markers, keyword complexity, domain classification (`coding`, `math`, `reasoning`, `creative`, `extraction`, `general`), and optional `analyze_with_llm()` fallback.
+  - `quality_predictor.py`: Added `<3ms` Bayesian-shrunk `QualityPredictor` with complexity-mismatch adjustments, calibrated 95% confidence intervals (wider for cold-start models), domain/tier threshold resolution, batch prediction, and online `update_history()` adaptation.
+  - `cost_optimizer.py`: Added `CostOptimizer` implementing token cost estimation, 3D Pareto frontier dominance computation over `(quality, cost, latency)`, constrained cheapest selection (`select_cheapest`), and user-weighted Pareto selection (`select_weighted`).
+  - `bandit_router.py`: Extended alongside EVO-P3-11 `ContextualBanditRouter` with W6-04 `ThompsonSamplingRouter` (contextual Beta-Bernoulli posteriors, `min_samples_per_model` cold-start guard, epsilon-greedy fallback, atomic JSON persistence with corruption recovery, and rolling regret tracking).
+  - `config_loader.py` & `advanced_router.py`: Added strict Pydantic v2 YAML policy loader (`load_routing_bundle`, `is_advanced_routing_enabled`) and `AdvancedRouter` orchestrator supporting 5 strategies (`complexity`, `cost_optimized`, `bandit`, `cascade`, `pareto`), `route_with_fallback()` (max 2 retries, exponential backoff, rate-limit/timeout/quality escalation), A/B experiment traffic splitting with two-proportion z-test reporting, YAML hot-reload (`reload()`), and decision audit logs.
+- **Configuration & Integrations**:
+  - Added 5 policy YAML files under `config/routing/` (`routing_config.yaml`, `complexity_thresholds.yaml`, `quality_requirements.yaml`, `model_mappings.yaml`, `bandit_config.yaml`).
+  - Extended `config/model_adapters.yaml` and `RemoteModelAdapterSchema` in `src/product_value_system/contracts/config_schemas.py` with optional `complexity_tier`, `cost_per_1k_tokens`, and `latency_p95_ms` metadata.
+  - Extended `CachedLLMAdapter` (`src/product_value_system/adapters/llm_adapter.py`) and `Harness` (`src/product_value_system/harness/harness.py`) with opt-in `ENABLE_ADVANCED_ROUTING` (default OFF) routing and safe degradation.
+  - Extended `PVSMetrics` (`src/product_value_system/monitoring/metrics.py`) with `record_routing_decision()` and `get_routing_metrics_snapshot()`.
+- **Fixtures, Tests & Documentation**:
+  - Added `tests/fixtures/routing_golden_dataset.jsonl` (`1,000` labeled prompts) and `tests/fixtures/routing_eval_dataset.jsonl` (`500` eval samples with per-model ground-truth rubrics).
+  - Added unit (`tests/unit/routing/`), E2E (`tests/integration/test_routing_e2e.py`), cost/quality validation (`tests/validation/test_cost_reduction.py`, `tests/validation/test_quality_preservation.py`), and performance (`tests/performance/test_routing_latency.py`) suites.
+  - Added `docs/routing/advanced-routing.md` and `docs/routing/routing-algorithms.md`, and updated `README.md` and `docs/README.md`.
+
 ## [4.23.0] - 2026-12-12
 
 ### Added (W6-03 — Multi-Tier Prompt Caching System / PERF-001)

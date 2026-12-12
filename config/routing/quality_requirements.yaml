@@ -1,0 +1,23 @@
+# Minimum Predicted Quality Requirements by Domain and Complexity Tier (W6-04)
+quality:
+  default_min_quality: 0.80
+
+  by_domain:
+    coding:
+      min_quality: 0.85
+    math:
+      min_quality: 0.90
+    reasoning:
+      min_quality: 0.80
+    creative:
+      min_quality: 0.70
+    extraction:
+      min_quality: 0.90
+
+  by_complexity:
+    simple:
+      min_quality: 0.75
+    medium:
+      min_quality: 0.80
+    complex:
+      min_quality: 0.85

@@ -557,6 +557,9 @@ class RemoteModelAdapterSchema(StrictConfigModel):
     model: str = Field(min_length=1)
     timeout: float = Field(default=60.0, gt=0.0)
     max_retries: int = Field(default=3, ge=0, le=20)
+    complexity_tier: Literal["simple", "medium", "complex"] | None = None
+    cost_per_1k_tokens: float | None = Field(default=None, ge=0.0)
+    latency_p95_ms: float | None = Field(default=None, gt=0.0)
 
 
 class MockModelAdapterSchema(StrictConfigModel):

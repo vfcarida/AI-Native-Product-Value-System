@@ -14,6 +14,9 @@ adapters:
     model: gpt-4
     timeout: 60.0
     max_retries: 3
+    complexity_tier: complex
+    cost_per_1k_tokens: 0.01
+    latency_p95_ms: 3000.0
 
   anthropic:
     api_key: ${ANTHROPIC_API_KEY}
@@ -21,6 +24,9 @@ adapters:
     model: claude-3-5-sonnet-20241022
     timeout: 60.0
     max_retries: 3
+    complexity_tier: medium
+    cost_per_1k_tokens: 0.003
+    latency_p95_ms: 1500.0
     # Available models:
     # - claude-3-5-sonnet-20241022 ($3/1M input, $15/1M output)
     # - claude-3-opus-20240229     ($15/1M input, $75/1M output)

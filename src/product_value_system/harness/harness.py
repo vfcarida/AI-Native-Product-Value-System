@@ -50,9 +50,11 @@ from product_value_system.security.input_validator import (
 
 if TYPE_CHECKING:
     from product_value_system.evaluation.trajectory_capture import TrajectoryCapture
+    from product_value_system.routing.advanced_router import AdvancedRouter
     from product_value_system.routing.fallback_handler import AdapterFactory
     from product_value_system.routing.model_router import ModelRouter, RoutingDecision
     from product_value_system.routing.quality_validator import QualityValidator
+    from product_value_system.routing.types import AdvancedRoutingDecision
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,8 @@ class Harness:
         model_router: ModelRouter | None = None,
         adapter_factory: AdapterFactory | None = None,
         quality_validator: QualityValidator | None = None,
+        advanced_router: AdvancedRouter | None = None,
+        enable_advanced_routing: bool | None = None,
     ) -> None:
         """
         Initialize harness.
@@ -110,6 +114,11 @@ class Harness:
         self.adapter_factory: AdapterFactory | None = adapter_factory
         self.quality_validator: QualityValidator | None = quality_validator
         self.last_routing_decision: RoutingDecision | None = None
+        self.advanced_router: AdvancedRouter | None = advanced_router
+        from product_value_system.routing.config_loader import is_advanced_routing_enabled
+
+        self.enable_advanced_routing: bool = is_advanced_routing_enabled(enable_advanced_routing)
+        self.last_advanced_routing_decision: AdvancedRoutingDecision | None = None
         self.input_validator: PromptInputValidator = (
             input_validator or PromptInputValidator()
         )
@@ -336,10 +345,42 @@ class Harness:
                         routing_decision.model,
                     )
 
+        elif (
+            self.advanced_router is not None
+            and self.enable_advanced_routing
+            and user_override_model is None
+        ):
+            prompt_text = "\n".join(m.content for m in normalized if m.content)
+            try:
+                adv_decision = await self.advanced_router.route(
+                    prompt_text,
+                    context={
+                        "agent_name": self.context.agent_name,
+                        "stage_name": self.context.stage_name,
+                        "task_type": task_type,
+                    },
+                )
+                self.last_advanced_routing_decision = adv_decision
+                if self.adapter_factory is not None:
+                    meta = self.advanced_router.model_registry.get_model(
+                        adv_decision.selected_model
+                    )
+                    provider_name = meta.provider if meta is not None else "openai"
+                    active_adapter = self.adapter_factory(
+                        provider_name,
+                        adv_decision.selected_model,
+                    )
+            except Exception as exc:  # NFR-3.1: graceful degradation to default model adapter
+                logger.warning("harness.advanced_router.fallback error=%s", exc)
+
         adapter_model = (
             routing_decision.model
             if (routing_decision is not None and not routing_decision.is_shadow)
-            else str(getattr(active_adapter, "model", "unknown"))
+            else (
+                self.last_advanced_routing_decision.selected_model
+                if self.last_advanced_routing_decision is not None
+                else str(getattr(active_adapter, "model", "unknown"))
+            )
         )
         genai_tracer = GenAITracer(trace.get_tracer(__name__), sanitize_content=True)
 

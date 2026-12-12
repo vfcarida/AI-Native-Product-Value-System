@@ -1,0 +1,94 @@
+# Model Catalog, Quality Benchmarks, and Escalation Fallback Chains (W6-04)
+models:
+  - name: gpt-4-turbo
+    provider: openai
+    complexity_tier: complex
+    cost_per_1k_tokens: 0.01
+    latency_p95_ms: 3000.0
+    quality_benchmarks:
+      coding: 0.95
+      math: 0.92
+      reasoning: 0.93
+      creative: 0.90
+      extraction: 0.88
+    enabled: true
+    max_tokens: 128000
+    supports_streaming: true
+    version: "2024-04-09"
+
+  - name: gpt-3.5-turbo
+    provider: openai
+    complexity_tier: simple
+    cost_per_1k_tokens: 0.0015
+    latency_p95_ms: 800.0
+    quality_benchmarks:
+      coding: 0.75
+      math: 0.70
+      reasoning: 0.72
+      creative: 0.80
+      extraction: 0.85
+    enabled: true
+    max_tokens: 16000
+    supports_streaming: true
+    version: "0125"
+
+  - name: claude-opus-4
+    provider: anthropic
+    complexity_tier: complex
+    cost_per_1k_tokens: 0.015
+    latency_p95_ms: 3500.0
+    quality_benchmarks:
+      coding: 0.96
+      math: 0.94
+      reasoning: 0.95
+      creative: 0.92
+      extraction: 0.90
+    enabled: true
+    max_tokens: 200000
+    supports_streaming: true
+    version: "4.0"
+
+  - name: claude-sonnet-4
+    provider: anthropic
+    complexity_tier: medium
+    cost_per_1k_tokens: 0.003
+    latency_p95_ms: 1500.0
+    quality_benchmarks:
+      coding: 0.88
+      math: 0.85
+      reasoning: 0.87
+      creative: 0.86
+      extraction: 0.90
+    enabled: true
+    max_tokens: 200000
+    supports_streaming: true
+    version: "4.0"
+
+  - name: claude-haiku-4
+    provider: anthropic
+    complexity_tier: simple
+    cost_per_1k_tokens: 0.0008
+    latency_p95_ms: 500.0
+    quality_benchmarks:
+      coding: 0.70
+      math: 0.65
+      reasoning: 0.68
+      creative: 0.75
+      extraction: 0.90
+    enabled: true
+    max_tokens: 200000
+    supports_streaming: true
+    version: "4.0"
+
+fallback_chains:
+  simple_to_complex:
+    - claude-haiku-4
+    - claude-sonnet-4
+    - claude-opus-4
+  cost_optimized:
+    - gpt-3.5-turbo
+    - claude-sonnet-4
+    - gpt-4-turbo
+  openai_only:
+    - gpt-3.5-turbo
+    - gpt-4-turbo

@@ -149,6 +149,14 @@ class PVSMetrics:
             self._cache_tokens_saved = 0
             self._cache_cost_saved_usd = 0.0
             self._cache_latencies_ms: deque[float] = deque(maxlen=self._max_samples)
+            self._routing_decisions = 0
+            self._routing_fallbacks = 0
+            self._routing_by_model: dict[str, int] = {}
+            self._routing_by_strategy: dict[str, int] = {}
+            self._routing_by_tier: dict[str, int] = {}
+            self._routing_cost_saved_usd = 0.0
+            self._routing_latencies_ms: deque[float] = deque(maxlen=self._max_samples)
+            self._routing_quality_deltas: deque[float] = deque(maxlen=self._max_samples)
 
     def record_cache_event(
         self,
@@ -189,6 +197,56 @@ class PVSMetrics:
                 "tokens_saved": self._cache_tokens_saved,
                 "cost_saved_usd": round(self._cache_cost_saved_usd, 6),
                 "avg_latency_ms": round(avg_lat, 4),
+            }
+
+    def record_routing_decision(
+        self,
+        *,
+        model: str,
+        strategy: str,
+        tier: str,
+        latency_ms: float = 0.0,
+        cost_saved_usd: float = 0.0,
+        quality_delta: float = 0.0,
+        fallback_used: bool = False,
+    ) -> None:
+        """Record a W6-04 advanced model routing decision and savings event (NFR-5.1)."""
+        if not self.enabled:
+            return
+        with self._lock:
+            self._routing_decisions += 1
+            if fallback_used:
+                self._routing_fallbacks += 1
+            self._routing_by_model[model] = self._routing_by_model.get(model, 0) + 1
+            self._routing_by_strategy[strategy] = self._routing_by_strategy.get(strategy, 0) + 1
+            self._routing_by_tier[tier] = self._routing_by_tier.get(tier, 0) + 1
+            self._routing_cost_saved_usd += max(0.0, float(cost_saved_usd))
+            self._routing_latencies_ms.append(max(0.0, float(latency_ms)))
+            if quality_delta != 0.0:
+                self._routing_quality_deltas.append(float(quality_delta))
+
+    def get_routing_metrics_snapshot(self) -> dict[str, Any]:
+        """Return thread-safe snapshot of recorded W6-04 model routing metrics."""
+        with self._lock:
+            avg_lat = (
+                sum(self._routing_latencies_ms) / len(self._routing_latencies_ms)
+                if self._routing_latencies_ms
+                else 0.0
+            )
+            avg_q_delta = (
+                sum(self._routing_quality_deltas) / len(self._routing_quality_deltas)
+                if self._routing_quality_deltas
+                else 0.0
+            )
+            return {
+                "total_decisions": self._routing_decisions,
+                "fallbacks": self._routing_fallbacks,
+                "model_selected": dict(self._routing_by_model),
+                "strategy_counts": dict(self._routing_by_strategy),
+                "tier_counts": dict(self._routing_by_tier),
+                "cost_saved_usd": round(self._routing_cost_saved_usd, 6),
+                "avg_routing_latency_ms": round(avg_lat, 4),
+                "avg_quality_delta": round(avg_q_delta, 4),
             }
 
     def record_request(

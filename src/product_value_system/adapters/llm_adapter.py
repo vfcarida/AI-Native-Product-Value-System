@@ -1,21 +1,30 @@
-"""Transparent multi-tier caching LLM adapter wrapper (W6-03 / PERF-001)."""
+"""Transparent multi-tier caching and optional W6-04 routed LLM adapter wrapper."""
 
 from __future__ import annotations
 
 import inspect
+import logging
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from product_value_system.adapters.model_adapter import Message, Role
 from product_value_system.caching.models import CacheMetrics
 from product_value_system.caching.optimized_cache import OptimizedCache
+from product_value_system.routing.config_loader import is_advanced_routing_enabled
+
+if TYPE_CHECKING:
+    from product_value_system.routing.advanced_router import AdvancedRouter
+    from product_value_system.routing.types import AdvancedRoutingDecision
+
+logger = logging.getLogger(__name__)
 
 
 class CachedLLMAdapter:
     """
-    Transparent caching middleware wrapping any PVS ``ModelAdapter`` (``invoke``),
-    ``ILLMAdapter`` (``chat`` / ``generate``), or callable LLM client with
-    :class:`OptimizedCache` (L1 -> L2 -> L3 -> L4 -> LLM).
+    Transparent middleware wrapping any PVS ``ModelAdapter`` (``invoke``),
+    ``ILLMAdapter`` (``chat`` / ``generate``), or callable LLM client with:
+    - W6-03 :class:`OptimizedCache` (``L1 -> L2 -> L3 -> L4 -> LLM``)
+    - W6-04 opt-in :class:`AdvancedRouter` gated by ``ENABLE_ADVANCED_ROUTING`` (default OFF)
     """
 
     def __init__(
@@ -24,8 +33,14 @@ class CachedLLMAdapter:
         *,
         cache: OptimizedCache | None = None,
         metrics_sink: Any | None = None,
+        router: AdvancedRouter | None = None,
+        enable_routing: bool | None = None,
+        provider_clients: Mapping[str, Any] | None = None,
+        default_model: str = "gpt-4-turbo",
     ) -> None:
         self.client = client
+        self.provider_clients: dict[str, Any] = dict(provider_clients or {})
+        self.default_model = default_model
         self.cache = cache or OptimizedCache(
             l1_enabled=True,
             l2_enabled=True,
@@ -33,28 +48,43 @@ class CachedLLMAdapter:
             l4_enabled=False,
             metrics_sink=metrics_sink,
         )
+        self.router: AdvancedRouter | None = router
+        self.enable_routing: bool = is_advanced_routing_enabled(enable_routing)
         self.last_cache_metrics: CacheMetrics | None = None
+        self.last_routing_decision: AdvancedRoutingDecision | None = None
+
+    def _resolve_client(self, model: str | None = None) -> Any:
+        if model and model in self.provider_clients:
+            return self.provider_clients[model]
+        if model and self.router is not None:
+            meta = self.router.model_registry.get_model(model)
+            if meta is not None and meta.provider in self.provider_clients:
+                return self.provider_clients[meta.provider]
+        return self.client
 
     async def _call_llm_direct(self, prompt: str, **kwargs: Any) -> str:
         """Invoke the wrapped LLM client directly without consulting the cache."""
-        if self.client is None:
+        selected_model = kwargs.get("model")
+        active_client = self._resolve_client(str(selected_model) if selected_model else None)
+        if active_client is None:
             raise RuntimeError("CachedLLMAdapter requires a 'client' to execute uncached LLM calls")
 
-        if hasattr(self.client, "invoke") and callable(self.client.invoke):
+        if hasattr(active_client, "invoke") and callable(active_client.invoke):
             msgs = [Message(role=Role.USER, content=prompt)]
-            raw = self.client.invoke(msgs, **kwargs)
+            invoke_kwargs = {k: v for k, v in kwargs.items() if k != "model"}
+            raw = active_client.invoke(msgs, **invoke_kwargs)
             res = await raw if inspect.isawaitable(raw) else raw
-        elif hasattr(self.client, "generate") and callable(self.client.generate):
-            raw = self.client.generate(prompt, **kwargs)
+        elif hasattr(active_client, "generate") and callable(active_client.generate):
+            raw = active_client.generate(prompt, **kwargs)
             res = await raw if inspect.isawaitable(raw) else raw
-        elif hasattr(self.client, "chat") and callable(self.client.chat):
-            raw = self.client.chat([{"role": "user", "content": prompt}], **kwargs)
+        elif hasattr(active_client, "chat") and callable(active_client.chat):
+            raw = active_client.chat([{"role": "user", "content": prompt}], **kwargs)
             res = await raw if inspect.isawaitable(raw) else raw
-        elif callable(self.client):
-            raw = self.client(prompt, **kwargs) if kwargs else self.client(prompt)
+        elif callable(active_client):
+            raw = active_client(prompt, **kwargs) if kwargs else active_client(prompt)
             res = await raw if inspect.isawaitable(raw) else raw
         else:
-            raise TypeError(f"Unsupported LLM client type: {type(self.client).__name__}")
+            raise TypeError(f"Unsupported LLM client type: {type(active_client).__name__}")
 
         if isinstance(res, str):
             return res
@@ -79,10 +109,54 @@ class CachedLLMAdapter:
             **kwargs,
         )
         self.last_cache_metrics = metrics
-        return response
+        return str(response)
+
+    async def generate(
+        self,
+        prompt: str,
+        model: str | None = None,
+        *,
+        min_quality: float | None = None,
+        max_cost: float | None = None,
+        max_latency: float | None = None,
+        context: Mapping[str, Any] | None = None,
+        bypass_cache: bool = False,
+        **kwargs: Any,
+    ) -> str:
+        """
+        Generate an LLM completion with optional W6-04 intelligent routing (AC-21/22).
+
+        When ``model`` is omitted and ``router`` is attached with ``enable_routing=True``
+        (or ``ENABLE_ADVANCED_ROUTING=true``), selects the optimal model automatically.
+        Falls back safely to ``default_model`` if routing raises an unexpected error.
+        """
+        chosen_model = model
+        self.last_routing_decision = None
+
+        if chosen_model is None and self.router is not None and self.enable_routing:
+            try:
+                decision = await self.router.route(
+                    prompt,
+                    min_quality=min_quality,
+                    max_cost=max_cost,
+                    max_latency=max_latency,
+                    context=context,
+                )
+                self.last_routing_decision = decision
+                chosen_model = decision.selected_model
+            except Exception as exc:  # NFR-3.1: never block LLM request on routing failure
+                logger.warning("adapter.routing.fallback_to_default error=%s", exc)
+                chosen_model = self.default_model
+        elif chosen_model is None:
+            chosen_model = self.default_model
+
+        call_kwargs = dict(kwargs)
+        if chosen_model is not None:
+            call_kwargs["model"] = chosen_model
+        return await self.call_llm(prompt, bypass=bypass_cache, **call_kwargs)
 
 
-# Alias matching W6-03 specification naming without colliding with existing adapters
+# Alias matching W6-03 & W6-04 specification naming without colliding with existing adapters
 LLMAdapter = CachedLLMAdapter
 
 __all__ = [

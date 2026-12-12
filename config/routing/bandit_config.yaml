@@ -1,0 +1,28 @@
+# Thompson Sampling Contextual Bandit Configuration (W6-04 / FR-4)
+thompson_sampling:
+  enabled: true
+
+  priors:
+    alpha: 1.0  # Beta prior successes (uniform Beta(1, 1))
+    beta: 1.0   # Beta prior failures
+
+  context_features:
+    - complexity_tier
+    - domain
+    - hour_of_day
+
+  success_criteria:
+    quality_threshold: 0.80  # quality >= 0.80 counts as success
+
+  exploration:
+    min_samples_per_model: 50
+    epsilon_greedy_fallback: 0.05  # 5% random exploration
+
+  persistence:
+    save_state: false  # Set true in staging/prod to persist JSON state
+    state_file: data/routing/bandit_state.json
+    save_interval_minutes: 5
+
+  metrics:
+    track_regret: true
+    regret_window_requests: 1000

@@ -1,0 +1,46 @@
+# W6-04 Advanced Model Routing Configuration (PERF-002 / COST-001)
+# Opt-in in runtime integrations via ENABLE_ADVANCED_ROUTING=true (default: OFF).
+routing:
+  enabled: true
+  default_strategy: cost_optimized  # complexity, cost_optimized, bandit, cascade, pareto
+  disabled_domains: []
+  default_fallback_model: gpt-4-turbo
+
+  fallback:
+    enabled: true
+    max_retries: 2
+    backoff_seconds: [1.0, 2.0]  # Exponential backoff delays between retries
+
+  circuit_breaker:
+    enabled: true
+    failure_rate_threshold: 0.50  # Disable model if >50% failures in window
+    window_minutes: 60
+    min_sample_size: 10
+
+  ab_testing:
+    enabled: false
+    experiment_strategy: bandit
+    experiment_traffic_percent: 10.0  # Route 10% to experimental strategy
+
+  constraints:
+    default_min_quality: 0.80  # 0-1 quality scale
+    default_max_cost: null     # USD per request (null = unlimited)
+    default_max_latency: null  # milliseconds p95 (null = unlimited)
+
+  performance:
+    routing_timeout_ms: 20.0
+    cache_routing_decisions: false
+
+  environments:
+    dev:
+      fallback:
+        backoff_seconds: [0.05, 0.1]
+    staging:
+      ab_testing:
+        enabled: true
+        experiment_traffic_percent: 20.0
+    prod:
+      default_strategy: cost_optimized
+      circuit_breaker:
+        enabled: true
+        failure_rate_threshold: 0.50
