@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.22.0] - 2026-12-12
+
+### Added (W6-02 — Experiment Design Framework / CAP-004)
+
+- **Experimentation Layer (`src/product_value_system/experiment/`)** (100% backward-compatible with EVO-016 `ABTest`, `PowerAnalyzer`, and `models.ExperimentDesign`):
+  - `power_analysis.py`: Added `PowerAnalysis`, `PowerAnalysisResult`, `cohen_h()`, and `interpret_effect_size()` backed by exact `scipy.stats` non-central `t` (`nct`), two-proportion `z` (`norm`), and non-central chi-square (`ncx2`) distributions matching R `pwr` (`pwr.t.test`, `pwr.2p.test`, `pwr.chisq.test`) across `108` reference scenarios within `0.1%`, plus `> 1B` feasibility warnings.
+  - `stratified_sampler.py`: Added vectorized `StratifiedSampler`, `StratumDefinition`, and `SamplingPlan` supporting proportional and Neyman optimal allocation, optional holdout splits (`sample_with_holdout()`), continuous quantile binning, chi-square/Welch-t balance diagnostics, `< 10` stratum and `> 10%` imbalance warnings, and reproducible JSON export.
+  - `statistical_tests.py`: Added `StatisticalTests`, `TestResult`, and `BayesianTestResult` providing Welch's t-test, Student's t-test (with Levene variance check), two-proportion z-test (continuity correction, odds/risk ratios), chi-square (Cramér's V, `< 5` expected count guard), Bonferroni/Benjamini-Hochberg adjustments, O'Brien-Fleming/Pocock sequential alpha spending, Bayesian Beta-Binomial (with posterior predictive checks) and conjugate NIG Bayesian t-test, plus async wrappers.
+  - `bandit_allocator.py`: Added sub-millisecond `BanditAllocator`, `ArmState`, and `BanditState` implementing binary & Gaussian Thompson Sampling, UCB1, Epsilon-Greedy (constant/linear/exponential decay), delayed-reward buffering, cumulative regret tracking, and convergence diagnostics.
+  - `design_framework.py`: Added `ExperimentDesignFramework`, W6-02 `ExperimentDesign` (re-exported as `FrameworkExperimentDesign` from `__init__.py` to preserve EVO-016 `ExperimentDesign`), and `DesignValidation` with underpowered/imbalanced/short-duration/guardrail checks, YAML/JSON serialization, and W3-01 SLO guardrail loading.
+  - `mlflow_tracker.py`: Added `MLflowExperimentTracker` supporting Databricks/OSS MLflow, background non-blocking logging queue, HTML report generation, and automatic local JSONL/artifact fallback with retry buffering (`retry_pending()`).
+- **Configuration, Fixtures, Tests & Documentation**:
+  - Added strict `config/experiment_config.yaml` (safe opt-in `mlflow.enabled: false`, `tracking_uri: local` default) registered via `ExperimentConfigFile` in `src/product_value_system/contracts/config_schemas.py`.
+  - Added `tests/fixtures/r_pwr_reference_scenarios.csv` (`108` R `pwr` reference scenarios) and `tests/fixtures/example_experiments/` (`checkout_ab_experiment.yaml`, `bandit_onboarding_experiment.yaml`).
+  - Added unit (`tests/unit/experiment/`), R & Monte Carlo validation (`tests/validation/test_power_vs_r.py`, `test_type_i_error.py`), E2E (`tests/integration/test_experiment_e2e.py`), and performance (`tests/performance/test_experiment_performance.py`) suites.
+  - Added comprehensive guide `docs/product/experiment-design-guide.md` and updated `README.md` and `docs/README.md`.
+
 ## [4.21.0] - 2026-12-12
 
 ### Added (W6-01 — TinyTroupe Synthetic Customer Simulation Integration / CAP-001)

@@ -1,0 +1,30 @@
+id: exp-onboarding-bandit-002
+hypothesis: Adaptive Thompson Sampling onboarding allocates traffic to the highest-activation
+  flow
+variants:
+- control
+- guided_checklist
+- interactive_sandbox
+allocation_strategy: thompson_sampling
+allocation_proportions:
+  control: 0.333333
+  guided_checklist: 0.333333
+  interactive_sandbox: 0.333334
+stratification: null
+sample_size_per_group: 393
+duration_days: 21
+metrics:
+- activation_rate
+- day7_retention
+guardrail_metrics:
+- error_rate
+- p95_latency_ms
+alpha: 0.05
+power: 0.8
+effect_size: 0.2
+test_type: z_test_proportions
+allocation_justification: null
+metadata:
+  power_interpretation: Need 393 samples per group (786 total) to detect a small effect
+    (Cohen's h ~ 0.20) (effect=0.2) using z_test_proportions at alpha=0.05 with 80%
+    power (two_sided).

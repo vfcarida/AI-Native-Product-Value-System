@@ -1,0 +1,33 @@
+id: exp-checkout-oneclick-001
+hypothesis: Streamlined one-click checkout increases conversion rate by 5pp over baseline
+  20%
+variants:
+- control
+- one_click_checkout
+allocation_strategy: fixed
+allocation_proportions:
+  control: 0.5
+  one_click_checkout: 0.5
+stratification:
+- name: segment
+  column: user_segment
+  values: null
+  bins: null
+sample_size_per_group: 1092
+duration_days: 14
+metrics:
+- conversion_rate
+- revenue_per_user
+guardrail_metrics:
+- error_rate
+- p95_latency_ms
+alpha: 0.05
+power: 0.8
+effect_size: 0.05
+test_type: z_test_proportions
+baseline_rate: 0.2
+allocation_justification: null
+metadata:
+  power_interpretation: Need 1,092 samples per group (2,184 total) to detect a small
+    effect (Cohen's h ~ 0.20) (effect=0.05) using z_test_proportions at alpha=0.05
+    with 80% power (two_sided).

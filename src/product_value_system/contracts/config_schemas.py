@@ -1441,6 +1441,92 @@ class SimulationConfigFile(StrictConfigModel):
 
 
 # ---------------------------------------------------------------------------
+# 24. config/experiment_config.yaml (W6-02 — Experiment Design Framework)
+# ---------------------------------------------------------------------------
+
+
+class ExperimentDesignDefaultsSchema(StrictConfigModel):
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    power: float = Field(default=0.80, gt=0.0, lt=1.0)
+    min_duration_days: int = Field(default=7, ge=1)
+    min_sample_per_group: int = Field(default=1000, ge=2)
+
+
+class ExperimentDesignValidationSchema(StrictConfigModel):
+    warn_if_underpowered: bool = True
+    warn_if_short_duration: bool = True
+    require_guardrails: bool = True
+
+
+class EffectSizeGuidelinesSchema(StrictConfigModel):
+    small: float = Field(default=0.20, gt=0.0)
+    medium: float = Field(default=0.50, gt=0.0)
+    large: float = Field(default=0.80, gt=0.0)
+
+
+class ExperimentDesignBlockSchema(StrictConfigModel):
+    defaults: ExperimentDesignDefaultsSchema = Field(default_factory=ExperimentDesignDefaultsSchema)
+    validation: ExperimentDesignValidationSchema = Field(
+        default_factory=ExperimentDesignValidationSchema
+    )
+    effect_size_guidelines: EffectSizeGuidelinesSchema = Field(
+        default_factory=EffectSizeGuidelinesSchema
+    )
+
+
+class StatisticalTestsBayesianSchema(StrictConfigModel):
+    default_prior_alpha: float = Field(default=1.0, gt=0.0)
+    default_prior_beta: float = Field(default=1.0, gt=0.0)
+    credible_interval: float = Field(default=0.95, gt=0.5, lt=1.0)
+
+
+class StatisticalTestsConfigSchema(StrictConfigModel):
+    default_alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    confidence_level: float = Field(default=0.95, gt=0.5, lt=1.0)
+    multiple_comparison_adjustment: Literal["bonferroni", "benjamini_hochberg", "none"] = (
+        "bonferroni"
+    )
+    bayesian: StatisticalTestsBayesianSchema = Field(default_factory=StatisticalTestsBayesianSchema)
+
+
+class BanditEpsilonGreedySchema(StrictConfigModel):
+    initial_epsilon: float = Field(default=0.30, ge=0.0, le=1.0)
+    final_epsilon: float = Field(default=0.05, ge=0.0, le=1.0)
+    decay_schedule: Literal["none", "linear", "exponential"] = "exponential"
+
+
+class BanditUCB1Schema(StrictConfigModel):
+    exploration_parameter: float = Field(default=1.0, gt=0.0)
+
+
+class BanditThompsonSchema(StrictConfigModel):
+    prior_alpha: float = Field(default=1.0, gt=0.0)
+    prior_beta: float = Field(default=1.0, gt=0.0)
+
+
+class BanditConfigSchema(StrictConfigModel):
+    default_algorithm: Literal["thompson_sampling", "ucb1", "epsilon_greedy"] = "thompson_sampling"
+    epsilon_greedy: BanditEpsilonGreedySchema = Field(default_factory=BanditEpsilonGreedySchema)
+    ucb1: BanditUCB1Schema = Field(default_factory=BanditUCB1Schema)
+    thompson_sampling: BanditThompsonSchema = Field(default_factory=BanditThompsonSchema)
+
+
+class ExperimentMLflowConfigSchema(StrictConfigModel):
+    enabled: bool = False
+    tracking_uri: str = Field(default="local", min_length=1)
+    experiment_name_prefix: str = Field(default="product_experiments_", min_length=1)
+    artifact_location: str = Field(default=".pvs_experiments/artifacts/", min_length=1)
+    tags: dict[str, str] = Field(default_factory=dict)
+
+
+class ExperimentConfigFile(StrictConfigModel):
+    experiment_design: ExperimentDesignBlockSchema
+    statistical_tests: StatisticalTestsConfigSchema
+    bandit: BanditConfigSchema
+    mlflow: ExperimentMLflowConfigSchema
+
+
+# ---------------------------------------------------------------------------
 # Registry & Unified Validator
 # ---------------------------------------------------------------------------
 
@@ -1471,6 +1557,7 @@ CONFIG_SCHEMA_REGISTRY: dict[str, type[StrictConfigModel]] = {
     "enhanced_workflow.yaml": EnhancedWorkflowConfigFile,
     "policy_testing.yaml": PolicyTestingConfigFile,
     "simulation.yaml": SimulationConfigFile,
+    "experiment_config.yaml": ExperimentConfigFile,
 }
 
 

@@ -1,0 +1,52 @@
+# Experiment Design Framework Configuration (W6-02 / CAP-004)
+#
+# Production safety: MLflow defaults to disabled / local structured fallback so
+# deployments never make unexpected Databricks network calls until configured.
+
+experiment_design:
+  defaults:
+    alpha: 0.05
+    power: 0.80
+    min_duration_days: 7
+    min_sample_per_group: 1000
+
+  validation:
+    warn_if_underpowered: true
+    warn_if_short_duration: true
+    require_guardrails: true
+
+  effect_size_guidelines:
+    small: 0.20
+    medium: 0.50
+    large: 0.80
+
+statistical_tests:
+  default_alpha: 0.05
+  confidence_level: 0.95
+  multiple_comparison_adjustment: bonferroni
+
+  bayesian:
+    default_prior_alpha: 1.0
+    default_prior_beta: 1.0
+    credible_interval: 0.95
+
+bandit:
+  default_algorithm: thompson_sampling
+  epsilon_greedy:
+    initial_epsilon: 0.30
+    final_epsilon: 0.05
+    decay_schedule: exponential
+  ucb1:
+    exploration_parameter: 1.0
+  thompson_sampling:
+    prior_alpha: 1.0
+    prior_beta: 1.0
+
+mlflow:
+  enabled: false
+  tracking_uri: local
+  experiment_name_prefix: product_experiments_
+  artifact_location: .pvs_experiments/artifacts/
+  tags:
+    team: product
+    system: ai_native_product_value_system
