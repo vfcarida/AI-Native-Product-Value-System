@@ -143,6 +143,53 @@ class PVSMetrics:
             self._slo_compliance: dict[str, tuple[float, str, str]] = {}
             self._slo_burn_rates: dict[str, float] = {}
             self._slo_violations: dict[tuple[str, str, str], int] = {}
+            self._cache_hits = 0
+            self._cache_misses = 0
+            self._cache_tier_hits: dict[str, int] = {}
+            self._cache_tokens_saved = 0
+            self._cache_cost_saved_usd = 0.0
+            self._cache_latencies_ms: deque[float] = deque(maxlen=self._max_samples)
+
+    def record_cache_event(
+        self,
+        *,
+        hit: bool,
+        tier: str = "miss",
+        latency_ms: float = 0.0,
+        tokens_saved: int = 0,
+        cost_saved_usd: float = 0.0,
+    ) -> None:
+        """Record a prompt cache lookup event for hit-rate and cost-savings monitoring (W6-03)."""
+        if not self.enabled:
+            return
+        with self._lock:
+            if hit:
+                self._cache_hits += 1
+                self._cache_tier_hits[tier] = self._cache_tier_hits.get(tier, 0) + 1
+                self._cache_tokens_saved += max(0, int(tokens_saved))
+                self._cache_cost_saved_usd += max(0.0, float(cost_saved_usd))
+            else:
+                self._cache_misses += 1
+            self._cache_latencies_ms.append(max(0.0, float(latency_ms)))
+
+    def get_cache_metrics_snapshot(self) -> dict[str, Any]:
+        """Return thread-safe snapshot of recorded W6-03 cache hit/miss and savings metrics."""
+        with self._lock:
+            total = self._cache_hits + self._cache_misses
+            avg_lat = (
+                sum(self._cache_latencies_ms) / len(self._cache_latencies_ms)
+                if self._cache_latencies_ms
+                else 0.0
+            )
+            return {
+                "hits": self._cache_hits,
+                "misses": self._cache_misses,
+                "hit_rate": (self._cache_hits / total) if total > 0 else 0.0,
+                "tier_hits": dict(self._cache_tier_hits),
+                "tokens_saved": self._cache_tokens_saved,
+                "cost_saved_usd": round(self._cache_cost_saved_usd, 6),
+                "avg_latency_ms": round(avg_lat, 4),
+            }
 
     def record_request(
         self,

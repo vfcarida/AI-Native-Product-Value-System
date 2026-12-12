@@ -1,0 +1,6 @@
+# Common high-frequency product-value prompts for startup cache warming (W6-03)
+Summarize the product discovery hypothesis, primary KPI, and risk guardrails.
+List the mandatory OWASP LLM01 security checks before releasing an agent change.
+Explain the dual-approval HITL quorum requirements for Tier-1 repositories.
+Outline the standard progressive canary traffic rollout stages and rollback triggers.
+Calculate the recommended sample size and duration for a 5pp conversion rate A/B test.

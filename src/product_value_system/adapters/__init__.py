@@ -29,6 +29,7 @@ from product_value_system.adapters.gemini_adapter import (
     GeminiAdapter,
     GeminiModelAdapter,
 )
+from product_value_system.adapters.llm_adapter import CachedLLMAdapter, LLMAdapter
 from product_value_system.adapters.mock_adapter import MockModelAdapter
 from product_value_system.adapters.model_adapter import (
     Message,
@@ -94,10 +95,12 @@ __all__ = [
     "AzureOpenAIModelAdapter",
     "BedrockAdapter",
     "BedrockModelAdapter",
+    "CachedLLMAdapter",
     "EmbeddingAdapter",
     "GeminiAdapter",
     "GeminiEmbeddingAdapter",
     "GeminiModelAdapter",
+    "LLMAdapter",
     "LocalHashEmbeddingAdapter",
     "Message",
     "MockModelAdapter",

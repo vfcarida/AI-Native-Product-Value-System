@@ -1,30 +1,74 @@
-# LLM Token & Semantic Prompt Caching Configuration (EVO-025)
+# LLM Token, Semantic & Multi-Tier Prompt Caching Configuration (EVO-025 & W6-03)
 caching:
   enabled: true
   backend: memory  # Options: memory, sqlite, redis, tiered
 
-  # Redis backend (for distributed multi-node caching)
+  # Redis backend (EVO-025 compatibility)
   redis:
     host: localhost
     port: 6379
     db: 0
     password: null
 
-  # SQLite backend (for single-node persistent local caching)
+  # SQLite backend (EVO-025 compatibility)
   sqlite:
     path: .cache/llm_cache.db
 
-  # TTL expiration (default: 7 days)
+  # TTL expiration (EVO-025 default: 7 days)
   ttl_seconds: 604800
 
-  # Semantic similarity matching (used for deterministic calls with temperature < 0.3)
+  # Semantic similarity matching (EVO-025 compatibility)
   enable_semantic_matching: true
   similarity_threshold: 0.95
   embedding_model: text-embedding-3-small
 
-  # Cache size limits (LRU eviction)
+  # Cache size limits (EVO-025 compatibility)
   max_entries: 10000
   max_size_mb: 1000
 
   # Invalidate cached entries when model identifier/version changes
   invalidate_on_model_change: true
+
+  # W6-03 Multi-Tier Prompt Caching Hierarchy (L1/L2 ON by default, L3/L4 opt-in OFF)
+  l1_memory:
+    enabled: true
+    max_size: 10000
+    ttl: 3600
+
+  l2_disk:
+    enabled: true
+    max_size_mb: 10240
+    path: data/cache/
+    compression: gzip
+    compression_level: 6
+    ttl: 86400
+    cleanup_interval: 3600
+
+  l3_redis:
+    enabled: false
+    url: redis://localhost:6379/0
+    password: null
+    max_connections: 10
+    ttl: 3600
+    key_prefix: "llm_cache:"
+    compression_threshold: 10240
+
+  l4_semantic:
+    enabled: false
+    db_url: null
+    embedding_model: all-MiniLM-L6-v2
+    similarity_threshold: 0.95
+    max_search_results: 1
+    embedding_cache_size: 5000
+
+  cache_key:
+    normalize: true
+    include_kwargs: true
+
+  metrics:
+    enabled: true
+    emit_interval: 60
+
+  warm_cache:
+    enabled: true
+    prompts_file: config/warm_cache_prompts.txt

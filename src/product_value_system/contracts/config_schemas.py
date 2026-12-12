@@ -127,6 +127,56 @@ class SQLiteCacheSchema(StrictConfigModel):
     path: str = ".cache/llm_cache.db"
 
 
+class L1MemoryCacheSchema(StrictConfigModel):
+    enabled: bool = True
+    max_size: int = Field(default=10000, ge=1)
+    ttl: int = Field(default=3600, ge=0)
+
+
+class L2DiskCacheSchema(StrictConfigModel):
+    enabled: bool = True
+    max_size_mb: int = Field(default=10240, ge=1)
+    path: str = "data/cache/"
+    compression: Literal["gzip", "none"] = "gzip"
+    compression_level: int = Field(default=6, ge=1, le=9)
+    ttl: int = Field(default=86400, ge=0)
+    cleanup_interval: int = Field(default=3600, ge=1)
+
+
+class L3RedisCacheSchema(StrictConfigModel):
+    enabled: bool = False
+    url: str = "redis://localhost:6379/0"
+    password: str | None = None
+    max_connections: int = Field(default=10, ge=1)
+    ttl: int = Field(default=3600, ge=0)
+    key_prefix: str = "llm_cache:"
+    compression_threshold: int = Field(default=10240, ge=0)
+
+
+class L4SemanticCacheSchema(StrictConfigModel):
+    enabled: bool = False
+    db_url: str | None = None
+    embedding_model: str = "all-MiniLM-L6-v2"
+    similarity_threshold: float = Field(default=0.95, ge=0.5, le=1.0)
+    max_search_results: int = Field(default=1, ge=1)
+    embedding_cache_size: int = Field(default=5000, ge=1)
+
+
+class CacheKeyConfigSchema(StrictConfigModel):
+    normalize: bool = True
+    include_kwargs: bool = True
+
+
+class CacheMetricsConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    emit_interval: int = Field(default=60, ge=1)
+
+
+class WarmCacheConfigSchema(StrictConfigModel):
+    enabled: bool = True
+    prompts_file: str = "config/warm_cache_prompts.txt"
+
+
 class CachingBlockSchema(StrictConfigModel):
     enabled: bool = True
     backend: Literal["memory", "sqlite", "redis", "tiered"] = "memory"
@@ -139,6 +189,13 @@ class CachingBlockSchema(StrictConfigModel):
     max_entries: int = Field(default=10000, ge=1)
     max_size_mb: int = Field(default=1000, ge=1)
     invalidate_on_model_change: bool = True
+    l1_memory: L1MemoryCacheSchema = Field(default_factory=L1MemoryCacheSchema)
+    l2_disk: L2DiskCacheSchema = Field(default_factory=L2DiskCacheSchema)
+    l3_redis: L3RedisCacheSchema = Field(default_factory=L3RedisCacheSchema)
+    l4_semantic: L4SemanticCacheSchema = Field(default_factory=L4SemanticCacheSchema)
+    cache_key: CacheKeyConfigSchema = Field(default_factory=CacheKeyConfigSchema)
+    metrics: CacheMetricsConfigSchema = Field(default_factory=CacheMetricsConfigSchema)
+    warm_cache: WarmCacheConfigSchema = Field(default_factory=WarmCacheConfigSchema)
 
 
 class CachingConfigFile(StrictConfigModel):

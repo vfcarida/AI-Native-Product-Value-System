@@ -5,6 +5,27 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.23.0] - 2026-12-12
+
+### Added (W6-03 — Multi-Tier Prompt Caching System / PERF-001)
+
+- **4-Tier Caching Layer (`src/product_value_system/caching/`)** (100% backward-compatible with EVO-025 `PromptCache` and backends):
+  - `models.py`: Added `CacheEntry` (with SHA-256 integrity checksums and `PVZC` gzip compression framing), `CacheKey` (deterministic normalized SHA-256 + kwargs hashing), `CacheMetrics`, and `BaseCache` ABC.
+  - `l1_memory_cache.py`: Added async `asyncio.Lock`-guarded `L1MemoryCache` (`OrderedDict` LRU, configurable `max_size` / TTL, lazy & proactive expiry cleanup).
+  - `l2_disk_cache.py`: Added `L2DiskCache` with 2-level hash-prefix sharding, gzip level-6 compression, optional `aiofiles` + `asyncio.to_thread` async I/O, corruption deletion, ENOSPC 10% emergency eviction, and periodic expiry cleanup.
+  - `redis_cache.py`: Added `RedisCache` (L3) supporting optional `redis.asyncio` or injectable async clients, `get_many`/`set_many` pipelining, `>10KB` compression, exponential retries, namespace prefix isolation, and graceful degradation.
+  - `semantic_cache.py`: Added `SemanticCache` (L4) supporting optional `sentence-transformers` + `pgvector` HNSW DDL (`m=16, ef_construction=64`), L1 LRU embedding memoization, dimension-mismatch recovery, and fast 384-dim deterministic local fallback (`100%` precision / `100%` recall on 100 labeled prompt pairs @ `0.95`).
+  - `invalidation.py`: Added `CacheInvalidator` supporting exact keys, glob wildcards (`*`), regex (`re:...`), TTL sweeps, tier clears, and lifecycle event hooks (`model_changed`, `agent_config_changed`, `prompt_template_updated`).
+  - `optimized_cache.py` & `__main__.py`: Added `OptimizedCache` (`L1 -> L2 -> L3 -> L4 -> LLM`, write-through, read-repair promotion, `warm_cache` / `warm_from_file`, cost-savings accounting, `PVSMetrics` integration) and CLI `python -m product_value_system.caching clear|stats`.
+- **Adapter, Monitoring & Config Integrations**:
+  - `src/product_value_system/adapters/llm_adapter.py`: Added transparent `CachedLLMAdapter` (`LLMAdapter`) middleware wrapping any `ModelAdapter`, `ILLMAdapter`, or callable with `bypass=True` support.
+  - `src/product_value_system/monitoring/metrics.py`: Added `PVSMetrics.record_cache_event()` and `get_cache_metrics_snapshot()`.
+  - `config/caching.yaml`, `config/warm_cache_prompts.txt`, and `src/product_value_system/contracts/config_schemas.py`: Extended `CachingConfigFile` backward-compatibly with L1/L2/L3/L4 tier settings (`L1/L2` ON, `L3/L4` opt-in OFF).
+- **Fixtures, Tests & Documentation**:
+  - Added `tests/fixtures/production_prompts.txt` (`1,000` prompts, `63.0%` hit rate) and `tests/fixtures/semantic_prompt_pairs.json` (`100` labeled pairs).
+  - Added unit (`tests/unit/caching/`), E2E (`tests/integration/test_caching_e2e.py`), and performance (`tests/performance/test_cache_{latency,hit_rate}.py`) suites.
+  - Added `docs/performance/prompt-caching.md` and updated `README.md` and `docs/README.md`.
+
 ## [4.22.0] - 2026-12-12
 
 ### Added (W6-02 — Experiment Design Framework / CAP-004)

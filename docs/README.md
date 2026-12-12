@@ -70,6 +70,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Enhanced Workflow Engine Guide (W5-02 / L6-ENH)](orchestration/enhanced-workflow-engine.md)
 - [TinyTroupe Synthetic Customer Simulation (W6-01 / CAP-001)](simulation/tinytroupe-integration.md) · [Persona Creation Guide](simulation/persona-creation-guide.md) · [Scenario Design Guide](simulation/scenario-design-guide.md) · [Realism Validation](simulation/realism-validation.md)
 - [Experiment Design Framework — Power, Stratification, Bandits & MLflow (W6-02 / CAP-004)](product/experiment-design-guide.md)
+- [Multi-Tier Prompt Caching System — L1/L2/L3/L4 (W6-03 / PERF-001)](performance/prompt-caching.md)
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)

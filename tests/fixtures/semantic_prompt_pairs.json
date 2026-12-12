@@ -1,0 +1,602 @@
+[
+  {
+    "id": "pos_001",
+    "prompt_a": "What is the capital of France?",
+    "prompt_b": "What's the capital city of France?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_002",
+    "prompt_a": "Can you capital of France?",
+    "prompt_b": "Please capital city of France.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_001",
+    "prompt_a": "What is the capital of France?",
+    "prompt_b": "What is the capital of Germany?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_002",
+    "prompt_a": "Can you capital of France?",
+    "prompt_b": "Can you list canary rollback steps?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_003",
+    "prompt_a": "What is the summarize the quarterly revenue report?",
+    "prompt_b": "What's the summary of the quarterly revenue report?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_004",
+    "prompt_a": "Can you summarize the quarterly revenue report?",
+    "prompt_b": "Please summary of the quarterly revenue report.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_003",
+    "prompt_a": "What is the summarize the quarterly revenue report?",
+    "prompt_b": "What is the quarterly hiring report?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_004",
+    "prompt_a": "Can you summarize the quarterly revenue report?",
+    "prompt_b": "Can you explain Cedar authorization rules?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_005",
+    "prompt_a": "What is the reset my password?",
+    "prompt_b": "What's the reset my account password?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_006",
+    "prompt_a": "Can you reset my password?",
+    "prompt_b": "Please reset my account password.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_005",
+    "prompt_a": "What is the reset my password?",
+    "prompt_b": "What is the delete my account profile?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_006",
+    "prompt_a": "Can you reset my password?",
+    "prompt_b": "Can you troubleshoot webhook delivery error?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_007",
+    "prompt_a": "What is the reduce API response time?",
+    "prompt_b": "What's the improve API latency?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_008",
+    "prompt_a": "Can you reduce API response time?",
+    "prompt_b": "Please improve API latency.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_007",
+    "prompt_a": "What is the reduce API response time?",
+    "prompt_b": "What is the increase database storage quota?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_008",
+    "prompt_a": "Can you reduce API response time?",
+    "prompt_b": "Can you calculate A/B test sample size?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_009",
+    "prompt_a": "What is the explain OWASP prompt injection?",
+    "prompt_b": "What's the describe OWASP prompt injection?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_010",
+    "prompt_a": "Can you explain OWASP prompt injection?",
+    "prompt_b": "Please describe OWASP prompt injection.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_009",
+    "prompt_a": "What is the explain OWASP prompt injection?",
+    "prompt_b": "What is the explain Kubernetes ingress routing?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_010",
+    "prompt_a": "Can you explain OWASP prompt injection?",
+    "prompt_b": "Can you compare Thompson sampling and UCB1?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_011",
+    "prompt_a": "What is the summarize customer interview insights?",
+    "prompt_b": "What's the give me a summary of customer interview insights?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_012",
+    "prompt_a": "Can you summarize customer interview insights?",
+    "prompt_b": "Please give me a summary of customer interview insights.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_011",
+    "prompt_a": "What is the summarize customer interview insights?",
+    "prompt_b": "What is the summarize vendor billing invoice?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_012",
+    "prompt_a": "Can you summarize customer interview insights?",
+    "prompt_b": "Can you summarize SLO error budget policy?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_013",
+    "prompt_a": "What is the optimize PostgreSQL query cost?",
+    "prompt_b": "What's the improve PostgreSQL query pricing?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_014",
+    "prompt_a": "Can you optimize PostgreSQL query cost?",
+    "prompt_b": "Please improve PostgreSQL query pricing.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_013",
+    "prompt_a": "What is the optimize PostgreSQL query cost?",
+    "prompt_b": "What is the configure Redis cluster sharding?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_014",
+    "prompt_a": "Can you optimize PostgreSQL query cost?",
+    "prompt_b": "Can you explain dual approval HITL quorum?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_015",
+    "prompt_a": "What is the list canary rollback steps?",
+    "prompt_b": "What's the give me a canary rollback guide?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_016",
+    "prompt_a": "Can you list canary rollback steps?",
+    "prompt_b": "Please give me a canary rollback guide.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_015",
+    "prompt_a": "What is the list canary rollback steps?",
+    "prompt_b": "What is the list terraform backend setup steps?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_016",
+    "prompt_a": "Can you list canary rollback steps?",
+    "prompt_b": "Can you audit GDPR data retention compliance?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_017",
+    "prompt_a": "What is the explain Cedar authorization rules?",
+    "prompt_b": "What's the describe Cedar authorization rules?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_018",
+    "prompt_a": "Can you explain Cedar authorization rules?",
+    "prompt_b": "Please describe Cedar authorization rules.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_017",
+    "prompt_a": "What is the explain Cedar authorization rules?",
+    "prompt_b": "What is the explain OAuth refresh rotation?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_018",
+    "prompt_a": "Can you explain Cedar authorization rules?",
+    "prompt_b": "Can you optimize LLM prompt caching cost?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_019",
+    "prompt_a": "What is the troubleshoot webhook delivery error?",
+    "prompt_b": "What's the troubleshoot webhook delivery failure?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_020",
+    "prompt_a": "Can you troubleshoot webhook delivery error?",
+    "prompt_b": "Please troubleshoot webhook delivery failure.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_019",
+    "prompt_a": "What is the troubleshoot webhook delivery error?",
+    "prompt_b": "What is the troubleshoot email template styling?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_020",
+    "prompt_a": "Can you troubleshoot webhook delivery error?",
+    "prompt_b": "Can you detect secret leak in pull request?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_021",
+    "prompt_a": "What is the calculate A/B test sample size?",
+    "prompt_b": "What's the please calculate the A/B test sample size?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_022",
+    "prompt_a": "Can you calculate A/B test sample size?",
+    "prompt_b": "Please please calculate the A/B test sample size.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_021",
+    "prompt_a": "What is the calculate A/B test sample size?",
+    "prompt_b": "What is the calculate cloud depreciation schedule?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_022",
+    "prompt_a": "Can you calculate A/B test sample size?",
+    "prompt_b": "Can you evaluate agent trajectory coherence?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_023",
+    "prompt_a": "What is the compare Thompson sampling and UCB1?",
+    "prompt_b": "What's the compare Thompson sampling with UCB1?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_024",
+    "prompt_a": "Can you compare Thompson sampling and UCB1?",
+    "prompt_b": "Please compare Thompson sampling with UCB1.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_023",
+    "prompt_a": "What is the compare Thompson sampling and UCB1?",
+    "prompt_b": "What is the compare Kafka and RabbitMQ throughput?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_024",
+    "prompt_a": "Can you compare Thompson sampling and UCB1?",
+    "prompt_b": "Can you explain Saga compensation workflow?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_025",
+    "prompt_a": "What is the summarize SLO error budget policy?",
+    "prompt_b": "What's the provide a summary of our SLO error budget policy?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_026",
+    "prompt_a": "Can you summarize SLO error budget policy?",
+    "prompt_b": "Please provide a summary of our SLO error budget policy.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_025",
+    "prompt_a": "What is the summarize SLO error budget policy?",
+    "prompt_b": "What is the summarize HR vacation accrual policy?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_026",
+    "prompt_a": "Can you summarize SLO error budget policy?",
+    "prompt_b": "Can you validate feature flag targeting rules?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_027",
+    "prompt_a": "What is the explain dual approval HITL quorum?",
+    "prompt_b": "What's the describe the dual approval HITL quorum?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_028",
+    "prompt_a": "Can you explain dual approval HITL quorum?",
+    "prompt_b": "Please describe the dual approval HITL quorum.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_027",
+    "prompt_a": "What is the explain dual approval HITL quorum?",
+    "prompt_b": "What is the explain static code formatting rules?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_028",
+    "prompt_a": "Can you explain dual approval HITL quorum?",
+    "prompt_b": "Can you summarize weekly DORA deployment metrics?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_029",
+    "prompt_a": "What is the audit GDPR data retention compliance?",
+    "prompt_b": "What's the please audit GDPR data retention compliance?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_030",
+    "prompt_a": "Can you audit GDPR data retention compliance?",
+    "prompt_b": "Please please audit GDPR data retention compliance.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_029",
+    "prompt_a": "What is the audit GDPR data retention compliance?",
+    "prompt_b": "What is the audit office badge entry compliance?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_030",
+    "prompt_a": "Can you audit GDPR data retention compliance?",
+    "prompt_b": "Can you reduce cold start container latency?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_031",
+    "prompt_a": "What is the optimize LLM prompt caching cost?",
+    "prompt_b": "What's the improve LLM prompt caching pricing?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_032",
+    "prompt_a": "Can you optimize LLM prompt caching cost?",
+    "prompt_b": "Please improve LLM prompt caching pricing.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_031",
+    "prompt_a": "What is the optimize LLM prompt caching cost?",
+    "prompt_b": "What is the optimize frontend image compression?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_032",
+    "prompt_a": "Can you optimize LLM prompt caching cost?",
+    "prompt_b": "Can you explain Bayesian Beta-Binomial test?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_033",
+    "prompt_a": "What is the detect secret leak in pull request?",
+    "prompt_b": "What's the detect secret leaks in pull requests?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_034",
+    "prompt_a": "Can you detect secret leak in pull request?",
+    "prompt_b": "Please detect secret leaks in pull requests.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_033",
+    "prompt_a": "What is the detect secret leak in pull request?",
+    "prompt_b": "What is the detect broken CSS grid alignment?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_034",
+    "prompt_a": "Can you detect secret leak in pull request?",
+    "prompt_b": "Can you diagnose Redis connection timeout error?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_035",
+    "prompt_a": "What is the evaluate agent trajectory coherence?",
+    "prompt_b": "What's the please evaluate agent trajectory coherence?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_036",
+    "prompt_a": "Can you evaluate agent trajectory coherence?",
+    "prompt_b": "Please please evaluate agent trajectory coherence.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_035",
+    "prompt_a": "What is the evaluate agent trajectory coherence?",
+    "prompt_b": "What is the evaluate mobile battery consumption?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_036",
+    "prompt_a": "Can you evaluate agent trajectory coherence?",
+    "prompt_b": "Can you outline disaster recovery failover steps?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_037",
+    "prompt_a": "What is the explain Saga compensation workflow?",
+    "prompt_b": "What's the describe the Saga compensation workflow?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_038",
+    "prompt_a": "Can you explain Saga compensation workflow?",
+    "prompt_b": "Please describe the Saga compensation workflow.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_037",
+    "prompt_a": "What is the explain Saga compensation workflow?",
+    "prompt_b": "What is the explain GraphQL schema federation?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_038",
+    "prompt_a": "Can you explain Saga compensation workflow?",
+    "prompt_b": "Can you capital of France?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_039",
+    "prompt_a": "What is the validate feature flag targeting rules?",
+    "prompt_b": "What's the please validate feature flag targeting rules?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_040",
+    "prompt_a": "Can you validate feature flag targeting rules?",
+    "prompt_b": "Please please validate feature flag targeting rules.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_039",
+    "prompt_a": "What is the validate feature flag targeting rules?",
+    "prompt_b": "What is the validate SSL certificate chain expiry?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_040",
+    "prompt_a": "Can you validate feature flag targeting rules?",
+    "prompt_b": "Can you summarize the quarterly revenue report?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_041",
+    "prompt_a": "What is the summarize weekly DORA deployment metrics?",
+    "prompt_b": "What's the give me an overview of weekly DORA deployment metrics?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_042",
+    "prompt_a": "Can you summarize weekly DORA deployment metrics?",
+    "prompt_b": "Please give me an overview of weekly DORA deployment metrics.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_041",
+    "prompt_a": "What is the summarize weekly DORA deployment metrics?",
+    "prompt_b": "What is the summarize annual hardware inventory?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_042",
+    "prompt_a": "Can you summarize weekly DORA deployment metrics?",
+    "prompt_b": "Can you reset my password?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_043",
+    "prompt_a": "What is the reduce cold start container latency?",
+    "prompt_b": "What's the improve cold start container response time?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_044",
+    "prompt_a": "Can you reduce cold start container latency?",
+    "prompt_b": "Please improve cold start container response time.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_043",
+    "prompt_a": "What is the reduce cold start container latency?",
+    "prompt_b": "What is the reduce office electricity consumption?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_044",
+    "prompt_a": "Can you reduce cold start container latency?",
+    "prompt_b": "Can you reduce API response time?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_045",
+    "prompt_a": "What is the explain Bayesian Beta-Binomial test?",
+    "prompt_b": "What's the describe Bayesian Beta-Binomial test?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_046",
+    "prompt_a": "Can you explain Bayesian Beta-Binomial test?",
+    "prompt_b": "Please describe Bayesian Beta-Binomial test.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_045",
+    "prompt_a": "What is the explain Bayesian Beta-Binomial test?",
+    "prompt_b": "What is the explain linear regression assumptions?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_046",
+    "prompt_a": "Can you explain Bayesian Beta-Binomial test?",
+    "prompt_b": "Can you explain OWASP prompt injection?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_047",
+    "prompt_a": "What is the diagnose Redis connection timeout error?",
+    "prompt_b": "What's the troubleshoot Redis connection timeout failure?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_048",
+    "prompt_a": "Can you diagnose Redis connection timeout error?",
+    "prompt_b": "Please troubleshoot Redis connection timeout failure.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_047",
+    "prompt_a": "What is the diagnose Redis connection timeout error?",
+    "prompt_b": "What is the diagnose DNS wildcard propagation?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_048",
+    "prompt_a": "Can you diagnose Redis connection timeout error?",
+    "prompt_b": "Can you summarize customer interview insights?",
+    "is_similar": false
+  },
+  {
+    "id": "pos_049",
+    "prompt_a": "What is the outline disaster recovery failover steps?",
+    "prompt_b": "What's the describe the disaster recovery failover guide?",
+    "is_similar": true
+  },
+  {
+    "id": "pos_050",
+    "prompt_a": "Can you outline disaster recovery failover steps?",
+    "prompt_b": "Please describe the disaster recovery failover guide.",
+    "is_similar": true
+  },
+  {
+    "id": "neg_049",
+    "prompt_a": "What is the outline disaster recovery failover steps?",
+    "prompt_b": "What is the outline new hire laptop provisioning?",
+    "is_similar": false
+  },
+  {
+    "id": "neg_050",
+    "prompt_a": "Can you outline disaster recovery failover steps?",
+    "prompt_b": "Can you optimize PostgreSQL query cost?",
+    "is_similar": false
+  }
+]
