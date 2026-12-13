@@ -1,0 +1,66 @@
+{{- if and .Values.global .Values.global.security .Values.global.security.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pvs.fullname" . }}-apparmor-profiles
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    security.pvs.io/profile-type: apparmor
+data:
+  ai-agent-strict: |
+    #include <tunables/global>
+
+    profile ai-agent-strict flags=(attach_disconnected,mediate_deleted) {
+      #include <abstractions/base>
+
+      # Deny all Linux capabilities and privilege escalation
+      deny capability sys_admin,
+      deny capability sys_ptrace,
+      deny capability sys_module,
+      deny capability net_raw,
+      deny capability net_admin,
+      deny capability dac_override,
+      deny capability setuid,
+      deny capability setgid,
+
+      # Block mount, ptrace, and raw packet sockets
+      deny mount,
+      deny umount,
+      deny pivot_root,
+      deny ptrace,
+      deny network raw,
+      deny network packet,
+
+      # Allow TCP/UDP networking subject to Kubernetes NetworkPolicy
+      network inet stream,
+      network inet dgram,
+      network inet6 stream,
+      network inet6 dgram,
+      network unix stream,
+
+      # Application read-only tree & Python runtime
+      /app/** r,
+      /usr/** r,
+      /lib/** r,
+      /lib64/** r,
+      /usr/local/bin/python* ix,
+      /usr/bin/python* ix,
+
+      # Explicitly writable ephemeral sandboxes
+      /tmp/** rw,
+      /app/cache/** rw,
+
+      # Block sensitive host, kernel, credential, and container socket paths
+      deny /etc/shadow rwx,
+      deny /etc/gshadow rwx,
+      deny /var/run/docker.sock rwx,
+      deny /run/containerd/** rwx,
+      deny /proc/sysrq-trigger rwx,
+      deny /proc/kcore rwx,
+      deny /proc/self/mem w,
+      deny /sys/kernel/** rwx,
+      deny /sys/fs/cgroup/** w,
+      deny @{PROC}/[0-9]*/mem rwx,
+    }
+{{- end }}

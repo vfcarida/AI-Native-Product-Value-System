@@ -1,0 +1,51 @@
+# Falco Runtime Security Engine Configuration (W7-02 / SEC-009)
+rules_files:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/rules.d/falco-rules-ai-agent.yaml
+
+engine:
+  kind: modern_ebpf
+  modern_ebpf:
+    cpus_for_each_buffer: 2
+    buf_size_preset: 4
+    drop_failed_exit: false
+
+json_output: true
+json_include_output_property: true
+json_include_tags_property: true
+
+log_stderr: true
+log_syslog: false
+log_level: info
+
+priority: warning
+
+buffered_outputs: false
+
+outputs:
+  rate: 1
+  max_burst: 1000
+
+stdout_output:
+  enabled: true
+
+http_output:
+  enabled: true
+  url: "http://falcosidekick.security.svc.cluster.local:2801/"
+  insecure: false
+  keep_alive: true
+
+webserver:
+  enabled: true
+  listen_port: 8765
+  k8s_healthz_endpoint: /healthz
+  prometheus_metrics_enabled: true
+  ssl_enabled: false
+
+metrics:
+  enabled: true
+  interval: 30s
+  output_rule: false
+  resource_utilization_enabled: true
+  state_counters_enabled: true
+  kernel_event_counters_enabled: true

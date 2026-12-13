@@ -1,0 +1,115 @@
+# Falco Runtime Security DaemonSet for Zero-Trust AI Sandbox Monitoring (W7-02)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: falco-runtime-monitor
+  namespace: security
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: falco-ai-sandbox
+  namespace: security
+  labels:
+    app: falco
+    component: runtime-security
+    security.pvs.io/tier: zero-trust
+spec:
+  selector:
+    matchLabels:
+      app: falco
+      component: runtime-security
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: falco
+        component: runtime-security
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8765"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: falco-runtime-monitor
+      automountServiceAccountToken: false
+      hostNetwork: false
+      hostPID: true
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: falco
+          image: falcosecurity/falco-no-driver:0.39.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - /usr/bin/falco
+            - -c
+            - /etc/falco/falco.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - BPF
+                - PERFMON
+                - SYS_RESOURCE
+                - SYS_PTRACE
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8765
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8765
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: falco-config
+              mountPath: /etc/falco/falco.yaml
+              subPath: falco.yaml
+              readOnly: true
+            - name: falco-ai-rules
+              mountPath: /etc/falco/rules.d/falco-rules-ai-agent.yaml
+              subPath: falco-rules-ai-agent.yaml
+              readOnly: true
+            - name: proc-fs
+              mountPath: /host/proc
+              readOnly: true
+            - name: sys-fs
+              mountPath: /sys/kernel/debug
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: falco-config
+          configMap:
+            name: falco-config
+        - name: falco-ai-rules
+          configMap:
+            name: falco-ai-rules
+        - name: proc-fs
+          hostPath:
+            path: /proc
+        - name: sys-fs
+          hostPath:
+            path: /sys/kernel/debug
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: "64Mi"

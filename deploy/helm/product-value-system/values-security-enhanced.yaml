@@ -1,0 +1,150 @@
+# values-security-enhanced.yaml (W7-02 — Zero-Trust Sandbox Architecture / SEC-009)
+# Usage: helm upgrade --install pvs deploy/helm/product-value-system -f values-security-enhanced.yaml
+
+global:
+  security:
+    enabled: true
+    mode: zero-trust
+    runtime: gvisor
+
+replicaCount: 3
+
+image:
+  repository: ghcr.io/vfcarida/product-value-system
+  tag: "v4.26.0"
+  pullPolicy: Always
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# gVisor runtime configuration (runsc)
+runtime:
+  class: gvisor
+  platform: ptrace  # Use "kvm" on bare-metal / nested-virtualization nodes for lower latency
+  overhead:
+    memory: "150Mi"
+    cpu: "150m"
+
+# Pod-level zero-trust security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  seccompProfile:
+    type: Localhost
+    localhostProfile: profiles/ai-agent-strict.json
+  seLinuxOptions:
+    level: "s0:c123,c456"
+
+# Container-level zero-trust security context
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  capabilities:
+    drop:
+      - ALL
+    add: []
+  seccompProfile:
+    type: Localhost
+    localhostProfile: profiles/ai-agent-strict.json
+
+# Least-privilege ServiceAccount (token automount disabled)
+serviceAccount:
+  create: true
+  name: ai-agent-limited
+  automountServiceAccountToken: false
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::000000000000:role/ai-agent-limited-role"
+
+# Bounded resource requests and limits
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "500m"
+  limits:
+    memory: "2Gi"
+    cpu: "2000m"
+
+probes:
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readiness:
+    path: /health/ready
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# Zero-trust NetworkPolicy & Istio mTLS
+networkPolicy:
+  enabled: true
+  mode: zero-trust
+  allowDns: true
+  allowHttpsEgress: true
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: api-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    allowDNS: true
+    blockIMDS: true
+    allowedEndpoints:
+      - service: bedrock-runtime.us-east-1.amazonaws.com
+        port: 443
+      - service: monitoring-prometheus
+        port: 9090
+
+istio:
+  mtlsStrict: true
+
+# Falco runtime threat detection
+falco:
+  enabled: true
+  rules:
+    - container-escape-detection
+    - suspicious-filesystem-access
+    - unexpected-network-connection
+    - privilege-escalation-detection
+  alerts:
+    slack:
+      enabled: false  # Supply webhook via ExternalSecrets / Kubernetes Secret in prod
+      webhookSecretName: falco-alert-webhooks
+    pagerduty:
+      enabled: false
+
+# Schedule onto gVisor-enabled node pool only
+nodeSelector:
+  gvisor-enabled: "true"
+
+tolerations:
+  - key: "gvisor-workload"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app: product-value-agent
+          topologyKey: kubernetes.io/hostname
+
+config:
+  environment: production
+  logLevel: INFO
+
+monitoring:
+  enabled: true
+  securityMetrics: true
+  falcoIntegration: true

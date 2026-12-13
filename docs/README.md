@@ -58,6 +58,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [HashiCorp Vault Integration](security/vault-integration.md)
 - [Cedar Policy Testing Framework (W5-03 / L3-ENH)](security/cedar-policy-testing.md)
 - [Complete OWASP LLM Top 10 Coverage — 10/10 Controls (W7-01)](security/owasp-llm-top-10-complete.md) · [Data Poisoning (LLM03)](security/data-poisoning-defense.md) · [Supply Chain (LLM05)](security/supply-chain-security.md) · [Misinformation (LLM09)](security/misinformation-mitigation.md) · [Model Theft (LLM10)](security/model-theft-protection.md)
+- [Zero-Trust Sandbox Architecture — gVisor & Falco (W7-02 / SEC-009)](security/zero-trust-sandbox-architecture.md) · [gVisor Operations](security/gvisor-operations.md) · [Security Testing Guide](security/security-testing-guide.md) · [Incident Response Runbook](security/incident-response-runbook.md)
 
 ## 6. Operations, SRE & FinOps
 - [Production SLOs & Alerting](operations/slos.md)

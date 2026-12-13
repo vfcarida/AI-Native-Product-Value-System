@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.26.0] - 2026-12-13
+
+### Added (W7-02 — Zero-Trust Sandbox Architecture / SEC-009)
+
+- **gVisor, Seccomp, AppArmor/SELinux & Zero-Trust Helm Artifacts (`deploy/helm/product-value-system/`)**:
+  - `values-security-enhanced.yaml`: Added zero-trust security overlay enabling `runtime.class: gvisor`, non-root UID/GID `65534`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`, SELinux MCS `s0:c123,c456`, strict mTLS, and Falco monitoring.
+  - `templates/gvisor-runtime-class.yaml`: Added `RuntimeClass` `gvisor` (`handler: runsc`, `150Mi`/`150m` `podFixed` overhead, nodeSelector/toleration) and `gvisor-config` `runsc.toml`.
+  - `templates/seccomp-profile-configmap.yaml` & `templates/apparmor-profile-configmap.yaml`: Added deny-by-default `ai-agent-strict.json` Seccomp profile (`SCMP_ACT_ERRNO`, 0 escape syscalls allowed) and `ai-agent-strict` AppArmor MAC profile denying `/etc/shadow`, `/var/run/docker.sock`, `/proc/self/mem`, `/sys/fs/cgroup/**`, `mount`, `ptrace`, and privileged capabilities.
+  - `templates/network-policy-zero-trust.yaml`, `templates/deployment-secure.yaml` & `templates/service-account-limited.yaml`: Added zero-trust `NetworkPolicy` (blocking AWS IMDS `169.254.169.254/32` & RFC1918 private CIDRs) + Istio `PeerAuthentication: STRICT`, hardened gVisor `Deployment` (`hostNetwork/PID/IPC: false`), and least-privilege `ServiceAccount` (`automountServiceAccountToken: false`).
+  - `falco/{falco-rules-ai-agent,falco-config,falco-daemonset}.yaml`: Added 6 AI-specific Falco runtime detection rules (container escape, cgroup/Dirty Pipe exploit, privilege escalation, IMDS exfiltration, suspicious filesystem access, unexpected egress), `modern_ebpf` configuration, and hardened `DaemonSet`.
+  - `scripts/{install-gvisor,apply-security-profiles,test-sandbox-isolation}.sh`: Added idempotent node installation, profile deployment, and live gVisor isolation smoke scripts.
+- **Zero-Trust Policy-as-Code Auditor, Tests & Docs**:
+  - Added `src/product_value_system/sandbox/zero_trust.py` (`SeccompProfileValidator`, `MACProfileValidator`, `FalcoRuleEngine`, `ZeroTrustSandboxAuditor`) exported via `src/product_value_system/sandbox/__init__.py`.
+  - Added 4 security test suites (`tests/security/test_{container_breakout,privilege_escalation,network_exfiltration,gvisor_performance}.py`) and 4 operational guides (`docs/security/{zero-trust-sandbox-architecture,gvisor-operations,security-testing-guide,incident-response-runbook}.md`).
+
 ## [4.25.0] - 2026-12-13
 
 ### Added (W7-01 — Complete OWASP LLM Top 10 Coverage / SEC-003, SEC-004, SEC-005, SEC-010)

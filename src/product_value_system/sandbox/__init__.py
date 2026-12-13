@@ -32,6 +32,17 @@ from product_value_system.sandbox.network_filter import (
     load_allowlist_from_config,
     load_sandbox_network_config,
 )
+from product_value_system.sandbox.zero_trust import (
+    DANGEROUS_SYSCALLS,
+    REQUIRED_APPARMOR_DENIES,
+    FalcoMatch,
+    FalcoRuleEngine,
+    MACProfileValidator,
+    RuntimeEvent,
+    SeccompProfileValidator,
+    ZeroTrustAuditReport,
+    ZeroTrustSandboxAuditor,
+)
 
 if TYPE_CHECKING:
     from product_value_system.runtime.docker_sandbox import DockerSandboxProvider
@@ -51,6 +62,7 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
+    "DANGEROUS_SYSCALLS",
     "DEFAULT_ALLOWLIST",
     "AllowlistEntry",
     "CommandResult",
@@ -58,16 +70,24 @@ __all__ = [
     "DockerSandboxProvider",
     "EgressDecision",
     "ExecutionResult",
+    "FalcoMatch",
+    "FalcoRuleEngine",
     "IptablesError",
     "IptablesManager",
+    "MACProfileValidator",
     "NetworkFilter",
     "NetworkFilterStatus",
     "NetworkRule",
+    "REQUIRED_APPARMOR_DENIES",
+    "RuntimeEvent",
     "Sandbox",
     "SandboxConfig",
     "SandboxError",
     "SandboxProvider",
     "SandboxStatus",
+    "SeccompProfileValidator",
+    "ZeroTrustAuditReport",
+    "ZeroTrustSandboxAuditor",
     "load_allowlist_from_config",
     "load_sandbox_network_config",
     "sanitize_chain_name",

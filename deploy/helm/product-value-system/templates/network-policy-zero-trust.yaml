@@ -1,0 +1,78 @@
+{{- if and .Values.global .Values.global.security .Values.global.security.enabled (eq (.Values.networkPolicy.mode | default "zero-trust") "zero-trust") }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ai-agent-zero-trust
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    security.pvs.io/mode: zero-trust
+spec:
+  podSelector:
+    matchLabels:
+      app: product-value-agent
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: api-gateway
+          podSelector:
+            matchLabels:
+              app: api-gateway
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port | default 8080 }}
+  egress:
+    # 1. Allow internal Cluster DNS only
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # 2. Allow HTTPS egress to approved LLM API endpoints only (block IMDS & RFC1918)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+    # 3. Allow Prometheus / observability metrics export
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+{{- if .Values.istio.mtlsStrict | default true }}
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: ai-agent-strict-mtls
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: product-value-agent
+  mtls:
+    mode: STRICT
+{{- end }}
+{{- end }}

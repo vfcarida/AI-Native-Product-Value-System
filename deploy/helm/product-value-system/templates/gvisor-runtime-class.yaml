@@ -1,0 +1,40 @@
+{{- if and .Values.global .Values.global.security .Values.global.security.enabled (eq (.Values.runtime.class | default "gvisor") "gvisor") }}
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: {{ .Values.runtime.class | default "gvisor" }}
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+    security.pvs.io/tier: zero-trust
+handler: runsc
+scheduling:
+  nodeSelector:
+    gvisor-enabled: "true"
+  tolerations:
+    - key: "gvisor-workload"
+      operator: "Exists"
+      effect: "NoSchedule"
+overhead:
+  podFixed:
+    memory: {{ .Values.runtime.overhead.memory | default "150Mi" | quote }}
+    cpu: {{ .Values.runtime.overhead.cpu | default "150m" | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gvisor-config
+  namespace: kube-system
+  labels:
+    {{- include "pvs.labels" . | nindent 4 }}
+data:
+  runsc.toml: |
+    [runsc_config]
+      platform = {{ .Values.runtime.platform | default "ptrace" | quote }}
+      network = "sandbox"
+      file-access = "exclusive"
+      overlay = "true"
+      debug = false
+      debug-log = "/var/log/runsc/"
+      strace = false
+      log-packets = false
+{{- end }}

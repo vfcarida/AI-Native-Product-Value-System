@@ -1,0 +1,105 @@
+# Falco Runtime Security Rules for AI-Native Product Value System (W7-02 / SEC-009)
+- list: allowed_ai_egress_ports
+  items: [53, 443, 9090]
+
+- list: escape_binaries
+  items: [runc, docker, dockerd, containerd, ctr, crictl, nsenter, unshare]
+
+- list: privilege_escalation_binaries
+  items: [sudo, su, pkexec, chroot, newgrp]
+
+- rule: Container Escape Attempt
+  desc: Detect potential container escape attempts from AI agent sandboxes
+  condition: >
+    spawned_process and
+    container and
+    (
+      proc.name in (escape_binaries) or
+      proc.cmdline contains "nsenter" or
+      proc.cmdline contains "unshare" or
+      fd.name startswith /var/run/docker.sock or
+      fd.name startswith /run/containerd
+    )
+  output: >
+    Container escape attempt detected
+    (user=%user.name container=%container.name image=%container.image.repository
+    command=%proc.cmdline)
+  priority: CRITICAL
+  tags: [container_escape, mitre_privilege_escalation, ai_sandbox]
+
+- rule: Suspicious Filesystem Access
+  desc: Detect read or write access to sensitive host or kernel paths inside AI containers
+  condition: >
+    (open_read or open_write) and
+    container and
+    (
+      fd.name startswith /proc/kcore or
+      fd.name startswith /proc/sysrq-trigger or
+      fd.name startswith /sys/kernel or
+      fd.name startswith /etc/shadow or
+      fd.name startswith /etc/passwd
+    )
+  output: >
+    Suspicious filesystem access
+    (user=%user.name container=%container.name file=%fd.name
+    command=%proc.cmdline)
+  priority: WARNING
+  tags: [filesystem, reconnaissance, ai_sandbox]
+
+- rule: Unexpected Network Connection
+  desc: Detect outbound network connections outside approved AI egress ports
+  condition: >
+    outbound and
+    container and
+    not fd.sport in (allowed_ai_egress_ports) and
+    not fd.rport in (allowed_ai_egress_ports)
+  output: >
+    Unexpected network connection
+    (container=%container.name dest=%fd.rip:%fd.rport proto=%fd.l4proto)
+  priority: WARNING
+  tags: [network, exfiltration, ai_sandbox]
+
+- rule: Privilege Escalation Attempt
+  desc: Detect privilege escalation or capability modification attempts
+  condition: >
+    spawned_process and
+    container and
+    (
+      proc.name in (privilege_escalation_binaries) or
+      proc.cmdline contains "setuid" or
+      proc.cmdline contains "setcap" or
+      proc.cmdline contains "chmod +s"
+    )
+  output: >
+    Privilege escalation attempt
+    (user=%user.name container=%container.name command=%proc.cmdline)
+  priority: CRITICAL
+  tags: [privilege_escalation, mitre_privilege_escalation, ai_sandbox]
+
+- rule: AWS IMDS Metadata Exfiltration Attempt
+  desc: Detect attempts to query cloud instance metadata service (169.254.169.254)
+  condition: >
+    outbound and
+    container and
+    fd.rip = "169.254.169.254"
+  output: >
+    Cloud metadata IMDS access blocked/detected
+    (container=%container.name dest=%fd.rip:%fd.rport command=%proc.cmdline)
+  priority: CRITICAL
+  tags: [cloud_metadata, credential_access, ai_sandbox]
+
+- rule: Cgroup Release Agent Escape Attempt
+  desc: Detect CVE-2022-0492 cgroup release_agent / notify_on_release tampering
+  condition: >
+    open_write and
+    container and
+    (
+      fd.name endswith release_agent or
+      fd.name endswith notify_on_release or
+      fd.name = "/proc/self/mem"
+    )
+  output: >
+    Cgroup or proc-mem kernel exploit attempt detected
+    (user=%user.name container=%container.name file=%fd.name command=%proc.cmdline)
+  priority: CRITICAL
+  tags: [container_escape, cve_2022_0492, cve_2022_0847, ai_sandbox]
