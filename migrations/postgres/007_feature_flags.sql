@@ -134,4 +134,6 @@ CREATE TRIGGER update_feature_flags_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+INSERT INTO schema_migrations (version) VALUES (7) ON CONFLICT (version) DO NOTHING;
+
 COMMIT;

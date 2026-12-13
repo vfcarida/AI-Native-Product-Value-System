@@ -34,7 +34,7 @@ from product_value_system.adapters.model_adapter import (
     ToolCall,
     Usage,
 )
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 if TYPE_CHECKING:
     from product_value_system.caching.prompt_cache import PromptCache
@@ -80,7 +80,7 @@ class OllamaModelAdapter:
         self.cost_per_1m_output = max(0.0, float(cost_per_1m_output))
         self.cache = cache
         self.cache_max_temperature = float(cache_max_temperature)
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
         if client is not None:
             self._client = client

@@ -4,7 +4,8 @@ Output sanitization utilities.
 
 from typing import Any
 
-from product_value_system.security.secret_detection import SecretDetector, redact_dict
+from product_value_system.security.hybrid_detector import HybridSecretDetector
+from product_value_system.security.secret_detection import redact_dict
 
 
 class OutputSanitizer:
@@ -13,7 +14,7 @@ class OutputSanitizer:
     """
 
     def __init__(self) -> None:
-        self.secret_detector = SecretDetector()
+        self.secret_detector = HybridSecretDetector(use_ml=False)
 
     def sanitize_for_logging(self, data: Any, max_length: int = 1000) -> str:
         """

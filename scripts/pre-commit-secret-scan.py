@@ -18,7 +18,7 @@ if (SCRIPT_REPO_ROOT / "src").exists():
 elif (Path.cwd() / "src").exists():
     sys.path.insert(0, str(Path.cwd() / "src"))
 
-from product_value_system.security.secret_detection import SecretDetector  # noqa: E402
+from product_value_system.security.hybrid_detector import HybridSecretDetector  # noqa: E402
 
 
 def get_staged_files(cwd: Path) -> list[str]:
@@ -33,7 +33,7 @@ def get_staged_files(cwd: Path) -> list[str]:
     return result.stdout.strip().split("\n") if result.stdout.strip() else []
 
 
-def scan_file(file_path: Path, detector: SecretDetector) -> list[tuple[int, str, str]]:
+def scan_file(file_path: Path, detector: HybridSecretDetector) -> list[tuple[int, str, str]]:
     """
     Scan a file for secrets.
 
@@ -51,9 +51,8 @@ def scan_file(file_path: Path, detector: SecretDetector) -> list[tuple[int, str,
     secrets_found: list[tuple[int, str, str]] = []
 
     for line_num, line in enumerate(content.split("\n"), start=1):
-        secrets = detector.find_secrets(line)
-        for secret_value, secret_type in secrets:
-            secrets_found.append((line_num, secret_type, secret_value[:20]))
+        for finding in detector.find_secrets(line):
+            secrets_found.append((line_num, finding.type, finding.snippet[:20]))
 
     return secrets_found
 
@@ -92,7 +91,7 @@ def is_exempted(file_path: str, exemptions: set[str]) -> bool:
 def main() -> int:
     """Main pre-commit hook logic."""
     repo_root = Path.cwd()
-    detector = SecretDetector()
+    detector = HybridSecretDetector(use_ml=False)
     exemptions = load_exemptions(repo_root)
 
     staged_files = get_staged_files(repo_root)

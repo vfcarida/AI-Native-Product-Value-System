@@ -275,7 +275,7 @@ class PolicyTestGenerator:
             wrapped = settings(max_examples=max_examples, deadline=None, derandomize=True)(
                 given(generator.authorization_request_strategy())(func)
             )
-            wrapped.__policy_invariant__ = description
+            setattr(wrapped, "__policy_invariant__", description)
             return cast(Callable[..., None], wrapped)
 
         return _decorator

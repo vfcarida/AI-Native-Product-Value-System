@@ -5,10 +5,10 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Next.js 15 + TypeScript](https://img.shields.io/badge/portal-Next.js%2015%20%2B%20TS%20Strict-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](web/package.json)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2F855A?style=for-the-badge)](LICENSE)
-[![Status: v4.1.0 Internal Engineering Platform](https://img.shields.io/badge/status-v4.1.0%20Internal%20Platform-2F855A?style=for-the-badge)](#roadmap)
+[![Status: v4.27.1 Frontier Platform](https://img.shields.io/badge/status-v4.27.1%20Frontier%20Platform-2F855A?style=for-the-badge)](#roadmap)
 [![Cedar Policy Sync](https://img.shields.io/badge/Cedar%20Policy%20Sync-100%25%20(25%2F25)-6B46C1?style=for-the-badge)](docs/POLICY_SYNC.md)
-[![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20ASI01--10%20%2B%20Trivy%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/vulnerability-management.md)
-[![Test Suite](https://img.shields.io/badge/tests-1%2C270%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
+[![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20LLM%2010%2F10%20%2B%20gVisor%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/owasp-llm-top-10-complete.md)
+[![Test Suite](https://img.shields.io/badge/tests-4%2C890%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
 
 **A production-hardened Internal Engineering Platform (AI-Native IDP) and deterministic control plane for governed, FinOps-controlled, AI-native software delivery — from Jira/problem intake to verified Draft Pull Requests, enterprise audit compliance, and post-launch outcome learning.**
 
@@ -24,7 +24,7 @@ Most AI coding tools accelerate *code generation* while leaving architecture, go
 
 > `Jira / Portal Intake → Discovery & Evidence → Executable Specification → 4-Perspective Review → Tiered HITL Quorum Gate → Sandboxed ReAct Build & Draft PR → Progressive Release → Post-Launch Outcome Learning`
 
-### Platform Capabilities (v4.1.0)
+### Platform Capabilities (v4.27.1)
 - **Internal Engineering Portal (`web/`) & Zero-Token BFF**: Monorepo **Next.js 15 App Router + TypeScript strict + Tailwind CSS v4** cockpit with **OIDC/PKCE `HttpOnly` cookie BFF** (zero browser token exposure, Same-Origin CSRF guard, runtime CSP middleware), **SSE pass-through live timeline**, **Squads & Repositories Governance Catalog (`/catalog`)**, **Tier-1 HITL Approval Inbox**, **FinOps Chargeback & Admin Overrides**, **HMAC Audit Explorer**, Dark/Light theme, and **Backstage `?embed=true`** compatibility.
 - **Multi-Tenant Control Plane, PostgreSQL RLS & Tier-1 Dual-Approval Quorum**: Runnable via `pvs serve` (`FastAPI` + `uvicorn`), enforcing **PostgreSQL Row-Level Security (`app.current_tenant`)**, **Entra ID / Okta OIDC JWKS & group-to-squad mapping**, **Tier-1 dual-approval HITL quorum** (`approver` + `appsec`, self-approval blocked, human-only merge via Draft PR), **Cedar-governed MCP JSON-RPC 2.0**, and **A2A Agent Cards & Tasks** (`/.well-known/agent.json`, `/.well-known/oauth-protected-resource`).
 - **Temporal.io Durable Engine, Decoupled Workers & Kernel Sandboxes**: Pluggable `WorkflowEngine` (`TemporalWorkflowEngine` + zero-infra `LocalWorkflowEngine`), dedicated `pvs worker` CLI with per-iteration ReAct build checkpoints, and isolated **gVisor / Kata / E2B microVM sandboxes** with Kubernetes `NetworkPolicy` explicitly blocking AWS IMDS (`169.254.169.254/32`) and RFC1918 egress.
@@ -317,6 +317,8 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - ✅ **v3.1.0 – v4.0.0 (Internal Engineering Platform — AI-Native IDP)**: Squad & Repository governance catalog (`tier-1`/`tier-2`/`tier-3`), real PostgreSQL RLS session binding (`app.current_tenant`), Tier-1 dual-approval HITL quorum (`approver` + `appsec`, self-approval blocked), OIDC group mapping & lazy AWS Bedrock adapter, distributed multi-pod FinOps ledger (80% soft alerts / 100% HTTP `402` hard cap + HMAC-audited `platform_admin` overrides), unified `OrchestratedStageRunner`, Temporal.io durable `WorkflowEngine` + dedicated `pvs worker` CLI + IMDS-blocking EKS sandbox NetworkPolicy, closed-loop least-privilege GitHub App Draft PRs + signed Jira webhook trigger + Slack Tier-1 quorum & FinOps cards, monorepo Next.js App Router Engineering Portal (`web/`), and AWS EKS production Helm profile (`values-eks-production.yaml`).
 - ✅ **v4.1.0 (Deep Audit Hardening, Portal UX Elevation & EKS Packaging Polish)**: Unified OIDC JWT / anonymous-dev auth on `/api/v1/audit/*` & GDPR, Entra ID/Okta standard OIDC `scope` preservation, PostgreSQL Alembic RLS `CREATE POLICY` parity, strict cross-tenant isolation & Tier-1 floor, HITL bypass guard on FinOps overrides, BFF Same-Origin CSRF + runtime CSP middleware + HTTP/2-safe SSE proxy, new `/catalog` Squads & Repos UI + Dashboard search/filters/onboarding + Dark/Light Backstage theme + Rich Artifact/Diff Inspector, Helm API/Worker/Web selector isolation & EKS `NetworkPolicy`/`ConfigMap`/`Secret` parity, one-command `docker-compose.yml`, and expanded CI gates.
 
+- ✅ **v4.2.0 – v4.27.1 (Waves 1–7 — Frontier Security, Testing, Progressive Delivery, Distributed Orchestration, Optimization & Causal Outcomes)**: Adversarial prompt injection & hybrid ML secret detection (W1), golden datasets, VCR real integration, Pact v3 contracts & AWS deployment runbooks (W2), 15-SLO Prometheus/Grafana monitoring, Istio/Flagger canary & Feature Flag Service (W3), trajectory/behavioral eval, ReAct/Reflexion/ToT patterns & checkpointed harness (W4), Saga compensation, DAG workflow engine & 100%-coverage Cedar policy testing (W5), TinyTroupe 50-persona simulation, Experiment Design framework, L1–L4 prompt caching & Pareto/Thompson model routing (W6), complete 10/10 OWASP LLM Top 10 coverage, gVisor/Seccomp/AppArmor/Falco zero-trust sandbox & causal post-launch outcome measurement + `<7d` learning loops (W7).
+
 ---
 
 ## Security, Contributing & License
@@ -352,4 +354,4 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 
 ---
 
-**Last Updated**: 2026-11-30
+**Last Updated**: 2026-12-13

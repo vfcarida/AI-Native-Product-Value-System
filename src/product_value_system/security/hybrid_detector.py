@@ -460,6 +460,10 @@ class HybridSecretDetector:
             )
         return redacted
 
+    def redact_secrets(self, text: str, placeholder: str = "[REDACTED]") -> str:
+        """Backward-compatible alias for ``redact()``."""
+        return self.redact(text, placeholder=placeholder)
+
     def anonymize(self, text: str, *, style: str = "entity_redacted") -> str:
         """Detect and anonymize secrets via Presidio AnonymizerEngine (or span fallback).
 

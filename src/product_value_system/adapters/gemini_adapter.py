@@ -34,7 +34,7 @@ from product_value_system.adapters.model_adapter import (
     Usage,
 )
 from product_value_system.secrets.vault_client import resolve_secret
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 if TYPE_CHECKING:
     from product_value_system.caching.prompt_cache import PromptCache
@@ -103,7 +103,7 @@ class GeminiModelAdapter:
         self.cache_max_temperature = float(cache_max_temperature)
         self.feature_flag_client = feature_flag_client
         self.prompt_variant_prefixes = prompt_variant_prefixes
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
         if client is not None:
             self._client = client

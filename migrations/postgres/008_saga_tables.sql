@@ -90,4 +90,6 @@ CREATE TABLE IF NOT EXISTS saga_idempotency_keys (
 CREATE INDEX IF NOT EXISTS idx_saga_idempotency_expires_at
     ON saga_idempotency_keys (expires_at);
 
+INSERT INTO schema_migrations (version) VALUES (8) ON CONFLICT (version) DO NOTHING;
+
 COMMIT;

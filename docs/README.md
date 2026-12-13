@@ -1,4 +1,4 @@
-# Documentation Hub — AI-Native Product Value System (v4.1.0)
+# Documentation Hub — AI-Native Product Value System (v4.27.1)
 
 Organized following the **Diátaxis** documentation framework (Tutorials, How-To Guides, Reference, and Architecture/Explanations).
 

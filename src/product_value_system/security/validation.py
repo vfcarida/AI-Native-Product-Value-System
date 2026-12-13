@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from product_value_system.contracts.validation import SchemaValidator
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 
 class ValidationError(Exception):
@@ -95,7 +95,7 @@ class InputValidator:
         if len(output_str) > 100_000:
             return True
 
-        secret_detector = SecretDetector()
+        secret_detector = HybridSecretDetector(use_ml=False)
         if secret_detector.contains_secrets(output_str):
             return True
 

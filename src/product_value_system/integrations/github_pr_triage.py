@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 _RISKY_CODE_PATTERNS: tuple[tuple[str, str, str, re.Pattern[str]], ...] = (
     (
@@ -203,7 +203,7 @@ class PreHumanPRTriageEngine:
 
     def __init__(self, *, large_pr_threshold: int = 400) -> None:
         self.large_pr_threshold = max(50, int(large_pr_threshold))
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
     def triage_pr(
         self,

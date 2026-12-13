@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 logger = logging.getLogger(__name__)
 
@@ -223,7 +223,7 @@ class TrajectoryCapture:
         self.sample_rate = max(0.0, min(1.0, sample_rate))
         self.storage_dir = Path(storage_dir) if storage_dir is not None else None
         self._rng = random.Random(seed)
-        self._secret_detector = SecretDetector() if redact_secrets else None
+        self._secret_detector = HybridSecretDetector(use_ml=False) if redact_secrets else None
 
         self.current_trajectory: AgentTrajectory | None = None
         self.last_trajectory: AgentTrajectory | None = None

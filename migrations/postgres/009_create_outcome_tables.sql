@@ -169,4 +169,6 @@ CREATE TABLE IF NOT EXISTS learning_config_updates (
 CREATE INDEX IF NOT EXISTS idx_learning_config_updates_type_time
     ON learning_config_updates (recommendation_type, applied_at DESC);
 
+INSERT INTO schema_migrations (version) VALUES (9) ON CONFLICT (version) DO NOTHING;
+
 COMMIT;

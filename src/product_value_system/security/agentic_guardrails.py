@@ -30,6 +30,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 from product_value_system.security.input_validator import InputValidator, SecurityError
 from product_value_system.security.secret_detection import SecretDetector
 
@@ -71,10 +72,12 @@ class ToolOutputSanitizer:
         self,
         *,
         input_validator: InputValidator | None = None,
-        secret_detector: SecretDetector | None = None,
+        secret_detector: SecretDetector | HybridSecretDetector | None = None,
     ) -> None:
         self._validator = input_validator or InputValidator()
-        self._secrets = secret_detector or SecretDetector()
+        self._secrets: SecretDetector | HybridSecretDetector = (
+            secret_detector or HybridSecretDetector(use_ml=False)
+        )
 
     def sanitize(self, raw_output: str) -> SanitizationResult:
         findings: list[str] = []
@@ -129,10 +132,12 @@ class PostLLMGroundednessGuardrail:
         self,
         *,
         min_groundedness_score: float = 0.25,
-        secret_detector: SecretDetector | None = None,
+        secret_detector: SecretDetector | HybridSecretDetector | None = None,
     ) -> None:
         self.min_groundedness_score = max(0.0, min(1.0, float(min_groundedness_score)))
-        self._secrets = secret_detector or SecretDetector()
+        self._secrets: SecretDetector | HybridSecretDetector = (
+            secret_detector or HybridSecretDetector(use_ml=False)
+        )
 
     def validate(
         self,

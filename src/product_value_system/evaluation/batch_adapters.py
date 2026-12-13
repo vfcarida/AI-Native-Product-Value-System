@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from product_value_system.security.secret_detection import SecretDetector
+from product_value_system.security.hybrid_detector import HybridSecretDetector
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ class OpenAIBatchAdapter(BatchAdapter):
         self.max_retries = max(1, int(max_retries))
         self._transport = transport
         self._injected_client = client
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
     def _make_client(self) -> httpx.AsyncClient:
         if self._injected_client is not None:
@@ -262,7 +262,7 @@ class AnthropicBatchAdapter(BatchAdapter):
         self.max_retries = max(1, int(max_retries))
         self._transport = transport
         self._injected_client = client
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
     def _make_client(self) -> httpx.AsyncClient:
         if self._injected_client is not None:
@@ -420,7 +420,7 @@ class GeminiBatchAdapter(BatchAdapter):
         self.max_retries = max(1, int(max_retries))
         self._transport = transport
         self._injected_client = client
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
     def _make_client(self) -> httpx.AsyncClient:
         if self._injected_client is not None:
@@ -591,7 +591,7 @@ class AzureOpenAIBatchAdapter(BatchAdapter):
         self.max_retries = max(1, int(max_retries))
         self._transport = transport
         self._injected_client = client
-        self._secret_detector = SecretDetector()
+        self._secret_detector = HybridSecretDetector(use_ml=False)
 
     def _make_client(self) -> httpx.AsyncClient:
         if self._injected_client is not None:

@@ -34,7 +34,7 @@ from product_value_system.evaluation.golden_dataset_loader import (  # noqa: E40
     GoldenDatasetLoader,
     GoldenSample,
 )
-from product_value_system.security.secret_detection import SecretDetector  # noqa: E402
+from product_value_system.security.hybrid_detector import HybridSecretDetector  # noqa: E402
 
 DEFAULT_RUBRICS: dict[str, dict[str, dict[str, Any]]] = {
     "discovery": {
@@ -149,7 +149,7 @@ def validate_all_datasets(
     """
     loader = GoldenDatasetLoader(dataset_root)
     schema_validator = SchemaValidator(schemas_dir)
-    secret_detector = SecretDetector()
+    secret_detector = HybridSecretDetector(use_ml=False)
 
     report: dict[str, Any] = {"agents": {}, "total_samples": 0, "errors": []}
     agents = loader.list_agents()
@@ -210,7 +210,7 @@ def add_sample_from_file(
 ) -> GoldenSample:
     """Validate, secret-scan, and append a sample JSON file to the dataset."""
     raw_text = sample_file.read_text(encoding="utf-8")
-    secrets = SecretDetector().find_secrets(raw_text)
+    secrets = HybridSecretDetector(use_ml=False).find_secrets(raw_text)
     if secrets:
         raise ValueError(f"Refusing to add sample: {len(secrets)} potential secret(s) detected")
 
@@ -294,7 +294,7 @@ def interactive_curate(
     )
 
     serialized = json.dumps(sample.to_dict())
-    if SecretDetector().find_secrets(serialized):
+    if HybridSecretDetector(use_ml=False).find_secrets(serialized):
         raise ValueError("Curated sample contains potential secrets; aborting save.")
 
     saved_path = loader.save_sample(agent_name, sample, version=version, validate=True)

@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.27.1] - 2026-12-13
+
+### Fixed & Polished (Post-Wave 7 General Audit Hardening)
+
+- **Type Safety (`100%` Global Mypy Clean across all 386 source files)**:
+  - `src/product_value_system/policy/policy_test_generator.py`: Replaced dynamic attribute assignment (`wrapped.__policy_invariant__`) with `setattr(...)`, eliminating the sole global `mypy` error across the entire repository.
+- **Secret Detection Deprecation Cleanup (`0` Runtime `DeprecationWarning`s)**:
+  - `src/product_value_system/security/hybrid_detector.py`: Added backward-compatible `redact_secrets()` alias on `HybridSecretDetector`.
+  - Migrated remaining runtime/adapter/evaluation/integration/script callers (`openai_adapter.py`, `gemini_adapter.py`, `azure_openai_adapter.py`, `ollama_adapter.py`, `batch_adapters.py`, `trajectory_capture.py`, `github_pr_triage.py`, `agentic_guardrails.py`, `output_sanitization.py`, `validation.py`, `scripts/{pre-commit-secret-scan,curate_golden_dataset,scan-text}.py`) from deprecated `SecretDetector()` to `HybridSecretDetector(use_ml=False)`.
+- **PostgreSQL Migration Idempotency Bugfix (`007`, `008`, `009`)**:
+  - Added missing `INSERT INTO schema_migrations (version) VALUES (7|8|9) ON CONFLICT (version) DO NOTHING;` statements to `migrations/postgres/{007_feature_flags,008_saga_tables,009_create_outcome_tables}.sql` so `PostgresDatabase.migrate()` is strictly idempotent on repeat passes.
+- **Version Parity & Repo Hygiene**:
+  - Synchronized package and portal versions to `4.27.1` across `src/product_value_system/__version__.py`, `pyproject.toml`, `web/package.json`, `README.md`, `docs/README.md`, and `tests/unit/test_v1_1_enhancements.py`.
+  - Added `coverage_reports/` to `.gitignore` so running `scripts/check_policy_gates.py` keeps the working tree clean.
+
 ## [4.27.0] - 2026-12-13
 
 ### Added (W7-03 — Outcome Measurement System / CAP-003)

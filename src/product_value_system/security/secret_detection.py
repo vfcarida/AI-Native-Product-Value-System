@@ -176,7 +176,10 @@ class SecretDetector:
         return redacted
 
 
-def redact_dict(data: dict[str, Any], redactor: SecretDetector) -> dict[str, Any]:
+def redact_dict(
+    data: dict[str, Any],
+    redactor: SecretDetector | HybridSecretDetector,
+) -> dict[str, Any]:
     """
     Recursively redact secrets in a dictionary.
 
