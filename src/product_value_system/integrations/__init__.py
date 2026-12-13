@@ -31,6 +31,14 @@ if TYPE_CHECKING:
         sign_github_payload,
         verify_github_signature,
     )
+    from product_value_system.integrations.jira_integration import (
+        JiraOutcomeClient,
+        JiraOutcomeSnapshot,
+    )
+    from product_value_system.integrations.mixpanel_integration import (
+        MixpanelOutcomeClient,
+        MixpanelOutcomeSnapshot,
+    )
     from product_value_system.integrations.product_analytics import (
         AmplitudeAnalyticsAdapter,
         BigQueryAnalyticsAdapter,
@@ -150,6 +158,22 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.integrations.work_tracking",
         "SyncSummary",
     ),
+    "JiraOutcomeClient": (
+        "product_value_system.integrations.jira_integration",
+        "JiraOutcomeClient",
+    ),
+    "JiraOutcomeSnapshot": (
+        "product_value_system.integrations.jira_integration",
+        "JiraOutcomeSnapshot",
+    ),
+    "MixpanelOutcomeClient": (
+        "product_value_system.integrations.mixpanel_integration",
+        "MixpanelOutcomeClient",
+    ),
+    "MixpanelOutcomeSnapshot": (
+        "product_value_system.integrations.mixpanel_integration",
+        "MixpanelOutcomeSnapshot",
+    ),
     "WorkItem": (
         "product_value_system.integrations.work_tracking",
         "WorkItem",
@@ -221,9 +245,13 @@ __all__ = [
     "GitHubAppClient",
     "GitHubAppConfig",
     "GitHubIssuesWorkTracker",
+    "JiraOutcomeClient",
+    "JiraOutcomeSnapshot",
     "JiraRunTrigger",
     "JiraWorkTracker",
     "LinearWorkTracker",
+    "MixpanelOutcomeClient",
+    "MixpanelOutcomeSnapshot",
     "PRFileChange",
     "PRTriageFinding",
     "PRTriageReport",

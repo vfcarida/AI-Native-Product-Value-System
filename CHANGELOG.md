@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.27.0] - 2026-12-13
+
+### Added (W7-03 — Outcome Measurement System / CAP-003)
+
+- **Post-Launch Outcome Framework, Causal Attribution & Learning Loop (`src/product_value_system/outcomes/`)**:
+  - `outcome_definitions.py`: Added `OutcomeType`, `OutcomeDirection` (`HIGHER_IS_BETTER` / `LOWER_IS_BETTER`), `OutcomeDefinition`, `OutcomeTaxonomy`, and `OUTCOME_DEFINITIONS` mapping all 8 AI use cases (`value_chain_strategy`, `market_positioning`, `technical_implementation`, `testing_strategy`, `user_onboarding_optimization`, `pricing_packaging_strategy`, `cloud_finops_architecture`, `legacy_modernization_plan`) with 30/60/90-day windows and USD business valuation.
+  - `attribution_model.py`: Added `CausalAttributionModel`, `AttributionMethod`, and `AttributionResult` implementing 4 quasi-experimental estimators (`Propensity Score Matching`, `Difference-in-Differences`, `Regression Discontinuity Design`, `Interrupted Time Series`) with exact standard errors, 95% confidence intervals, calibrated confidence scores, and automatic method selection.
+  - `outcome_tracker.py`: Added `OutcomeTrackerService` with automated 30/60/90-day checkpoint scheduling, optional durable SQLite persistence, 100% recommendation tracking coverage reporting, connector ingestion, and attribution persistence.
+  - `learning_loop.py`: Added `LearningLoopSystem`, `ParameterProfile`, `ConfigurationUpdate`, and `LearningLoopFeedback` mining success/failure patterns, auto-tuning temperature/prompt/context/model policies under a `<7-day` feedback cycle SLA, and tracking rolling improvement deltas.
+- **Connectors, Impact Dashboard, Migrations, Tests & Docs**:
+  - Added async `JiraOutcomeClient` (`src/product_value_system/integrations/jira_integration.py`) and `MixpanelOutcomeClient` (`src/product_value_system/integrations/mixpanel_integration.py`) exported lazily via `src/product_value_system/integrations/__init__.py`.
+  - Added `OutcomeImpactDashboard` (`src/product_value_system/analytics/outcome_dashboard.py`) with ROI computation, Prometheus exposition output, and provisioned Grafana v39 dashboard (`monitoring/grafana/dashboards/outcomes_roi.json`).
+  - Added idempotent PostgreSQL 14+ outcome schema migrations (`deploy/migrations/008_create_outcome_tables.sql` and `migrations/postgres/009_create_outcome_tables.sql`).
+  - Added 4 test suites (`tests/outcomes/test_{outcome_tracker,attribution_model,learning_loop,synthetic_outcomes}.py`) and 3 guides (`docs/product/{outcome-measurement-guide,attribution-methods,learning-loop-operations}.md`).
+
 ## [4.26.0] - 2026-12-13
 
 ### Added (W7-02 — Zero-Trust Sandbox Architecture / SEC-009)
