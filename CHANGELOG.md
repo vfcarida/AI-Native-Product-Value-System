@@ -5,6 +5,26 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.25.0] - 2026-12-13
+
+### Added (W7-01 — Complete OWASP LLM Top 10 Coverage / SEC-003, SEC-004, SEC-005, SEC-010)
+
+- **LLM03 Training Data Poisoning (`src/product_value_system/security/data_poisoning/`)**:
+  - `poison_detector.py`: Added `DataPoisonDetector` and `PoisonDetectionResult` with 2-sample KS + binned KL statistical divergence tests, IsolationForest outlier detection, per-class label z-score checks, and BadNets / zero-width Unicode trigger detection.
+  - `data_validator.py` & `secure_training.py`: Added `TrainingDataValidator` (SHA-256 dataset manifest digest, length/duplicate bounds, prompt-injection & secret contamination scans) and fail-closed `SecureTrainingPipeline` with provenance tracking and optional quarantine.
+- **LLM05 Supply Chain Vulnerabilities (`src/product_value_system/security/supply_chain/`)**:
+  - `sbom_generator.py`: Added `SBOMGenerator`, `SBOM`, and `ComponentMetadata` cataloging base models, installed Python packages via stdlib `importlib.metadata`, datasets, and plugins with JSON and **CycloneDX 1.4** export.
+  - `dependency_scanner.py` & `provenance_tracker.py`: Added offline `DependencyScanner` (AI/ML CVE catalog, SBOM enrichment, strict `requirements.lock` pin auditing) and `ModelProvenanceTracker` (SHA-256 integrity verification, provider allowlists, unsafe pickle-format rejection, risk grading).
+- **LLM09 Misinformation (`src/product_value_system/security/misinformation/`)**:
+  - `confidence_calibrator.py`: Added `ConfidenceCalibrator` and `CalibrationResult` combining logit temperature scaling, linguistic uncertainty/hedging markers, factual claim density, generation parameter analysis, and hallucination risk penalties.
+  - `hallucination_detector.py` & `fact_checker.py`: Added `HallucinationDetector` (self-contradictions, vague attribution, fabricated citation URLs, source/numeric groundedness) and `FactCheckClient` / `MisinformationGuard` (claim extraction, offline source attribution + optional async external verifier hook).
+- **LLM10 Model Theft (`src/product_value_system/security/model_theft/`)**:
+  - `extraction_detector.py`: Added `ExtractionDetector` and `ExtractionAlert` detecting sliding-window volume spikes, pairwise bigram Jaccard systematic exploration, variation/boundary/adversarial probe patterns, graduated actions (`allow` / `rate_limit_*` / `blocked`), and admin unblock.
+  - `query_analyzer.py` & `watermarking.py`: Added `QueryPatternAnalyzer` (per-actor sliding-window rate limiting, Shannon entropy, lexical diversity, burst QPS anomalies) and `ModelWatermarker` (invisible zero-width Unicode + HMAC-SHA256 provenance watermarking & verification).
+- **Unified OWASP Controller, Coverage CLI, Tests & Docs**:
+  - Added `src/product_value_system/security/owasp_complete.py` (`OWASPCompleteController` orchestrating all 10/10 controls + live dashboard snapshot), `src/product_value_system/security/owasp_coverage_report.py` CLI (`100%` 10/10 compliance), and updated `src/product_value_system/security/__init__.py`.
+  - Added 5 security test suites (`tests/security/test_{data_poisoning,supply_chain,misinformation,model_theft,owasp_complete}.py`) and 5 security guides (`docs/security/{owasp-llm-top-10-complete,data-poisoning-defense,supply-chain-security,misinformation-mitigation,model-theft-protection}.md`).
+
 ## [4.24.0] - 2026-12-12
 
 ### Added (W6-04 — Advanced Model Routing Framework / PERF-002 / COST-001)
