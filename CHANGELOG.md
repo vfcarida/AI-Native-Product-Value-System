@@ -5,6 +5,25 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.30.0] - 2026-12-17
+
+### Added & Refactored (W8-03 — Code Complexity, SQALE Technical Debt & Mutation Testing / TEST-005 / TEST-006)
+
+- **Code Complexity, Maintainability, SQALE Technical Debt & Trend Tracking (`src/product_value_system/metrics/`)**:
+  - Added `ComplexityTracker` (`complexity_tracker.py`) computing McCabe cyclomatic complexity (via Radon), recursive nesting-aware SonarSource cognitive complexity, and maintainability index across sync/async functions, methods, modules, and full codebases.
+  - Added `MaintainabilityAnalyzer` (`maintainability.py`) computing Maintainability Index, Halstead software-science metrics, SLOC/LLOC, and comment ratios.
+  - Added `TechnicalDebtCalculator` (`technical_debt.py`) quantifying remediation cost in minutes/person-days and SQALE A–E ratings, plus `TrendTracker` (`trends.py`) for JSON/JSONL snapshot persistence and baseline regression comparison.
+  - Added Matplotlib/HTML visualization builders (`reports/dashboard.py`, `reports/html_generator.py`) and extended `src/product_value_system/metrics/__init__.py` without altering legacy DevX/SPACE exports.
+- **Top-5 Grade-F Complexity Hotspots Refactored to `CC <= 15` (Zero Regressions)**:
+  - `Harness.invoke_model` (`src/product_value_system/harness/harness.py`): `CC 70 (F) → 6 (B)` (`-91%`).
+  - `MLSecretDetector._score_with_ml_classifier` (`src/product_value_system/security/ml_secret_detector.py`): `CC 67 (F) → 14 (C)` (`-79%`).
+  - `SlackHITLHandler.handle_interaction` (`src/product_value_system/integrations/slack_hitl.py`): `CC 56 (F) → 8 (B)` (`-86%`).
+  - `AdvancedRouter._route_sync` (`src/product_value_system/routing/advanced_router.py`): `CC 51 (F) → 9 (B)` (`-82%`).
+  - `EnhancedAgentLoop.run` (`src/product_value_system/harness/enhanced_harness.py`): `CC 49 (F) → 7 (B)` (`-86%`).
+- **Radon, Mutmut, Quality Gates, Documentation & Tests**:
+  - Added `.radon.cfg`, `.mutmut-config.py`, `config/quality_baseline.json`, `scripts/{generate_complexity_report,generate_mutation_report,check_quality_gates}.py`, `[project.optional-dependencies].quality` in `pyproject.toml`, `.gitignore` rules (`.mutmut-cache`, `html/`, `docs/metrics/_reports/`), and `.github/workflows/quality_metrics.yml`.
+  - Added 5 guides under `docs/metrics/` (`index`, `complexity_guide`, `mutation_testing_guide`, `refactoring_playbook`, `quality_gates`), Sphinx API autodoc integration (`docs/api/observability.rst`), and comprehensive test suites in `tests/metrics/`.
+
 ## [4.29.0] - 2026-12-17
 
 ### Added (W8-02 — Advanced Troubleshooting System & Diagnostic CLI / DOC-003 / DEVX-001)

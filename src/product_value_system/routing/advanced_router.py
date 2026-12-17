@@ -392,6 +392,255 @@ class AdvancedRouter:
             hour_of_day=hour,
         )
 
+    def _build_degraded_no_models_decision(
+        self,
+        complexity: Any,
+        prompt: str,
+        started: float,
+    ) -> AdvancedRoutingDecision:
+        """Build safe fallback decision when all registry models are disabled."""
+        fallback_name = self.default_fallback_model
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        return AdvancedRoutingDecision(
+            selected_model=fallback_name,
+            strategy=self.strategy,
+            complexity=complexity,
+            quality_prediction=QualityPrediction(fallback_name, 0.85, (0.75, 0.95), 0, True),
+            cost_estimate=self.cost_optimizer.estimate_cost(
+                fallback_name, prompt, complexity=complexity
+            ),
+            alternatives=[],
+            rationale="All registry models disabled; fell back to default_fallback_model.",
+            routing_latency_ms=round(elapsed_ms, 4),
+        )
+
+    def _build_bypass_decision(
+        self,
+        complexity: Any,
+        enabled_names: list[str],
+        eff_min_quality: float,
+        prompt: str,
+        started: float,
+    ) -> AdvancedRoutingDecision:
+        """Build bypass decision when routing is disabled globally or for the current domain."""
+        chosen = (
+            self.default_fallback_model
+            if self.model_registry.get_model(self.default_fallback_model) is not None
+            else enabled_names[-1]
+        )
+        q_pred = self.quality_predictor.predict(chosen, complexity, min_quality=eff_min_quality)
+        c_est = self.cost_optimizer.estimate_cost(chosen, prompt, complexity=complexity)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        return AdvancedRoutingDecision(
+            selected_model=chosen,
+            strategy=self.strategy,
+            complexity=complexity,
+            quality_prediction=q_pred,
+            cost_estimate=c_est,
+            alternatives=[m for m in enabled_names if m != chosen],
+            rationale=f"Routing disabled for domain={complexity.domain}; using {chosen}.",
+            routing_latency_ms=round(elapsed_ms, 4),
+        )
+
+    def _select_cost_optimized(
+        self,
+        enabled_names: list[str],
+        quality_preds: dict[str, QualityPrediction],
+        complexity: Any,
+        prompt: str,
+        eff_min_quality: float,
+        eff_max_cost: float | None,
+        eff_max_latency: float | None,
+    ) -> tuple[str, list[str], str]:
+        """Select cheapest Pareto-frontier model meeting quality/latency/cost constraints."""
+        try:
+            pareto = self.cost_optimizer.compute_pareto_frontier(
+                enabled_names, quality_preds, complexity, prompt=prompt
+            )
+            selected = self.cost_optimizer.select_cheapest(
+                pareto,
+                min_quality=eff_min_quality,
+                max_latency=eff_max_latency,
+                max_cost=eff_max_cost,
+            )
+            alternatives = [p.model for p in pareto if p.model != selected]
+            rationale = (
+                f"Cost-optimized Pareto selection chose {selected} "
+                f"(pred_quality={quality_preds[selected].predicted_quality:.2f} >= "
+                f"{eff_min_quality:.2f}, tier={complexity.tier.value})."
+            )
+            return selected, alternatives, rationale
+        except NoEligibleModelError:
+            raise
+        except Exception as exc:  # EH-1.3 fallback to complexity-based routing
+            logger.warning("routing.cost_optimizer.failed error=%s fallback=complexity", exc)
+            return self._select_by_complexity(
+                complexity, enabled_names, eff_max_cost, eff_max_latency, prompt
+            )
+
+    def _select_pareto_optimal(
+        self,
+        enabled_names: list[str],
+        quality_preds: dict[str, QualityPrediction],
+        complexity: Any,
+        prompt: str,
+        eff_min_quality: float,
+        eff_max_cost: float | None,
+        eff_max_latency: float | None,
+        context: Mapping[str, Any] | None,
+    ) -> tuple[str, list[str], str]:
+        """Select weighted multi-objective Pareto-optimal model."""
+        pareto = self.cost_optimizer.compute_pareto_frontier(
+            enabled_names, quality_preds, complexity, prompt=prompt
+        )
+        ctx = context or {}
+        selected = self.cost_optimizer.select_weighted(
+            pareto,
+            min_quality=eff_min_quality,
+            max_latency=eff_max_latency,
+            max_cost=eff_max_cost,
+            quality_weight=float(ctx["quality_weight"]) if "quality_weight" in ctx else None,
+            cost_weight=float(ctx["cost_weight"]) if "cost_weight" in ctx else None,
+            latency_weight=float(ctx["latency_weight"]) if "latency_weight" in ctx else None,
+        )
+        alternatives = [p.model for p in pareto if p.model != selected]
+        rationale = (
+            f"Pareto-optimal multi-objective selection chose {selected} "
+            f"(pred_quality={quality_preds[selected].predicted_quality:.2f}, "
+            f"tier={complexity.tier.value})."
+        )
+        return selected, alternatives, rationale
+
+    def _select_bandit(
+        self,
+        enabled_models: list[Any],
+        enabled_names: list[str],
+        quality_preds: dict[str, QualityPrediction],
+        complexity: Any,
+        prompt: str,
+        eff_min_quality: float,
+        eff_max_cost: float | None,
+        eff_max_latency: float | None,
+        context: Mapping[str, Any] | None,
+    ) -> tuple[str, list[str], str]:
+        """Select model via Thompson Sampling over constraint-eligible candidates."""
+        eligible: list[str] = []
+        for model_name in enabled_names:
+            if quality_preds[model_name].predicted_quality < eff_min_quality:
+                continue
+            if eff_max_cost is not None:
+                est_cost = self.cost_optimizer.estimate_cost(
+                    model_name, prompt, complexity=complexity
+                ).estimated_cost
+                if est_cost > eff_max_cost:
+                    continue
+            if eff_max_latency is not None:
+                meta = self.model_registry.get_model(model_name) or enabled_models[0]
+                if meta.latency_p95_ms > eff_max_latency:
+                    continue
+            eligible.append(model_name)
+
+        pool = eligible or enabled_names
+        b_ctx = self._build_bandit_context(complexity, context)
+        selected = self.bandit_router.select_model(pool, b_ctx)
+        alternatives = [m for m in pool if m != selected]
+        rationale = (
+            f"Thompson Sampling bandit selected {selected} for context "
+            f"({complexity.tier.value}/{complexity.domain}) from {len(pool)} candidates."
+        )
+        return selected, alternatives, rationale
+
+    def _select_cascade(
+        self,
+        enabled_names: list[str],
+        complexity: Any,
+        prompt: str,
+        eff_max_cost: float | None,
+        eff_max_latency: float | None,
+    ) -> tuple[str, list[str], str]:
+        """Select cheapest tier first with ordered escalation fallback chain (FR-5.2)."""
+        chain = self.model_registry.get_fallback_chain("simple_to_complex")
+        filtered_chain: list[str] = []
+        for model_name in chain:
+            meta = self.model_registry.get_model(model_name)
+            if meta is None or not meta.enabled:
+                continue
+            if eff_max_cost is not None:
+                est = self.cost_optimizer.estimate_cost(model_name, prompt, complexity=complexity)
+                if est.estimated_cost > eff_max_cost:
+                    continue
+            if eff_max_latency is not None and meta.latency_p95_ms > eff_max_latency:
+                continue
+            filtered_chain.append(model_name)
+
+        effective_chain = filtered_chain or list(enabled_names)
+        selected = effective_chain[0]
+        alternatives = effective_chain[1:]
+        if len(alternatives) < 2:
+            alternatives.extend(
+                m for m in enabled_names if m != selected and m not in alternatives
+            )
+        rationale = (
+            f"Cascade routing starts with cheapest tier {selected} with fallback chain "
+            f"{alternatives[: self.max_retries]}."
+        )
+        return selected, alternatives, rationale
+
+    def _dispatch_strategy(
+        self,
+        active_strategy: RoutingStrategy,
+        enabled_models: list[Any],
+        enabled_names: list[str],
+        quality_preds: dict[str, QualityPrediction],
+        complexity: Any,
+        prompt: str,
+        eff_min_quality: float,
+        eff_max_cost: float | None,
+        eff_max_latency: float | None,
+        context: Mapping[str, Any] | None,
+    ) -> tuple[str, list[str], str]:
+        """Dispatch selection to the active ``RoutingStrategy`` implementation."""
+        if active_strategy == RoutingStrategy.COST_OPTIMIZED:
+            return self._select_cost_optimized(
+                enabled_names,
+                quality_preds,
+                complexity,
+                prompt,
+                eff_min_quality,
+                eff_max_cost,
+                eff_max_latency,
+            )
+        if active_strategy == RoutingStrategy.PARETO_OPTIMAL:
+            return self._select_pareto_optimal(
+                enabled_names,
+                quality_preds,
+                complexity,
+                prompt,
+                eff_min_quality,
+                eff_max_cost,
+                eff_max_latency,
+                context,
+            )
+        if active_strategy == RoutingStrategy.BANDIT:
+            return self._select_bandit(
+                enabled_models,
+                enabled_names,
+                quality_preds,
+                complexity,
+                prompt,
+                eff_min_quality,
+                eff_max_cost,
+                eff_max_latency,
+                context,
+            )
+        if active_strategy == RoutingStrategy.CASCADE:
+            return self._select_cascade(
+                enabled_names, complexity, prompt, eff_max_cost, eff_max_latency
+            )
+        return self._select_by_complexity(
+            complexity, enabled_names, eff_max_cost, eff_max_latency, prompt
+        )
+
     def _route_sync(
         self,
         prompt: str,
@@ -402,8 +651,8 @@ class AdvancedRouter:
         context: Mapping[str, Any] | None = None,
         strategy_override: RoutingStrategy | None = None,
     ) -> AdvancedRoutingDecision:
+        """Synchronously execute model selection, savings accounting, and metrics emission."""
         started = time.perf_counter()
-
         complexity = self._safe_analyze(prompt, context)
         eff_min_quality = (
             float(min_quality) if min_quality is not None else self.default_min_quality
@@ -413,177 +662,34 @@ class AdvancedRouter:
 
         enabled_models = self.model_registry.get_all_enabled_models()
         if not enabled_models:
-            # Safe degradation when all models disabled
-            fallback_name = self.default_fallback_model
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
-            return AdvancedRoutingDecision(
-                selected_model=fallback_name,
-                strategy=self.strategy,
-                complexity=complexity,
-                quality_prediction=QualityPrediction(fallback_name, 0.85, (0.75, 0.95), 0, True),
-                cost_estimate=self.cost_optimizer.estimate_cost(
-                    fallback_name, prompt, complexity=complexity
-                ),
-                alternatives=[],
-                rationale="All registry models disabled; fell back to default_fallback_model.",
-                routing_latency_ms=round(elapsed_ms, 4),
-            )
+            return self._build_degraded_no_models_decision(complexity, prompt, started)
 
         enabled_names = [m.name for m in enabled_models]
-
-        # Feature flag or domain disable bypass (FR-5.5 / NFR-3.1)
         if not self.enabled or complexity.domain.lower() in self.disabled_domains:
-            chosen = (
-                self.default_fallback_model
-                if self.model_registry.get_model(self.default_fallback_model) is not None
-                else enabled_names[-1]
-            )
-            q_pred = self.quality_predictor.predict(chosen, complexity, min_quality=eff_min_quality)
-            c_est = self.cost_optimizer.estimate_cost(chosen, prompt, complexity=complexity)
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
-            return AdvancedRoutingDecision(
-                selected_model=chosen,
-                strategy=self.strategy,
-                complexity=complexity,
-                quality_prediction=q_pred,
-                cost_estimate=c_est,
-                alternatives=[m for m in enabled_names if m != chosen],
-                rationale=f"Routing disabled for domain={complexity.domain}; using {chosen}.",
-                routing_latency_ms=round(elapsed_ms, 4),
+            return self._build_bypass_decision(
+                complexity, enabled_names, eff_min_quality, prompt, started
             )
 
         active_strategy, ab_variant = self._select_active_strategy(strategy_override)
         quality_preds = self._safe_predict_batch(enabled_names, complexity, eff_min_quality)
-
-        selected: str
-        alternatives: list[str]
-        rationale: str
-
-        if active_strategy == RoutingStrategy.COMPLEXITY_BASED:
-            selected, alternatives, rationale = self._select_by_complexity(
-                complexity, enabled_names, eff_max_cost, eff_max_latency, prompt
-            )
-        elif active_strategy == RoutingStrategy.COST_OPTIMIZED:
-            try:
-                pareto = self.cost_optimizer.compute_pareto_frontier(
-                    enabled_names, quality_preds, complexity, prompt=prompt
-                )
-                selected = self.cost_optimizer.select_cheapest(
-                    pareto,
-                    min_quality=eff_min_quality,
-                    max_latency=eff_max_latency,
-                    max_cost=eff_max_cost,
-                )
-                alternatives = [p.model for p in pareto if p.model != selected]
-                rationale = (
-                    f"Cost-optimized Pareto selection chose {selected} "
-                    f"(pred_quality={quality_preds[selected].predicted_quality:.2f} >= "
-                    f"{eff_min_quality:.2f}, tier={complexity.tier.value})."
-                )
-            except NoEligibleModelError:
-                raise
-            except Exception as exc:  # EH-1.3 fallback to complexity-based routing
-                logger.warning("routing.cost_optimizer.failed error=%s fallback=complexity", exc)
-                selected, alternatives, rationale = self._select_by_complexity(
-                    complexity, enabled_names, eff_max_cost, eff_max_latency, prompt
-                )
-        elif active_strategy == RoutingStrategy.PARETO_OPTIMAL:
-            pareto = self.cost_optimizer.compute_pareto_frontier(
-                enabled_names, quality_preds, complexity, prompt=prompt
-            )
-            qw = (
-                float(context["quality_weight"])
-                if context and "quality_weight" in context
-                else None
-            )
-            cw = (
-                float(context["cost_weight"])
-                if context and "cost_weight" in context
-                else None
-            )
-            lw = (
-                float(context["latency_weight"])
-                if context and "latency_weight" in context
-                else None
-            )
-            selected = self.cost_optimizer.select_weighted(
-                pareto,
-                min_quality=eff_min_quality,
-                max_latency=eff_max_latency,
-                max_cost=eff_max_cost,
-                quality_weight=qw,
-                cost_weight=cw,
-                latency_weight=lw,
-            )
-            alternatives = [p.model for p in pareto if p.model != selected]
-            rationale = (
-                f"Pareto-optimal multi-objective selection chose {selected} "
-                f"(pred_quality={quality_preds[selected].predicted_quality:.2f}, "
-                f"tier={complexity.tier.value})."
-            )
-        elif active_strategy == RoutingStrategy.BANDIT:
-            eligible = [
-                m
-                for m in enabled_names
-                if quality_preds[m].predicted_quality >= eff_min_quality
-                and (
-                    eff_max_cost is None
-                    or self.cost_optimizer.estimate_cost(
-                        m, prompt, complexity=complexity
-                    ).estimated_cost
-                    <= eff_max_cost
-                )
-                and (
-                    eff_max_latency is None
-                    or (self.model_registry.get_model(m) or enabled_models[0]).latency_p95_ms
-                    <= eff_max_latency
-                )
-            ]
-            pool = eligible if eligible else enabled_names
-            b_ctx = self._build_bandit_context(complexity, context)
-            selected = self.bandit_router.select_model(pool, b_ctx)
-            alternatives = [m for m in pool if m != selected]
-            rationale = (
-                f"Thompson Sampling bandit selected {selected} for context "
-                f"({complexity.tier.value}/{complexity.domain}) from {len(pool)} candidates."
-            )
-        elif active_strategy == RoutingStrategy.CASCADE:
-            # Cascade: try cheapest model first, build ordered escalation fallback chain (FR-5.2)
-            chain = self.model_registry.get_fallback_chain("simple_to_complex")
-            filtered_chain: list[str] = []
-            for m in chain:
-                meta = self.model_registry.get_model(m)
-                if meta is None or not meta.enabled:
-                    continue
-                est = self.cost_optimizer.estimate_cost(m, prompt, complexity=complexity)
-                if eff_max_cost is not None and est.estimated_cost > eff_max_cost:
-                    continue
-                if eff_max_latency is not None and meta.latency_p95_ms > eff_max_latency:
-                    continue
-                filtered_chain.append(m)
-            if not filtered_chain:
-                filtered_chain = list(enabled_names)
-            selected = filtered_chain[0]
-            alternatives = filtered_chain[1:]
-            if len(alternatives) < 2:
-                for m in enabled_names:
-                    if m != selected and m not in alternatives:
-                        alternatives.append(m)
-            rationale = (
-                f"Cascade routing starts with cheapest tier {selected} with fallback chain "
-                f"{alternatives[: self.max_retries]}."
-            )
-        else:  # pragma: no cover - exhaustive enum guard
-            selected, alternatives, rationale = self._select_by_complexity(
-                complexity, enabled_names, eff_max_cost, eff_max_latency, prompt
-            )
+        selected, alternatives, rationale = self._dispatch_strategy(
+            active_strategy,
+            enabled_models,
+            enabled_names,
+            quality_preds,
+            complexity,
+            prompt,
+            eff_min_quality,
+            eff_max_cost,
+            eff_max_latency,
+            context,
+        )
 
         q_pred = quality_preds.get(selected) or self.quality_predictor.predict(
             selected, complexity, min_quality=eff_min_quality
         )
         c_est = self.cost_optimizer.estimate_cost(selected, prompt, complexity=complexity)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
-
         decision = AdvancedRoutingDecision(
             selected_model=selected,
             strategy=active_strategy,
@@ -597,7 +703,6 @@ class AdvancedRouter:
             ab_variant=ab_variant,
         )
 
-        # Compute estimated savings relative to most expensive enabled model (baseline)
         most_expensive = max(enabled_models, key=lambda m: m.cost_per_1k_tokens)
         baseline_est = self.cost_optimizer.estimate_cost(
             most_expensive.name, prompt, complexity=complexity

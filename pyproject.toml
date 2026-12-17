@@ -166,8 +166,13 @@ diagnostics = [
     "rich>=13.7.0",
     "psutil>=5.9.0",
 ]
+quality = [
+    "radon>=6.0.1",
+    "mutmut>=2.4.4,<3.0",
+    "matplotlib>=3.8.0",
+]
 all = [
-    "product-value-system[eval,monitoring,feature-flags,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,diagnostics,postgres,vault,bedrock,temporal]",
+    "product-value-system[eval,monitoring,feature-flags,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,diagnostics,quality,postgres,vault,bedrock,temporal]",
 ]
 
 [project.scripts]
@@ -201,9 +206,9 @@ follow_imports = "skip"
 ignore_missing_imports = true
 
 [tool.mutmut]
-paths_to_mutate = "src/product_value_system/policy/,src/product_value_system/security/,src/product_value_system/compliance/"
-tests_dir = "tests/security/ tests/compliance/"
-runner = "pytest -q -m 'not integration_real'"
+paths_to_mutate = "src/product_value_system/policy/,src/product_value_system/security/,src/product_value_system/metrics/"
+tests_dir = "tests/"
+runner = "pytest -x -q -m 'not integration_real'"
 
 [tool.interrogate]
 ignore-init-method = true

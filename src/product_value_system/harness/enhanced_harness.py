@@ -390,181 +390,179 @@ class EnhancedAgentLoop:
                 return max(1, min(500, int(match.group(1))))
         return self.max_steps
 
-    async def run(
+    async def _restore_from_checkpoint(
         self,
         task: str,
-        context: dict[str, Any] | None = None,
-        resume_from: str | None = None,
-    ) -> EnhancedExecutionResult:
-        """Execute (or resume) a stateful agent workflow with optional enhanced controls."""
-        started_mono = time.perf_counter()
-        last_cp_mono = started_mono
-        degradation_events: list[str] = []
-        checkpoint_ids: list[str] = []
-        alerts_seen: list[QualityAlert] = []
+        context: dict[str, Any] | None,
+        resume_from: str,
+    ) -> tuple[str, int, int, dict[str, Any], list[dict[str, Any]], Any, list[dict[str, Any]], int]:
+        """Restore execution state, memory, and quality tracker from a saved checkpoint."""
+        if self.checkpoint_manager is None:
+            raise RuntimeError("Cannot resume without a configured CheckpointManager.")
+        restored = await self.checkpoint_manager.load_checkpoint(resume_from)
+        active_task = str(restored.get("task") or task)
+        start_step = int(restored.get("step_number", 0))
+        state = dict(restored.get("user_state") or {})
+        history = list(restored.get("history") or [])
+        last_output = restored.get("last_output")
         unmanaged_messages: list[dict[str, Any]] = []
-        history: list[dict[str, Any]] = []
-        last_output: Any = None
         initial_prunes = self.memory_manager.get_stats().prune_count if self.memory_manager else 0
 
-        if resume_from is not None:
-            if self.checkpoint_manager is None:
-                raise RuntimeError("Cannot resume without a configured CheckpointManager.")
-            restored = await self.checkpoint_manager.load_checkpoint(resume_from)
-            active_task = str(restored.get("task") or task)
-            start_step = int(restored.get("step_number", 0))
-            state = dict(restored.get("user_state") or {})
-            history = list(restored.get("history") or [])
-            last_output = restored.get("last_output")
-            if self.memory_manager is not None and "memory_state" in restored:
-                self.memory_manager.load_state(restored["memory_state"])
-                initial_prunes = self.memory_manager.get_stats().prune_count
-            elif "unmanaged_messages" in restored:
-                unmanaged_messages = list(restored["unmanaged_messages"])
-            if self.quality_tracker is not None and "quality_state" in restored:
-                self.quality_tracker.load_state(restored["quality_state"])
-            target_steps = int(state.get("target_steps", self.max_steps))
-            if context:
-                state.update(copy.deepcopy(context))
-                if "max_steps" in context:
-                    target_steps = max(1, int(context["max_steps"]))
-                    state["target_steps"] = target_steps
-        else:
-            active_task = task
-            start_step = 0
-            state = copy.deepcopy(context) if context else {}
-            target_steps = self._resolve_target_steps(active_task, state)
-            state.setdefault("target_steps", target_steps)
-            if self.memory_manager is not None or state.get("track_unmanaged_messages"):
-                await self._ingest_message(
-                    "user",
-                    active_task,
-                    {"importance": "high"},
-                    active_task,
-                    unmanaged_messages,
-                    degradation_events,
-                )
+        if self.memory_manager is not None and "memory_state" in restored:
+            self.memory_manager.load_state(restored["memory_state"])
+            initial_prunes = self.memory_manager.get_stats().prune_count
+        elif "unmanaged_messages" in restored:
+            unmanaged_messages = list(restored["unmanaged_messages"])
+        if self.quality_tracker is not None and "quality_state" in restored:
+            self.quality_tracker.load_state(restored["quality_state"])
 
-        if self.quality_tracker is not None:
-            self.quality_tracker.expected_total_steps = max(1, target_steps)
+        target_steps = int(state.get("target_steps", self.max_steps))
+        if context:
+            state.update(copy.deepcopy(context))
+            if "max_steps" in context:
+                target_steps = max(1, int(context["max_steps"]))
+                state["target_steps"] = target_steps
+        return (
+            active_task,
+            start_step,
+            target_steps,
+            state,
+            history,
+            last_output,
+            unmanaged_messages,
+            initial_prunes,
+        )
 
-        steps_executed = 0
-        overall_success = True
-        stopped_early = False
-        error_message: str | None = None
+    async def _fetch_step_context(
+        self,
+        active_task: str,
+        unmanaged_messages: list[dict[str, Any]],
+        degradation_events: list[str],
+    ) -> dict[str, Any]:
+        """Retrieve memory context snapshot with graceful degradation on backend errors."""
+        if self.memory_manager is None:
+            return {"working_memory": unmanaged_messages}
+        try:
+            return await self.memory_manager.get_context(active_task)
+        except Exception as exc:
+            if not self.enable_graceful_degradation:
+                raise
+            self._record_degradation(degradation_events, "memory", exc)
+            return {"working_memory": [], "semantic_memory": []}
 
-        for step_number in range(start_step + 1, target_steps + 1):
-            if self.memory_manager is not None:
-                try:
-                    ctx_snapshot = await self.memory_manager.get_context(active_task)
-                except Exception as exc:
-                    if not self.enable_graceful_degradation:
-                        raise
-                    self._record_degradation(degradation_events, "memory", exc)
-                    ctx_snapshot = {"working_memory": [], "semantic_memory": []}
-            else:
-                ctx_snapshot = {"working_memory": unmanaged_messages}
-
-            raw_outcome = self.step_executor(active_task, step_number, state, ctx_snapshot)
-            if inspect.isawaitable(raw_outcome):
-                raw_outcome = await raw_outcome
-            outcome = StepOutcome.coerce(raw_outcome)
-
-            steps_executed += 1
-            if outcome.state_patch:
-                state.update(copy.deepcopy(outcome.state_patch))
-            last_output = outcome.result
-            if not outcome.success:
-                overall_success = False
-
-            history.append(
-                {
-                    "step": step_number,
-                    "action": outcome.action,
-                    "success": outcome.success,
-                }
+    async def _evaluate_step_quality(
+        self,
+        step_number: int,
+        outcome: StepOutcome,
+        target_steps: int,
+        alerts_seen: list[QualityAlert],
+        degradation_events: list[str],
+    ) -> tuple[bool, str | None]:
+        """Track step quality metrics and return ``(stopped_early, error_message)``."""
+        if self.quality_tracker is None or self.quality_tracker.disabled:
+            return False, None
+        if step_number % self.check_interval_steps != 0:
+            return False, None
+        try:
+            await self.quality_tracker.track_step(
+                step_number=step_number,
+                thought=outcome.thought,
+                action=outcome.action,
+                result=outcome.result,
+                success=outcome.success,
+                tokens_used=outcome.tokens_used,
+                useful_tokens=outcome.useful_tokens,
+                expected_steps=target_steps,
             )
+            step_alerts = await self.quality_tracker.check_quality_alerts()
+            alerts_seen.extend(step_alerts)
+            self._quality_failures = 0
+            if self.stop_on_early_stop and self.quality_tracker.should_stop_early():
+                return True, "Stopped early due to sustained low execution quality."
+            return False, None
+        except Exception as exc:
+            if not self.enable_graceful_degradation:
+                raise
+            self._quality_failures += 1
+            self._record_degradation(degradation_events, "quality_tracker", exc)
+            if self._quality_failures >= self.quality_tracker.max_consecutive_failures:
+                self.quality_tracker.disabled = True
+            return False, None
 
-            msg_text = outcome.message if outcome.message is not None else str(outcome.result or "")
-            if msg_text and (
-                self.memory_manager is not None or state.get("track_unmanaged_messages")
-            ):
-                await self._ingest_message(
-                    outcome.role,
-                    msg_text,
-                    outcome.message_metadata,
-                    active_task,
-                    unmanaged_messages,
-                    degradation_events,
-                )
+    async def _maybe_save_checkpoint(
+        self,
+        *,
+        active_task: str,
+        step_number: int,
+        outcome: StepOutcome,
+        state: dict[str, Any],
+        history: list[dict[str, Any]],
+        unmanaged_messages: list[dict[str, Any]],
+        last_output: Any,
+        last_cp_mono: float,
+        checkpoint_ids: list[str],
+        degradation_events: list[str],
+    ) -> float:
+        """Persist a checkpoint when trigger policy matches; return updated monotonic timestamp."""
+        if self.checkpoint_manager is None:
+            return last_cp_mono
+        elapsed_since_cp = time.perf_counter() - last_cp_mono
+        if not self.checkpoint_manager.should_checkpoint(
+            elapsed_time=elapsed_since_cp,
+            step_number=step_number,
+            event=outcome.event,
+        ):
+            return last_cp_mono
 
-            if self.quality_tracker is not None and not self.quality_tracker.disabled:
-                if step_number % self.check_interval_steps == 0:
-                    try:
-                        await self.quality_tracker.track_step(
-                            step_number=step_number,
-                            thought=outcome.thought,
-                            action=outcome.action,
-                            result=outcome.result,
-                            success=outcome.success,
-                            tokens_used=outcome.tokens_used,
-                            useful_tokens=outcome.useful_tokens,
-                            expected_steps=target_steps,
-                        )
-                        step_alerts = await self.quality_tracker.check_quality_alerts()
-                        alerts_seen.extend(step_alerts)
-                        self._quality_failures = 0
-                        if self.stop_on_early_stop and self.quality_tracker.should_stop_early():
-                            stopped_early = True
-                            error_message = "Stopped early due to sustained low execution quality."
-                    except Exception as exc:
-                        if not self.enable_graceful_degradation:
-                            raise
-                        self._quality_failures += 1
-                        self._record_degradation(degradation_events, "quality_tracker", exc)
-                        if self._quality_failures >= self.quality_tracker.max_consecutive_failures:
-                            self.quality_tracker.disabled = True
+        envelope = self._build_checkpoint_envelope(
+            task=active_task,
+            step_number=step_number,
+            state=state,
+            history=history,
+            unmanaged_messages=unmanaged_messages,
+            last_output=last_output,
+        )
+        try:
+            cp_id = await self.checkpoint_manager.save_checkpoint(
+                envelope,
+                {
+                    "agent_type": self.agent_type,
+                    "step_number": step_number,
+                    "success": outcome.success,
+                },
+            )
+            checkpoint_ids.append(cp_id)
+            return time.perf_counter()
+        except Exception as exc:
+            if not self.enable_graceful_degradation:
+                raise
+            self._record_degradation(degradation_events, "checkpoint", exc)
+            return last_cp_mono
 
-            if self.checkpoint_manager is not None:
-                elapsed_since_cp = time.perf_counter() - last_cp_mono
-                if self.checkpoint_manager.should_checkpoint(
-                    elapsed_time=elapsed_since_cp,
-                    step_number=step_number,
-                    event=outcome.event,
-                ):
-                    envelope = self._build_checkpoint_envelope(
-                        task=active_task,
-                        step_number=step_number,
-                        state=state,
-                        history=history,
-                        unmanaged_messages=unmanaged_messages,
-                        last_output=last_output,
-                    )
-                    try:
-                        cp_id = await self.checkpoint_manager.save_checkpoint(
-                            envelope,
-                            {
-                                "agent_type": self.agent_type,
-                                "step_number": step_number,
-                                "success": outcome.success,
-                            },
-                        )
-                        checkpoint_ids.append(cp_id)
-                        last_cp_mono = time.perf_counter()
-                    except Exception as exc:
-                        if not self.enable_graceful_degradation:
-                            raise
-                        self._record_degradation(degradation_events, "checkpoint", exc)
-
-            if outcome.done or stopped_early:
-                break
-
+    def _finalize_execution_result(
+        self,
+        *,
+        started_mono: float,
+        last_output: Any,
+        overall_success: bool,
+        stopped_early: bool,
+        steps_executed: int,
+        checkpoint_ids: list[str],
+        initial_prunes: int,
+        alerts_seen: list[QualityAlert],
+        degradation_events: list[str],
+        resume_from: str | None,
+        state: dict[str, Any],
+        unmanaged_messages: list[dict[str, Any]],
+        error_message: str | None,
+    ) -> EnhancedExecutionResult:
+        """Assemble the final ``EnhancedExecutionResult`` with quality and memory stats."""
         elapsed = time.perf_counter() - started_mono
-        if self.quality_tracker is not None:
-            final_quality = self.quality_tracker.get_current_metrics()
-        else:
-            final_quality = QualityTracker().get_current_metrics()
-
+        final_quality = (
+            self.quality_tracker.get_current_metrics()
+            if self.quality_tracker is not None
+            else QualityTracker().get_current_metrics()
+        )
         if self.memory_manager is not None:
             stats = self.memory_manager.get_stats()
             prunes_delta = max(0, stats.prune_count - initial_prunes)
@@ -592,6 +590,153 @@ class EnhancedAgentLoop:
             resumed_from=resume_from,
             final_state=final_state,
             context_tokens=context_tokens,
+            error_message=error_message,
+        )
+
+    async def _init_execution_state(
+        self,
+        task: str,
+        context: dict[str, Any] | None,
+        resume_from: str | None,
+        degradation_events: list[str],
+    ) -> tuple[str, int, int, dict[str, Any], list[dict[str, Any]], Any, list[dict[str, Any]], int]:
+        """Initialize fresh or checkpoint-restored run state."""
+        if resume_from is not None:
+            return await self._restore_from_checkpoint(task, context, resume_from)
+
+        state = copy.deepcopy(context) if context else {}
+        target_steps = self._resolve_target_steps(task, state)
+        state.setdefault("target_steps", target_steps)
+        unmanaged_messages: list[dict[str, Any]] = []
+        initial_prunes = self.memory_manager.get_stats().prune_count if self.memory_manager else 0
+        if self.memory_manager is not None or state.get("track_unmanaged_messages"):
+            await self._ingest_message(
+                "user",
+                task,
+                {"importance": "high"},
+                task,
+                unmanaged_messages,
+                degradation_events,
+            )
+        return task, 0, target_steps, state, [], None, unmanaged_messages, initial_prunes
+
+    async def _run_step_body(
+        self,
+        *,
+        active_task: str,
+        step_number: int,
+        state: dict[str, Any],
+        history: list[dict[str, Any]],
+        unmanaged_messages: list[dict[str, Any]],
+        degradation_events: list[str],
+    ) -> StepOutcome:
+        """Execute a single step, patch state, update history, and ingest step output."""
+        ctx_snapshot = await self._fetch_step_context(
+            active_task, unmanaged_messages, degradation_events
+        )
+        raw_outcome = self.step_executor(active_task, step_number, state, ctx_snapshot)
+        if inspect.isawaitable(raw_outcome):
+            raw_outcome = await raw_outcome
+        outcome = StepOutcome.coerce(raw_outcome)
+
+        if outcome.state_patch:
+            state.update(copy.deepcopy(outcome.state_patch))
+        history.append({"step": step_number, "action": outcome.action, "success": outcome.success})
+
+        msg_text = outcome.message if outcome.message is not None else str(outcome.result or "")
+        if msg_text and (
+            self.memory_manager is not None or state.get("track_unmanaged_messages")
+        ):
+            await self._ingest_message(
+                outcome.role,
+                msg_text,
+                outcome.message_metadata,
+                active_task,
+                unmanaged_messages,
+                degradation_events,
+            )
+        return outcome
+
+    async def run(
+        self,
+        task: str,
+        context: dict[str, Any] | None = None,
+        resume_from: str | None = None,
+    ) -> EnhancedExecutionResult:
+        """Execute (or resume) a stateful agent workflow with optional enhanced controls."""
+        started_mono = time.perf_counter()
+        last_cp_mono = started_mono
+        degradation_events: list[str] = []
+        checkpoint_ids: list[str] = []
+        alerts_seen: list[QualityAlert] = []
+
+        (
+            active_task,
+            start_step,
+            target_steps,
+            state,
+            history,
+            last_output,
+            unmanaged_messages,
+            initial_prunes,
+        ) = await self._init_execution_state(task, context, resume_from, degradation_events)
+
+        if self.quality_tracker is not None:
+            self.quality_tracker.expected_total_steps = max(1, target_steps)
+
+        steps_executed = 0
+        overall_success = True
+        stopped_early = False
+        error_message: str | None = None
+
+        for step_number in range(start_step + 1, target_steps + 1):
+            outcome = await self._run_step_body(
+                active_task=active_task,
+                step_number=step_number,
+                state=state,
+                history=history,
+                unmanaged_messages=unmanaged_messages,
+                degradation_events=degradation_events,
+            )
+            steps_executed += 1
+            last_output = outcome.result
+            overall_success = overall_success and outcome.success
+
+            step_stop, step_err = await self._evaluate_step_quality(
+                step_number, outcome, target_steps, alerts_seen, degradation_events
+            )
+            if step_stop:
+                stopped_early = True
+                error_message = step_err
+
+            last_cp_mono = await self._maybe_save_checkpoint(
+                active_task=active_task,
+                step_number=step_number,
+                outcome=outcome,
+                state=state,
+                history=history,
+                unmanaged_messages=unmanaged_messages,
+                last_output=last_output,
+                last_cp_mono=last_cp_mono,
+                checkpoint_ids=checkpoint_ids,
+                degradation_events=degradation_events,
+            )
+            if outcome.done or stopped_early:
+                break
+
+        return self._finalize_execution_result(
+            started_mono=started_mono,
+            last_output=last_output,
+            overall_success=overall_success,
+            stopped_early=stopped_early,
+            steps_executed=steps_executed,
+            checkpoint_ids=checkpoint_ids,
+            initial_prunes=initial_prunes,
+            alerts_seen=alerts_seen,
+            degradation_events=degradation_events,
+            resume_from=resume_from,
+            state=state,
+            unmanaged_messages=unmanaged_messages,
             error_message=error_message,
         )
 

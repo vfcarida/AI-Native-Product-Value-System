@@ -1023,18 +1023,61 @@ class MLSecretDetector:
         # Presidio found nothing; let local ML classifier inspect entropy/base64/context
         return None
 
-    def _score_with_ml_classifier(
-        self,
-        snippet: str,
+    @staticmethod
+    def _is_benign_path_or_url(payload: str, context: str) -> bool:
+        """Return True if ``payload`` is a filesystem path, CLI path flag, IAM policy, or URL."""
+        if _FILESYSTEM_PATH_RE.fullmatch(payload) or _AWS_MANAGED_POLICY_PATH_RE.fullmatch(payload):
+            return True
+        cli_flag_match = _CLI_FLAG_PATH_RE.fullmatch(payload)
+        if cli_flag_match is not None and not any(
+            w in cli_flag_match.group(1) for w in _SECRET_LHS_WORDS
+        ):
+            return True
+        return (
+            "/" in payload
+            and not any(ch in payload for ch in ("?", "=", "@"))
+            and bool(re.search(r"https?://[^\s'\"?]*?" + re.escape(payload), context))
+        )
+
+    @staticmethod
+    def _reject_unknown_secret_benign_token(
+        payload: str,
         context: str,
         entity_type: str,
-    ) -> MLAnalysisResult:
-        """SecretsML-inspired feature classifier combining entropy, format, base64, and context."""
-        payload = extract_secret_payload(snippet)
-        lower_context = context.lower()
-        reasons: list[str] = []
+    ) -> MLAnalysisResult | None:
+        """Reject benign filesystem paths, URLs, PascalCase identifiers, kwargs, and env config."""
+        if entity_type != "UNKNOWN_SECRET":
+            return None
+        reason: str | None = None
+        if MLSecretDetector._is_benign_path_or_url(payload, context):
+            reason = "filesystem_or_url_path"
+        elif _PASCAL_CASE_IDENT_RE.fullmatch(payload):
+            reason = "pascal_case_identifier"
+        else:
+            kw_match = _PYTHON_KWARG_CONST_RE.fullmatch(payload)
+            env_match = _ENV_CONFIG_ASSIGN_RE.fullmatch(payload)
+            if kw_match and not any(w in kw_match.group(1) for w in _SECRET_LHS_WORDS):
+                reason = "python_kwarg_constant"
+            elif env_match and not any(w in env_match.group(1).lower() for w in _SECRET_LHS_WORDS):
+                reason = "non_secret_env_config"
+        if reason is None:
+            return None
+        return MLAnalysisResult(
+            entity_type=entity_type,
+            confidence=0.1,
+            is_real_secret=False,
+            backend="ml_classifier",
+            reasons=[reason],
+        )
 
-        # 0. Reject unquoted code variable / call references (e.g. password=password)
+    def _reject_prefilter_false_positives(
+        self,
+        snippet: str,
+        payload: str,
+        context: str,
+        entity_type: str,
+    ) -> MLAnalysisResult | None:
+        """Apply fast deterministic false-positive rejections before scoring."""
         if _is_unquoted_code_reference(snippet, payload):
             return MLAnalysisResult(
                 entity_type=entity_type,
@@ -1043,31 +1086,6 @@ class MLSecretDetector:
                 backend="ml_classifier",
                 reasons=["unquoted_code_reference"],
             )
-
-        # 0b. Reject repository file paths, public URL path segments, and AWS managed IAM policies
-        cli_flag_match = _CLI_FLAG_PATH_RE.fullmatch(payload)
-        if entity_type == "UNKNOWN_SECRET" and (
-            _FILESYSTEM_PATH_RE.fullmatch(payload)
-            or (
-                cli_flag_match is not None
-                and not any(w in cli_flag_match.group(1) for w in _SECRET_LHS_WORDS)
-            )
-            or _AWS_MANAGED_POLICY_PATH_RE.fullmatch(payload)
-            or (
-                "/" in payload
-                and not any(ch in payload for ch in ("?", "=", "@"))
-                and bool(re.search(r"https?://[^\s'\"?]*?" + re.escape(payload), context))
-            )
-        ):
-            return MLAnalysisResult(
-                entity_type=entity_type,
-                confidence=0.1,
-                is_real_secret=False,
-                backend="ml_classifier",
-                reasons=["filesystem_or_url_path"],
-            )
-
-        # 0b2. Reject immutable 40-char GitHub Actions commit SHA pins (`uses: owner/repo@<sha>`)
         if _is_github_actions_sha_pin(payload, context, entity_type):
             return MLAnalysisResult(
                 entity_type=entity_type,
@@ -1076,112 +1094,88 @@ class MLSecretDetector:
                 backend="ml_classifier",
                 reasons=["github_actions_sha_pin"],
             )
+        return self._reject_unknown_secret_benign_token(payload, context, entity_type)
 
-        # 0c. Reject pure PascalCase code identifiers, non-secret Python kwargs, and env config
-        if entity_type == "UNKNOWN_SECRET":
-            if _PASCAL_CASE_IDENT_RE.fullmatch(payload):
-                return MLAnalysisResult(
-                    entity_type=entity_type,
-                    confidence=0.1,
-                    is_real_secret=False,
-                    backend="ml_classifier",
-                    reasons=["pascal_case_identifier"],
-                )
-            kw_match = _PYTHON_KWARG_CONST_RE.fullmatch(payload)
-            if kw_match and not any(w in kw_match.group(1) for w in _SECRET_LHS_WORDS):
-                return MLAnalysisResult(
-                    entity_type=entity_type,
-                    confidence=0.1,
-                    is_real_secret=False,
-                    backend="ml_classifier",
-                    reasons=["python_kwarg_constant"],
-                )
-            env_match = _ENV_CONFIG_ASSIGN_RE.fullmatch(payload)
-            if env_match and not any(
-                w in env_match.group(1).lower() for w in _SECRET_LHS_WORDS
-            ):
-                return MLAnalysisResult(
-                    entity_type=entity_type,
-                    confidence=0.1,
-                    is_real_secret=False,
-                    backend="ml_classifier",
-                    reasons=["non_secret_env_config"],
-                )
-
-        entropy = calculate_shannon_entropy(payload)
-        char_classes = sum(
-            [
-                any(c.islower() for c in payload),
-                any(c.isupper() for c in payload),
-                any(c.isdigit() for c in payload),
-                any(not c.isalnum() for c in payload),
-            ]
-        )
-
-        surrounding_context = context.replace(snippet, " ").replace(payload, " ").lower()
-        fp_context_hits = sum(1 for kw in _FP_CONTEXT_KEYWORDS if kw in surrounding_context)
-        fp_payload = _has_fp_payload(payload, entity_type)
-        secret_context_hits = sum(1 for kw in _SECRET_CONTEXT_KEYWORDS if kw in lower_context)
-        benign_hash_hit = any(kw in surrounding_context for kw in _BENIGN_HASH_KEYWORDS)
-
-        # 1. Credit card validation with Luhn checksum
-        if entity_type == "CREDIT_CARD":
-            if not passes_luhn_check(payload) or fp_context_hits > 0:
-                return MLAnalysisResult(
-                    entity_type="CREDIT_CARD",
-                    confidence=0.15,
-                    is_real_secret=False,
-                    backend="ml_classifier",
-                    reasons=["failed_luhn_or_fp_context"],
-                )
-            score = 0.94 if (secret_context_hits > 0 or "card" in lower_context) else 0.86
+    def _score_credit_card(
+        self,
+        payload: str,
+        lower_context: str,
+        fp_context_hits: int,
+        secret_context_hits: int,
+    ) -> MLAnalysisResult:
+        """Score a candidate credit card using Luhn validation and context."""
+        if not passes_luhn_check(payload) or fp_context_hits > 0:
             return MLAnalysisResult(
                 entity_type="CREDIT_CARD",
-                confidence=score,
-                is_real_secret=score >= self.confidence_threshold,
+                confidence=0.15,
+                is_real_secret=False,
                 backend="ml_classifier",
-                reasons=["luhn_valid_card"],
+                reasons=["failed_luhn_or_fp_context"],
             )
+        score = 0.94 if (secret_context_hits > 0 or "card" in lower_context) else 0.86
+        return MLAnalysisResult(
+            entity_type="CREDIT_CARD",
+            confidence=score,
+            is_real_secret=score >= self.confidence_threshold,
+            backend="ml_classifier",
+            reasons=["luhn_valid_card"],
+        )
 
-        # 2. Known high-precision provider signatures
-        detected_type = entity_type
-        matched_prefix = False
+    def _score_known_prefix(
+        self,
+        snippet: str,
+        payload: str,
+        entropy: float,
+        fp_context_hits: int,
+        reasons: list[str],
+    ) -> MLAnalysisResult | None:
+        """Score matches against known high-precision provider prefixes."""
+        detected_type: str | None = None
         for known_type, pattern in _KNOWN_PREFIX_PATTERNS:
             if pattern.search(snippet) or pattern.search(payload):
                 detected_type = known_type
-                matched_prefix = True
                 break
+        if detected_type is None:
+            return None
 
-        if matched_prefix:
-            score = 0.96
-            reasons.append(f"signature:{detected_type}")
-            if _has_fp_payload(payload, detected_type):
-                score *= 0.25
-                reasons.append("placeholder_payload_penalty")
-            elif fp_context_hits > 0:
-                score *= 0.42
-                reasons.append("example_context_penalty")
-            elif entropy < 2.8 and detected_type != "PRIVATE_KEY":
-                score *= 0.55
-                reasons.append("low_entropy_penalty")
-            score = max(0.0, min(1.0, score))
-            return MLAnalysisResult(
-                entity_type=detected_type,
-                confidence=round(score, 4),
-                is_real_secret=score >= self.confidence_threshold,
-                backend="ml_classifier",
-                reasons=reasons,
-            )
+        score = 0.96
+        reasons.append(f"signature:{detected_type}")
+        if _has_fp_payload(payload, detected_type):
+            score *= 0.25
+            reasons.append("placeholder_payload_penalty")
+        elif fp_context_hits > 0:
+            score *= 0.42
+            reasons.append("example_context_penalty")
+        elif entropy < 2.8 and detected_type != "PRIVATE_KEY":
+            score *= 0.55
+            reasons.append("low_entropy_penalty")
+        score = max(0.0, min(1.0, score))
+        return MLAnalysisResult(
+            entity_type=detected_type,
+            confidence=round(score, 4),
+            is_real_secret=score >= self.confidence_threshold,
+            backend="ml_classifier",
+            reasons=reasons,
+        )
 
-        # 3. Base64-encoded secret payload inspection
+    def _score_encoded_payload(
+        self,
+        payload: str,
+        entity_type: str,
+        lower_context: str,
+        entropy: float,
+        fp_payload: bool,
+        benign_hash_hit: bool,
+        fp_context_hits: int,
+        secret_context_hits: int,
+        reasons: list[str],
+    ) -> MLAnalysisResult | None:
+        """Score base64-encoded and high-entropy hexadecimal secret payloads."""
         is_b64_secret, _ = inspect_base64_secret(payload)
         if is_b64_secret:
             reasons.append("base64_decoded_secret_payload")
-            if fp_context_hits > 0 and "encoded" not in lower_context:
-                score = 0.32
-                reasons.append("fp_context_penalty")
-            elif fp_context_hits > 0:
-                score = 0.45
+            if fp_context_hits > 0:
+                score = 0.32 if "encoded" not in lower_context else 0.45
                 reasons.append("fp_context_penalty")
             else:
                 score = 0.92
@@ -1193,43 +1187,48 @@ class MLSecretDetector:
                 reasons=reasons,
             )
 
-        # 4. Hex-encoded secret detection (32+ hex chars with secret context, not git/checksum)
-        if (
+        is_hex = (
             len(payload) >= 32
-            and re.fullmatch(r"[0-9a-fA-F]+", payload)
+            and bool(re.fullmatch(r"[0-9a-fA-F]+", payload))
             and entropy >= 3.2
             and not fp_payload
-        ):
-            if benign_hash_hit or fp_context_hits > 0:
-                return MLAnalysisResult(
-                    entity_type=entity_type,
-                    confidence=0.18,
-                    is_real_secret=False,
-                    backend="ml_classifier",
-                    reasons=["benign_hash_or_fp_context"],
-                )
-            if secret_context_hits > 0 or len(payload) >= 64:
-                score = 0.89 if secret_context_hits > 0 else 0.78
-                return MLAnalysisResult(
-                    entity_type="HEX_SECRET" if entity_type == "UNKNOWN_SECRET" else entity_type,
-                    confidence=score,
-                    is_real_secret=score >= self.confidence_threshold,
-                    backend="ml_classifier",
-                    reasons=["high_entropy_hex_secret"],
-                )
+        )
+        if not is_hex:
+            return None
+        if benign_hash_hit or fp_context_hits > 0:
+            return MLAnalysisResult(
+                entity_type=entity_type,
+                confidence=0.18,
+                is_real_secret=False,
+                backend="ml_classifier",
+                reasons=["benign_hash_or_fp_context"],
+            )
+        if secret_context_hits > 0 or len(payload) >= 64:
+            score = 0.89 if secret_context_hits > 0 else 0.78
+            return MLAnalysisResult(
+                entity_type="HEX_SECRET" if entity_type == "UNKNOWN_SECRET" else entity_type,
+                confidence=score,
+                is_real_secret=score >= self.confidence_threshold,
+                backend="ml_classifier",
+                reasons=["high_entropy_hex_secret"],
+            )
+        return None
 
-        # 5. Calibrated logistic classifier over entropy, char diversity, length, and context
-        z = -3.8
-        z += 1.25 * entropy
-        z += 0.65 * char_classes
-        z += 1.15 * min(secret_context_hits, 2)
-        if len(payload) >= 24:
-            z += 0.80
-        elif len(payload) >= 12:
-            z += 0.35
-        else:
-            z -= 0.80
-
+    def _score_logistic_classifier(
+        self,
+        payload: str,
+        entity_type: str,
+        entropy: float,
+        char_classes: int,
+        fp_payload: bool,
+        fp_context_hits: int,
+        benign_hash_hit: bool,
+        secret_context_hits: int,
+        reasons: list[str],
+    ) -> MLAnalysisResult:
+        """Apply calibrated logistic model over entropy, char diversity, length, and context."""
+        z = -3.8 + 1.25 * entropy + 0.65 * char_classes + 1.15 * min(secret_context_hits, 2)
+        z += 0.80 if len(payload) >= 24 else (0.35 if len(payload) >= 12 else -0.80)
         if fp_payload:
             z -= 3.80
             reasons.append("placeholder_payload")
@@ -1247,11 +1246,75 @@ class MLSecretDetector:
         if probability >= self.confidence_threshold:
             reasons.append(f"ml_score(H={entropy:.2f},cls={char_classes})")
         return MLAnalysisResult(
-            entity_type=detected_type,
+            entity_type=entity_type,
             confidence=round(probability, 4),
             is_real_secret=probability >= self.confidence_threshold,
             backend="ml_classifier",
             reasons=reasons,
+        )
+
+    def _score_with_ml_classifier(
+        self,
+        snippet: str,
+        context: str,
+        entity_type: str,
+    ) -> MLAnalysisResult:
+        """SecretsML-inspired feature classifier combining entropy, format, base64, and context."""
+        payload = extract_secret_payload(snippet)
+        prefilter = self._reject_prefilter_false_positives(snippet, payload, context, entity_type)
+        if prefilter is not None:
+            return prefilter
+
+        lower_context = context.lower()
+        reasons: list[str] = []
+        entropy = calculate_shannon_entropy(payload)
+        char_classes = sum(
+            [
+                any(c.islower() for c in payload),
+                any(c.isupper() for c in payload),
+                any(c.isdigit() for c in payload),
+                any(not c.isalnum() for c in payload),
+            ]
+        )
+        surrounding_context = context.replace(snippet, " ").replace(payload, " ").lower()
+        fp_context_hits = sum(1 for kw in _FP_CONTEXT_KEYWORDS if kw in surrounding_context)
+        fp_payload = _has_fp_payload(payload, entity_type)
+        secret_context_hits = sum(1 for kw in _SECRET_CONTEXT_KEYWORDS if kw in lower_context)
+        benign_hash_hit = any(kw in surrounding_context for kw in _BENIGN_HASH_KEYWORDS)
+
+        if entity_type == "CREDIT_CARD":
+            return self._score_credit_card(
+                payload, lower_context, fp_context_hits, secret_context_hits
+            )
+
+        prefix_res = self._score_known_prefix(snippet, payload, entropy, fp_context_hits, reasons)
+        if prefix_res is not None:
+            return prefix_res
+
+        encoded_res = self._score_encoded_payload(
+            payload,
+            entity_type,
+            lower_context,
+            entropy,
+            fp_payload,
+            benign_hash_hit,
+            fp_context_hits,
+            secret_context_hits,
+            reasons,
+        )
+        if encoded_res is not None:
+            return encoded_res
+
+        return self._score_logistic_classifier(
+            payload,
+            entity_type,
+            entropy,
+            char_classes,
+            fp_payload,
+            fp_context_hits,
+            benign_hash_hit,
+            secret_context_hits,
+            reasons,
         )
 
     def anonymize_text(

@@ -1,0 +1,132 @@
+name: Quality Metrics & Mutation Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/product_value_system/**"
+      - "tests/**"
+      - "scripts/check_quality_gates.py"
+      - "scripts/generate_complexity_report.py"
+      - "scripts/generate_mutation_report.py"
+      - "config/quality_baseline.json"
+      - ".radon.cfg"
+      - ".mutmut-config.py"
+      - ".github/workflows/quality_metrics.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/product_value_system/metrics/**"
+      - "tests/metrics/**"
+      - "config/quality_baseline.json"
+      - ".github/workflows/quality_metrics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  complexity-and-debt:
+    name: Complexity, Maintainability & Trend Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package with dev and quality extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,quality]"
+
+      - name: Collect changed Python source files (PR strict CC <= 15)
+        id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FILES=$(git diff --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD -- 'src/product_value_system/*.py' 'src/product_value_system/**/*.py' | tr '\n' ' ')
+          else
+            FILES="src/product_value_system/metrics/complexity_tracker.py src/product_value_system/metrics/maintainability.py src/product_value_system/metrics/technical_debt.py src/product_value_system/metrics/trends.py"
+          fi
+          echo "files=${FILES}" >> "$GITHUB_OUTPUT"
+          echo "Strict CC<=15 files: ${FILES}"
+
+      - name: Enforce complexity threshold and trend ratchet
+        run: |
+          python scripts/check_quality_gates.py \
+            --baseline config/quality_baseline.json \
+            --threshold 15 \
+            --mi-threshold 65 \
+            --commit-sha "${{ github.sha }}" \
+            --json-report docs/metrics/_reports/quality_gate_report.json \
+            --changed-files ${{ steps.changed.outputs.files }}
+
+      - name: Generate HTML complexity & technical debt dashboard
+        run: |
+          python scripts/generate_complexity_report.py \
+            --output docs/metrics/_reports/complexity_dashboard.html \
+            --json-output docs/metrics/_reports/complexity_report.json
+
+      - name: Run metrics & quality gate unit tests
+        run: pytest tests/metrics/ -v
+
+      - name: Upload complexity dashboard artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: complexity-report
+          path: docs/metrics/_reports/
+          retention-days: 14
+
+  mutation-testing:
+    name: Mutation Testing Gate (>= 75% Score)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package with dev and quality extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,quality]"
+
+      - name: Restore mutmut cache
+        uses: actions/cache@v4
+        with:
+          path: .mutmut-cache
+          key: mutmut-${{ runner.os }}-${{ hashFiles('src/product_value_system/metrics/*.py', 'tests/metrics/*.py') }}
+          restore-keys: |
+            mutmut-${{ runner.os }}-
+
+      - name: Run mutation testing on critical metrics & quality gate core (>= 75%)
+        run: |
+          python scripts/generate_mutation_report.py \
+            --paths-to-mutate src/product_value_system/metrics/technical_debt.py \
+            --tests-dir tests/metrics/test_technical_debt.py \
+            --min-score 75.0 \
+            --html-output docs/metrics/_reports/mutation_report.html \
+            --json-output docs/metrics/_reports/mutation_report.json
+
+      - name: Upload mutation testing artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: |
+            docs/metrics/_reports/mutation_report.html
+            docs/metrics/_reports/mutation_report.json
+          retention-days: 14

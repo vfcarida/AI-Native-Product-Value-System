@@ -159,27 +159,108 @@ class Harness:
         """Check if killed."""
         return self.killed
 
-    @traced("harness.invoke_model")
-    async def invoke_model(
+    def _sanitize_tool_message(
+        self,
+        normalized: list[AdapterMessage],
+        content_str: str,
+        metrics: Any,
+        capture_active: bool,
+        step_start: float,
+    ) -> None:
+        """Apply OWASP ASI01/ASI04 sanitization to an incoming tool message."""
+        sanitized = self.tool_output_sanitizer.sanitize(content_str)
+        if not sanitized.allowed:
+            reason = "; ".join(sanitized.findings)
+            self._log_security_event(
+                event_type="indirect_prompt_injection_detected",
+                risk_level=sanitized.risk_level,
+                patterns=sanitized.findings,
+                categories=["OWASP_ASI01", "OWASP_ASI04"],
+            )
+            self.violations.append(reason)
+            metrics.record_policy_violation(agent=self.context.agent_name, decision="DENY")
+            metrics.record_request(
+                agent=self.context.agent_name,
+                status="error",
+                latency_seconds=time.perf_counter() - step_start,
+                error_type="SecurityError",
+            )
+            if capture_active:
+                self.trajectory_capture.log_step(
+                    thought=(
+                        "OWASP ASI01/ASI04 guard blocked indirect injection / "
+                        "tool poisoning in tool output"
+                    ),
+                    action=None,
+                    observation=f"BLOCKED: {reason}",
+                    latency_ms=(time.perf_counter() - step_start) * 1000.0,
+                    policy_checked=True,
+                    policy_decision="DENY",
+                )
+            raise SecurityError(
+                f"Tool output blocked (ASI01) [ASI04]: {reason}",
+                risk_level=sanitized.risk_level,
+                matched_patterns=sanitized.findings,
+            )
+        if sanitized.findings and sanitized.sanitized_text != content_str:
+            last_msg = normalized[-1]
+            normalized[-1] = AdapterMessage(
+                role=last_msg.role,
+                content=sanitized.sanitized_text,
+                name=last_msg.name,
+                cache_control=last_msg.cache_control,
+            )
+
+    def _validate_user_message(
+        self,
+        content_str: str,
+        metrics: Any,
+        capture_active: bool,
+        step_start: float,
+    ) -> None:
+        """Validate user input against prompt-injection guardrails."""
+        validation = self.input_validator.validate(content_str)
+        if validation.risk_level not in {"MEDIUM", "HIGH", "CRITICAL"}:
+            return
+        self._log_security_event(
+            event_type="prompt_injection_detected",
+            risk_level=validation.risk_level,
+            patterns=validation.matched_patterns,
+            categories=validation.categories,
+        )
+        if validation.is_valid:
+            return
+        self.violations.append(validation.reason)
+        metrics.record_policy_violation(agent=self.context.agent_name, decision="DENY")
+        metrics.record_request(
+            agent=self.context.agent_name,
+            status="error",
+            latency_seconds=time.perf_counter() - step_start,
+            error_type="SecurityError",
+        )
+        if capture_active:
+            self.trajectory_capture.log_step(
+                thought="Input validation blocked suspicious user prompt",
+                action=None,
+                observation=f"BLOCKED: {validation.reason}",
+                latency_ms=(time.perf_counter() - step_start) * 1000.0,
+                policy_checked=True,
+                policy_decision="DENY",
+            )
+        raise SecurityError(
+            f"Input blocked: {validation.reason}",
+            risk_level=validation.risk_level,
+            matched_patterns=validation.matched_patterns,
+        )
+
+    def _normalize_and_validate_messages(
         self,
         messages: list[AdapterMessage | dict[str, Any]],
-        tools: list[AdapterTool] | None = None,
-        temperature: float = 0.7,
-        max_tokens: int | None = None,
-        **kwargs: Any,
-    ) -> ModelResponse:
-        """
-        Invoke underlying model adapter within harness constraints.
-        """
-        self.budget.record_iteration()
-        self.check_constraints(self.budget.current_iterations)
-        capture_active = self.trajectory_capture.enabled
-        step_start = time.perf_counter()
-
-        from product_value_system.monitoring.metrics import get_metrics
-
-        metrics = get_metrics()
-
+        metrics: Any,
+        capture_active: bool,
+        step_start: float,
+    ) -> list[AdapterMessage]:
+        """Normalize raw messages to ``AdapterMessage`` and enforce input/tool security guards."""
         normalized: list[AdapterMessage] = []
         for msg in messages:
             if isinstance(msg, AdapterMessage):
@@ -200,88 +281,21 @@ class Harness:
                 self.memory.add_message(role_str, content_str)
 
             if role_str == "tool":
-                sanitized = self.tool_output_sanitizer.sanitize(content_str)
-                if not sanitized.allowed:
-                    reason = "; ".join(sanitized.findings)
-                    self._log_security_event(
-                        event_type="indirect_prompt_injection_detected",
-                        risk_level=sanitized.risk_level,
-                        patterns=sanitized.findings,
-                        categories=["OWASP_ASI01", "OWASP_ASI04"],
-                    )
-                    self.violations.append(reason)
-                    metrics.record_policy_violation(
-                        agent=self.context.agent_name,
-                        decision="DENY",
-                    )
-                    metrics.record_request(
-                        agent=self.context.agent_name,
-                        status="error",
-                        latency_seconds=time.perf_counter() - step_start,
-                        error_type="SecurityError",
-                    )
-                    if capture_active:
-                        self.trajectory_capture.log_step(
-                            thought=(
-                                "OWASP ASI01/ASI04 guard blocked indirect injection / "
-                                "tool poisoning in tool output"
-                            ),
-                            action=None,
-                            observation=f"BLOCKED: {reason}",
-                            latency_ms=(time.perf_counter() - step_start) * 1000.0,
-                            policy_checked=True,
-                            policy_decision="DENY",
-                        )
-                    raise SecurityError(
-                        f"Tool output blocked (ASI01) [ASI04]: {reason}",
-                        risk_level=sanitized.risk_level,
-                        matched_patterns=sanitized.findings,
-                    )
-                if sanitized.findings and sanitized.sanitized_text != content_str:
-                    last_msg = normalized[-1]
-                    normalized[-1] = AdapterMessage(
-                        role=last_msg.role,
-                        content=sanitized.sanitized_text,
-                        name=last_msg.name,
-                        cache_control=last_msg.cache_control,
-                    )
+                self._sanitize_tool_message(
+                    normalized, content_str, metrics, capture_active, step_start
+                )
             elif role_str == "user":
-                validation = self.input_validator.validate(content_str)
-                if validation.risk_level in {"MEDIUM", "HIGH", "CRITICAL"}:
-                    self._log_security_event(
-                        event_type="prompt_injection_detected",
-                        risk_level=validation.risk_level,
-                        patterns=validation.matched_patterns,
-                        categories=validation.categories,
-                    )
-                    if not validation.is_valid:
-                        self.violations.append(validation.reason)
-                        metrics.record_policy_violation(
-                            agent=self.context.agent_name,
-                            decision="DENY",
-                        )
-                        metrics.record_request(
-                            agent=self.context.agent_name,
-                            status="error",
-                            latency_seconds=time.perf_counter() - step_start,
-                            error_type="SecurityError",
-                        )
-                        if capture_active:
-                            self.trajectory_capture.log_step(
-                                thought="Input validation blocked suspicious user prompt",
-                                action=None,
-                                observation=f"BLOCKED: {validation.reason}",
-                                latency_ms=(time.perf_counter() - step_start) * 1000.0,
-                                policy_checked=True,
-                                policy_decision="DENY",
-                            )
-                        raise SecurityError(
-                            f"Input blocked: {validation.reason}",
-                            risk_level=validation.risk_level,
-                            matched_patterns=validation.matched_patterns,
-                        )
+                self._validate_user_message(content_str, metrics, capture_active, step_start)
+        return normalized
 
-        # Pre-flight emergency stop and cost budget guard (BEFORE calling LLM)
+    def _preflight_budget_check(
+        self,
+        normalized: list[AdapterMessage],
+        max_tokens: int | None,
+        metrics: Any,
+        step_start: float,
+    ) -> None:
+        """Verify emergency-stop and cost budget constraints before invoking any model."""
         estimated_cost, estimated_tokens = self._estimate_cost(
             normalized,
             max_tokens=max_tokens if max_tokens is not None else 2000,
@@ -291,33 +305,29 @@ class Harness:
                 estimated_cost_usd=estimated_cost,
                 estimated_tokens=estimated_tokens,
             )
-        except EmergencyStopTriggered as exc:
-            logger.critical("Emergency stop triggered before model call: %s", exc)
+        except (EmergencyStopTriggered, BudgetExhausted) as exc:
+            err_name = type(exc).__name__
+            if isinstance(exc, EmergencyStopTriggered):
+                logger.critical("Emergency stop triggered before model call: %s", exc)
+            else:
+                logger.error("Budget exhausted before model call: %s", exc)
             self.violations.append(str(exc))
             metrics.record_request(
                 agent=self.context.agent_name,
                 status="error",
                 latency_seconds=time.perf_counter() - step_start,
-                error_type="EmergencyStopTriggered",
-            )
-            raise
-        except BudgetExhausted as exc:
-            logger.error("Budget exhausted before model call: %s", exc)
-            self.violations.append(str(exc))
-            metrics.record_request(
-                agent=self.context.agent_name,
-                status="error",
-                latency_seconds=time.perf_counter() - step_start,
-                error_type="BudgetExhausted",
+                error_type=err_name,
             )
             raise
 
-        from product_value_system.observability.genai_tracer import GenAITracer
-
-        task_type = kwargs.pop("task_type", None)
-        user_override_model = kwargs.pop("user_override_model", None)
-        msg_dicts = [{"role": m.role.value, "content": m.content} for m in normalized]
-
+    async def _select_routed_adapter(
+        self,
+        normalized: list[AdapterMessage],
+        msg_dicts: list[dict[str, str]],
+        task_type: Any,
+        user_override_model: Any,
+    ) -> tuple[ModelAdapter, RoutingDecision | None, bool, str]:
+        """Select active model adapter via legacy ``ModelRouter`` or W6-04 ``AdvancedRouter``."""
         active_adapter: ModelAdapter = self.model_adapter
         routing_decision: RoutingDecision | None = None
         use_fallback = False
@@ -341,49 +351,309 @@ class Harness:
                     use_fallback = True
                 else:
                     active_adapter = self.adapter_factory(
-                        routing_decision.provider,
-                        routing_decision.model,
+                        routing_decision.provider, routing_decision.model
                     )
-
         elif (
             self.advanced_router is not None
             and self.enable_advanced_routing
             and user_override_model is None
         ):
-            prompt_text = "\n".join(m.content for m in normalized if m.content)
-            try:
-                adv_decision = await self.advanced_router.route(
-                    prompt_text,
-                    context={
-                        "agent_name": self.context.agent_name,
-                        "stage_name": self.context.stage_name,
-                        "task_type": task_type,
-                    },
-                )
-                self.last_advanced_routing_decision = adv_decision
-                if self.adapter_factory is not None:
-                    meta = self.advanced_router.model_registry.get_model(
-                        adv_decision.selected_model
-                    )
-                    provider_name = meta.provider if meta is not None else "openai"
-                    active_adapter = self.adapter_factory(
-                        provider_name,
-                        adv_decision.selected_model,
-                    )
-            except Exception as exc:  # NFR-3.1: graceful degradation to default model adapter
-                logger.warning("harness.advanced_router.fallback error=%s", exc)
+            active_adapter = await self._route_via_advanced_router(
+                normalized, task_type, active_adapter
+            )
 
-        adapter_model = (
-            routing_decision.model
-            if (routing_decision is not None and not routing_decision.is_shadow)
-            else (
-                self.last_advanced_routing_decision.selected_model
-                if self.last_advanced_routing_decision is not None
-                else str(getattr(active_adapter, "model", "unknown"))
+        adapter_model = self._resolve_adapter_model_name(routing_decision, active_adapter)
+        return active_adapter, routing_decision, use_fallback, adapter_model
+
+    async def _route_via_advanced_router(
+        self,
+        normalized: list[AdapterMessage],
+        task_type: Any,
+        default_adapter: ModelAdapter,
+    ) -> ModelAdapter:
+        """Route via W6-04 ``AdvancedRouter`` with graceful fallback on errors."""
+        if self.advanced_router is None:
+            return default_adapter
+        prompt_text = "\n".join(m.content for m in normalized if m.content)
+        try:
+            adv_decision = await self.advanced_router.route(
+                prompt_text,
+                context={
+                    "agent_name": self.context.agent_name,
+                    "stage_name": self.context.stage_name,
+                    "task_type": task_type,
+                },
+            )
+            self.last_advanced_routing_decision = adv_decision
+            if self.adapter_factory is not None:
+                meta = self.advanced_router.model_registry.get_model(adv_decision.selected_model)
+                provider_name = meta.provider if meta is not None else "openai"
+                return self.adapter_factory(provider_name, adv_decision.selected_model)
+        except Exception as exc:  # NFR-3.1: graceful degradation to default model adapter
+            logger.warning("harness.advanced_router.fallback error=%s", exc)
+        return default_adapter
+
+    def _resolve_adapter_model_name(
+        self,
+        routing_decision: RoutingDecision | None,
+        active_adapter: ModelAdapter,
+    ) -> str:
+        """Resolve the effective model identifier for tracing and cost attribution."""
+        if routing_decision is not None and not routing_decision.is_shadow:
+            return routing_decision.model
+        if self.last_advanced_routing_decision is not None:
+            return self.last_advanced_routing_decision.selected_model
+        return str(getattr(active_adapter, "model", "unknown"))
+
+    async def _execute_adapter_call(
+        self,
+        active_adapter: ModelAdapter,
+        routing_decision: RoutingDecision | None,
+        use_fallback: bool,
+        normalized: list[AdapterMessage],
+        tools: list[AdapterTool] | None,
+        temperature: float,
+        max_tokens: int | None,
+        extra_kwargs: dict[str, Any],
+        metrics: Any,
+        step_start: float,
+    ) -> ModelResponse:
+        """Invoke the chosen adapter (with optional quality fallback) and track errors."""
+        try:
+            if (
+                use_fallback
+                and self.model_router is not None
+                and routing_decision is not None
+                and self.adapter_factory is not None
+            ):
+                from product_value_system.routing.fallback_handler import FallbackHandler
+
+                handler = FallbackHandler(self.model_router, self.quality_validator)
+                return await handler.execute_with_fallback(
+                    messages=normalized,
+                    routing_decision=routing_decision,
+                    adapter_factory=self.adapter_factory,
+                    tools=tools,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **extra_kwargs,
+                )
+
+            response = await active_adapter.invoke(
+                messages=normalized,
+                tools=tools,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                **extra_kwargs,
+            )
+            if (
+                self.model_router is not None
+                and routing_decision is not None
+                and not routing_decision.is_shadow
+                and response.usage is not None
+            ):
+                self.model_router.record_execution(
+                    model_id=response.model or routing_decision.model,
+                    input_tokens=response.usage.input_tokens,
+                    output_tokens=response.usage.output_tokens,
+                    used_fallback=False,
+                )
+            return response
+        except Exception as exc:
+            metrics.record_request(
+                agent=self.context.agent_name,
+                status="error",
+                latency_seconds=time.perf_counter() - step_start,
+                error_type=type(exc).__name__,
+            )
+            raise
+
+    def _account_usage_and_annotate_span(
+        self,
+        response: ModelResponse,
+        active_adapter: ModelAdapter,
+        routing_decision: RoutingDecision | None,
+        adapter_model: str,
+        genai_span: Any,
+    ) -> tuple[float, int, int, int]:
+        """Compute actual spend, enforce post-call budget, and populate GenAI/OTel spans."""
+        actual_cost, actual_tokens, prompt_tokens, completion_tokens = (
+            self._compute_and_spend_usage(response, active_adapter, adapter_model)
+        )
+
+        if response.tool_calls:
+            import json as _json
+
+            for tc in response.tool_calls:
+                genai_span.record_tool_call(tc.name, _json.dumps(tc.arguments))
+
+        genai_span.record_completion(
+            response_id=str(getattr(response, "id", None) or f"resp-{self.context.run_id}"),
+            completion=response.content,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            finish_reason=response.finish_reason or "stop",
+            response_model=response.model or adapter_model,
+            cost_usd=actual_cost,
+            tool_call_count=len(response.tool_calls) if response.tool_calls else None,
+        )
+        self._annotate_cost_span(
+            response,
+            active_adapter,
+            routing_decision,
+            adapter_model,
+            actual_cost,
+            actual_tokens,
+            prompt_tokens,
+            completion_tokens,
+        )
+        return actual_cost, actual_tokens, prompt_tokens, completion_tokens
+
+    def _compute_and_spend_usage(
+        self,
+        response: ModelResponse,
+        active_adapter: ModelAdapter,
+        adapter_model: str,
+    ) -> tuple[float, int, int, int]:
+        """Calculate actual cost/tokens from ``response.usage`` and charge budget."""
+        if response.usage is None:
+            return 0.0, 0, 0, 0
+
+        actual_tokens = response.usage.total_tokens
+        prompt_tokens = response.usage.prompt_tokens
+        completion_tokens = response.usage.completion_tokens
+        actual_cost = 0.0
+        if hasattr(active_adapter, "calculate_cost"):
+            actual_cost = float(active_adapter.calculate_cost(response.usage, response.model))
+        elif self.model_router is not None:
+            found_spec = self.model_router.policy.find_model(response.model or adapter_model)
+            if found_spec is not None:
+                actual_cost = found_spec[1].estimate_cost(prompt_tokens, completion_tokens)
+
+        self.budget.spend(Decimal(str(actual_cost)), tokens=actual_tokens)
+        within_budget, error = self.budget.check_all()
+        if not within_budget:
+            raise BudgetExceededError(error)
+        return actual_cost, actual_tokens, prompt_tokens, completion_tokens
+
+    @staticmethod
+    def _annotate_cost_span(
+        response: ModelResponse,
+        active_adapter: ModelAdapter,
+        routing_decision: RoutingDecision | None,
+        adapter_model: str,
+        actual_cost: float,
+        actual_tokens: int,
+        prompt_tokens: int,
+        completion_tokens: int,
+    ) -> None:
+        """Attach Jaeger-compatible ``model.*`` cost and cache attribution tags."""
+        current_span = trace.get_current_span()
+        provider_name = (
+            routing_decision.provider
+            if routing_decision is not None
+            else str(getattr(active_adapter, "provider", type(active_adapter).__name__))
+        )
+        current_span.set_attribute("model.name", response.model or adapter_model)
+        current_span.set_attribute("model.provider", provider_name)
+        current_span.set_attribute("model.tokens.prompt", prompt_tokens)
+        current_span.set_attribute("model.tokens.completion", completion_tokens)
+        current_span.set_attribute("model.tokens.total", actual_tokens)
+        if response.usage is not None:
+            if response.usage.cache_read_tokens:
+                current_span.set_attribute(
+                    "model.tokens.cache_read", response.usage.cache_read_tokens
+                )
+            if response.usage.cache_creation_tokens:
+                current_span.set_attribute(
+                    "model.tokens.cache_creation", response.usage.cache_creation_tokens
+                )
+        current_span.set_attribute("model.cost.usd", round(actual_cost, 6))
+
+    def _record_trajectory_hooks(
+        self,
+        normalized: list[AdapterMessage],
+        response: ModelResponse,
+        capture_active: bool,
+        elapsed_sec: float,
+        actual_cost: float,
+        actual_tokens: int,
+    ) -> None:
+        """Record step into legacy trajectory capture and opt-in W4-01 TrajectoryRecorder."""
+        if capture_active:
+            thought = self._extract_thought(normalized, response.content)
+            action: dict[str, Any] | None = None
+            if response.tool_calls:
+                first_tc = response.tool_calls[0]
+                action = {"tool": first_tc.name, "parameters": first_tc.arguments}
+            self.trajectory_capture.log_step(
+                thought=thought,
+                action=action,
+                observation=None,
+                latency_ms=elapsed_sec * 1000.0,
+                tokens_used=actual_tokens,
+                cost_usd=actual_cost,
+                policy_checked=True,
+                policy_decision="ALLOW",
+            )
+
+        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
+
+        active_recorder = get_active_recorder()
+        if active_recorder is None:
+            return
+        try:
+            obs_text = normalized[-1].content if normalized else ""
+            thought_text = self._extract_thought(normalized, response.content)
+            act_name = response.tool_calls[0].name if response.tool_calls else "final_answer"
+            act_input = dict(response.tool_calls[0].arguments) if response.tool_calls else {}
+            active_recorder.record_step_sync(
+                observation=obs_text,
+                thought=thought_text,
+                action=act_name,
+                action_input=act_input,
+                result=response.content,
+                duration_ms=elapsed_sec * 1000.0,
+            )
+        except Exception as rec_exc:
+            logger.warning("TrajectoryRecorder hook error ignored: %s", rec_exc)
+
+    @traced("harness.invoke_model")
+    async def invoke_model(
+        self,
+        messages: list[AdapterMessage | dict[str, Any]],
+        tools: list[AdapterTool] | None = None,
+        temperature: float = 0.7,
+        max_tokens: int | None = None,
+        **kwargs: Any,
+    ) -> ModelResponse:
+        """
+        Invoke underlying model adapter within harness constraints.
+        """
+        self.budget.record_iteration()
+        self.check_constraints(self.budget.current_iterations)
+        capture_active = self.trajectory_capture.enabled
+        step_start = time.perf_counter()
+
+        from product_value_system.monitoring.metrics import get_metrics
+        from product_value_system.observability.genai_tracer import GenAITracer
+
+        metrics = get_metrics()
+        normalized = self._normalize_and_validate_messages(
+            messages, metrics, capture_active, step_start
+        )
+        self._preflight_budget_check(normalized, max_tokens, metrics, step_start)
+
+        task_type = kwargs.pop("task_type", None)
+        user_override_model = kwargs.pop("user_override_model", None)
+        msg_dicts = [{"role": m.role.value, "content": m.content} for m in normalized]
+        active_adapter, routing_decision, use_fallback, adapter_model = (
+            await self._select_routed_adapter(
+                normalized, msg_dicts, task_type, user_override_model
             )
         )
-        genai_tracer = GenAITracer(trace.get_tracer(__name__), sanitize_content=True)
 
+        genai_tracer = GenAITracer(trace.get_tracer(__name__), sanitize_content=True)
         with genai_tracer.trace_chat_completion(
             operation_name=f"harness.invoke_model.{self.context.agent_name}",
             model=adapter_model,
@@ -392,118 +662,23 @@ class Harness:
             max_tokens=max_tokens,
             tool_call_count=len(tools) if tools else None,
         ) as genai_span:
-            try:
-                if (
-                    use_fallback
-                    and self.model_router is not None
-                    and routing_decision is not None
-                    and self.adapter_factory is not None
-                ):
-                    from product_value_system.routing.fallback_handler import FallbackHandler
-
-                    handler = FallbackHandler(self.model_router, self.quality_validator)
-                    response = await handler.execute_with_fallback(
-                        messages=normalized,
-                        routing_decision=routing_decision,
-                        adapter_factory=self.adapter_factory,
-                        tools=tools,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        **kwargs,
-                    )
-                else:
-                    response = await active_adapter.invoke(
-                        messages=normalized,
-                        tools=tools,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        **kwargs,
-                    )
-                    if (
-                        self.model_router is not None
-                        and routing_decision is not None
-                        and not routing_decision.is_shadow
-                        and response.usage is not None
-                    ):
-                        self.model_router.record_execution(
-                            model_id=response.model or routing_decision.model,
-                            input_tokens=response.usage.input_tokens,
-                            output_tokens=response.usage.output_tokens,
-                            used_fallback=False,
-                        )
-            except Exception as exc:
-                metrics.record_request(
-                    agent=self.context.agent_name,
-                    status="error",
-                    latency_seconds=time.perf_counter() - step_start,
-                    error_type=type(exc).__name__,
+            response = await self._execute_adapter_call(
+                active_adapter,
+                routing_decision,
+                use_fallback,
+                normalized,
+                tools,
+                temperature,
+                max_tokens,
+                kwargs,
+                metrics,
+                step_start,
+            )
+            actual_cost, actual_tokens, prompt_tokens, completion_tokens = (
+                self._account_usage_and_annotate_span(
+                    response, active_adapter, routing_decision, adapter_model, genai_span
                 )
-                raise
-
-            actual_cost = 0.0
-            actual_tokens = 0
-            prompt_tokens = 0
-            completion_tokens = 0
-            if response.usage is not None:
-                actual_tokens = response.usage.total_tokens
-                prompt_tokens = response.usage.prompt_tokens
-                completion_tokens = response.usage.completion_tokens
-                if hasattr(active_adapter, "calculate_cost"):
-                    actual_cost = float(
-                        active_adapter.calculate_cost(
-                            response.usage,
-                            response.model,
-                        )
-                    )
-                elif self.model_router is not None:
-                    found_spec = self.model_router.policy.find_model(
-                        response.model or adapter_model
-                    )
-                    if found_spec is not None:
-                        actual_cost = found_spec[1].estimate_cost(prompt_tokens, completion_tokens)
-                self.budget.spend(Decimal(str(actual_cost)), tokens=actual_tokens)
-                within_budget, error = self.budget.check_all()
-                if not within_budget:
-                    raise BudgetExceededError(error)
-
-            if response.tool_calls:
-                import json as _json
-
-                for tc in response.tool_calls:
-                    genai_span.record_tool_call(tc.name, _json.dumps(tc.arguments))
-
-            genai_span.record_completion(
-                response_id=str(getattr(response, "id", None) or f"resp-{self.context.run_id}"),
-                completion=response.content,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                finish_reason=response.finish_reason or "stop",
-                response_model=response.model or adapter_model,
-                cost_usd=actual_cost,
-                tool_call_count=len(response.tool_calls) if response.tool_calls else None,
             )
-            # Jaeger-compatible model.* cost attribution tags (PROD-007)
-            current_span = trace.get_current_span()
-            provider_name = (
-                routing_decision.provider
-                if routing_decision is not None
-                else str(getattr(active_adapter, "provider", type(active_adapter).__name__))
-            )
-            current_span.set_attribute("model.name", response.model or adapter_model)
-            current_span.set_attribute("model.provider", provider_name)
-            current_span.set_attribute("model.tokens.prompt", prompt_tokens)
-            current_span.set_attribute("model.tokens.completion", completion_tokens)
-            current_span.set_attribute("model.tokens.total", actual_tokens)
-            if response.usage is not None:
-                if response.usage.cache_read_tokens:
-                    current_span.set_attribute(
-                        "model.tokens.cache_read", response.usage.cache_read_tokens
-                    )
-                if response.usage.cache_creation_tokens:
-                    current_span.set_attribute(
-                        "model.tokens.cache_creation", response.usage.cache_creation_tokens
-                    )
-            current_span.set_attribute("model.cost.usd", round(actual_cost, 6))
 
         elapsed_sec = time.perf_counter() - step_start
         metrics.record_request(
@@ -539,54 +714,9 @@ class Harness:
         )
 
         self.memory.add_message("assistant", response.content)
-
-        if capture_active:
-            latency_ms = elapsed_sec * 1000.0
-            thought = self._extract_thought(normalized, response.content)
-            action: dict[str, Any] | None = None
-            if response.tool_calls:
-                first_tc = response.tool_calls[0]
-                action = {
-                    "tool": first_tc.name,
-                    "parameters": first_tc.arguments,
-                }
-            self.trajectory_capture.log_step(
-                thought=thought,
-                action=action,
-                observation=None,
-                latency_ms=latency_ms,
-                tokens_used=actual_tokens,
-                cost_usd=actual_cost,
-                policy_checked=True,
-                policy_decision="ALLOW",
-            )
-
-        # W4-01: opt-in ContextVar trajectory recorder hook (zero overhead when inactive)
-        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
-
-        active_recorder = get_active_recorder()
-        if active_recorder is not None:
-            try:
-                obs_text = normalized[-1].content if normalized else ""
-                thought_text = self._extract_thought(normalized, response.content)
-                if response.tool_calls:
-                    first_call = response.tool_calls[0]
-                    act_name = first_call.name
-                    act_input = dict(first_call.arguments)
-                else:
-                    act_name = "final_answer"
-                    act_input = {}
-                active_recorder.record_step_sync(
-                    observation=obs_text,
-                    thought=thought_text,
-                    action=act_name,
-                    action_input=act_input,
-                    result=response.content,
-                    duration_ms=elapsed_sec * 1000.0,
-                )
-            except Exception as rec_exc:
-                logger.warning("TrajectoryRecorder hook error ignored: %s", rec_exc)
-
+        self._record_trajectory_hooks(
+            normalized, response, capture_active, elapsed_sec, actual_cost, actual_tokens
+        )
         return response
 
     async def execute_tool(

@@ -26,6 +26,9 @@ wheels/
 coverage_reports/
 htmlcov/
 .tox/
+.mutmut-cache
+html/
+docs/metrics/_reports/
 
 # Type checking
 .mypy_cache/

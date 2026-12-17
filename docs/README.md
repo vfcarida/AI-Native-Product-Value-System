@@ -83,3 +83,4 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [On-Call Quick Reference (20 Runbooks)](runbooks/oncall-quick-reference.md)
 - [FinOps Cost Management](COST_MANAGEMENT.md)
 - [Non-Punitive SPACE & DORA DevX Metrics](devx-metrics.md)
+- [Code Complexity, SQALE Debt & Mutation Testing (W8-03)](metrics/index.md) · [Complexity Guide](metrics/complexity_guide.md) · [Mutation Testing](metrics/mutation_testing_guide.md) · [Refactoring Playbook](metrics/refactoring_playbook.md) · [Quality Gates Policy](metrics/quality_gates.md)
