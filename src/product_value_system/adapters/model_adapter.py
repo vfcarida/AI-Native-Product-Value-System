@@ -265,7 +265,54 @@ class ModelAdapter(Protocol):
 
 
 class ModelError(Exception):
-    """Permanent model error (invalid request, unavailable, etc.)."""
+    """Permanent model error with optional actionable remediation guidance."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        remediation_hint: str | None = None,
+        documentation_link: str | None = None,
+        original_exception: Exception | None = None,
+    ) -> None:
+        self.raw_message = message
+        self.remediation_hint = remediation_hint
+        self.documentation_link = documentation_link
+        self.original_exception = original_exception
+        formatted = message
+        if remediation_hint:
+            formatted = f"{formatted}\n\nRemediation:\n{remediation_hint}"
+        if documentation_link:
+            formatted = f"{formatted}\n\nDocumentation: {documentation_link}"
+        super().__init__(formatted)
+
+
+class LLMAdapterError(ModelError):
+    """Actionable error raised by LLM provider adapters."""
+
+
+class AuthenticationError(LLMAdapterError):
+    """Raised when LLM provider API authentication fails (HTTP 401/403)."""
+
+    def __init__(
+        self,
+        provider: str,
+        original_exception: Exception | None = None,
+    ) -> None:
+        env_var = f"{provider.upper()}_API_KEY"
+        remediation = (
+            f"1. Check {env_var} environment variable is set and non-empty.\n"
+            f"2. Verify API key format and active quota in your {provider} console.\n"
+            "3. Ensure the key has not been revoked or expired.\n"
+            "4. Run diagnostic check: pvs-diagnose --category=adapter --verbose"
+        )
+        super().__init__(
+            f"Authentication failed for {provider} adapter",
+            remediation_hint=remediation,
+            documentation_link="docs/troubleshooting/runbooks/adapter_authentication.md",
+            original_exception=original_exception,
+        )
+        self.provider = provider
 
 
 class RateLimitError(ModelError):
@@ -275,26 +322,87 @@ class RateLimitError(ModelError):
         self,
         message_or_retry_after: float | int | str = 60.0,
         retry_after_seconds: float | None = None,
+        *,
+        remediation_hint: str | None = None,
+        documentation_link: str | None = None,
     ) -> None:
         if isinstance(message_or_retry_after, (int, float)):
             self.retry_after_seconds = float(message_or_retry_after)
-            super().__init__(f"Rate limit exceeded, retry after {self.retry_after_seconds}s")
+            msg = f"Rate limit exceeded, retry after {self.retry_after_seconds}s"
         else:
             self.retry_after_seconds = (
                 float(retry_after_seconds) if retry_after_seconds is not None else 60.0
             )
-            super().__init__(message_or_retry_after)
+            msg = message_or_retry_after
+        resolved_hint = (
+            remediation_hint
+            if remediation_hint is not None
+            else (
+                f"Wait {self.retry_after_seconds:.0f}s with exponential backoff, enable "
+                "multi-tier prompt caching, or route overflow to a secondary provider."
+            )
+        )
+        super().__init__(
+            msg,
+            remediation_hint=resolved_hint,
+            documentation_link=(
+                documentation_link or "docs/troubleshooting/runbooks/rate_limiting.md"
+            ),
+        )
 
 
 class NetworkError(ModelError):
     """Network connectivity or request timeout error."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        remediation_hint: str | None = None,
+        documentation_link: str | None = None,
+        original_exception: Exception | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            remediation_hint=(
+                remediation_hint
+                or (
+                    "Check DNS, TLS CA bundle, proxy variables, and outbound egress rules; "
+                    "run `pvs-diagnose --category=network --verbose`."
+                )
+            ),
+            documentation_link=(
+                documentation_link or "docs/troubleshooting/runbooks/network_failures.md"
+            ),
+            original_exception=original_exception,
+        )
+
 
 class StructuredOutputError(ModelError):
     """Raised when model output cannot be parsed or validated against a target schema."""
 
-    def __init__(self, message: str, *, raw_output: str = "", attempts: int = 1) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        message: str,
+        *,
+        raw_output: str = "",
+        attempts: int = 1,
+        remediation_hint: str | None = None,
+        documentation_link: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            remediation_hint=(
+                remediation_hint
+                or (
+                    "Inspect raw_output, enforce strict JSON schema instructions, or increase "
+                    "retry attempts with lower temperature."
+                )
+            ),
+            documentation_link=(
+                documentation_link or "docs/troubleshooting/runbooks/evaluation_pipeline_errors.md"
+            ),
+        )
         self.raw_output = raw_output
         self.attempts = attempts
 

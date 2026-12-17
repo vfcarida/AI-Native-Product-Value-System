@@ -32,6 +32,8 @@ from product_value_system.adapters.gemini_adapter import (
 from product_value_system.adapters.llm_adapter import CachedLLMAdapter, LLMAdapter
 from product_value_system.adapters.mock_adapter import MockModelAdapter
 from product_value_system.adapters.model_adapter import (
+    AuthenticationError,
+    LLMAdapterError,
     Message,
     ModelAdapter,
     ModelChunk,
@@ -91,6 +93,7 @@ __all__ = [
     "AnthropicAdapter",
     "AnthropicCacheStats",
     "AnthropicModelAdapter",
+    "AuthenticationError",
     "AzureOpenAIAdapter",
     "AzureOpenAIModelAdapter",
     "BedrockAdapter",
@@ -101,6 +104,7 @@ __all__ = [
     "GeminiEmbeddingAdapter",
     "GeminiModelAdapter",
     "LLMAdapter",
+    "LLMAdapterError",
     "LocalHashEmbeddingAdapter",
     "Message",
     "MockModelAdapter",

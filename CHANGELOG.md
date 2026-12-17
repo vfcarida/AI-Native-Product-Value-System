@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.29.0] - 2026-12-17
+
+### Added (W8-02 — Advanced Troubleshooting System & Diagnostic CLI / DOC-003 / DEVX-001)
+
+- **Diagnostic CLI & 54 Automated Health Checks (`src/product_value_system/diagnostics/`)**:
+  - Added `pvs-diagnose` CLI entry point (`pyproject.toml` `[project.scripts]` + `diagnostics` optional extra) powered by `click` and `rich`, supporting `--category=all|adapter|network|config|integration|performance|dependency`, `--verbose`, `--json`, `--fix`, `--timeout`, `--live`, `--version`, `explain "<error>"`, and POSIX exit codes (`0=pass`, `1=fail`, `2=warning`).
+  - Implemented 54 isolated, read-only, timeout-protected health checks across 6 categories (`adapter_checks.py` [10], `network_checks.py` [9], `config_checks.py` [10], `integration_checks.py` [10], `performance_checks.py` [8], `dependency_checks.py` [7]) executing in parallel in `<3s` locally.
+- **Root Cause Analysis, Remediation Engine & Reporters**:
+  - Added `RootCauseAnalyzer` (`rca_engine.py`) correlating failed checks, error strings, and Wave 5 `TelemetrySnapshot` metrics against 12 production failure patterns with calibrated confidence ranking (`>=80%`) and multi-failure diagnosis.
+  - Added `RemediationEngine` (`remediation.py`) emitting prioritized (`P0`–`P2`) copy-paste playbooks with verification commands and runbook links, plus `ConsoleReporter` (Rich tables/panels) and `JSONReporter` (`schema_version: 1.0.0`).
+- **Actionable Error Messages & Adapter Enhancements**:
+  - Added `ActionableError` and a 55-entry `ACTIONABLE_ERROR_CATALOG` (`errors.py`) with explicit `remediation_hint` and `documentation_link` fields across all platform domains.
+  - Upgraded `ModelError`, `RateLimitError`, `NetworkError`, and `StructuredOutputError` with backward-compatible `remediation_hint` / `documentation_link` support and added `LLMAdapterError` and `AuthenticationError` in `src/product_value_system/adapters/model_adapter.py`.
+- **Troubleshooting Hub, 20 Google SRE Runbooks, Sphinx API Page, CI & Tests**:
+  - Added `docs/troubleshooting/{index,quick_reference,emergency_procedures}.md` and 20 structured runbooks under `docs/troubleshooting/runbooks/`.
+  - Integrated `docs/api/diagnostics.rst` into the Sphinx API portal (`docs/api/index.rst`, 8 architectural layers, strict `sphinx-build -W` 0 warnings).
+  - Added `.github/workflows/diagnostics.yml` and 4 test suites in `tests/diagnostics/` (`test_health_checks.py`, `test_rca_engine.py`, `test_remediation.py`, `test_cli.py`).
+
 ## [4.28.0] - 2026-12-17
 
 ### Added (W8-01 — Comprehensive API Documentation System / DOC-002 / DEVX-001)

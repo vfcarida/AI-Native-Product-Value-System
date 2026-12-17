@@ -74,6 +74,7 @@ exclude_patterns = [
     "security/**",
     "simulation/**",
     "testing/**",
+    "troubleshooting/**",
     "*.md",
 ]
 
@@ -87,6 +88,7 @@ autodoc_mock_imports = [
     "boto3",
     "botocore",
     "cedarpy",
+    "click",
     "docker",
     "git",
     "hvac",

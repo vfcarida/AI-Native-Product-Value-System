@@ -2,7 +2,7 @@ API Reference
 =============
 
 This section provides the complete auto-generated API reference for the **AI-Native Product Value
-System**, organized into 7 architectural layers directly from Google-style source docstrings.
+System**, organized into 8 architectural layers directly from Google-style source docstrings.
 
 .. toctree::
    :maxdepth: 2
@@ -15,6 +15,7 @@ System**, organized into 7 architectural layers directly from Google-style sourc
    evaluation
    observability
    deployment
+   diagnostics
 
 Layer Map
 ---------
@@ -39,3 +40,5 @@ Layer Map
      - ``observability``, ``monitoring`` (15 SLOs), ``metrics`` (SPACE/DORA), ``analytics``, ``finops``
    * - :doc:`deployment`
      - ``feature_flags``, ``persistence``, ``integrations`` (Jira/Mixpanel/GitHub), ``compliance``
+   * - :doc:`diagnostics`
+     - ``diagnostics`` (``pvs-diagnose`` CLI, 54 health checks, RCA engine, remediation, 55 error codes)

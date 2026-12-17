@@ -79,6 +79,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [High Availability Architecture](operations/ha-architecture.md)
 - [Disaster Recovery Plan](operations/disaster-recovery-plan.md)
 - [Chaos GameDay Scenarios (15)](operations/gameday-scenarios/README.md)
+- [Advanced Troubleshooting Hub & `pvs-diagnose` CLI (W8-02, 20 SRE Runbooks)](troubleshooting/index.md) · [Quick Reference](troubleshooting/quick_reference.md) · [Emergency Procedures](troubleshooting/emergency_procedures.md)
 - [On-Call Quick Reference (20 Runbooks)](runbooks/oncall-quick-reference.md)
 - [FinOps Cost Management](COST_MANAGEMENT.md)
 - [Non-Punitive SPACE & DORA DevX Metrics](devx-metrics.md)

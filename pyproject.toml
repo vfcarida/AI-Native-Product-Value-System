@@ -161,12 +161,18 @@ docs = [
     "sphinx-autobuild>=2024.2.4",
     "interrogate>=1.5.0",
 ]
+diagnostics = [
+    "click>=8.1.0",
+    "rich>=13.7.0",
+    "psutil>=5.9.0",
+]
 all = [
-    "product-value-system[eval,monitoring,feature-flags,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,postgres,vault,bedrock,temporal]",
+    "product-value-system[eval,monitoring,feature-flags,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,diagnostics,postgres,vault,bedrock,temporal]",
 ]
 
 [project.scripts]
 pvs = "product_value_system.cli.main:main"
+pvs-diagnose = "product_value_system.diagnostics.cli:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

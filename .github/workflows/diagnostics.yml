@@ -1,0 +1,82 @@
+name: Diagnostics & Troubleshooting Gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/product_value_system/diagnostics/**"
+      - "src/product_value_system/adapters/model_adapter.py"
+      - "tests/diagnostics/**"
+      - "docs/troubleshooting/**"
+      - "docs/api/diagnostics.rst"
+      - ".github/workflows/diagnostics.yml"
+  pull_request:
+    paths:
+      - "src/product_value_system/diagnostics/**"
+      - "src/product_value_system/adapters/model_adapter.py"
+      - "tests/diagnostics/**"
+      - "docs/troubleshooting/**"
+      - "docs/api/diagnostics.rst"
+      - ".github/workflows/diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    name: Diagnostic CLI, Health Checks & Runbooks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package with dev and diagnostics extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,diagnostics,experiments,discovery,caching,routing]"
+
+      - name: Run pvs-diagnose JSON sweep and capture artifact
+        id: cli_sweep
+        run: |
+          set +e
+          pvs-diagnose --category=all --json > diagnostic-report.json
+          EXIT_CODE=$?
+          set -e
+          echo "pvs-diagnose exit code: ${EXIT_CODE}"
+          python -c "import json; d = json.load(open('diagnostic-report.json')); assert d['summary']['total'] >= 50; assert d['summary']['failed'] == 0, d['summary']; print('Verified JSON report:', d['summary'])"
+          if [ "${EXIT_CODE}" -eq 1 ]; then
+            echo "Critical health check failure detected!"
+            exit 1
+          fi
+
+      - name: Verify pvs-diagnose explain and version
+        run: |
+          pvs-diagnose --version
+          pvs-diagnose explain "AuthenticationError: 401 Unauthorized" --json
+
+      - name: Run diagnostic test suite with coverage gate (>=85%)
+        run: |
+          pytest tests/diagnostics/ \
+            --cov=product_value_system.diagnostics \
+            --cov-report=term-missing \
+            --cov-fail-under=85 \
+            -v
+
+      - name: Validate troubleshooting markdown links
+        run: pytest tests/unit/test_docs_truth.py -k test_markdown_relative_links_exist -v
+
+      - name: Upload diagnostic JSON artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvs-diagnostic-report
+          path: diagnostic-report.json
+          retention-days: 14
