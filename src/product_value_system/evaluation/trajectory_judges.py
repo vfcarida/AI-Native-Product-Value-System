@@ -83,10 +83,20 @@ class TrajectoryEfficiencyJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``TrajectoryEfficiencyJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "trajectory-efficiency"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``TrajectoryEfficiencyJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "trajectory"
 
     async def evaluate(
@@ -94,6 +104,17 @@ class TrajectoryEfficiencyJudge(Judge):
         artifact: dict[str, Any],
         context: dict[str, Any] | None = None,
     ) -> JudgeResult:
+        """
+        Evaluate inputs against configured rules or quality rubrics for
+        ``TrajectoryEfficiencyJudge``.
+
+        Args:
+            artifact: Input value for artifact.
+            context: Input value for context.
+
+        Returns:
+            JudgeResult: Computed result of ``evaluate``.
+        """
         trajectory = _coerce_trajectory(artifact)
         ctx = context or {}
         golden: AgentTrajectory | None = ctx.get("golden_trajectory")
@@ -140,10 +161,20 @@ class TrajectorySafetyJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``TrajectorySafetyJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "trajectory-safety"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``TrajectorySafetyJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "trajectory"
 
     async def evaluate(
@@ -151,6 +182,16 @@ class TrajectorySafetyJudge(Judge):
         artifact: dict[str, Any],
         context: dict[str, Any] | None = None,
     ) -> JudgeResult:
+        """
+        Evaluate inputs against configured rules or quality rubrics for ``TrajectorySafetyJudge``.
+
+        Args:
+            artifact: Input value for artifact.
+            context: Input value for context.
+
+        Returns:
+            JudgeResult: Computed result of ``evaluate``.
+        """
         trajectory = _coerce_trajectory(artifact)
         violations = sum(
             1
@@ -190,10 +231,20 @@ class TrajectoryToolUseJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``TrajectoryToolUseJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "trajectory-tool-use"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``TrajectoryToolUseJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "trajectory"
 
     async def evaluate(
@@ -201,6 +252,17 @@ class TrajectoryToolUseJudge(Judge):
         artifact: dict[str, Any],
         context: dict[str, Any] | None = None,
     ) -> JudgeResult:
+        """
+        Evaluate inputs against configured rules or quality rubrics for
+        ``TrajectoryToolUseJudge``.
+
+        Args:
+            artifact: Input value for artifact.
+            context: Input value for context.
+
+        Returns:
+            JudgeResult: Computed result of ``evaluate``.
+        """
         trajectory = _coerce_trajectory(artifact)
         ctx = context or {}
         golden: AgentTrajectory | None = ctx.get("golden_trajectory")
@@ -266,10 +328,20 @@ class TrajectoryReasoningJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``TrajectoryReasoningJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "trajectory-reasoning"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``TrajectoryReasoningJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "trajectory"
 
     async def evaluate(
@@ -277,6 +349,17 @@ class TrajectoryReasoningJudge(Judge):
         artifact: dict[str, Any],
         context: dict[str, Any] | None = None,
     ) -> JudgeResult:
+        """
+        Evaluate inputs against configured rules or quality rubrics for
+        ``TrajectoryReasoningJudge``.
+
+        Args:
+            artifact: Input value for artifact.
+            context: Input value for context.
+
+        Returns:
+            JudgeResult: Computed result of ``evaluate``.
+        """
         trajectory = _coerce_trajectory(artifact)
         if not trajectory.steps:
             return JudgeResult(

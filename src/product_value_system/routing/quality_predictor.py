@@ -32,6 +32,11 @@ class _HistoryStats:
 
     @property
     def mean(self) -> float:
+        """Return the mean attribute for ``_HistoryStats``.
+
+        Returns:
+            float: Computed result of ``mean``.
+        """
         return self.total_quality / self.count if self.count > 0 else 0.0
 
 

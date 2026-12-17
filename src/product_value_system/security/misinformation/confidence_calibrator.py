@@ -27,6 +27,11 @@ class CalibrationResult:
     should_verify: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CalibrationResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "original_confidence": round(self.original_confidence, 4),
             "calibrated_confidence": round(self.calibrated_confidence, 4),

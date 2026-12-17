@@ -82,6 +82,11 @@ class Module:
         return round(score, 6)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Module`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "name": self.name,
             "file_paths": list(self.file_paths),

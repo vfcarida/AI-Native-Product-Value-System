@@ -152,6 +152,15 @@ dev = [
     "ruff>=0.1",
     "mypy>=1.0",
 ]
+docs = [
+    "sphinx>=7.2.0",
+    "sphinx-rtd-theme>=2.0.0",
+    "sphinx-autodoc-typehints>=2.0.0",
+    "sphinx-copybutton>=0.5.2",
+    "myst-parser>=2.0.0",
+    "sphinx-autobuild>=2024.2.4",
+    "interrogate>=1.5.0",
+]
 all = [
     "product-value-system[eval,monitoring,feature-flags,experiments,observability,discovery,evidence,caching,routing,brownfield,devx,postgres,vault,bedrock,temporal]",
 ]
@@ -189,3 +198,19 @@ ignore_missing_imports = true
 paths_to_mutate = "src/product_value_system/policy/,src/product_value_system/security/,src/product_value_system/compliance/"
 tests_dir = "tests/security/ tests/compliance/"
 runner = "pytest -q -m 'not integration_real'"
+
+[tool.interrogate]
+ignore-init-method = true
+ignore-init-module = true
+ignore-magic = true
+ignore-semiprivate = true
+ignore-private = true
+ignore-property-decorators = false
+ignore-module = false
+ignore-nested-functions = true
+ignore-nested-classes = true
+ignore-setters = true
+fail-under = 90
+exclude = ["tests", "docs", "scripts", "build", "dist"]
+verbose = 1
+color = true

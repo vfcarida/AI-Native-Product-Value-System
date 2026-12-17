@@ -140,6 +140,14 @@ class ProductionSettings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> ProductionSettings:
+        """Execute from env for ``ProductionSettings``.
+
+        Args:
+            env: Input value for env.
+
+        Returns:
+            ProductionSettings: Computed result of ``from_env``.
+        """
         environ = os.environ if env is None else env
         default_sqlite = str(Path(tempfile.gettempdir()) / "pvs-control-plane.db")
         db_url = environ.get("DATABASE_URL") or f"sqlite:///{default_sqlite}"
@@ -316,14 +324,29 @@ class _DefaultKnowledgeBaseTool:
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``_DefaultKnowledgeBaseTool``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "knowledge_base"
 
     @property
     def description(self) -> str:
+        """Return the description attribute for ``_DefaultKnowledgeBaseTool``.
+
+        Returns:
+            str: Computed result of ``description``.
+        """
         return "Query Product Value System architecture & operational knowledge base."
 
     @property
     def parameters(self) -> dict[str, Any]:
+        """Return the parameters attribute for ``_DefaultKnowledgeBaseTool``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``parameters``.
+        """
         return {
             "type": "object",
             "properties": {"query": {"type": "string", "description": "Search query"}},
@@ -331,6 +354,14 @@ class _DefaultKnowledgeBaseTool:
         }
 
     async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Execute the requested operation for ``_DefaultKnowledgeBaseTool``.
+
+        Args:
+            kwargs: Input value for kwargs.
+
+        Returns:
+            dict[str, Any]: Computed result of ``execute``.
+        """
         query = str(kwargs.get("query", "")).strip()
         return {
             "query": query,

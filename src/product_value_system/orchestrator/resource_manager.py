@@ -31,6 +31,11 @@ class ResourceSnapshot:
     total_waits: int
 
     def to_dict(self) -> dict[str, int]:
+        """Serialize this ``ResourceSnapshot`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, int]: Computed result of ``to_dict``.
+        """
         return {
             "current_llm_calls": self.current_llm_calls,
             "current_memory_mb": self.current_memory_mb,

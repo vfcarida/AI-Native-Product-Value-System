@@ -124,6 +124,13 @@ class SQLiteStorage(BaseStorage):
             return bool(row and row[0] == 1)
 
     async def save(self, key: str, data: bytes, metadata: dict[str, Any]) -> None:
+        """Execute save for ``SQLiteStorage``.
+
+        Args:
+            key: Input value for key.
+            data: Input value for data.
+            metadata: Input value for metadata.
+        """
         if not key:
             raise ValueError("Storage key must be non-empty")
         await retry_storage_op(
@@ -135,6 +142,14 @@ class SQLiteStorage(BaseStorage):
         )
 
     async def load(self, key: str) -> tuple[bytes, dict[str, Any]]:
+        """Execute load for ``SQLiteStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            tuple[bytes, dict[str, Any]]: Computed result of ``load``.
+        """
         return await retry_storage_op(
             lambda: asyncio.to_thread(self._load_sync, key),
             storage_type=self.storage_type,
@@ -144,6 +159,14 @@ class SQLiteStorage(BaseStorage):
         )
 
     async def list(self, prefix: str | None = None) -> list[str]:
+        """Execute list for ``SQLiteStorage``.
+
+        Args:
+            prefix: Input value for prefix.
+
+        Returns:
+            list[str]: Computed result of ``list``.
+        """
         return await retry_storage_op(
             lambda: asyncio.to_thread(self._list_sync, prefix),
             storage_type=self.storage_type,
@@ -153,6 +176,14 @@ class SQLiteStorage(BaseStorage):
         )
 
     async def delete(self, key: str) -> bool:
+        """Remove an entry for ``SQLiteStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            bool: Computed result of ``delete``.
+        """
         return await retry_storage_op(
             lambda: asyncio.to_thread(self._delete_sync, key),
             storage_type=self.storage_type,
@@ -162,12 +193,18 @@ class SQLiteStorage(BaseStorage):
         )
 
     async def health_check(self) -> bool:
+        """Verify operational readiness of the backing store or service for ``SQLiteStorage``.
+
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
         try:
             return await asyncio.to_thread(self._health_sync)
         except Exception:
             return False
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``SQLiteStorage``."""
         def _close_sync() -> None:
             with self._lock:
                 if not self._closed:

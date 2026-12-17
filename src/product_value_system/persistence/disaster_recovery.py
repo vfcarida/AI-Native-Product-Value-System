@@ -98,6 +98,11 @@ class BackupManifest:
     object_lock_mode: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BackupManifest`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "backup_id": self.backup_id,
             "backup_type": self.backup_type,
@@ -116,6 +121,14 @@ class BackupManifest:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> BackupManifest:
+        """Construct a ``BackupManifest`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            BackupManifest: Computed result of ``from_dict``.
+        """
         return cls(
             backup_id=str(data["backup_id"]),
             backup_type=str(data["backup_type"]),
@@ -150,9 +163,19 @@ class DRDrillReport:
 
     @property
     def passed(self) -> bool:
+        """Return the passed attribute for ``DRDrillReport``.
+
+        Returns:
+            bool: Computed result of ``passed``.
+        """
         return self.rto_met and self.rpo_met and self.integrity_verified and not self.errors
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DRDrillReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "drill_id": self.drill_id,
             "executed_at": _ensure_utc(self.executed_at).isoformat(),

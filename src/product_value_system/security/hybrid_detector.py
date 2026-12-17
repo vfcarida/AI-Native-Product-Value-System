@@ -89,6 +89,11 @@ class SecretFinding:
         return self.detection_method
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SecretFinding`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "type": self.type,
             "start": self.start,
@@ -227,6 +232,11 @@ class HybridSecretDetector:
 
     @property
     def ml_detector(self) -> MLSecretDetector | None:
+        """Return the ml detector attribute for ``HybridSecretDetector``.
+
+        Returns:
+            MLSecretDetector | None: Computed result of ``ml_detector``.
+        """
         if self.use_ml and self._ml_detector is None:
             self._ml_detector = MLSecretDetector(
                 spacy_model=self.spacy_model,

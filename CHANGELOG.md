@@ -5,6 +5,19 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.28.0] - 2026-12-17
+
+### Added (W8-01 — Comprehensive API Documentation System / DOC-002 / DEVX-001)
+
+- **Sphinx Auto-Generated API Documentation Infrastructure (`docs/`)**:
+  - Added `docs/conf.py` (Sphinx `autodoc`, `napoleon`, `viewcode`, `intersphinx`, `autosummary`, `coverage`, `sphinx_autodoc_typehints`, `sphinx_copybutton`, `myst_parser`, `sphinx_rtd_theme`, dynamic version from `pyproject.toml`), `docs/Makefile`, `docs/make.bat`, `docs/_static/custom.css`, and `.readthedocs.yml`.
+  - Added documentation portal homepage (`docs/index.rst`), 5-minute onboarding (`docs/getting-started.rst`), installation guide (`docs/installation.rst`), 4 integration guides (`docs/guides/`), and 7 auto-generated API layer references (`docs/api/{index,core,orchestrator,adapters,security,evaluation,observability,deployment}.rst` with `84` `.. autoclass::` directives).
+- **Docstring Standardization (`>98%` `interrogate` Coverage)**:
+  - Standardized 1,032 missing public class and method docstrings to Google style across 143 Python modules in `src/product_value_system/`, raising `interrogate` public API coverage from `73.3%` to `98.8%` with zero runtime behavior changes (`ruff` and global 386-file `mypy` clean).
+- **52 Executable Zero-Cost Code Examples, Tests & CI/CD**:
+  - Added 52 standalone `$0` executable Python examples in `docs/examples/` (`01`–`52`) indexed by `docs/examples_index.rst`.
+  - Added `tests/docs/test_{documentation_build,code_examples,docstring_quality}.py`, `[project.optional-dependencies].docs` + `[tool.interrogate]` in `pyproject.toml`, `docs/_build/` in `.gitignore`, and `.github/workflows/docs.yml` for PR validation and GitHub Pages publishing.
+
 ## [4.27.1] - 2026-12-13
 
 ### Fixed & Polished (Post-Wave 7 General Audit Hardening)

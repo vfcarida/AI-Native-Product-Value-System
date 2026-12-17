@@ -222,6 +222,11 @@ class DashboardSnapshot:
     review_status_counts: dict[str, int]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DashboardSnapshot`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_interviews": self.total_interviews,
             "total_pain_points": self.total_pain_points,
@@ -235,6 +240,11 @@ class DashboardSnapshot:
         }
 
     def to_markdown(self) -> str:
+        """Execute to markdown for ``DashboardSnapshot``.
+
+        Returns:
+            str: Computed result of ``to_markdown``.
+        """
         lines = [
             "# Interview Synthesis Dashboard",
             "",
@@ -273,6 +283,14 @@ class SynthesisDashboard:
     """Aggregate synthesized interviews into insights-over-time and trending theme metrics."""
 
     def build_snapshot(self, insights_list: list[InterviewInsights]) -> DashboardSnapshot:
+        """Build a new snapshot for ``SynthesisDashboard``.
+
+        Args:
+            insights_list: Input value for insights list.
+
+        Returns:
+            DashboardSnapshot: Computed result of ``build_snapshot``.
+        """
         total_interviews = len(insights_list)
         severity_counts: dict[str, int] = {s.value: 0 for s in PainPointSeverity}
         theme_interviews: dict[str, set[str]] = defaultdict(set)

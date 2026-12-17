@@ -94,6 +94,7 @@ DEFAULT_AGENT_CATALOG: tuple[dict[str, Any], ...] = (
 
 
 class CreateRunRequest(BaseModel):
+    """Validation schema for create run request configuration and payloads."""
     problem_id: str = Field(min_length=1, max_length=120)
     title: str = Field(min_length=1, max_length=300)
     description: str = Field(default="", max_length=10_000)
@@ -105,6 +106,7 @@ class CreateRunRequest(BaseModel):
 
 
 class ApprovalDecisionRequest(BaseModel):
+    """Validation schema for approval decision request configuration and payloads."""
     comment: str = Field(default="", max_length=1000)
 
 

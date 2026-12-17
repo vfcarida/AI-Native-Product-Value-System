@@ -24,14 +24,44 @@ class EmbeddingAdapter(Protocol):
     """Protocol for dense vector embedding providers."""
 
     @property
-    def model_name(self) -> str: ...
+    def model_name(self) -> str:
+        """Return the model name attribute for ``EmbeddingAdapter``.
+
+        Returns:
+            str: Computed result of ``model_name``.
+        """
+        ...
 
     @property
-    def dimension(self) -> int: ...
+    def dimension(self) -> int:
+        """Return the dimension attribute for ``EmbeddingAdapter``.
 
-    async def embed(self, text: str) -> list[float]: ...
+        Returns:
+            int: Computed result of ``dimension``.
+        """
+        ...
 
-    async def embed_batch(self, texts: list[str]) -> list[list[float]]: ...
+    async def embed(self, text: str) -> list[float]:
+        """Generate a dense vector embedding for the provided input text for ``EmbeddingAdapter``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            list[float]: Computed result of ``embed``.
+        """
+        ...
+
+    async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """Generate dense vector embeddings for a batch of input texts for ``EmbeddingAdapter``.
+
+        Args:
+            texts: Input value for texts.
+
+        Returns:
+            list[list[float]]: Computed result of ``embed_batch``.
+        """
+        ...
 
 
 class LocalHashEmbeddingAdapter:
@@ -43,16 +73,46 @@ class LocalHashEmbeddingAdapter:
 
     @property
     def model_name(self) -> str:
+        """Return the model name attribute for ``LocalHashEmbeddingAdapter``.
+
+        Returns:
+            str: Computed result of ``model_name``.
+        """
         return self._model_name
 
     @property
     def dimension(self) -> int:
+        """Return the dimension attribute for ``LocalHashEmbeddingAdapter``.
+
+        Returns:
+            int: Computed result of ``dimension``.
+        """
         return self._dimension
 
     async def embed(self, text: str) -> list[float]:
+        """
+        Generate a dense vector embedding for the provided input text for
+        ``LocalHashEmbeddingAdapter``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            list[float]: Computed result of ``embed``.
+        """
         return local_prompt_embedding(text, dim=self._dimension)
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """
+        Generate dense vector embeddings for a batch of input texts for
+        ``LocalHashEmbeddingAdapter``.
+
+        Args:
+            texts: Input value for texts.
+
+        Returns:
+            list[list[float]]: Computed result of ``embed_batch``.
+        """
         return [local_prompt_embedding(t, dim=self._dimension) for t in texts]
 
 
@@ -101,17 +161,47 @@ class OpenAIEmbeddingAdapter:
 
     @property
     def model_name(self) -> str:
+        """Return the model name attribute for ``OpenAIEmbeddingAdapter``.
+
+        Returns:
+            str: Computed result of ``model_name``.
+        """
         return self._model
 
     @property
     def dimension(self) -> int:
+        """Return the dimension attribute for ``OpenAIEmbeddingAdapter``.
+
+        Returns:
+            int: Computed result of ``dimension``.
+        """
         return self._dimension
 
     async def embed(self, text: str) -> list[float]:
+        """
+        Generate a dense vector embedding for the provided input text for
+        ``OpenAIEmbeddingAdapter``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            list[float]: Computed result of ``embed``.
+        """
         vectors = await self.embed_batch([text])
         return vectors[0] if vectors else [0.0] * self._dimension
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """
+        Generate dense vector embeddings for a batch of input texts for
+        ``OpenAIEmbeddingAdapter``.
+
+        Args:
+            texts: Input value for texts.
+
+        Returns:
+            list[list[float]]: Computed result of ``embed_batch``.
+        """
         if not texts:
             return []
         payload: dict[str, Any] = {"model": self._model, "input": texts}
@@ -124,6 +214,7 @@ class OpenAIEmbeddingAdapter:
         return [[float(x) for x in item["embedding"]] for item in items]
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``OpenAIEmbeddingAdapter``."""
         await self._client.aclose()
 
 
@@ -165,13 +256,33 @@ class GeminiEmbeddingAdapter:
 
     @property
     def model_name(self) -> str:
+        """Return the model name attribute for ``GeminiEmbeddingAdapter``.
+
+        Returns:
+            str: Computed result of ``model_name``.
+        """
         return self._model
 
     @property
     def dimension(self) -> int:
+        """Return the dimension attribute for ``GeminiEmbeddingAdapter``.
+
+        Returns:
+            int: Computed result of ``dimension``.
+        """
         return self._dimension
 
     async def embed(self, text: str) -> list[float]:
+        """
+        Generate a dense vector embedding for the provided input text for
+        ``GeminiEmbeddingAdapter``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            list[float]: Computed result of ``embed``.
+        """
         payload = {"content": {"parts": [{"text": text}]}}
         response = await self._client.post(f"/models/{self._model}:embedContent", json=payload)
         response.raise_for_status()
@@ -180,6 +291,16 @@ class GeminiEmbeddingAdapter:
         return [float(x) for x in values]
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """
+        Generate dense vector embeddings for a batch of input texts for
+        ``GeminiEmbeddingAdapter``.
+
+        Args:
+            texts: Input value for texts.
+
+        Returns:
+            list[list[float]]: Computed result of ``embed_batch``.
+        """
         if not texts:
             return []
         requests = [
@@ -196,6 +317,7 @@ class GeminiEmbeddingAdapter:
         return [[float(x) for x in item.get("values", [])] for item in embeddings]
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``GeminiEmbeddingAdapter``."""
         await self._client.aclose()
 
 
@@ -221,17 +343,47 @@ class SentenceTransformerEmbeddingAdapter:
 
     @property
     def model_name(self) -> str:
+        """Return the model name attribute for ``SentenceTransformerEmbeddingAdapter``.
+
+        Returns:
+            str: Computed result of ``model_name``.
+        """
         return self._model_name
 
     @property
     def dimension(self) -> int:
+        """Return the dimension attribute for ``SentenceTransformerEmbeddingAdapter``.
+
+        Returns:
+            int: Computed result of ``dimension``.
+        """
         return self._dimension
 
     async def embed(self, text: str) -> list[float]:
+        """
+        Generate a dense vector embedding for the provided input text for
+        ``SentenceTransformerEmbeddingAdapter``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            list[float]: Computed result of ``embed``.
+        """
         vectors = await self.embed_batch([text])
         return vectors[0] if vectors else [0.0] * self._dimension
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """
+        Generate dense vector embeddings for a batch of input texts for
+        ``SentenceTransformerEmbeddingAdapter``.
+
+        Args:
+            texts: Input value for texts.
+
+        Returns:
+            list[list[float]]: Computed result of ``embed_batch``.
+        """
         if not texts:
             return []
         model = self._load()

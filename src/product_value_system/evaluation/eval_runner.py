@@ -75,6 +75,11 @@ class EvalRunSummary:
     batch_jobs: list[BatchJob] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``EvalRunSummary`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "mode": self.mode,
             "sample_count": self.sample_count,
@@ -143,6 +148,18 @@ class EvalRunner:
         passing_threshold: float = 0.7,
         cache_dir: Path | str = Path(".cache/eval_batches"),
     ) -> EvalRunner:
+        """Execute from yaml for ``EvalRunner``.
+
+        Args:
+            path: Input value for path.
+            batch_adapter: Input value for batch adapter.
+            realtime_judge: Input value for realtime judge.
+            passing_threshold: Input value for passing threshold.
+            cache_dir: Input value for cache dir.
+
+        Returns:
+            EvalRunner: Computed result of ``from_yaml``.
+        """
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
         return cls(
             data,

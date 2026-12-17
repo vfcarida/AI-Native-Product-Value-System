@@ -22,6 +22,11 @@ class ValidationIssue:
     suggestion: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ValidationIssue`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "severity": self.severity,
             "message": self.message,
@@ -40,6 +45,11 @@ class ValidationResult:
     spec_type: str = "unknown"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ValidationResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "valid": self.valid,
             "score": round(self.score, 1),

@@ -45,6 +45,11 @@ class ComplexityAnalysis:
     confidence: float  # 0-1
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ComplexityAnalysis`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "score": round(self.score, 3),
             "tier": self.tier.value,
@@ -65,6 +70,11 @@ class QualityPrediction:
     meets_threshold: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``QualityPrediction`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model": self.model,
             "predicted_quality": round(self.predicted_quality, 4),
@@ -87,6 +97,11 @@ class CostEstimate:
     cost_per_1k_tokens: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CostEstimate`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model": self.model,
             "estimated_cost": round(self.estimated_cost, 6),
@@ -106,6 +121,11 @@ class ParetoModel:
     is_dominated: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ParetoModel`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model": self.model,
             "quality": round(self.quality, 4),
@@ -128,6 +148,14 @@ class BanditContext:
             raise ValueError(f"hour_of_day must be in [0, 23], got {self.hour_of_day}")
 
     def bucket_key(self, *, include_hour: bool = False) -> str:
+        """Execute bucket key for ``BanditContext``.
+
+        Args:
+            include_hour: Input value for include hour.
+
+        Returns:
+            str: Computed result of ``bucket_key``.
+        """
         norm_domain = (self.domain or "general").strip().lower() or "general"
         if include_hour:
             return f"{self.complexity_tier.value}:{norm_domain}:h{self.hour_of_day:02d}"
@@ -145,6 +173,11 @@ class BanditState:
     success_rate: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BanditState`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model": self.model,
             "alpha": round(self.alpha, 4),
@@ -171,6 +204,14 @@ class ModelMetadata:
     disabled_reason: str | None = None
 
     def quality_for_domain(self, domain: str) -> float:
+        """Execute quality for domain for ``ModelMetadata``.
+
+        Args:
+            domain: Input value for domain.
+
+        Returns:
+            float: Computed result of ``quality_for_domain``.
+        """
         key = (domain or "general").strip().lower()
         if key in self.quality_benchmarks:
             return float(self.quality_benchmarks[key])
@@ -179,6 +220,11 @@ class ModelMetadata:
         return 0.80
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ModelMetadata`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "name": self.name,
             "provider": self.provider,
@@ -211,6 +257,11 @@ class AdvancedRoutingDecision:
     timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AdvancedRoutingDecision`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "selected_model": self.selected_model,
             "strategy": self.strategy.value,
@@ -243,6 +294,11 @@ class RoutingOutcome:
     error_type: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RoutingOutcome`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "selected_model": self.decision.selected_model,
             "strategy": self.decision.strategy.value,

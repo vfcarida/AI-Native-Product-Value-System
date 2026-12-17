@@ -52,14 +52,38 @@ class MetricsSLOMonitor:
         self._critical_alerts: list[str] = list(critical_alerts or [])
 
     async def get_error_rate(self, flag_name: str) -> float:  # noqa: ARG002
+        """Retrieve error rate for ``MetricsSLOMonitor``.
+
+        Args:
+            flag_name: Input value for flag name.
+
+        Returns:
+            float: Computed result of ``get_error_rate``.
+        """
         snap = self.metrics.get_snapshot()
         return float(snap["error_rate"])
 
     async def get_quality_score(self, flag_name: str) -> float:  # noqa: ARG002
+        """Retrieve quality score for ``MetricsSLOMonitor``.
+
+        Args:
+            flag_name: Input value for flag name.
+
+        Returns:
+            float: Computed result of ``get_quality_score``.
+        """
         snap = self.metrics.get_snapshot()
         return float(snap["eval_pass_rate"])
 
     async def get_crash_rate(self, flag_name: str) -> float:  # noqa: ARG002
+        """Retrieve crash rate for ``MetricsSLOMonitor``.
+
+        Args:
+            flag_name: Input value for flag name.
+
+        Returns:
+            float: Computed result of ``get_crash_rate``.
+        """
         return float(self._crash_rate)
 
     async def has_critical_alert(self, flag_name: str) -> str | None:

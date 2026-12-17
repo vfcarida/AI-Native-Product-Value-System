@@ -74,6 +74,14 @@ class RedisStorage(BaseStorage):
         *,
         ttl_seconds: int | None = None,
     ) -> None:
+        """Execute save for ``RedisStorage``.
+
+        Args:
+            key: Input value for key.
+            data: Input value for data.
+            metadata: Input value for metadata.
+            ttl_seconds: Input value for ttl seconds.
+        """
         if not key:
             raise ValueError("Storage key must be non-empty")
         effective_ttl = ttl_seconds if ttl_seconds is not None else self.default_ttl_seconds
@@ -107,6 +115,14 @@ class RedisStorage(BaseStorage):
         )
 
     async def load(self, key: str) -> tuple[bytes, dict[str, Any]]:
+        """Execute load for ``RedisStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            tuple[bytes, dict[str, Any]]: Computed result of ``load``.
+        """
         d_key = self._data_key(key)
         m_key = self._meta_key(key)
 
@@ -137,6 +153,14 @@ class RedisStorage(BaseStorage):
         )
 
     async def list(self, prefix: str | None = None) -> list[str]:
+        """Execute list for ``RedisStorage``.
+
+        Args:
+            prefix: Input value for prefix.
+
+        Returns:
+            list[str]: Computed result of ``list``.
+        """
         base = f"{self.key_prefix}data:"
         pattern = f"{base}{prefix or ''}*"
 
@@ -173,6 +197,14 @@ class RedisStorage(BaseStorage):
         )
 
     async def delete(self, key: str) -> bool:
+        """Remove an entry for ``RedisStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            bool: Computed result of ``delete``.
+        """
         d_key = self._data_key(key)
         m_key = self._meta_key(key)
 
@@ -190,6 +222,11 @@ class RedisStorage(BaseStorage):
         )
 
     async def health_check(self) -> bool:
+        """Verify operational readiness of the backing store or service for ``RedisStorage``.
+
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
         try:
             client = self._get_client()
             return bool(await _maybe_await(client.ping()))
@@ -197,6 +234,7 @@ class RedisStorage(BaseStorage):
             return False
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``RedisStorage``."""
         if self._client is not None and self._owns_client:
             aclose = getattr(self._client, "aclose", None) or getattr(self._client, "close", None)
             if callable(aclose):

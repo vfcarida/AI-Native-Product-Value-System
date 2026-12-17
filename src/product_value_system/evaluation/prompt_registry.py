@@ -44,15 +44,30 @@ class PromptTemplate:
 
     @property
     def required_variables(self) -> frozenset[str]:
+        """Return the required variables attribute for ``PromptTemplate``.
+
+        Returns:
+            frozenset[str]: Computed result of ``required_variables``.
+        """
         return frozenset(_PLACEHOLDER_RE.findall(self.user_template))
 
     @property
     def content_sha256(self) -> str:
+        """Return the content sha256 attribute for ``PromptTemplate``.
+
+        Returns:
+            str: Computed result of ``content_sha256``.
+        """
         raw = f"{self.id}@{self.version}\n{self.system_prompt}\n---\n{self.user_template}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     @property
     def cache_version_key(self) -> str:
+        """Return the cache version key attribute for ``PromptTemplate``.
+
+        Returns:
+            str: Computed result of ``cache_version_key``.
+        """
         return f"{self.id}@{self.version}:{self.content_sha256[:12]}"
 
     def render(self, **variables: Any) -> tuple[str, str]:
@@ -105,9 +120,23 @@ class PromptRegistry:
         return registry
 
     def register(self, template: PromptTemplate) -> None:
+        """Execute register for ``PromptRegistry``.
+
+        Args:
+            template: Input value for template.
+        """
         self._templates.setdefault(template.id, {})[template.version] = template
 
     def get(self, prompt_id: str, *, version: str | None = None) -> PromptTemplate:
+        """Retrieve an entry by key for ``PromptRegistry``.
+
+        Args:
+            prompt_id: Input value for prompt id.
+            version: Input value for version.
+
+        Returns:
+            PromptTemplate: Computed result of ``get``.
+        """
         versions = self._templates.get(prompt_id)
         if not versions:
             raise KeyError(f"Prompt '{prompt_id}' not found in registry")
@@ -119,8 +148,21 @@ class PromptRegistry:
         return versions[latest_ver]
 
     def list_prompts(self) -> list[str]:
+        """List prompts for ``PromptRegistry``.
+
+        Returns:
+            list[str]: Computed result of ``list_prompts``.
+        """
         return sorted(self._templates.keys())
 
     def list_versions(self, prompt_id: str) -> list[str]:
+        """List versions for ``PromptRegistry``.
+
+        Args:
+            prompt_id: Input value for prompt id.
+
+        Returns:
+            list[str]: Computed result of ``list_versions``.
+        """
         versions = self._templates.get(prompt_id, {})
         return sorted(versions.keys(), key=_parse_semver)

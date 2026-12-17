@@ -21,6 +21,7 @@ from product_value_system.finops.distributed_budget import DistributedFinOpsBudg
 
 
 class GrantBudgetOverrideRequest(BaseModel):
+    """Validation schema for grant budget override request configuration and payloads."""
     additional_usd: float = Field(gt=0.0, le=100_000.0)
     reason: str = Field(min_length=3, max_length=500)
     ttl_hours: float = Field(default=24.0, gt=0.0, le=720.0)
@@ -28,6 +29,7 @@ class GrantBudgetOverrideRequest(BaseModel):
 
 
 class RecordSpendChargeRequest(BaseModel):
+    """Validation schema for record spend charge request configuration and payloads."""
     cost_usd: float = Field(ge=0.0, le=10_000.0)
     run_id: str = Field(default="", max_length=64)
     stage_name: str = Field(default="", max_length=64)

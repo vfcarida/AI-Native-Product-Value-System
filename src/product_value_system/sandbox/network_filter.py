@@ -141,6 +141,11 @@ class NetworkRule:
 
     @property
     def is_wildcard(self) -> bool:
+        """Return the is wildcard attribute for ``NetworkRule``.
+
+        Returns:
+            bool: Computed result of ``is_wildcard``.
+        """
         return self.destination.startswith("*.")
 
     def to_allowlist_entry(self) -> AllowlistEntry | None:
@@ -340,6 +345,11 @@ class NetworkFilterStatus:
     reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``NetworkFilterStatus`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "container_id": self.container_id,
             "applied": self.applied,
@@ -469,6 +479,16 @@ class NetworkFilter:
         iptables: IptablesManager | None = None,
         dns_resolver: DNSResolverFn | None = None,
     ) -> NetworkFilter:
+        """Execute from yaml for ``NetworkFilter``.
+
+        Args:
+            path: Input value for path.
+            iptables: Input value for iptables.
+            dns_resolver: Input value for dns resolver.
+
+        Returns:
+            NetworkFilter: Computed result of ``from_yaml``.
+        """
         cfg = load_sandbox_network_config(path)
         return cls(cfg, iptables=iptables, dns_resolver=dns_resolver)
 

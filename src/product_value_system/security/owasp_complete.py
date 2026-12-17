@@ -67,6 +67,11 @@ class SecurityCheckResult:
     control_details: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SecurityCheckResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "passed": self.passed,
             "vulnerabilities_detected": list(self.vulnerabilities_detected),
@@ -84,6 +89,14 @@ class OutputSafetyGuard:
         self._secrets = secret_detector or HybridSecretDetector(use_ml=False)
 
     def sanitize(self, output: str) -> dict[str, Any]:
+        """Execute sanitize for ``OutputSafetyGuard``.
+
+        Args:
+            output: Input value for output.
+
+        Returns:
+            dict[str, Any]: Computed result of ``sanitize``.
+        """
         cleaned = output
         reasons: list[str] = []
 
@@ -116,6 +129,15 @@ class ModelRateLimiter:
         self.max_query_chars = int(max_query_chars)
 
     def check(self, user_id: str, query: str = "") -> dict[str, Any]:
+        """Execute check for ``ModelRateLimiter``.
+
+        Args:
+            user_id: Input value for user id.
+            query: Input value for query.
+
+        Returns:
+            dict[str, Any]: Computed result of ``check``.
+        """
         res = self._analyzer.check_rate_limit(user_id)
         oversized = len(query) > self.max_query_chars
         res["oversized_payload"] = oversized
@@ -130,6 +152,14 @@ class DataProtectionGuard:
         self._secrets = secret_detector or HybridSecretDetector(use_ml=False)
 
     def scan(self, text: str) -> dict[str, Any]:
+        """Execute scan for ``DataProtectionGuard``.
+
+        Args:
+            text: Input value for text.
+
+        Returns:
+            dict[str, Any]: Computed result of ``scan``.
+        """
         pii_types: list[str] = []
         masked = text
 
@@ -166,6 +196,15 @@ class PluginSecurityValidator:
         self._path_validator = PathValidator(base_dir or Path.cwd())
 
     def validate_call(self, plugin_name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+        """Validate call for ``PluginSecurityValidator``.
+
+        Args:
+            plugin_name: Input value for plugin name.
+            arguments: Input value for arguments.
+
+        Returns:
+            dict[str, Any]: Computed result of ``validate_call``.
+        """
         issues: list[str] = []
         if self.allowed_plugins is not None and plugin_name.lower() not in self.allowed_plugins:
             issues.append(f"unapproved_plugin:{plugin_name}")
@@ -211,6 +250,15 @@ class AgencyGuardController:
         output: str = "",
         tool_calls: Sequence[str] | None = None,
     ) -> dict[str, Any]:
+        """Validate agency for ``AgencyGuardController``.
+
+        Args:
+            output: Input value for output.
+            tool_calls: Input value for tool calls.
+
+        Returns:
+            dict[str, Any]: Computed result of ``check_agency``.
+        """
         violations: list[str] = []
         calls = list(tool_calls or [])
 

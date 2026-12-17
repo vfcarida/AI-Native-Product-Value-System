@@ -44,6 +44,11 @@ class ProductValidationReport:
     )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ProductValidationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "product_concept": self.product_concept,
             "personas_tested": self.personas_tested,

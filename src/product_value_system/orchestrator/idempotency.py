@@ -63,6 +63,14 @@ class IdempotencyRecord:
     expires_at: float
 
     def is_expired(self, now: float | None = None) -> bool:
+        """Return whether this ``IdempotencyRecord`` has passed its expiration time.
+
+        Args:
+            now: Input value for now.
+
+        Returns:
+            bool: Computed result of ``is_expired``.
+        """
         ref = time.time() if now is None else now
         return ref >= self.expires_at
 

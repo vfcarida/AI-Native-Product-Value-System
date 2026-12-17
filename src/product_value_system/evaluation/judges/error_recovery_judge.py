@@ -39,9 +39,22 @@ class ErrorRecoveryJudge(BaseJudge):
     """Rate an agent's resilience and adaptation when errors happen on a 1–5 scale."""
 
     def name(self) -> str:
+        """Execute name for ``ErrorRecoveryJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "error_recovery"
 
     async def judge(self, trajectory: Trajectory) -> JudgeResult:
+        """Execute judge for ``ErrorRecoveryJudge``.
+
+        Args:
+            trajectory: Input value for trajectory.
+
+        Returns:
+            JudgeResult: Computed result of ``judge``.
+        """
         if not trajectory.steps:
             return JudgeResult(
                 score=1.0,

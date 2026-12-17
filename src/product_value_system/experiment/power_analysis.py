@@ -158,6 +158,7 @@ class PowerAnalysis:
     Comprehensive frequentist power analysis engine (W6-02).
 
     Supports:
+
     - Independent two-sample t-test (``t_test``)
     - Paired t-test (``paired_t_test``)
     - Two-proportion z-test (``z_test_proportions`` — accepts Cohen's ``h`` or

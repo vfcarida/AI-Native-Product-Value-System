@@ -89,17 +89,71 @@ def _redact_model_call(call: Mapping[str, Any]) -> dict[str, Any]:
 class GDPRDataStore(Protocol):
     """Persistence abstraction for user profile and operational records subject to GDPR."""
 
-    async def get_user_profile(self, user_id: str) -> dict[str, Any] | None: ...
+    async def get_user_profile(self, user_id: str) -> dict[str, Any] | None:
+        """Retrieve user profile for ``GDPRDataStore``.
 
-    async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]: ...
+        Args:
+            user_id: Input value for user id.
 
-    async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]: ...
+        Returns:
+            dict[str, Any] | None: Computed result of ``get_user_profile``.
+        """
+        ...
 
-    async def anonymize_user_profile(self, user_id: str) -> int: ...
+    async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve agent executions for ``GDPRDataStore``.
 
-    async def delete_agent_executions(self, user_id: str) -> int: ...
+        Args:
+            user_id: Input value for user id.
 
-    async def delete_model_calls(self, user_id: str) -> int: ...
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_agent_executions``.
+        """
+        ...
+
+    async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve model calls for ``GDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_model_calls``.
+        """
+        ...
+
+    async def anonymize_user_profile(self, user_id: str) -> int:
+        """Execute anonymize user profile for ``GDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``anonymize_user_profile``.
+        """
+        ...
+
+    async def delete_agent_executions(self, user_id: str) -> int:
+        """Delete agent executions for ``GDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_agent_executions``.
+        """
+        ...
+
+    async def delete_model_calls(self, user_id: str) -> int:
+        """Delete model calls for ``GDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_model_calls``.
+        """
+        ...
 
 
 class InMemoryGDPRDataStore:
@@ -118,6 +172,14 @@ class InMemoryGDPRDataStore:
         agent_executions: list[dict[str, Any]] | None = None,
         model_calls: list[dict[str, Any]] | None = None,
     ) -> None:
+        """Execute seed user for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+            profile: Input value for profile.
+            agent_executions: Input value for agent executions.
+            model_calls: Input value for model calls.
+        """
         if profile is not None:
             self.profiles[user_id] = dict(profile)
         if agent_executions is not None:
@@ -126,16 +188,48 @@ class InMemoryGDPRDataStore:
             self.model_calls[user_id] = [dict(x) for x in model_calls]
 
     async def get_user_profile(self, user_id: str) -> dict[str, Any] | None:
+        """Retrieve user profile for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            dict[str, Any] | None: Computed result of ``get_user_profile``.
+        """
         prof = self.profiles.get(user_id)
         return dict(prof) if prof is not None else None
 
     async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve agent executions for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_agent_executions``.
+        """
         return [dict(x) for x in self.agent_executions.get(user_id, [])]
 
     async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve model calls for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_model_calls``.
+        """
         return [dict(x) for x in self.model_calls.get(user_id, [])]
 
     async def anonymize_user_profile(self, user_id: str) -> int:
+        """Execute anonymize user profile for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``anonymize_user_profile``.
+        """
         prof = self.profiles.get(user_id)
         if prof is None:
             return 0
@@ -146,10 +240,26 @@ class InMemoryGDPRDataStore:
         return 1
 
     async def delete_agent_executions(self, user_id: str) -> int:
+        """Delete agent executions for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_agent_executions``.
+        """
         items = self.agent_executions.pop(user_id, [])
         return len(items)
 
     async def delete_model_calls(self, user_id: str) -> int:
+        """Delete model calls for ``InMemoryGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_model_calls``.
+        """
         items = self.model_calls.pop(user_id, [])
         return len(items)
 
@@ -167,6 +277,7 @@ class SQLiteGDPRDataStore:
         self._conn.commit()
 
     def close(self) -> None:
+        """Release underlying network or storage resources held by ``SQLiteGDPRDataStore``."""
         self._conn.close()
 
     def upsert_user_profile(
@@ -178,6 +289,15 @@ class SQLiteGDPRDataStore:
         role: str = "user",
         metadata: dict[str, Any] | None = None,
     ) -> None:
+        """Execute upsert user profile for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+            email: Input value for email.
+            full_name: Input value for full name.
+            role: Input value for role.
+            metadata: Input value for metadata.
+        """
         self._conn.execute(
             """
             INSERT INTO user_profiles (user_id, email, full_name, role, metadata, created_at)
@@ -209,6 +329,16 @@ class SQLiteGDPRDataStore:
         cost_usd: float = 0.0,
         metadata: dict[str, Any] | None = None,
     ) -> None:
+        """Record agent execution for ``SQLiteGDPRDataStore``.
+
+        Args:
+            execution_id: Input value for execution id.
+            user_id: Input value for user id.
+            agent_name: Input value for agent name.
+            status: Input value for status.
+            cost_usd: Input value for cost usd.
+            metadata: Input value for metadata.
+        """
         self._conn.execute(
             """
             INSERT INTO user_agent_executions (
@@ -239,6 +369,18 @@ class SQLiteGDPRDataStore:
         output_tokens: int = 0,
         cost_usd: float = 0.0,
     ) -> None:
+        """Record model call for ``SQLiteGDPRDataStore``.
+
+        Args:
+            call_id: Input value for call id.
+            user_id: Input value for user id.
+            provider: Input value for provider.
+            model: Input value for model.
+            prompt: Input value for prompt.
+            input_tokens: Input value for input tokens.
+            output_tokens: Input value for output tokens.
+            cost_usd: Input value for cost usd.
+        """
         self._conn.execute(
             """
             INSERT INTO user_model_calls (
@@ -261,6 +403,14 @@ class SQLiteGDPRDataStore:
         self._conn.commit()
 
     async def get_user_profile(self, user_id: str) -> dict[str, Any] | None:
+        """Retrieve user profile for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            dict[str, Any] | None: Computed result of ``get_user_profile``.
+        """
         row = self._conn.execute(
             "SELECT * FROM user_profiles WHERE user_id = ?", (user_id,)
         ).fetchone()
@@ -271,6 +421,14 @@ class SQLiteGDPRDataStore:
         return data
 
     async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve agent executions for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_agent_executions``.
+        """
         rows = self._conn.execute(
             "SELECT * FROM user_agent_executions WHERE user_id = ? ORDER BY created_at DESC",
             (user_id,),
@@ -283,6 +441,14 @@ class SQLiteGDPRDataStore:
         return results
 
     async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve model calls for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_model_calls``.
+        """
         rows = self._conn.execute(
             "SELECT * FROM user_model_calls WHERE user_id = ? ORDER BY created_at DESC",
             (user_id,),
@@ -290,6 +456,14 @@ class SQLiteGDPRDataStore:
         return [dict(row) for row in rows]
 
     async def anonymize_user_profile(self, user_id: str) -> int:
+        """Execute anonymize user profile for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``anonymize_user_profile``.
+        """
         cursor = self._conn.execute(
             """
             UPDATE user_profiles
@@ -305,6 +479,14 @@ class SQLiteGDPRDataStore:
         return cursor.rowcount
 
     async def delete_agent_executions(self, user_id: str) -> int:
+        """Delete agent executions for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_agent_executions``.
+        """
         cursor = self._conn.execute(
             "DELETE FROM user_agent_executions WHERE user_id = ?", (user_id,)
         )
@@ -312,6 +494,14 @@ class SQLiteGDPRDataStore:
         return cursor.rowcount
 
     async def delete_model_calls(self, user_id: str) -> int:
+        """Delete model calls for ``SQLiteGDPRDataStore``.
+
+        Args:
+            user_id: Input value for user id.
+
+        Returns:
+            int: Computed result of ``delete_model_calls``.
+        """
         cursor = self._conn.execute(
             "DELETE FROM user_model_calls WHERE user_id = ?", (user_id,)
         )

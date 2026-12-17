@@ -28,6 +28,11 @@ class StageTiming:
     success: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``StageTiming`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "task_id": self.task_id,
             "stage": self.stage,
@@ -53,6 +58,11 @@ class DORAMetrics:
     stage_averages_seconds: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DORAMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "deployment_frequency_per_day": round(self.deployment_frequency_per_day, 4),
             "lead_time_mean_seconds": round(self.lead_time_mean_seconds, 3),
@@ -105,6 +115,17 @@ class CycleTimeTracker:
         *,
         timestamp: datetime | None = None,
     ) -> datetime:
+        """Execute start stage for ``CycleTimeTracker``.
+
+        Args:
+            task_id: Input value for task id.
+            stage: Input value for stage.
+            agent: Input value for agent.
+            timestamp: Input value for timestamp.
+
+        Returns:
+            datetime: Computed result of ``start_stage``.
+        """
         ts = timestamp or datetime.now(UTC)
         self._active[(task_id, stage)] = (agent, ts)
         return ts
@@ -117,6 +138,17 @@ class CycleTimeTracker:
         success: bool = True,
         timestamp: datetime | None = None,
     ) -> StageTiming | None:
+        """Execute complete stage for ``CycleTimeTracker``.
+
+        Args:
+            task_id: Input value for task id.
+            stage: Input value for stage.
+            success: Input value for success.
+            timestamp: Input value for timestamp.
+
+        Returns:
+            StageTiming | None: Computed result of ``complete_stage``.
+        """
         entry = self._active.pop((task_id, stage), None)
         if entry is None:
             logger.warning(
@@ -155,12 +187,27 @@ class CycleTimeTracker:
         restore_time_seconds: float | None = None,
         timestamp: datetime | None = None,
     ) -> None:
+        """Record deployment for ``CycleTimeTracker``.
+
+        Args:
+            success: Input value for success.
+            restore_time_seconds: Input value for restore time seconds.
+            timestamp: Input value for timestamp.
+        """
         ts = timestamp or datetime.now(UTC)
         self.deployments.append((ts, success))
         if not success and restore_time_seconds is not None and restore_time_seconds >= 0:
             self.restore_durations.append(float(restore_time_seconds))
 
     def get_stage_summary(self, stage: str | None = None) -> dict[str, float]:
+        """Retrieve stage summary for ``CycleTimeTracker``.
+
+        Args:
+            stage: Input value for stage.
+
+        Returns:
+            dict[str, float]: Computed result of ``get_stage_summary``.
+        """
         samples = [
             t.duration_seconds
             for t in self.completed_timings

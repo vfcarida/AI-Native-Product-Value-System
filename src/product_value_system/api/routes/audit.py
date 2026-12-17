@@ -48,6 +48,14 @@ class AuditPrincipal:
     tenant_id: str | None = None
 
     def has_permission(self, permission: str) -> bool:
+        """Return whether has permission for ``AuditPrincipal``.
+
+        Args:
+            permission: Input value for permission.
+
+        Returns:
+            bool: Computed result of ``has_permission``.
+        """
         return "*" in self.permissions or permission in self.permissions
 
 
@@ -74,12 +82,14 @@ class SlidingWindowRateLimiter:
 
 
 class GDPRExportRequest(BaseModel):
+    """Validation schema for gdpr export request configuration and payloads."""
     user_id: str = Field(min_length=1, max_length=100)
     requester_email: str = Field(min_length=3, max_length=254)
     export_format: str = Field(default="json", pattern="^(json|csv)$")
 
 
 class GDPRDeleteRequest(BaseModel):
+    """Validation schema for gdpr delete request configuration and payloads."""
     user_id: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=500)
     retain_audit_logs: bool = True

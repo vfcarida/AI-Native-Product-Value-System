@@ -280,6 +280,11 @@ class ModelRegistry:
             return [m.name for m in ordered]
 
     def set_fallback_chains(self, chains: Mapping[str, list[str]]) -> None:
+        """Execute set fallback chains for ``ModelRegistry``.
+
+        Args:
+            chains: Input value for chains.
+        """
         with self._lock:
             self._fallback_chains = {k: list(v) for k, v in chains.items()}
 

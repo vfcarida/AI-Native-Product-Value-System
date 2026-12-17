@@ -50,6 +50,11 @@ class Evidence:
         self.confidence = max(0.0, min(1.0, float(self.confidence)))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Evidence`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "type": self.type.value,
@@ -66,6 +71,14 @@ class Evidence:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Evidence:
+        """Construct a ``Evidence`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            Evidence: Computed result of ``from_dict``.
+        """
         raw_date = data.get("date")
         parsed_date = (
             datetime.fromisoformat(str(raw_date))
@@ -105,6 +118,11 @@ class Contradiction:
             self.requires_human_review = True
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Contradiction`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "evidence1_id": self.evidence1.id,
             "evidence2_id": self.evidence2.id,
@@ -133,6 +151,11 @@ class Claim:
     quality_scores: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Claim`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "statement": self.statement,
             "supporting_evidence": [e.to_dict() for e in self.supporting_evidence],
@@ -145,6 +168,14 @@ class Claim:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Claim:
+        """Construct a ``Claim`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            Claim: Computed result of ``from_dict``.
+        """
         return cls(
             statement=str(data["statement"]),
             supporting_evidence=[
@@ -176,6 +207,11 @@ class SynthesisReport:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SynthesisReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "topic": self.topic,
             "date": self.date.isoformat(),
@@ -189,6 +225,14 @@ class SynthesisReport:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SynthesisReport:
+        """Construct a ``SynthesisReport`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            SynthesisReport: Computed result of ``from_dict``.
+        """
         raw_date = data.get("date")
         parsed_date = (
             datetime.fromisoformat(str(raw_date))

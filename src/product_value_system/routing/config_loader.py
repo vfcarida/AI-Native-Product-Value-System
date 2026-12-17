@@ -22,12 +22,14 @@ class _StrictModel(BaseModel):
 
 
 class FallbackConfigSchema(_StrictModel):
+    """Validation schema for fallback config schema configuration and payloads."""
     enabled: bool = True
     max_retries: int = Field(default=2, ge=0, le=5)
     backoff_seconds: list[float] = Field(default_factory=lambda: [1.0, 2.0])
 
 
 class CircuitBreakerConfigSchema(_StrictModel):
+    """Validation schema for circuit breaker config schema configuration and payloads."""
     enabled: bool = True
     failure_rate_threshold: float = Field(default=0.5, gt=0.0, le=1.0)
     window_minutes: int = Field(default=60, ge=1, le=1440)
@@ -35,6 +37,7 @@ class CircuitBreakerConfigSchema(_StrictModel):
 
 
 class ABTestingConfigSchema(_StrictModel):
+    """Validation schema for ab testing config schema configuration and payloads."""
     enabled: bool = False
     experiment_strategy: Literal["complexity", "cost_optimized", "bandit", "cascade", "pareto"] = (
         "bandit"
@@ -43,17 +46,20 @@ class ABTestingConfigSchema(_StrictModel):
 
 
 class ConstraintsConfigSchema(_StrictModel):
+    """Validation schema for constraints config schema configuration and payloads."""
     default_min_quality: float = Field(default=0.80, ge=0.0, le=1.0)
     default_max_cost: float | None = Field(default=None, ge=0.0)
     default_max_latency: float | None = Field(default=None, gt=0.0)
 
 
 class PerformanceConfigSchema(_StrictModel):
+    """Validation schema for performance config schema configuration and payloads."""
     routing_timeout_ms: float = Field(default=20.0, gt=0.0)
     cache_routing_decisions: bool = False
 
 
 class RoutingSettingsSchema(_StrictModel):
+    """Validation schema for routing settings schema configuration and payloads."""
     enabled: bool = True
     default_strategy: Literal["complexity", "cost_optimized", "bandit", "cascade", "pareto"] = (
         "cost_optimized"
@@ -69,14 +75,17 @@ class RoutingSettingsSchema(_StrictModel):
 
 
 class RoutingConfigFileSchema(_StrictModel):
+    """Validation schema for routing config file schema configuration and payloads."""
     routing: RoutingSettingsSchema
 
 
 class QualityDomainRuleSchema(_StrictModel):
+    """Validation schema for quality domain rule schema configuration and payloads."""
     min_quality: float = Field(ge=0.0, le=1.0)
 
 
 class QualityRequirementsBodySchema(_StrictModel):
+    """Validation schema for quality requirements body schema configuration and payloads."""
     default_min_quality: float = Field(default=0.80, ge=0.0, le=1.0)
     by_domain: dict[str, QualityDomainRuleSchema] = Field(default_factory=dict)
     by_complexity: dict[Literal["simple", "medium", "complex"], QualityDomainRuleSchema] = Field(
@@ -85,10 +94,12 @@ class QualityRequirementsBodySchema(_StrictModel):
 
 
 class QualityRequirementsFileSchema(_StrictModel):
+    """Validation schema for quality requirements file schema configuration and payloads."""
     quality: QualityRequirementsBodySchema
 
 
 class ModelMappingItemSchema(_StrictModel):
+    """Validation schema for model mapping item schema configuration and payloads."""
     name: str = Field(min_length=1)
     provider: str = Field(min_length=1)
     complexity_tier: Literal["simple", "medium", "complex"]
@@ -111,36 +122,43 @@ class ModelMappingItemSchema(_StrictModel):
 
 
 class ModelMappingsFileSchema(_StrictModel):
+    """Validation schema for model mappings file schema configuration and payloads."""
     models: list[ModelMappingItemSchema] = Field(min_length=1)
     fallback_chains: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class BanditPriorsSchema(_StrictModel):
+    """Validation schema for bandit priors schema configuration and payloads."""
     alpha: float = Field(default=1.0, gt=0.0)
     beta: float = Field(default=1.0, gt=0.0)
 
 
 class BanditSuccessCriteriaSchema(_StrictModel):
+    """Validation schema for bandit success criteria schema configuration and payloads."""
     quality_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
 
 
 class BanditExplorationSchema(_StrictModel):
+    """Validation schema for bandit exploration schema configuration and payloads."""
     min_samples_per_model: int = Field(default=50, ge=0)
     epsilon_greedy_fallback: float = Field(default=0.05, ge=0.0, le=1.0)
 
 
 class BanditPersistenceSchema(_StrictModel):
+    """Validation schema for bandit persistence schema configuration and payloads."""
     save_state: bool = False
     state_file: str = "data/routing/bandit_state.json"
     save_interval_minutes: int = Field(default=5, ge=1)
 
 
 class BanditMetricsSchema(_StrictModel):
+    """Validation schema for bandit metrics schema configuration and payloads."""
     track_regret: bool = True
     regret_window_requests: int = Field(default=1000, ge=1)
 
 
 class ThompsonSamplingBodySchema(_StrictModel):
+    """Validation schema for thompson sampling body schema configuration and payloads."""
     enabled: bool = True
     priors: BanditPriorsSchema = Field(default_factory=BanditPriorsSchema)
     context_features: list[str] = Field(
@@ -155,6 +173,7 @@ class ThompsonSamplingBodySchema(_StrictModel):
 
 
 class BanditConfigFileSchema(_StrictModel):
+    """Validation schema for bandit config file schema configuration and payloads."""
     thompson_sampling: ThompsonSamplingBodySchema
 
 

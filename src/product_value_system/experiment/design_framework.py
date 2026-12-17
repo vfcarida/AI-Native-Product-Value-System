@@ -57,6 +57,11 @@ class ExperimentDesign:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ExperimentDesign`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "hypothesis": self.hypothesis,
@@ -83,6 +88,14 @@ class ExperimentDesign:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ExperimentDesign:
+        """Construct a ``ExperimentDesign`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            ExperimentDesign: Computed result of ``from_dict``.
+        """
         raw_strata = data.get("stratification")
         strata = (
             [
@@ -131,6 +144,11 @@ class DesignValidation:
     recommendations: list[str]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DesignValidation`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "is_valid": self.is_valid,
             "warnings": list(self.warnings),

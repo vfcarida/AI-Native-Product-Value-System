@@ -31,6 +31,7 @@ from product_value_system.persistence.platform_store import (
 
 
 class UpsertSquadRequest(BaseModel):
+    """Validation schema for upsert squad request configuration and payloads."""
     squad_id: str = Field(min_length=1, max_length=128)
     name: str = Field(min_length=1, max_length=200)
     tribe: str = Field(default="", max_length=128)
@@ -44,6 +45,7 @@ class UpsertSquadRequest(BaseModel):
 
 
 class UpsertRepositoryRequest(BaseModel):
+    """Validation schema for upsert repository request configuration and payloads."""
     repo_id: str = Field(min_length=1, max_length=128)
     github_full_name: str = Field(
         min_length=3,

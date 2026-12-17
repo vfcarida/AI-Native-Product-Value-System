@@ -26,6 +26,11 @@ class ExtractionAlert:
     timestamp: datetime
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ExtractionAlert`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "user_id": self.user_id,
             "risk_score": round(self.risk_score, 4),

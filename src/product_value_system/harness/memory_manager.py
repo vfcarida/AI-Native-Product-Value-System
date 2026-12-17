@@ -200,6 +200,11 @@ class MemoryEntry:
     importance: float = 0.5
 
     def to_message_dict(self) -> dict[str, Any]:
+        """Execute to message dict for ``MemoryEntry``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_message_dict``.
+        """
         return {
             "role": self.role,
             "content": self.content,
@@ -208,6 +213,11 @@ class MemoryEntry:
         }
 
     def to_state(self) -> dict[str, Any]:
+        """Execute to state for ``MemoryEntry``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_state``.
+        """
         return {
             "entry_id": self.entry_id,
             "role": self.role,
@@ -221,6 +231,14 @@ class MemoryEntry:
 
     @classmethod
     def from_state(cls, raw: Mapping[str, Any]) -> MemoryEntry:
+        """Execute from state for ``MemoryEntry``.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            MemoryEntry: Computed result of ``from_state``.
+        """
         return cls(
             entry_id=str(raw["entry_id"]),
             role=str(raw["role"]),
@@ -245,6 +263,11 @@ class SemanticRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_state(self) -> dict[str, Any]:
+        """Execute to state for ``SemanticRecord``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_state``.
+        """
         return {
             "record_id": self.record_id,
             "content": self.content,
@@ -256,6 +279,14 @@ class SemanticRecord:
 
     @classmethod
     def from_state(cls, raw: Mapping[str, Any]) -> SemanticRecord:
+        """Execute from state for ``SemanticRecord``.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            SemanticRecord: Computed result of ``from_state``.
+        """
         return cls(
             record_id=str(raw["record_id"]),
             content=str(raw["content"]),
@@ -292,6 +323,17 @@ class RecencyStrategy(PruningStrategy):
         total: int,
         current_task: str,
     ) -> float:
+        """Execute score entry for ``RecencyStrategy``.
+
+        Args:
+            entry: Input value for entry.
+            index: Input value for index.
+            total: Input value for total.
+            current_task: Input value for current task.
+
+        Returns:
+            float: Computed result of ``score_entry``.
+        """
         if total <= 1:
             return 1.0
         return index / (total - 1)
@@ -308,6 +350,17 @@ class RelevanceStrategy(PruningStrategy):
         total: int,
         current_task: str,
     ) -> float:
+        """Execute score entry for ``RelevanceStrategy``.
+
+        Args:
+            entry: Input value for entry.
+            index: Input value for index.
+            total: Input value for total.
+            current_task: Input value for current task.
+
+        Returns:
+            float: Computed result of ``score_entry``.
+        """
         task_kw = _keywords(current_task)
         if not task_kw:
             # Blend slight importance bias with recency when no task query is set yet.
@@ -331,6 +384,17 @@ class ImportanceStrategy(PruningStrategy):
         total: int,
         current_task: str,
     ) -> float:
+        """Execute score entry for ``ImportanceStrategy``.
+
+        Args:
+            entry: Input value for entry.
+            index: Input value for index.
+            total: Input value for total.
+            current_task: Input value for current task.
+
+        Returns:
+            float: Computed result of ``score_entry``.
+        """
         recency_tiebreak = (index / (total - 1)) * 0.05 if total > 1 else 0.0
         return min(1.0, entry.importance + recency_tiebreak)
 
@@ -362,6 +426,17 @@ class RelevanceAndRecencyStrategy(PruningStrategy):
         total: int,
         current_task: str,
     ) -> float:
+        """Execute score entry for ``RelevanceAndRecencyStrategy``.
+
+        Args:
+            entry: Input value for entry.
+            index: Input value for index.
+            total: Input value for total.
+            current_task: Input value for current task.
+
+        Returns:
+            float: Computed result of ``score_entry``.
+        """
         rel = self._rel.score_entry(entry, index=index, total=total, current_task=current_task)
         rec = self._rec.score_entry(entry, index=index, total=total, current_task=current_task)
         return (

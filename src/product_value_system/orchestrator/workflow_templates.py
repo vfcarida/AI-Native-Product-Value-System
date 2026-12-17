@@ -174,12 +174,27 @@ class PrototypeWorkflow(WorkflowTemplate):
     """Fast discovery template skipping unit tests and security review by default."""
 
     def name(self) -> str:
+        """Execute name for ``PrototypeWorkflow``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "prototype"
 
     def required_stages(self) -> set[str]:
+        """Execute required stages for ``PrototypeWorkflow``.
+
+        Returns:
+            set[str]: Computed result of ``required_stages``.
+        """
         return {"requirements_gathering", "prototyping"}
 
     def parameters(self) -> list[TemplateParameter]:
+        """Execute parameters for ``PrototypeWorkflow``.
+
+        Returns:
+            list[TemplateParameter]: Computed result of ``parameters``.
+        """
         return [
             TemplateParameter("skip_tests", bool, True, "Omit unit_tests for rapid iteration"),
             TemplateParameter(
@@ -197,6 +212,14 @@ class PrototypeWorkflow(WorkflowTemplate):
         ]
 
     def build_workflow(self, **params: Any) -> list[Stage]:
+        """Build a new workflow for ``PrototypeWorkflow``.
+
+        Args:
+            params: Input value for params.
+
+        Returns:
+            list[Stage]: Computed result of ``build_workflow``.
+        """
         cfg = self.resolve_parameters(**params)
         executors: Mapping[str, Callable[..., Any]] | None = cfg["executors"]
         par_cfg = ParallelExecutionConfig(max_concurrency=2) if cfg["parallel_research"] else None
@@ -271,12 +294,27 @@ class MVPWorkflow(WorkflowTemplate):
     """Balanced template pairing parallel discovery research with core quality gates."""
 
     def name(self) -> str:
+        """Execute name for ``MVPWorkflow``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "mvp"
 
     def required_stages(self) -> set[str]:
+        """Execute required stages for ``MVPWorkflow``.
+
+        Returns:
+            set[str]: Computed result of ``required_stages``.
+        """
         return {"requirements_gathering", "architecture_design", "implementation", "mvp_release"}
 
     def parameters(self) -> list[TemplateParameter]:
+        """Execute parameters for ``MVPWorkflow``.
+
+        Returns:
+            list[TemplateParameter]: Computed result of ``parameters``.
+        """
         return [
             TemplateParameter("skip_tests", bool, False, "Skip unit_tests stage when disabled"),
             TemplateParameter(
@@ -300,6 +338,14 @@ class MVPWorkflow(WorkflowTemplate):
         ]
 
     def build_workflow(self, **params: Any) -> list[Stage]:
+        """Build a new workflow for ``MVPWorkflow``.
+
+        Args:
+            params: Input value for params.
+
+        Returns:
+            list[Stage]: Computed result of ``build_workflow``.
+        """
         cfg = self.resolve_parameters(**params)
         executors: Mapping[str, Callable[..., Any]] | None = cfg["executors"]
         parallel = bool(cfg["parallel_research"])
@@ -400,9 +446,19 @@ class ProductionWorkflow(WorkflowTemplate):
     """Full-rigor template covering parallel discovery, testing, security, and compliance."""
 
     def name(self) -> str:
+        """Execute name for ``ProductionWorkflow``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "production"
 
     def required_stages(self) -> set[str]:
+        """Execute required stages for ``ProductionWorkflow``.
+
+        Returns:
+            set[str]: Computed result of ``required_stages``.
+        """
         return {
             "requirements_gathering",
             "architecture_design",
@@ -411,6 +467,11 @@ class ProductionWorkflow(WorkflowTemplate):
         }
 
     def parameters(self) -> list[TemplateParameter]:
+        """Execute parameters for ``ProductionWorkflow``.
+
+        Returns:
+            list[TemplateParameter]: Computed result of ``parameters``.
+        """
         return [
             TemplateParameter("skip_tests", bool, False, "Skip unit and integration tests"),
             TemplateParameter("skip_security_review", bool, False, "Skip security review stage"),
@@ -435,6 +496,14 @@ class ProductionWorkflow(WorkflowTemplate):
         ]
 
     def build_workflow(self, **params: Any) -> list[Stage]:
+        """Build a new workflow for ``ProductionWorkflow``.
+
+        Args:
+            params: Input value for params.
+
+        Returns:
+            list[Stage]: Computed result of ``build_workflow``.
+        """
         cfg = self.resolve_parameters(**params)
         executors: Mapping[str, Callable[..., Any]] | None = cfg["executors"]
         parallel = bool(cfg["parallel_research"])

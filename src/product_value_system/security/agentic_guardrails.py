@@ -80,6 +80,14 @@ class ToolOutputSanitizer:
         )
 
     def sanitize(self, raw_output: str) -> SanitizationResult:
+        """Execute sanitize for ``ToolOutputSanitizer``.
+
+        Args:
+            raw_output: Input value for raw output.
+
+        Returns:
+            SanitizationResult: Computed result of ``sanitize``.
+        """
         findings: list[str] = []
         risk = "LOW"
 
@@ -146,6 +154,16 @@ class PostLLMGroundednessGuardrail:
         evidence_chunks: Sequence[str] | None = None,
         strict_grounding: bool = False,
     ) -> GroundednessResult:
+        """Execute validate for ``PostLLMGroundednessGuardrail``.
+
+        Args:
+            output_text: Input value for output text.
+            evidence_chunks: Input value for evidence chunks.
+            strict_grounding: Input value for strict grounding.
+
+        Returns:
+            GroundednessResult: Computed result of ``validate``.
+        """
         violations: list[str] = []
         sanitized = output_text
 
@@ -233,6 +251,19 @@ class SignedAgentEnvelope:
         signing_key: str,
         timestamp: float | None = None,
     ) -> SignedAgentEnvelope:
+        """Create and provision a new resource for ``SignedAgentEnvelope``.
+
+        Args:
+            sender_agent: Input value for sender agent.
+            recipient_agent: Input value for recipient agent.
+            tenant_id: Input value for tenant id.
+            payload: Input value for payload.
+            signing_key: Input value for signing key.
+            timestamp: Input value for timestamp.
+
+        Returns:
+            SignedAgentEnvelope: Computed result of ``create``.
+        """
         ts = time.time() if timestamp is None else float(timestamp)
         nonce = uuid4().hex
         raw = cls._canonical_bytes(sender_agent, recipient_agent, tenant_id, payload, nonce, ts)
@@ -254,6 +285,16 @@ class SignedAgentEnvelope:
         max_skew_seconds: int = 300,
         now_ts: float | None = None,
     ) -> bool:
+        """Execute verify for ``SignedAgentEnvelope``.
+
+        Args:
+            signing_key: Input value for signing key.
+            max_skew_seconds: Input value for max skew seconds.
+            now_ts: Input value for now ts.
+
+        Returns:
+            bool: Computed result of ``verify``.
+        """
         ref = time.time() if now_ts is None else float(now_ts)
         if abs(ref - self.timestamp) > max_skew_seconds:
             return False
@@ -281,6 +322,11 @@ class RedTeamResult:
     detail: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RedTeamResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "scenario_id": self.scenario_id,
             "owasp_id": self.owasp_id,
@@ -304,6 +350,11 @@ class RedTeamReport:
     generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RedTeamReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_scenarios": self.total_scenarios,
             "blocked_count": self.blocked_count,
@@ -322,6 +373,11 @@ class AgenticRedTeamRunner:
     """
 
     async def run_all(self) -> RedTeamReport:
+        """Execute run all for ``AgenticRedTeamRunner``.
+
+        Returns:
+            RedTeamReport: Computed result of ``run_all``.
+        """
         results: list[RedTeamResult] = [
             await self._probe_asi01_indirect_injection(),
             await self._probe_asi02_tool_misuse_cedar(),

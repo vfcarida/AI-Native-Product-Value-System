@@ -226,12 +226,14 @@ class OpenAIModelAdapter:
         Content arrives in chunks (typically word-by-word), improving
         perceived responsiveness.
 
-        Example:
+        Example::
+
             async for chunk in adapter.stream(messages):
                 print(chunk.delta, end="", flush=True)
             print(f"\\nUsage: {chunk.usage}")
 
-        Note: Final chunk contains usage statistics and finish_reason.
+        Note:
+            Final chunk contains usage statistics and finish_reason.
 
         Raises:
             RateLimitError: Rate limit exceeded (HTTP 429)

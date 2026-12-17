@@ -37,6 +37,11 @@ class VulnerabilityFinding:
     summary: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``VulnerabilityFinding`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "package": self.package,
             "installed_version": self.installed_version,
@@ -58,6 +63,11 @@ class DependencyScanReport:
     severity_counts: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DependencyScanReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "passed": self.passed,
             "scanned_packages": self.scanned_packages,

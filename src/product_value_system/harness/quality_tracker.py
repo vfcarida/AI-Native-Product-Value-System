@@ -31,9 +31,24 @@ class TelemetryClient(Protocol):
         name: str,
         value: float,
         labels: dict[str, Any] | None = None,
-    ) -> None: ...
+    ) -> None:
+        """Record metric for ``TelemetryClient``.
 
-    def record_event(self, name: str, payload: dict[str, Any]) -> None: ...
+        Args:
+            name: Input value for name.
+            value: Input value for value.
+            labels: Input value for labels.
+        """
+        ...
+
+    def record_event(self, name: str, payload: dict[str, Any]) -> None:
+        """Record event for ``TelemetryClient``.
+
+        Args:
+            name: Input value for name.
+            payload: Input value for payload.
+        """
+        ...
 
 
 class PVSMetricsTelemetryAdapter:
@@ -50,6 +65,13 @@ class PVSMetricsTelemetryAdapter:
         value: float,
         labels: dict[str, Any] | None = None,
     ) -> None:
+        """Record metric for ``PVSMetricsTelemetryAdapter``.
+
+        Args:
+            name: Input value for name.
+            value: Input value for value.
+            labels: Input value for labels.
+        """
         tag_map = dict(labels or {})
         self.metrics.append((name, float(value), tag_map))
         if self._pvs_metrics is not None and name == "harness.quality.overall":
@@ -59,6 +81,12 @@ class PVSMetricsTelemetryAdapter:
         logger.debug("harness.metric name=%s value=%.4f labels=%s", name, value, tag_map)
 
     def record_event(self, name: str, payload: dict[str, Any]) -> None:
+        """Record event for ``PVSMetricsTelemetryAdapter``.
+
+        Args:
+            name: Input value for name.
+            payload: Input value for payload.
+        """
         self.events.append((name, dict(payload)))
         logger.warning("harness.event name=%s payload=%s", name, payload)
 
@@ -92,6 +120,11 @@ class QualityMetrics:
     window_time_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``QualityMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "timestamp": self.timestamp.isoformat(),
             "step_number": self.step_number,
@@ -107,6 +140,14 @@ class QualityMetrics:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> QualityMetrics:
+        """Construct a ``QualityMetrics`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            QualityMetrics: Computed result of ``from_dict``.
+        """
         ts = datetime.fromisoformat(str(raw["timestamp"]))
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=UTC)
@@ -134,6 +175,11 @@ class QualityAlert:
     metrics: QualityMetrics
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``QualityAlert`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "type": self.type,
             "severity": self.severity,

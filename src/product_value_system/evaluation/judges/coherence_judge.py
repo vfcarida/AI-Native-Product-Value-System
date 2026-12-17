@@ -56,9 +56,22 @@ class CoherenceJudge(BaseJudge):
     """Evaluate narrative continuity, goal consistency, and context retention (1–5 scale)."""
 
     def name(self) -> str:
+        """Execute name for ``CoherenceJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "coherence"
 
     async def judge(self, trajectory: Trajectory) -> JudgeResult:
+        """Execute judge for ``CoherenceJudge``.
+
+        Args:
+            trajectory: Input value for trajectory.
+
+        Returns:
+            JudgeResult: Computed result of ``judge``.
+        """
         if not trajectory.steps:
             return JudgeResult(
                 score=1.0,

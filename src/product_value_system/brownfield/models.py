@@ -30,9 +30,19 @@ class CommitChange:
 
     @property
     def lines_changed(self) -> int:
+        """Return the lines changed attribute for ``CommitChange``.
+
+        Returns:
+            int: Computed result of ``lines_changed``.
+        """
         return self.lines_added + self.lines_deleted
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CommitChange`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "commit_hash": self.commit_hash,
             "author": self.author,

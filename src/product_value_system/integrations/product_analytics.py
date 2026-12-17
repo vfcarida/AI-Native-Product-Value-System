@@ -75,6 +75,17 @@ class PostHogAnalyticsAdapter:
         end_date: datetime,
         filters: dict[str, Any] | None = None,
     ) -> MetricResult:
+        """Query metric for ``PostHogAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            filters: Input value for filters.
+
+        Returns:
+            MetricResult: Computed result of ``query_metric``.
+        """
         if not _SAFE_METRIC_RE.match(metric_name):
             raise ValueError(f"Invalid metric identifier: {metric_name!r}")
         payload = {
@@ -114,6 +125,18 @@ class PostHogAnalyticsAdapter:
         granularity: str = "daily",
         filters: dict[str, Any] | None = None,
     ) -> TimeseriesResult:
+        """Query timeseries for ``PostHogAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            granularity: Input value for granularity.
+            filters: Input value for filters.
+
+        Returns:
+            TimeseriesResult: Computed result of ``query_timeseries``.
+        """
         interval = {"hourly": "hour", "daily": "day", "weekly": "week"}.get(granularity, "day")
         payload = {
             "query": {
@@ -151,6 +174,7 @@ class PostHogAnalyticsAdapter:
         )
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``PostHogAnalyticsAdapter``."""
         await self._client.aclose()
 
 
@@ -197,6 +221,17 @@ class AmplitudeAnalyticsAdapter:
         end_date: datetime,
         filters: dict[str, Any] | None = None,  # noqa: ARG002
     ) -> MetricResult:
+        """Query metric for ``AmplitudeAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            filters: Input value for filters.
+
+        Returns:
+            MetricResult: Computed result of ``query_metric``.
+        """
         ts = await self.query_timeseries(metric_name, start_date, end_date)
         total = sum(ts.values)
         return MetricResult(
@@ -215,6 +250,18 @@ class AmplitudeAnalyticsAdapter:
         granularity: str = "daily",
         filters: dict[str, Any] | None = None,  # noqa: ARG002
     ) -> TimeseriesResult:
+        """Query timeseries for ``AmplitudeAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            granularity: Input value for granularity.
+            filters: Input value for filters.
+
+        Returns:
+            TimeseriesResult: Computed result of ``query_timeseries``.
+        """
         interval = {"hourly": -3600000, "daily": 1, "weekly": 7}.get(granularity, 1)
         resp = await self._client.get(
             "/api/2/events/segmentation",
@@ -244,6 +291,9 @@ class AmplitudeAnalyticsAdapter:
         )
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``AmplitudeAnalyticsAdapter``.
+        """
         await self._client.aclose()
 
 
@@ -294,6 +344,17 @@ class BigQueryAnalyticsAdapter:
         end_date: datetime,
         filters: dict[str, Any] | None = None,  # noqa: ARG002
     ) -> MetricResult:
+        """Query metric for ``BigQueryAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            filters: Input value for filters.
+
+        Returns:
+            MetricResult: Computed result of ``query_metric``.
+        """
         sql = (
             f"SELECT AVG(metric_value) AS avg_val, COUNT(*) AS cnt "
             f"FROM `{self.project_id}.{self.dataset}.{self.table}` "
@@ -348,6 +409,18 @@ class BigQueryAnalyticsAdapter:
         granularity: str = "daily",
         filters: dict[str, Any] | None = None,  # noqa: ARG002
     ) -> TimeseriesResult:
+        """Query timeseries for ``BigQueryAnalyticsAdapter``.
+
+        Args:
+            metric_name: Input value for metric name.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+            granularity: Input value for granularity.
+            filters: Input value for filters.
+
+        Returns:
+            TimeseriesResult: Computed result of ``query_timeseries``.
+        """
         trunc = {"hourly": "HOUR", "daily": "DAY", "weekly": "WEEK"}.get(granularity, "DAY")
         sql = (
             f"SELECT TIMESTAMP_TRUNC(ts, {trunc}) AS bucket, AVG(metric_value) AS avg_val "
@@ -398,6 +471,9 @@ class BigQueryAnalyticsAdapter:
         )
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``BigQueryAnalyticsAdapter``.
+        """
         await self._client.aclose()
 
 
@@ -466,6 +542,11 @@ class ContinuousDiscoveryPipeline:
 
     @property
     def feedback_items(self) -> list[FeedbackItem]:
+        """Return the feedback items attribute for ``ContinuousDiscoveryPipeline``.
+
+        Returns:
+            list[FeedbackItem]: Computed result of ``feedback_items``.
+        """
         return list(self._feedback)
 
     async def evaluate_outcome_and_trigger_discovery(

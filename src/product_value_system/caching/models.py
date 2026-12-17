@@ -200,10 +200,20 @@ class CacheMetrics:
 
     @property
     def miss_rate(self) -> float:
+        """Return the miss rate attribute for ``CacheMetrics``.
+
+        Returns:
+            float: Computed result of ``miss_rate``.
+        """
         total = self.hit_count + self.miss_count
         return (self.miss_count / total) if total > 0 else 0.0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CacheMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "hit_count": self.hit_count,
             "miss_count": self.miss_count,

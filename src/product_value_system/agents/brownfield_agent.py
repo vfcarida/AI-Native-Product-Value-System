@@ -43,6 +43,11 @@ class FileComplexity:
     class_count: int
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``FileComplexity`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file_path": self.file_path,
             "lines_of_code": self.lines_of_code,
@@ -69,6 +74,11 @@ class ModernizationPriority:
     recommendation: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ModernizationPriority`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file_path": self.file_path,
             "priority_rank": self.priority_rank,
@@ -99,6 +109,11 @@ class ModernizationReport:
     strangler_plans: list[StranglerPlan] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ModernizationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "repo_path": self.repo_path,
             "summary": {
@@ -175,6 +190,15 @@ class StaticComplexityAnalyzer:
     """Lightweight multi-language static structure & cyclomatic complexity scanner."""
 
     def analyze_file(self, root: Path, file_path: Path) -> FileComplexity:
+        """Execute analyze file for ``StaticComplexityAnalyzer``.
+
+        Args:
+            root: Input value for root.
+            file_path: Input value for file path.
+
+        Returns:
+            FileComplexity: Computed result of ``analyze_file``.
+        """
         rel = file_path.relative_to(root).as_posix()
         try:
             text = file_path.read_text(encoding="utf-8", errors="ignore")

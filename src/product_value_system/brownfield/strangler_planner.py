@@ -51,6 +51,11 @@ class ReplacementStep:
     prerequisites: list[int] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ReplacementStep`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "step_number": self.step_number,
             "description": self.description,
@@ -74,6 +79,11 @@ class StranglerPlan:
     risk_assessment: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``StranglerPlan`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "target_module": self.target_module.to_dict(),
             "priority_score": round(self.priority_score, 4),
@@ -120,6 +130,14 @@ class StranglerPlanner:
 
     @classmethod
     def from_yaml(cls, path: Path | str) -> StranglerPlanner:
+        """Execute from yaml for ``StranglerPlanner``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            StranglerPlanner: Computed result of ``from_yaml``.
+        """
         return cls(load_strangler_config(path))
 
     async def plan(

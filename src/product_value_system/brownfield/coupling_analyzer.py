@@ -21,6 +21,11 @@ class Coupling:
     file2_total_changes: int
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Coupling`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file1": self.file1,
             "file2": self.file2,

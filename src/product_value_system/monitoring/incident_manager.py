@@ -209,26 +209,51 @@ class IncidentRecord:
 
     @property
     def policy(self) -> SeverityPolicy:
+        """Return the policy attribute for ``IncidentRecord``.
+
+        Returns:
+            SeverityPolicy: Computed result of ``policy``.
+        """
         return SEVERITY_POLICIES[self.severity]
 
     @property
     def mtta_seconds(self) -> float | None:
+        """Return the mtta seconds attribute for ``IncidentRecord``.
+
+        Returns:
+            float | None: Computed result of ``mtta_seconds``.
+        """
         if self.acknowledged_at is None:
             return None
         return max(0.0, (self.acknowledged_at - self.started_at).total_seconds())
 
     @property
     def mttr_seconds(self) -> float | None:
+        """Return the mttr seconds attribute for ``IncidentRecord``.
+
+        Returns:
+            float | None: Computed result of ``mttr_seconds``.
+        """
         if self.resolved_at is None:
             return None
         return max(0.0, (self.resolved_at - self.started_at).total_seconds())
 
     def ack_sla_met(self) -> bool | None:
+        """Execute ack sla met for ``IncidentRecord``.
+
+        Returns:
+            bool | None: Computed result of ``ack_sla_met``.
+        """
         if self.mtta_seconds is None or self.policy.ack_sla_minutes is None:
             return None
         return self.mtta_seconds <= self.policy.ack_sla_minutes * 60
 
     def mttr_sla_met(self) -> bool | None:
+        """Execute mttr sla met for ``IncidentRecord``.
+
+        Returns:
+            bool | None: Computed result of ``mttr_sla_met``.
+        """
         if self.mttr_seconds is None or self.policy.target_mttr_minutes is None:
             return None
         return self.mttr_seconds <= self.policy.target_mttr_minutes * 60
@@ -250,6 +275,18 @@ class IncidentManager:
         incident_commander: str | None = None,
         started_at: datetime | None = None,
     ) -> IncidentRecord:
+        """Execute declare incident for ``IncidentManager``.
+
+        Args:
+            title: Input value for title.
+            severity: Input value for severity.
+            category: Input value for category.
+            incident_commander: Input value for incident commander.
+            started_at: Input value for started at.
+
+        Returns:
+            IncidentRecord: Computed result of ``declare_incident``.
+        """
         now = started_at or datetime.now(UTC)
         self._counter += 1
         incident_id = f"INC-{now.strftime('%Y%m%d-%H%M')}-{self._counter:03d}"
@@ -275,6 +312,14 @@ class IncidentManager:
         return record
 
     def get(self, incident_id: str) -> IncidentRecord:
+        """Retrieve an entry by key for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+
+        Returns:
+            IncidentRecord: Computed result of ``get``.
+        """
         return self._incidents[incident_id]
 
     def acknowledge(
@@ -284,6 +329,16 @@ class IncidentManager:
         incident_commander: str,
         at: datetime | None = None,
     ) -> IncidentRecord:
+        """Execute acknowledge for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+            incident_commander: Input value for incident commander.
+            at: Input value for at.
+
+        Returns:
+            IncidentRecord: Computed result of ``acknowledge``.
+        """
         rec = self._incidents[incident_id]
         now = at or datetime.now(UTC)
         rec.incident_commander = incident_commander
@@ -306,6 +361,18 @@ class IncidentManager:
         actor: str,
         at: datetime | None = None,
     ) -> IncidentRecord:
+        """Execute change severity for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+            new_severity: Input value for new severity.
+            reason: Input value for reason.
+            actor: Input value for actor.
+            at: Input value for at.
+
+        Returns:
+            IncidentRecord: Computed result of ``change_severity``.
+        """
         rec = self._incidents[incident_id]
         now = at or datetime.now(UTC)
         old = rec.severity
@@ -331,6 +398,18 @@ class IncidentManager:
         status: IncidentStatus | None = None,
         at: datetime | None = None,
     ) -> IncidentRecord:
+        """Register timeline event for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+            actor: Input value for actor.
+            message: Input value for message.
+            status: Input value for status.
+            at: Input value for at.
+
+        Returns:
+            IncidentRecord: Computed result of ``add_timeline_event``.
+        """
         rec = self._incidents[incident_id]
         now = at or datetime.now(UTC)
         if status is not None:
@@ -352,6 +431,17 @@ class IncidentManager:
         summary: str,
         at: datetime | None = None,
     ) -> IncidentRecord:
+        """Execute resolve for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+            actor: Input value for actor.
+            summary: Input value for summary.
+            at: Input value for at.
+
+        Returns:
+            IncidentRecord: Computed result of ``resolve``.
+        """
         rec = self._incidents[incident_id]
         now = at or datetime.now(UTC)
         rec.status = IncidentStatus.RESOLVED
@@ -372,6 +462,16 @@ class IncidentManager:
         postmortem_url: str,
         action_items: list[ActionItem] | None = None,
     ) -> IncidentRecord:
+        """Execute complete postmortem for ``IncidentManager``.
+
+        Args:
+            incident_id: Input value for incident id.
+            postmortem_url: Input value for postmortem url.
+            action_items: Input value for action items.
+
+        Returns:
+            IncidentRecord: Computed result of ``complete_postmortem``.
+        """
         rec = self._incidents[incident_id]
         rec.postmortem_completed = True
         rec.postmortem_url = postmortem_url
@@ -380,6 +480,11 @@ class IncidentManager:
         return rec
 
     def median_mttr_by_severity(self) -> dict[IncidentSeverity, float]:
+        """Execute median mttr by severity for ``IncidentManager``.
+
+        Returns:
+            dict[IncidentSeverity, float]: Computed result of ``median_mttr_by_severity``.
+        """
         grouped: dict[IncidentSeverity, list[float]] = {}
         for rec in self._incidents.values():
             if rec.mttr_seconds is not None:

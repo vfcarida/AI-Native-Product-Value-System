@@ -70,6 +70,11 @@ class GameDayScenarioResult:
     kaizen_actions: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``GameDayScenarioResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "scenario_id": self.scenario_id,
             "title": self.title,
@@ -96,6 +101,11 @@ class GameDayReport:
     kaizen_backlog: list[str]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``GameDayReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "platform_version": self.platform_version,
             "environment": self.environment,
@@ -108,6 +118,11 @@ class GameDayReport:
         }
 
     def render_markdown(self) -> str:
+        """Render markdown for ``GameDayReport``.
+
+        Returns:
+            str: Computed result of ``render_markdown``.
+        """
         lines = [
             "# Chaos Engineering GameDay Report (PROD-015)",
             "",
@@ -152,6 +167,14 @@ class GameDayScenarioRunner:
         self,
         scenario_ids: list[str] | None = None,
     ) -> GameDayReport:
+        """Execute run suite for ``GameDayScenarioRunner``.
+
+        Args:
+            scenario_ids: Input value for scenario ids.
+
+        Returns:
+            GameDayReport: Computed result of ``run_suite``.
+        """
         selected = scenario_ids or list(self.SUPPORTED_SCENARIOS)
         results: list[GameDayScenarioResult] = []
         for sid in selected:
@@ -171,6 +194,14 @@ class GameDayScenarioRunner:
         )
 
     async def run_scenario(self, scenario_id: str) -> GameDayScenarioResult:
+        """Execute run scenario for ``GameDayScenarioRunner``.
+
+        Args:
+            scenario_id: Input value for scenario id.
+
+        Returns:
+            GameDayScenarioResult: Computed result of ``run_scenario``.
+        """
         normalized = scenario_id.strip().upper()
         dispatch = {
             "GAMEDAY-001": self._run_gameday_001_pod_circuit_breaker,
@@ -387,6 +418,11 @@ class DRDrillReport:
     audit_hmac_valid: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DRDrillReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "platform_version": self.platform_version,
             "executed_at": self.executed_at,
@@ -403,6 +439,11 @@ class DRDrillReport:
         }
 
     def render_markdown(self) -> str:
+        """Render markdown for ``DRDrillReport``.
+
+        Returns:
+            str: Computed result of ``render_markdown``.
+        """
         return "\n".join(
             [
                 "# Quarterly Disaster Recovery Drill Report (PROD-010 / PROD-015)",
@@ -441,6 +482,14 @@ class DRDrillVerifier:
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     async def execute_drill(self, work_dir: Path | None = None) -> DRDrillReport:
+        """Execute execute drill for ``DRDrillVerifier``.
+
+        Args:
+            work_dir: Input value for work dir.
+
+        Returns:
+            DRDrillReport: Computed result of ``execute_drill``.
+        """
         temp_ctx = (
             tempfile.TemporaryDirectory(prefix="pvs-dr-drill-") if work_dir is None else None
         )
@@ -561,6 +610,11 @@ class DORAAIBaselineReport:
     space_scores: dict[str, Any]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DORAAIBaselineReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "platform_version": self.platform_version,
             "collected_at": self.collected_at,
@@ -572,6 +626,11 @@ class DORAAIBaselineReport:
         }
 
     def render_markdown(self) -> str:
+        """Render markdown for ``DORAAIBaselineReport``.
+
+        Returns:
+            str: Computed result of ``render_markdown``.
+        """
         return "\n".join(
             [
                 "# DORA AI 7-Capabilities & SPACE Baseline Snapshot (PROD-015)",
@@ -593,6 +652,14 @@ class DORAAIBaselineCollector:
     """Collects an isolated, non-punitive DORA AI & SPACE baseline snapshot."""
 
     async def collect(self, config_path: Path | str | None = None) -> DORAAIBaselineReport:
+        """Execute collect for ``DORAAIBaselineCollector``.
+
+        Args:
+            config_path: Input value for config path.
+
+        Returns:
+            DORAAIBaselineReport: Computed result of ``collect``.
+        """
         from prometheus_client import CollectorRegistry
 
         reg = CollectorRegistry()

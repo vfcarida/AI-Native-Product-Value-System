@@ -33,7 +33,18 @@ class WorkflowEngine(Protocol):
         *,
         require_human_approval: bool = True,
         max_build_iterations: int = 3,
-    ) -> str: ...
+    ) -> str:
+        """Execute start run for ``WorkflowEngine``.
+
+        Args:
+            run: Input value for run.
+            require_human_approval: Input value for require human approval.
+            max_build_iterations: Input value for max build iterations.
+
+        Returns:
+            str: Computed result of ``start_run``.
+        """
+        ...
 
     async def signal_approval(
         self,
@@ -44,7 +55,18 @@ class WorkflowEngine(Protocol):
         actor_role: str,
         comment: str = "",
         quorum_satisfied: bool = True,
-    ) -> None: ...
+    ) -> None:
+        """Deliver a approval workflow signal for ``WorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            comment: Input value for comment.
+            quorum_satisfied: Input value for quorum satisfied.
+        """
+        ...
 
     async def signal_rejection(
         self,
@@ -53,7 +75,16 @@ class WorkflowEngine(Protocol):
         tenant_id: str,
         actor_user_id: str,
         comment: str = "",
-    ) -> None: ...
+    ) -> None:
+        """Deliver a rejection workflow signal for ``WorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            comment: Input value for comment.
+        """
+        ...
 
     async def signal_cancel(
         self,
@@ -61,7 +92,15 @@ class WorkflowEngine(Protocol):
         *,
         tenant_id: str,
         reason: str = "",
-    ) -> None: ...
+    ) -> None:
+        """Deliver a cancel workflow signal for ``WorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            reason: Input value for reason.
+        """
+        ...
 
     async def signal_budget_override(
         self,
@@ -71,9 +110,29 @@ class WorkflowEngine(Protocol):
         override_id: str,
         additional_usd: float,
         granted_by: str,
-    ) -> None: ...
+    ) -> None:
+        """Deliver a budget override workflow signal for ``WorkflowEngine``.
 
-    async def describe_run(self, run_id: str, *, tenant_id: str) -> dict[str, Any]: ...
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            override_id: Input value for override id.
+            additional_usd: Input value for additional usd.
+            granted_by: Input value for granted by.
+        """
+        ...
+
+    async def describe_run(self, run_id: str, *, tenant_id: str) -> dict[str, Any]:
+        """Execute describe run for ``WorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``describe_run``.
+        """
+        ...
 
 
 class LocalWorkflowEngine:
@@ -97,6 +156,16 @@ class LocalWorkflowEngine:
         require_human_approval: bool = True,
         max_build_iterations: int = 3,
     ) -> str:
+        """Execute start run for ``LocalWorkflowEngine``.
+
+        Args:
+            run: Input value for run.
+            require_human_approval: Input value for require human approval.
+            max_build_iterations: Input value for max build iterations.
+
+        Returns:
+            str: Computed result of ``start_run``.
+        """
         job = await self.job_queue.enqueue(
             run_id=run.run_id,
             tenant_id=run.tenant_id,
@@ -120,6 +189,16 @@ class LocalWorkflowEngine:
         comment: str = "",
         quorum_satisfied: bool = True,
     ) -> None:
+        """Deliver a approval workflow signal for ``LocalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            comment: Input value for comment.
+            quorum_satisfied: Input value for quorum satisfied.
+        """
         if not quorum_satisfied:
             return
         await self.job_queue.enqueue(
@@ -143,6 +222,14 @@ class LocalWorkflowEngine:
         actor_user_id: str,
         comment: str = "",
     ) -> None:
+        """Deliver a rejection workflow signal for ``LocalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            comment: Input value for comment.
+        """
         _ = (run_id, tenant_id, actor_user_id, comment)
         return None
 
@@ -153,6 +240,13 @@ class LocalWorkflowEngine:
         tenant_id: str,
         reason: str = "",
     ) -> None:
+        """Deliver a cancel workflow signal for ``LocalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            reason: Input value for reason.
+        """
         _ = (run_id, tenant_id, reason)
         return None
 
@@ -165,6 +259,15 @@ class LocalWorkflowEngine:
         additional_usd: float,
         granted_by: str,
     ) -> None:
+        """Deliver a budget override workflow signal for ``LocalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            override_id: Input value for override id.
+            additional_usd: Input value for additional usd.
+            granted_by: Input value for granted by.
+        """
         await self.job_queue.enqueue(
             run_id=run_id,
             tenant_id=tenant_id,
@@ -180,6 +283,15 @@ class LocalWorkflowEngine:
             self.worker.notify()
 
     async def describe_run(self, run_id: str, *, tenant_id: str) -> dict[str, Any]:
+        """Execute describe run for ``LocalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``describe_run``.
+        """
         return {
             "backend": self.backend_name,
             "workflow_id": workflow_id_for_run(tenant_id, run_id),
@@ -248,6 +360,16 @@ class TemporalWorkflowEngine:
         require_human_approval: bool = True,
         max_build_iterations: int = 3,
     ) -> str:
+        """Execute start run for ``TemporalWorkflowEngine``.
+
+        Args:
+            run: Input value for run.
+            require_human_approval: Input value for require human approval.
+            max_build_iterations: Input value for max build iterations.
+
+        Returns:
+            str: Computed result of ``start_run``.
+        """
         client = await self._get_client()
         wf_id = workflow_id_for_run(run.tenant_id, run.run_id)
         repo_policy = run.problem_payload.get("repository_policy") or {}
@@ -283,6 +405,16 @@ class TemporalWorkflowEngine:
         comment: str = "",
         quorum_satisfied: bool = True,
     ) -> None:
+        """Deliver a approval workflow signal for ``TemporalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            comment: Input value for comment.
+            quorum_satisfied: Input value for quorum satisfied.
+        """
         _ = quorum_satisfied
         client = await self._get_client()
         handle = client.get_workflow_handle(workflow_id_for_run(tenant_id, run_id))
@@ -303,6 +435,14 @@ class TemporalWorkflowEngine:
         actor_user_id: str,
         comment: str = "",
     ) -> None:
+        """Deliver a rejection workflow signal for ``TemporalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            comment: Input value for comment.
+        """
         client = await self._get_client()
         handle = client.get_workflow_handle(workflow_id_for_run(tenant_id, run_id))
         await handle.signal(
@@ -317,6 +457,13 @@ class TemporalWorkflowEngine:
         tenant_id: str,
         reason: str = "",
     ) -> None:
+        """Deliver a cancel workflow signal for ``TemporalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            reason: Input value for reason.
+        """
         client = await self._get_client()
         handle = client.get_workflow_handle(workflow_id_for_run(tenant_id, run_id))
         await handle.signal("cancel_run", {"reason": reason})
@@ -330,6 +477,15 @@ class TemporalWorkflowEngine:
         additional_usd: float,
         granted_by: str,
     ) -> None:
+        """Deliver a budget override workflow signal for ``TemporalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            override_id: Input value for override id.
+            additional_usd: Input value for additional usd.
+            granted_by: Input value for granted by.
+        """
         client = await self._get_client()
         handle = client.get_workflow_handle(workflow_id_for_run(tenant_id, run_id))
         await handle.signal(
@@ -342,6 +498,15 @@ class TemporalWorkflowEngine:
         )
 
     async def describe_run(self, run_id: str, *, tenant_id: str) -> dict[str, Any]:
+        """Execute describe run for ``TemporalWorkflowEngine``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``describe_run``.
+        """
         client = await self._get_client()
         wf_id = workflow_id_for_run(tenant_id, run_id)
         handle = client.get_workflow_handle(wf_id)

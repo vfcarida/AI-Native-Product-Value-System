@@ -43,10 +43,20 @@ class Alert:
 
     @property
     def alertname(self) -> str:
+        """Return the alertname attribute for ``Alert``.
+
+        Returns:
+            str: Computed result of ``alertname``.
+        """
         return self.labels.get("alertname", "UnknownAlert")
 
     @property
     def severity(self) -> str:
+        """Return the severity attribute for ``Alert``.
+
+        Returns:
+            str: Computed result of ``severity``.
+        """
         return self.labels.get("severity", "info")
 
 
@@ -60,6 +70,14 @@ class SilenceMatcher:
     is_equal: bool = True
 
     def matches(self, labels: Mapping[str, str]) -> bool:
+        """Execute matches for ``SilenceMatcher``.
+
+        Args:
+            labels: Input value for labels.
+
+        Returns:
+            bool: Computed result of ``matches``.
+        """
         actual = labels.get(self.name, "")
         if self.is_regex:
             matched = re.fullmatch(self.value, actual) is not None
@@ -80,15 +98,37 @@ class Silence:
     comment: str
 
     def is_active(self, now: datetime | None = None) -> bool:
+        """Return whether is active for ``Silence``.
+
+        Args:
+            now: Input value for now.
+
+        Returns:
+            bool: Computed result of ``is_active``.
+        """
         ref = _ensure_utc(now) if now else datetime.now(UTC)
         return _ensure_utc(self.starts_at) <= ref < _ensure_utc(self.ends_at)
 
     def suppresses(self, alert: Alert, now: datetime | None = None) -> bool:
+        """Execute suppresses for ``Silence``.
+
+        Args:
+            alert: Input value for alert.
+            now: Input value for now.
+
+        Returns:
+            bool: Computed result of ``suppresses``.
+        """
         if not self.is_active(now):
             return False
         return all(m.matches(alert.labels) for m in self.matchers)
 
     def to_api_payload(self) -> dict[str, Any]:
+        """Execute to api payload for ``Silence``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_api_payload``.
+        """
         return {
             "silenceID": self.silence_id,
             "matchers": [

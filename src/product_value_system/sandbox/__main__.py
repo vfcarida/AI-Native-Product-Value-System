@@ -10,6 +10,14 @@ from product_value_system.sandbox.network_filter import NetworkFilter
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Execute main.
+
+    Args:
+        argv: Input value for argv.
+
+    Returns:
+        int: Computed result of ``main``.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m product_value_system.sandbox",
         description="Sandbox network egress filter diagnostics (EVO-029)",

@@ -36,6 +36,14 @@ class ModelSpec:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ModelSpec:
+        """Construct a ``ModelSpec`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            ModelSpec: Computed result of ``from_dict``.
+        """
         return cls(
             provider=str(data["provider"]),
             model=str(data["model"]),
@@ -146,6 +154,14 @@ class RoutingPolicy:
 
     @classmethod
     def from_yaml(cls, path: Path | str) -> RoutingPolicy:
+        """Execute from yaml for ``RoutingPolicy``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            RoutingPolicy: Computed result of ``from_yaml``.
+        """
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
         return cls(data)
 

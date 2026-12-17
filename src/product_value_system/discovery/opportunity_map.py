@@ -34,6 +34,11 @@ class Opportunity:
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Opportunity`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "name": self.name,
@@ -49,6 +54,14 @@ class Opportunity:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Opportunity:
+        """Construct a ``Opportunity`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            Opportunity: Computed result of ``from_dict``.
+        """
         return cls(
             id=str(data["id"]),
             name=str(data["name"]),
@@ -174,6 +187,11 @@ class OpportunityMap:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``OpportunityMap`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "desired_outcome": self.desired_outcome,
             "opportunity_count": len(self.opportunities),
@@ -181,6 +199,11 @@ class OpportunityMap:
         }
 
     def to_markdown(self) -> str:
+        """Execute to markdown for ``OpportunityMap``.
+
+        Returns:
+            str: Computed result of ``to_markdown``.
+        """
         lines = [
             "# Opportunity Map",
             "",
@@ -199,6 +222,14 @@ class OpportunityMap:
         return "\n".join(lines)
 
     def save(self, path: Path | str) -> Path:
+        """Execute save for ``OpportunityMap``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            Path: Computed result of ``save``.
+        """
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
@@ -206,6 +237,14 @@ class OpportunityMap:
 
     @classmethod
     def load(cls, path: Path | str) -> OpportunityMap:
+        """Execute load for ``OpportunityMap``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            OpportunityMap: Computed result of ``load``.
+        """
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         omap = cls(desired_outcome=str(data.get("desired_outcome", "")))
         omap.opportunities = [Opportunity.from_dict(o) for o in data.get("opportunities", [])]

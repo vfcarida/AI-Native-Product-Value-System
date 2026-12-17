@@ -60,6 +60,11 @@ class RecoveryMetrics:
 
     @property
     def failure_rate(self) -> float:
+        """Return the failure rate attribute for ``RecoveryMetrics``.
+
+        Returns:
+            float: Computed result of ``failure_rate``.
+        """
         return (self.failed / self.attempted) if self.attempted > 0 else 0.0
 
 

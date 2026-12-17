@@ -61,6 +61,11 @@ class Scenario:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Scenario`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "name": self.name,
@@ -78,6 +83,14 @@ class Scenario:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Scenario:
+        """Construct a ``Scenario`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            Scenario: Computed result of ``from_dict``.
+        """
         raw_complexity = str(data.get("complexity", "medium")).lower()
         complexity: Literal["low", "medium", "high"] = (
             "low" if raw_complexity == "low" else ("high" if raw_complexity == "high" else "medium")
@@ -116,6 +129,11 @@ class ScenarioSimulationResult:
     )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ScenarioSimulationResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "scenario_id": self.scenario_id,
             "personas": [p.to_dict() for p in self.personas],
@@ -129,6 +147,11 @@ class ScenarioSimulationResult:
         }
 
     def serialized_size_bytes(self) -> int:
+        """Execute serialized size bytes for ``ScenarioSimulationResult``.
+
+        Returns:
+            int: Computed result of ``serialized_size_bytes``.
+        """
         return len(json.dumps(self.to_dict(), default=str).encode("utf-8"))
 
 
@@ -161,7 +184,16 @@ class ScenarioRunner:
         self.parallel_limit = int(parallel_limit)
 
     @overload
-    async def run_scenario(self, scenario_or_path: Path | str) -> SimulationResult: ...
+    async def run_scenario(self, scenario_or_path: Path | str) -> SimulationResult:
+        """Execute run scenario for ``ScenarioRunner``.
+
+        Args:
+            scenario_or_path: Input value for scenario or path.
+
+        Returns:
+            SimulationResult: Computed result of ``run_scenario``.
+        """
+        ...
 
     @overload
     async def run_scenario(
@@ -171,7 +203,19 @@ class ScenarioRunner:
         llm_adapter: Any | None = None,
         *,
         max_turns: int | None = None,
-    ) -> ScenarioSimulationResult: ...
+    ) -> ScenarioSimulationResult:
+        """Execute run scenario for ``ScenarioRunner``.
+
+        Args:
+            scenario_or_path: Input value for scenario or path.
+            personas: Input value for personas.
+            llm_adapter: Input value for llm adapter.
+            max_turns: Input value for max turns.
+
+        Returns:
+            ScenarioSimulationResult: Computed result of ``run_scenario``.
+        """
+        ...
 
     async def run_scenario(
         self,

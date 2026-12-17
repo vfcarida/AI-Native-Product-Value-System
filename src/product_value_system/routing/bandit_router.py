@@ -45,21 +45,46 @@ class ArmStats:
 
     @property
     def mean_reward(self) -> float:
+        """Return the mean reward attribute for ``ArmStats``.
+
+        Returns:
+            float: Computed result of ``mean_reward``.
+        """
         return self.total_reward / self.pulls if self.pulls > 0 else 0.0
 
     @property
     def avg_quality(self) -> float:
+        """Return the avg quality attribute for ``ArmStats``.
+
+        Returns:
+            float: Computed result of ``avg_quality``.
+        """
         return self.total_quality / self.pulls if self.pulls > 0 else 0.0
 
     @property
     def avg_cost_usd(self) -> float:
+        """Return the avg cost usd attribute for ``ArmStats``.
+
+        Returns:
+            float: Computed result of ``avg_cost_usd``.
+        """
         return self.total_cost_usd / self.pulls if self.pulls > 0 else 0.0
 
     @property
     def avg_latency_ms(self) -> float:
+        """Return the avg latency ms attribute for ``ArmStats``.
+
+        Returns:
+            float: Computed result of ``avg_latency_ms``.
+        """
         return self.total_latency_ms / self.pulls if self.pulls > 0 else 0.0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ArmStats`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "context_key": self.context_key,
             "model_id": self.model_id,
@@ -106,6 +131,15 @@ class ContextualBanditRouter:
 
     @staticmethod
     def make_context_key(tier: str, task_type: str | None = None) -> str:
+        """Execute make context key for ``ContextualBanditRouter``.
+
+        Args:
+            tier: Input value for tier.
+            task_type: Input value for task type.
+
+        Returns:
+            str: Computed result of ``make_context_key``.
+        """
         norm_tier = tier.strip().lower() or "medium"
         norm_task = (task_type or "general").strip().lower() or "general"
         return f"{norm_tier}:{norm_task}"
@@ -221,6 +255,11 @@ class _BetaPosterior:
 
     @property
     def success_rate(self) -> float:
+        """Return the success rate attribute for ``_BetaPosterior``.
+
+        Returns:
+            float: Computed result of ``success_rate``.
+        """
         denom = self.alpha + self.beta
         return self.alpha / denom if denom > 0.0 else 0.5
 

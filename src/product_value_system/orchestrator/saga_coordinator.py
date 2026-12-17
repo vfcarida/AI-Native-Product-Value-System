@@ -190,14 +190,29 @@ class SagaMetricsSnapshot:
 
     @property
     def success_rate(self) -> float:
+        """Return the success rate attribute for ``SagaMetricsSnapshot``.
+
+        Returns:
+            float: Computed result of ``success_rate``.
+        """
         return (self.completed / self.started) if self.started > 0 else 1.0
 
     @property
     def compensation_rate(self) -> float:
+        """Return the compensation rate attribute for ``SagaMetricsSnapshot``.
+
+        Returns:
+            float: Computed result of ``compensation_rate``.
+        """
         return (self.compensated / self.started) if self.started > 0 else 0.0
 
     @property
     def compensation_failure_rate(self) -> float:
+        """Return the compensation failure rate attribute for ``SagaMetricsSnapshot``.
+
+        Returns:
+            float: Computed result of ``compensation_failure_rate``.
+        """
         if self.compensation_attempts == 0:
             return 0.0
         return self.compensation_failures / self.compensation_attempts

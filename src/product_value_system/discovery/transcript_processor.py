@@ -32,6 +32,11 @@ class TranscriptSegment:
     line_number: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``TranscriptSegment`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "speaker": self.speaker,
             "text": self.text,
@@ -62,6 +67,11 @@ class ProcessedTranscript:
         )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ProcessedTranscript`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "interview_id": self.interview_id,
             "date": self.date.isoformat(),

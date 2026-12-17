@@ -44,6 +44,11 @@ class PoisonDetectionResult:
     details: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``PoisonDetectionResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "is_poisoned": self.is_poisoned,
             "confidence": round(self.confidence, 4),

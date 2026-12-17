@@ -26,6 +26,11 @@ class TraceLink:
     context: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``TraceLink`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "spec_id": self.spec_id,
             "target_type": self.target_type,

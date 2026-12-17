@@ -113,6 +113,11 @@ class GitInsights:
     analyzed_files: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``GitInsights`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_commits": self.total_commits,
             "total_file_changes": self.total_file_changes,
@@ -151,6 +156,14 @@ class GitAnalyzer:
 
     @classmethod
     def from_yaml(cls, path: Path | str) -> GitAnalyzer:
+        """Execute from yaml for ``GitAnalyzer``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            GitAnalyzer: Computed result of ``from_yaml``.
+        """
         return cls(load_brownfield_config(path))
 
     def _matches_filters(self, file_path: str) -> bool:

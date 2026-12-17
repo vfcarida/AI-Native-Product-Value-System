@@ -67,6 +67,11 @@ class APIFunctionSpec:
     return_type: str = "Any"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``APIFunctionSpec`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "name": self.name,
             "params": list(self.params),

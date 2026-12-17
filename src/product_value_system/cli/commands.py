@@ -831,6 +831,14 @@ class _EvalMockSandboxProvider:
     """Offline sandbox provider used by ``pvs eval build`` when running in mock mode."""
 
     async def create(self, config: Any) -> str:
+        """Create and provision a new resource for ``_EvalMockSandboxProvider``.
+
+        Args:
+            config: Input value for config.
+
+        Returns:
+            str: Computed result of ``create``.
+        """
         return "eval-mock-sandbox"
 
     async def execute(
@@ -839,9 +847,24 @@ class _EvalMockSandboxProvider:
         command: str,
         timeout_seconds: int | None = None,
     ) -> _EvalSandboxResult:
+        """Execute the requested operation for ``_EvalMockSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            command: Input value for command.
+            timeout_seconds: Input value for timeout seconds.
+
+        Returns:
+            _EvalSandboxResult: Computed result of ``execute``.
+        """
         return _EvalSandboxResult(exit_code=0)
 
     async def destroy(self, sandbox: Any) -> None:
+        """Tear down and release a provisioned resource for ``_EvalMockSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+        """
         return None
 
 
@@ -860,6 +883,16 @@ class _ReviewAgentRouter:
         harness: Harness,
         context: Any,
     ) -> dict[str, Any]:
+        """Execute the requested operation for ``_ReviewAgentRouter``.
+
+        Args:
+            input_artifact: Input value for input artifact.
+            harness: Input value for harness.
+            context: Input value for context.
+
+        Returns:
+            dict[str, Any]: Computed result of ``execute``.
+        """
         review_type = str(input_artifact.get("review_type", "architecture")).lower()
         spec = input_artifact.get("specification", input_artifact)
         if review_type == "security":

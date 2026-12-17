@@ -101,6 +101,11 @@ class ZeroTrustAuditReport:
     security_rating: str = "A"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ZeroTrustAuditReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "passed": self.passed,
             "checks_passed": list(self.checks_passed),
@@ -125,6 +130,14 @@ class SeccompProfileValidator:
 
     @classmethod
     def from_configmap_template(cls, template_path: str | Path) -> SeccompProfileValidator:
+        """Execute from configmap template for ``SeccompProfileValidator``.
+
+        Args:
+            template_path: Input value for template path.
+
+        Returns:
+            SeccompProfileValidator: Computed result of ``from_configmap_template``.
+        """
         raw = Path(template_path).read_text(encoding="utf-8")
         match = _SECCOMP_EXTRACT_RE.search(raw)
         if not match:
@@ -174,6 +187,14 @@ class MACProfileValidator:
 
     @classmethod
     def from_configmap_template(cls, template_path: str | Path) -> MACProfileValidator:
+        """Execute from configmap template for ``MACProfileValidator``.
+
+        Args:
+            template_path: Input value for template path.
+
+        Returns:
+            MACProfileValidator: Computed result of ``from_configmap_template``.
+        """
         raw = Path(template_path).read_text(encoding="utf-8")
         match = _APPARMOR_EXTRACT_RE.search(raw)
         if not match:
@@ -185,6 +206,11 @@ class MACProfileValidator:
         return cls("\n".join(lines).strip())
 
     def validate_apparmor(self) -> tuple[bool, list[str]]:
+        """Validate apparmor for ``MACProfileValidator``.
+
+        Returns:
+            tuple[bool, list[str]]: Computed result of ``validate_apparmor``.
+        """
         issues: list[str] = []
         if "profile ai-agent-strict" not in self.apparmor_text:
             issues.append("AppArmor profile 'ai-agent-strict' declaration missing")
@@ -213,6 +239,14 @@ class FalcoRuleEngine:
 
     @classmethod
     def from_yaml(cls, rules_path: str | Path) -> FalcoRuleEngine:
+        """Execute from yaml for ``FalcoRuleEngine``.
+
+        Args:
+            rules_path: Input value for rules path.
+
+        Returns:
+            FalcoRuleEngine: Computed result of ``from_yaml``.
+        """
         raw = _yaml_load(Path(rules_path).read_text(encoding="utf-8"))
         if not isinstance(raw, list):
             raise ValueError(f"Expected YAML list of Falco items in {rules_path}")
@@ -322,6 +356,11 @@ class ZeroTrustSandboxAuditor:
         self.chart_dir = Path(chart_dir)
 
     def audit(self) -> ZeroTrustAuditReport:
+        """Execute audit for ``ZeroTrustSandboxAuditor``.
+
+        Returns:
+            ZeroTrustAuditReport: Computed result of ``audit``.
+        """
         checks_passed: list[str] = []
         violations: list[str] = []
 

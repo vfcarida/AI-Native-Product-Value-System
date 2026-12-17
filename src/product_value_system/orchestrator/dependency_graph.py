@@ -59,6 +59,11 @@ class ExecutionLayer:
     dependencies: list[str]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ExecutionLayer`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "layer_number": self.layer_number,
             "agents": list(self.agents),

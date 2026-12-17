@@ -46,6 +46,11 @@ class ConditionCoverage:
 
     @property
     def missing_label(self) -> str | None:
+        """Return the missing label attribute for ``ConditionCoverage``.
+
+        Returns:
+            str | None: Computed result of ``missing_label``.
+        """
         if self.true_count == 0 and self.false_count == 0:
             return f"{self.condition} (never evaluated)"
         if self.false_count == 0:
@@ -55,6 +60,11 @@ class ConditionCoverage:
         return None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ConditionCoverage`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "policy_id": self.policy_id,
             "condition": self.condition,
@@ -84,6 +94,11 @@ class CoverageReport:
     )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CoverageReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_policies": self.total_policies,
             "total_conditions": self.total_conditions,
@@ -176,6 +191,11 @@ class PolicyCoverageAnalyzer:
 
     @property
     def is_tracking(self) -> bool:
+        """Return the is tracking attribute for ``PolicyCoverageAnalyzer``.
+
+        Returns:
+            bool: Computed result of ``is_tracking``.
+        """
         with self._lock:
             return self._tracking
 

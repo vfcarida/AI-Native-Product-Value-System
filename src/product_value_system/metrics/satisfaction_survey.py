@@ -64,6 +64,11 @@ class SurveyQuestion:
     type: str = "rating"  # 'rating' (1-5), 'numeric', 'free_text'
 
     def to_dict(self) -> dict[str, str]:
+        """Serialize this ``SurveyQuestion`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, str]: Computed result of ``to_dict``.
+        """
         return {"id": self.id, "text": self.text, "type": self.type}
 
 
@@ -89,6 +94,11 @@ class AggregatedSurveyReport:
     aggregate_only: bool = True
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AggregatedSurveyReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "response_count": self.response_count,
             "rating_averages": {k: round(v, 3) for k, v in self.rating_averages.items()},
@@ -137,6 +147,14 @@ class SatisfactionSurvey:
         self._opted_out.discard(anonymize_respondent(developer_id))
 
     def is_opted_out(self, developer_id: str) -> bool:
+        """Return whether is opted out for ``SatisfactionSurvey``.
+
+        Args:
+            developer_id: Input value for developer id.
+
+        Returns:
+            bool: Computed result of ``is_opted_out``.
+        """
         return anonymize_respondent(developer_id) in self._opted_out
 
     def render_prompt(self) -> str:

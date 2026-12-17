@@ -39,6 +39,11 @@ class OptimizationRecommendation:
     priority_score: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``OptimizationRecommendation`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "category": self.category,
             "title": self.title,
@@ -49,6 +54,14 @@ class OptimizationRecommendation:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> OptimizationRecommendation:
+        """Construct a ``OptimizationRecommendation`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            OptimizationRecommendation: Computed result of ``from_dict``.
+        """
         return cls(
             category=str(raw.get("category", "general")),
             title=str(raw.get("title", "")),
@@ -78,6 +91,11 @@ class ToolUsageMetrics:
     recommendations: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ToolUsageMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_calls": self.total_calls,
             "calls_by_tool": dict(self.calls_by_tool),
@@ -102,6 +120,14 @@ class ToolUsageMetrics:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ToolUsageMetrics:
+        """Construct a ``ToolUsageMetrics`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            ToolUsageMetrics: Computed result of ``from_dict``.
+        """
         return cls(
             total_calls=int(raw.get("total_calls", 0)),
             calls_by_tool={str(k): int(v) for k, v in (raw.get("calls_by_tool") or {}).items()},
@@ -148,6 +174,11 @@ class ReasoningPatternMetrics:
     antipattern_counts: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ReasoningPatternMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "primary_pattern": self.primary_pattern,
             "pattern_distribution": {k: round(v, 4) for k, v in self.pattern_distribution.items()},
@@ -162,6 +193,14 @@ class ReasoningPatternMetrics:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ReasoningPatternMetrics:
+        """Construct a ``ReasoningPatternMetrics`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            ReasoningPatternMetrics: Computed result of ``from_dict``.
+        """
         return cls(
             primary_pattern=str(raw.get("primary_pattern", "hybrid")),
             pattern_distribution={
@@ -203,6 +242,11 @@ class ErrorRecoveryMetrics:
     per_trajectory_recovery: list[float] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ErrorRecoveryMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_errors": self.total_errors,
             "error_rate": round(self.error_rate, 4),
@@ -220,6 +264,14 @@ class ErrorRecoveryMetrics:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ErrorRecoveryMetrics:
+        """Construct a ``ErrorRecoveryMetrics`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            ErrorRecoveryMetrics: Computed result of ``from_dict``.
+        """
         return cls(
             total_errors=int(raw.get("total_errors", 0)),
             error_rate=float(raw.get("error_rate", 0.0)),
@@ -252,6 +304,11 @@ class ConsistencyMetrics:
     per_group_consistency: list[float] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ConsistencyMetrics`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "decision_consistency_score": round(self.decision_consistency_score, 4),
             "state_consistency_score": round(self.state_consistency_score, 4),
@@ -269,6 +326,14 @@ class ConsistencyMetrics:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ConsistencyMetrics:
+        """Construct a ``ConsistencyMetrics`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            ConsistencyMetrics: Computed result of ``from_dict``.
+        """
         return cls(
             decision_consistency_score=float(raw.get("decision_consistency_score", 1.0)),
             state_consistency_score=float(raw.get("state_consistency_score", 1.0)),
@@ -307,6 +372,11 @@ class BehavioralProfile:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BehavioralProfile`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "schema_version": "1.0",
             "agent_type": self.agent_type,
@@ -326,10 +396,26 @@ class BehavioralProfile:
         }
 
     def to_json(self, *, indent: int | None = None) -> str:
+        """Execute to json for ``BehavioralProfile``.
+
+        Args:
+            indent: Input value for indent.
+
+        Returns:
+            str: Computed result of ``to_json``.
+        """
         return json.dumps(self.to_dict(), indent=indent, separators=None if indent else (",", ":"))
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> BehavioralProfile:
+        """Construct a ``BehavioralProfile`` instance from a serialized dictionary.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            BehavioralProfile: Computed result of ``from_dict``.
+        """
         return cls(
             agent_type=str(raw.get("agent_type", "unknown")),
             trajectory_count=int(raw.get("trajectory_count", 0)),
@@ -358,9 +444,25 @@ class BehavioralProfile:
 
     @classmethod
     def from_json(cls, payload: str) -> BehavioralProfile:
+        """Execute from json for ``BehavioralProfile``.
+
+        Args:
+            payload: Input value for payload.
+
+        Returns:
+            BehavioralProfile: Computed result of ``from_json``.
+        """
         return cls.from_dict(json.loads(payload))
 
     def save(self, path: str | Path) -> Path:
+        """Execute save for ``BehavioralProfile``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            Path: Computed result of ``save``.
+        """
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(self.to_json(indent=2) + "\n", encoding="utf-8")
@@ -368,6 +470,14 @@ class BehavioralProfile:
 
     @classmethod
     def load(cls, path: str | Path) -> BehavioralProfile:
+        """Execute load for ``BehavioralProfile``.
+
+        Args:
+            path: Input value for path.
+
+        Returns:
+            BehavioralProfile: Computed result of ``load``.
+        """
         return cls.from_json(Path(path).read_text(encoding="utf-8"))
 
 
@@ -389,6 +499,11 @@ class BehavioralRegression:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BehavioralRegression`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "detected": self.detected,
             "changed_metrics": list(self.changed_metrics),
@@ -417,6 +532,11 @@ class BehavioralComparison:
     summary: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BehavioralComparison`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "baseline_agent": self.baseline_agent,
             "current_agent": self.current_agent,

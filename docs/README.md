@@ -41,6 +41,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Progressive Delivery — Istio & Flagger Canary (W3-02)](deployment/progressive-delivery-guide.md) · [Rollback Playbook](deployment/rollback-playbook.md) · [Canary Configuration](deployment/canary-configuration.md)
 
 ## 4. Reference
+- [Sphinx Auto-Generated API Portal Homepage (`docs/index.rst`, W8-01)](index.rst) · [API Layer Index](api/index.rst) · [5-Minute Quickstart](getting-started.rst) · [52 Executable Examples](examples_index.rst) · [Integration Guides](guides/index.rst)
 - [API, Package & Contract Reference Index](reference/README.md)
 - [All 25 `pvs` CLI Commands](reference/cli/commands.md)
 - [Environment Variables Reference](reference/configuration/environment-variables.md)

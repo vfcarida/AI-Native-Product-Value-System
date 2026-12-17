@@ -132,15 +132,33 @@ class SagaStateMachine:
 
     @property
     def state(self) -> SagaState:
+        """Return the state attribute for ``SagaStateMachine``.
+
+        Returns:
+            SagaState: Computed result of ``state``.
+        """
         with self._lock:
             return self._state
 
     @property
     def transitions(self) -> list[StateTransitionRecord]:
+        """Return the transitions attribute for ``SagaStateMachine``.
+
+        Returns:
+            list[StateTransitionRecord]: Computed result of ``transitions``.
+        """
         with self._lock:
             return list(self._transitions)
 
     def can_transition_to(self, target: SagaState) -> bool:
+        """Return whether can transition to for ``SagaStateMachine``.
+
+        Args:
+            target: Input value for target.
+
+        Returns:
+            bool: Computed result of ``can_transition_to``.
+        """
         with self._lock:
             return self._state.can_transition_to(target)
 

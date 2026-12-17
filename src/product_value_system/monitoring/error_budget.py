@@ -163,6 +163,7 @@ class ErrorBudgetTracker:
     """Google SRE error-budget calculator for ratio, inverted-ratio, and tolerance SLOs.
 
     Handles:
+
     - Higher-is-better ratios (``comparison="gte"``, e.g., availability ``>= 0.999``).
     - Lower-is-better ratios (``comparison="lte"``, e.g., hallucination ``<= 0.05``).
     - Tolerance-based latency or average score SLOs (``tolerance > 0``).

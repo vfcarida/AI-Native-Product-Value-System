@@ -122,6 +122,11 @@ def scan_paths(
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build a new parser.
+
+    Returns:
+        argparse.ArgumentParser: Computed result of ``build_parser``.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m product_value_system.security.detect_secrets",
         description="Hybrid ML + regex secret scanner (EVO-024)",
@@ -173,6 +178,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Execute main.
+
+    Args:
+        argv: Input value for argv.
+
+    Returns:
+        int: Computed result of ``main``.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
 

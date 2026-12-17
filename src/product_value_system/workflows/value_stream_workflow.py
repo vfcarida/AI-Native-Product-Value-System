@@ -113,22 +113,43 @@ class ValueStreamWorkflowState:
         return self.is_gate_satisfied()
 
     def apply_rejection(self, actor_user_id: str, comment: str = "") -> None:
+        """Apply rejection for ``ValueStreamWorkflowState``.
+
+        Args:
+            actor_user_id: Input value for actor user id.
+            comment: Input value for comment.
+        """
         self.rejected = True
         self.termination_reason = f"Rejected by {actor_user_id}: {comment}".strip(": ")
         self.status = "cancelled"
 
     def apply_cancel(self, reason: str = "") -> None:
+        """Apply cancel for ``ValueStreamWorkflowState``.
+
+        Args:
+            reason: Input value for reason.
+        """
         self.cancelled = True
         self.termination_reason = reason or "Cancelled by operator"
         self.status = "cancelled"
 
     def apply_budget_override(self, sig: WorkflowBudgetOverrideSignal) -> None:
+        """Apply budget override for ``ValueStreamWorkflowState``.
+
+        Args:
+            sig: Input value for sig.
+        """
         self.budget_override_count += 1
         self.budget_paused = False
         if self.status == "waiting_budget_override":
             self.status = "running"
 
     def is_gate_satisfied(self) -> bool:
+        """Return whether is gate satisfied for ``ValueStreamWorkflowState``.
+
+        Returns:
+            bool: Computed result of ``is_gate_satisfied``.
+        """
         quorum = evaluate_approval_quorum(
             approval_id=self.approval_id or "gate",
             votes=self.votes,
@@ -138,9 +159,19 @@ class ValueStreamWorkflowState:
         return quorum.is_satisfied
 
     def is_gate_resolved(self) -> bool:
+        """Return whether is gate resolved for ``ValueStreamWorkflowState``.
+
+        Returns:
+            bool: Computed result of ``is_gate_resolved``.
+        """
         return self.is_gate_satisfied() or self.rejected or self.cancelled
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ValueStreamWorkflowState`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         quorum = evaluate_approval_quorum(
             approval_id=self.approval_id or "gate",
             votes=self.votes,
@@ -190,19 +221,43 @@ class ValueStreamWorkflowRunner:
         self._signal_event = asyncio.Event()
 
     def signal_approval(self, sig: WorkflowApprovalSignal) -> bool:
+        """Deliver a approval workflow signal for ``ValueStreamWorkflowRunner``.
+
+        Args:
+            sig: Input value for sig.
+
+        Returns:
+            bool: Computed result of ``signal_approval``.
+        """
         satisfied = self.state.apply_approval(sig)
         self._signal_event.set()
         return satisfied
 
     def signal_rejection(self, actor_user_id: str, comment: str = "") -> None:
+        """Deliver a rejection workflow signal for ``ValueStreamWorkflowRunner``.
+
+        Args:
+            actor_user_id: Input value for actor user id.
+            comment: Input value for comment.
+        """
         self.state.apply_rejection(actor_user_id, comment)
         self._signal_event.set()
 
     def signal_cancel(self, reason: str = "") -> None:
+        """Deliver a cancel workflow signal for ``ValueStreamWorkflowRunner``.
+
+        Args:
+            reason: Input value for reason.
+        """
         self.state.apply_cancel(reason)
         self._signal_event.set()
 
     def signal_budget_override(self, sig: WorkflowBudgetOverrideSignal) -> None:
+        """Deliver a budget override workflow signal for ``ValueStreamWorkflowRunner``.
+
+        Args:
+            sig: Input value for sig.
+        """
         self.state.apply_budget_override(sig)
         self._signal_event.set()
 

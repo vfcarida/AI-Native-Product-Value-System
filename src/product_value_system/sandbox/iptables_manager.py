@@ -200,6 +200,11 @@ class IptablesManager:
                 logger.error("Error cleaning up chain %s: %s", chain_name, exc)
 
     def get_summary(self) -> dict[str, Any]:
+        """Retrieve summary for ``IptablesManager``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_summary``.
+        """
         return {
             "iptables_bin": self.iptables_bin,
             "active_chains": list(self.chains_created),

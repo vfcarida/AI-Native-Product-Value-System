@@ -278,11 +278,21 @@ class ClusteredTheme:
 
     @property
     def prevalence_pct(self) -> float:
+        """Return the prevalence pct attribute for ``ClusteredTheme``.
+
+        Returns:
+            float: Computed result of ``prevalence_pct``.
+        """
         if self.total_interviews <= 0:
             return 0.0
         return round((self.frequency / self.total_interviews) * 100.0, 1)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ClusteredTheme`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "theme_name": self.theme_name,
             "frequency": self.frequency,

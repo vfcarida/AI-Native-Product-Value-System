@@ -124,6 +124,11 @@ class WorkItem:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``WorkItem`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "local_id": self.local_id,
             "external_id": self.external_id,
@@ -155,15 +160,47 @@ class WorkTrackerClient(Protocol):
     """Protocol for Jira, Linear, and GitHub Issues connectors."""
 
     @property
-    def provider_name(self) -> str: ...
+    def provider_name(self) -> str:
+        """Return the provider name attribute for ``WorkTrackerClient``.
 
-    async def create_issue(self, item: WorkItem) -> tuple[str, str]: ...
+        Returns:
+            str: Computed result of ``provider_name``.
+        """
+        ...
 
-    async def update_issue(self, item: WorkItem) -> None: ...
+    async def create_issue(self, item: WorkItem) -> tuple[str, str]:
+        """Create issue for ``WorkTrackerClient``.
 
-    async def get_issue_status(self, external_id: str) -> str | None: ...
+        Args:
+            item: Input value for item.
 
-    async def close(self) -> None: ...
+        Returns:
+            tuple[str, str]: Computed result of ``create_issue``.
+        """
+        ...
+
+    async def update_issue(self, item: WorkItem) -> None:
+        """Update issue for ``WorkTrackerClient``.
+
+        Args:
+            item: Input value for item.
+        """
+        ...
+
+    async def get_issue_status(self, external_id: str) -> str | None:
+        """Retrieve issue status for ``WorkTrackerClient``.
+
+        Args:
+            external_id: Input value for external id.
+
+        Returns:
+            str | None: Computed result of ``get_issue_status``.
+        """
+        ...
+
+    async def close(self) -> None:
+        """Release underlying network or storage resources held by ``WorkTrackerClient``."""
+        ...
 
 
 class JiraWorkTracker:
@@ -212,9 +249,22 @@ class JiraWorkTracker:
 
     @property
     def provider_name(self) -> str:
+        """Return the provider name attribute for ``JiraWorkTracker``.
+
+        Returns:
+            str: Computed result of ``provider_name``.
+        """
         return "jira"
 
     async def create_issue(self, item: WorkItem) -> tuple[str, str]:
+        """Create issue for ``JiraWorkTracker``.
+
+        Args:
+            item: Input value for item.
+
+        Returns:
+            tuple[str, str]: Computed result of ``create_issue``.
+        """
         payload = {
             "fields": {
                 "project": {"key": self.project_key},
@@ -231,6 +281,11 @@ class JiraWorkTracker:
         return key, f"{self.base_url}/browse/{key}"
 
     async def update_issue(self, item: WorkItem) -> None:
+        """Update issue for ``JiraWorkTracker``.
+
+        Args:
+            item: Input value for item.
+        """
         if not item.external_id:
             raise ValueError("Cannot update Jira issue without external_id")
         payload = {
@@ -244,6 +299,14 @@ class JiraWorkTracker:
         resp.raise_for_status()
 
     async def get_issue_status(self, external_id: str) -> str | None:
+        """Retrieve issue status for ``JiraWorkTracker``.
+
+        Args:
+            external_id: Input value for external id.
+
+        Returns:
+            str | None: Computed result of ``get_issue_status``.
+        """
         resp = await self._client.get(
             f"/rest/api/3/issue/{external_id}",
             params={"fields": "status"},
@@ -274,6 +337,7 @@ class JiraWorkTracker:
         resp.raise_for_status()
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``JiraWorkTracker``."""
         await self._client.aclose()
 
 
@@ -320,9 +384,22 @@ class LinearWorkTracker:
 
     @property
     def provider_name(self) -> str:
+        """Return the provider name attribute for ``LinearWorkTracker``.
+
+        Returns:
+            str: Computed result of ``provider_name``.
+        """
         return "linear"
 
     async def create_issue(self, item: WorkItem) -> tuple[str, str]:
+        """Create issue for ``LinearWorkTracker``.
+
+        Args:
+            item: Input value for item.
+
+        Returns:
+            tuple[str, str]: Computed result of ``create_issue``.
+        """
         mutation = (
             "mutation($teamId: String!, $title: String!, $description: String) { "
             "issueCreate(input: { teamId: $teamId, title: $title, description: $description }) "
@@ -344,6 +421,11 @@ class LinearWorkTracker:
         return str(issue.get("identifier") or issue.get("id")), str(issue.get("url", ""))
 
     async def update_issue(self, item: WorkItem) -> None:
+        """Update issue for ``LinearWorkTracker``.
+
+        Args:
+            item: Input value for item.
+        """
         if not item.external_id:
             raise ValueError("Cannot update Linear issue without external_id")
         mutation = (
@@ -365,6 +447,14 @@ class LinearWorkTracker:
         resp.raise_for_status()
 
     async def get_issue_status(self, external_id: str) -> str | None:
+        """Retrieve issue status for ``LinearWorkTracker``.
+
+        Args:
+            external_id: Input value for external id.
+
+        Returns:
+            str | None: Computed result of ``get_issue_status``.
+        """
         query = "query($id: String!) { issue(id: $id) { state { type } } }"
         resp = await self._client.post(
             self.endpoint,
@@ -378,6 +468,7 @@ class LinearWorkTracker:
         return self._STATE_TYPE_MAP.get(state_type, "open")
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``LinearWorkTracker``."""
         await self._client.aclose()
 
 
@@ -416,9 +507,22 @@ class GitHubIssuesWorkTracker:
 
     @property
     def provider_name(self) -> str:
+        """Return the provider name attribute for ``GitHubIssuesWorkTracker``.
+
+        Returns:
+            str: Computed result of ``provider_name``.
+        """
         return "github"
 
     async def create_issue(self, item: WorkItem) -> tuple[str, str]:
+        """Create issue for ``GitHubIssuesWorkTracker``.
+
+        Args:
+            item: Input value for item.
+
+        Returns:
+            tuple[str, str]: Computed result of ``create_issue``.
+        """
         resp = await self._client.post(
             f"/repos/{self.repo}/issues",
             json={
@@ -432,6 +536,11 @@ class GitHubIssuesWorkTracker:
         return str(data["number"]), str(data.get("html_url", ""))
 
     async def update_issue(self, item: WorkItem) -> None:
+        """Update issue for ``GitHubIssuesWorkTracker``.
+
+        Args:
+            item: Input value for item.
+        """
         if not item.external_id:
             raise ValueError("Cannot update GitHub issue without external_id")
         gh_state = "closed" if item.status == "done" else "open"
@@ -442,6 +551,14 @@ class GitHubIssuesWorkTracker:
         resp.raise_for_status()
 
     async def get_issue_status(self, external_id: str) -> str | None:
+        """Retrieve issue status for ``GitHubIssuesWorkTracker``.
+
+        Args:
+            external_id: Input value for external id.
+
+        Returns:
+            str | None: Computed result of ``get_issue_status``.
+        """
         resp = await self._client.get(f"/repos/{self.repo}/issues/{external_id}")
         if resp.status_code == 404:
             return None
@@ -450,6 +567,7 @@ class GitHubIssuesWorkTracker:
         return "done" if state == "closed" else "open"
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``GitHubIssuesWorkTracker``."""
         await self._client.aclose()
 
 
@@ -460,6 +578,14 @@ class BidirectionalWorkSync:
         self.tracker = tracker
 
     async def sync(self, items: list[WorkItem]) -> SyncSummary:
+        """Execute sync for ``BidirectionalWorkSync``.
+
+        Args:
+            items: Input value for items.
+
+        Returns:
+            SyncSummary: Computed result of ``sync``.
+        """
         created = 0
         updated_remote = 0
         updated_local = 0

@@ -37,6 +37,11 @@ class HallucinationReport:
     recommendation: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``HallucinationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "is_hallucinated": self.is_hallucinated,
             "hallucination_score": round(self.hallucination_score, 4),

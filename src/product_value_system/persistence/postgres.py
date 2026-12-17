@@ -174,6 +174,11 @@ class PostgresDatabase:
 
     @property
     def is_connected(self) -> bool:
+        """Return the is connected attribute for ``PostgresDatabase``.
+
+        Returns:
+            bool: Computed result of ``is_connected``.
+        """
         return self._pool is not None
 
     async def connect(self) -> None:
@@ -242,14 +247,42 @@ class PostgresDatabase:
             yield conn
 
     async def execute(self, sql: str, *args: Any) -> str:
+        """Execute the requested operation for ``PostgresDatabase``.
+
+        Args:
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            str: Computed result of ``execute``.
+        """
         async with self.acquire() as conn:
             return str(await conn.execute(sql, *args))
 
     async def execute_for_tenant(self, tenant_id: str, sql: str, *args: Any) -> str:
+        """Execute execute for tenant for ``PostgresDatabase``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            str: Computed result of ``execute_for_tenant``.
+        """
         async with self.tenant_transaction(tenant_id) as conn:
             return str(await conn.execute(sql, *args))
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
+        """Execute fetch for ``PostgresDatabase``.
+
+        Args:
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``fetch``.
+        """
         async with self.acquire() as conn:
             rows = await conn.fetch(sql, *args)
             return [dict(r) for r in rows]
@@ -257,11 +290,30 @@ class PostgresDatabase:
     async def fetch_for_tenant(
         self, tenant_id: str, sql: str, *args: Any
     ) -> list[dict[str, Any]]:
+        """Fetch for tenant for ``PostgresDatabase``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``fetch_for_tenant``.
+        """
         async with self.tenant_transaction(tenant_id) as conn:
             rows = await conn.fetch(sql, *args)
             return [dict(r) for r in rows]
 
     async def fetchrow(self, sql: str, *args: Any) -> dict[str, Any] | None:
+        """Execute fetchrow for ``PostgresDatabase``.
+
+        Args:
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            dict[str, Any] | None: Computed result of ``fetchrow``.
+        """
         async with self.acquire() as conn:
             row = await conn.fetchrow(sql, *args)
             return dict(row) if row is not None else None
@@ -269,6 +321,16 @@ class PostgresDatabase:
     async def fetchrow_for_tenant(
         self, tenant_id: str, sql: str, *args: Any
     ) -> dict[str, Any] | None:
+        """Execute fetchrow for tenant for ``PostgresDatabase``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            sql: Input value for sql.
+            args: Input value for args.
+
+        Returns:
+            dict[str, Any] | None: Computed result of ``fetchrow_for_tenant``.
+        """
         async with self.tenant_transaction(tenant_id) as conn:
             row = await conn.fetchrow(sql, *args)
             return dict(row) if row is not None else None

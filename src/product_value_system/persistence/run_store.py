@@ -47,6 +47,11 @@ class ApprovalRecord:
     comment: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ApprovalRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "approval_id": self.approval_id,
             "run_id": self.run_id,
@@ -80,6 +85,11 @@ class DurableRunRecord:
     approvals: list[ApprovalRecord] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DurableRunRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "run_id": self.run_id,
             "tenant_id": self.tenant_id,
@@ -102,15 +112,48 @@ class DurableRunRecord:
 class DurableRunStore(Protocol):
     """Protocol for durable, tenant-scoped value stream run & HITL approval persistence."""
 
-    async def initialize(self) -> None: ...
+    async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``DurableRunStore``."""
+        ...
 
-    async def health_check(self) -> bool: ...
+    async def health_check(self) -> bool:
+        """Verify operational readiness of the backing store or service for ``DurableRunStore``.
 
-    def get_pool_stats(self) -> dict[str, Any]: ...
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
+        ...
 
-    async def create_run(self, run: DurableRunRecord) -> DurableRunRecord: ...
+    def get_pool_stats(self) -> dict[str, Any]:
+        """Retrieve pool stats for ``DurableRunStore``.
 
-    async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None: ...
+        Returns:
+            dict[str, Any]: Computed result of ``get_pool_stats``.
+        """
+        ...
+
+    async def create_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Create run for ``DurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``create_run``.
+        """
+        ...
+
+    async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None:
+        """Retrieve run for ``DurableRunStore``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            DurableRunRecord | None: Computed result of ``get_run``.
+        """
+        ...
 
     async def list_runs(
         self,
@@ -119,11 +162,41 @@ class DurableRunStore(Protocol):
         status: str | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[DurableRunRecord]: ...
+    ) -> list[DurableRunRecord]:
+        """List runs for ``DurableRunStore``.
 
-    async def update_run(self, run: DurableRunRecord) -> DurableRunRecord: ...
+        Args:
+            tenant_id: Input value for tenant id.
+            status: Input value for status.
+            limit: Input value for limit.
+            offset: Input value for offset.
 
-    async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord: ...
+        Returns:
+            list[DurableRunRecord]: Computed result of ``list_runs``.
+        """
+        ...
+
+    async def update_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Update run for ``DurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``update_run``.
+        """
+        ...
+
+    async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord:
+        """Create approval for ``DurableRunStore``.
+
+        Args:
+            approval: Input value for approval.
+
+        Returns:
+            ApprovalRecord: Computed result of ``create_approval``.
+        """
+        ...
 
     async def resolve_approval(
         self,
@@ -133,9 +206,24 @@ class DurableRunStore(Protocol):
         decision: str,
         decided_by: str,
         comment: str = "",
-    ) -> ApprovalRecord | None: ...
+    ) -> ApprovalRecord | None:
+        """Execute resolve approval for ``DurableRunStore``.
 
-    async def close(self) -> None: ...
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            decision: Input value for decision.
+            decided_by: Input value for decided by.
+            comment: Input value for comment.
+
+        Returns:
+            ApprovalRecord | None: Computed result of ``resolve_approval``.
+        """
+        ...
+
+    async def close(self) -> None:
+        """Release underlying network or storage resources held by ``DurableRunStore``."""
+        ...
 
 
 _SQLITE_SCHEMA = """
@@ -195,6 +283,7 @@ class SQLiteDurableRunStore:
         self._conn: sqlite3.Connection | None = None
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``SQLiteDurableRunStore``."""
         with self._lock:
             if self._conn is not None:
                 return
@@ -219,6 +308,13 @@ class SQLiteDurableRunStore:
         return self._conn
 
     async def health_check(self) -> bool:
+        """
+        Verify operational readiness of the backing store or service for
+        ``SQLiteDurableRunStore``.
+
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
         with self._lock:
             if self._conn is None:
                 return False
@@ -229,6 +325,11 @@ class SQLiteDurableRunStore:
                 return False
 
     def get_pool_stats(self) -> dict[str, Any]:
+        """Retrieve pool stats for ``SQLiteDurableRunStore``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_pool_stats``.
+        """
         return {
             "backend": "sqlite",
             "path": self.db_path,
@@ -287,6 +388,14 @@ class SQLiteDurableRunStore:
         )
 
     async def create_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Create run for ``SQLiteDurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``create_run``.
+        """
         with self._lock:
             conn = self._require_conn()
             conn.execute(
@@ -317,6 +426,15 @@ class SQLiteDurableRunStore:
             return run
 
     async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None:
+        """Retrieve run for ``SQLiteDurableRunStore``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            DurableRunRecord | None: Computed result of ``get_run``.
+        """
         with self._lock:
             conn = self._require_conn()
             row = conn.execute(
@@ -335,6 +453,17 @@ class SQLiteDurableRunStore:
         limit: int = 50,
         offset: int = 0,
     ) -> list[DurableRunRecord]:
+        """List runs for ``SQLiteDurableRunStore``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            status: Input value for status.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[DurableRunRecord]: Computed result of ``list_runs``.
+        """
         with self._lock:
             conn = self._require_conn()
             clauses = ["tenant_id = ?"]
@@ -351,6 +480,14 @@ class SQLiteDurableRunStore:
             return [self._row_to_run(conn, r) for r in rows]
 
     async def update_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Update run for ``SQLiteDurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``update_run``.
+        """
         with self._lock:
             conn = self._require_conn()
             run.updated_at = datetime.now(UTC)
@@ -377,6 +514,14 @@ class SQLiteDurableRunStore:
             return run
 
     async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord:
+        """Create approval for ``SQLiteDurableRunStore``.
+
+        Args:
+            approval: Input value for approval.
+
+        Returns:
+            ApprovalRecord: Computed result of ``create_approval``.
+        """
         with self._lock:
             conn = self._require_conn()
             conn.execute(
@@ -410,6 +555,18 @@ class SQLiteDurableRunStore:
         decided_by: str,
         comment: str = "",
     ) -> ApprovalRecord | None:
+        """Execute resolve approval for ``SQLiteDurableRunStore``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            decision: Input value for decision.
+            decided_by: Input value for decided by.
+            comment: Input value for comment.
+
+        Returns:
+            ApprovalRecord | None: Computed result of ``resolve_approval``.
+        """
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         with self._lock:
@@ -451,6 +608,7 @@ class SQLiteDurableRunStore:
             )
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``SQLiteDurableRunStore``."""
         with self._lock:
             if self._conn is not None:
                 self._conn.close()
@@ -464,11 +622,19 @@ class PostgresDurableRunStore:
         self._db = database
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``PostgresDurableRunStore``."""
         if not self._db.is_connected:
             await self._db.connect()
         await self._db.migrate()
 
     async def health_check(self) -> bool:
+        """
+        Verify operational readiness of the backing store or service for
+        ``PostgresDurableRunStore``.
+
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
         if not self._db.is_connected:
             return False
         try:
@@ -478,6 +644,11 @@ class PostgresDurableRunStore:
             return False
 
     def get_pool_stats(self) -> dict[str, Any]:
+        """Retrieve pool stats for ``PostgresDurableRunStore``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_pool_stats``.
+        """
         stats = self._db.get_pool_stats()
         stats["backend"] = "postgresql"
         return dict(stats)
@@ -561,6 +732,14 @@ class PostgresDurableRunStore:
         )
 
     async def create_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Create run for ``PostgresDurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``create_run``.
+        """
         await self._exec_tenant(
             run.tenant_id,
             """
@@ -587,6 +766,15 @@ class PostgresDurableRunStore:
         return run
 
     async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None:
+        """Retrieve run for ``PostgresDurableRunStore``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            DurableRunRecord | None: Computed result of ``get_run``.
+        """
         row = await self._fetchrow_tenant(
             tenant_id,
             "SELECT * FROM durable_runs WHERE run_id = $1 AND tenant_id = $2",
@@ -603,6 +791,17 @@ class PostgresDurableRunStore:
         limit: int = 50,
         offset: int = 0,
     ) -> list[DurableRunRecord]:
+        """List runs for ``PostgresDurableRunStore``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            status: Input value for status.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[DurableRunRecord]: Computed result of ``list_runs``.
+        """
         capped = max(1, min(limit, 200))
         off = max(0, offset)
         if status:
@@ -627,6 +826,14 @@ class PostgresDurableRunStore:
         return [await self._row_to_run(r) for r in rows]
 
     async def update_run(self, run: DurableRunRecord) -> DurableRunRecord:
+        """Update run for ``PostgresDurableRunStore``.
+
+        Args:
+            run: Input value for run.
+
+        Returns:
+            DurableRunRecord: Computed result of ``update_run``.
+        """
         run.updated_at = datetime.now(UTC)
         await self._exec_tenant(
             run.tenant_id,
@@ -649,6 +856,14 @@ class PostgresDurableRunStore:
         return run
 
     async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord:
+        """Create approval for ``PostgresDurableRunStore``.
+
+        Args:
+            approval: Input value for approval.
+
+        Returns:
+            ApprovalRecord: Computed result of ``create_approval``.
+        """
         await self._exec_tenant(
             approval.tenant_id,
             """
@@ -678,6 +893,18 @@ class PostgresDurableRunStore:
         decided_by: str,
         comment: str = "",
     ) -> ApprovalRecord | None:
+        """Execute resolve approval for ``PostgresDurableRunStore``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            decision: Input value for decision.
+            decided_by: Input value for decided by.
+            comment: Input value for comment.
+
+        Returns:
+            ApprovalRecord | None: Computed result of ``resolve_approval``.
+        """
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         now = datetime.now(UTC)
@@ -721,13 +948,24 @@ class PostgresDurableRunStore:
         )
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``PostgresDurableRunStore``."""
         if self._db.is_connected:
             await self._db.close()
 
 
 def new_run_id() -> str:
+    """Build a new run id.
+
+    Returns:
+        str: Computed result of ``new_run_id``.
+    """
     return f"run-{uuid4().hex[:12]}"
 
 
 def new_approval_id() -> str:
+    """Build a new approval id.
+
+    Returns:
+        str: Computed result of ``new_approval_id``.
+    """
     return f"apr-{uuid4().hex[:12]}"

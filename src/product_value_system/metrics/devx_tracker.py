@@ -289,6 +289,15 @@ class DevXTracker:
         *,
         registry: CollectorRegistry | None = None,
     ) -> DevXTracker:
+        """Execute from yaml for ``DevXTracker``.
+
+        Args:
+            path: Input value for path.
+            registry: Input value for registry.
+
+        Returns:
+            DevXTracker: Computed result of ``from_yaml``.
+        """
         return cls(load_devx_config(path), registry=registry)
 
     def opt_out(self, developer_id: str) -> None:
@@ -296,6 +305,11 @@ class DevXTracker:
         self._opted_out_hashes.add(anonymize_developer(developer_id))
 
     def opt_in(self, developer_id: str) -> None:
+        """Execute opt in for ``DevXTracker``.
+
+        Args:
+            developer_id: Input value for developer id.
+        """
         self._opted_out_hashes.discard(anonymize_developer(developer_id))
 
     def _resolve_developer_hash(self, developer_id: str | None) -> tuple[str | None, bool]:
@@ -632,6 +646,14 @@ class DevXTracker:
         }
 
     def get_dora_metrics(self, *, window_days: float = 7.0) -> DORAMetrics:
+        """Retrieve dora metrics for ``DevXTracker``.
+
+        Args:
+            window_days: Input value for window days.
+
+        Returns:
+            DORAMetrics: Computed result of ``get_dora_metrics``.
+        """
         return self.cycle_time_tracker.compute_dora_metrics(window_days=window_days)
 
     def get_developer_summary(self, developer_id: str) -> dict[str, Any]:

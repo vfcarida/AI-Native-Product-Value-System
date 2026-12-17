@@ -62,6 +62,11 @@ class AgentSkill:
     output_modes: tuple[str, ...] = ("application/json", "text/markdown")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AgentSkill`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "name": self.name,
@@ -81,6 +86,11 @@ class AgentCapabilities:
     state_transition_history: bool = True
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AgentCapabilities`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "streaming": self.streaming,
             "pushNotifications": self.push_notifications,
@@ -95,6 +105,11 @@ class AgentAuthentication:
     schemes: tuple[str, ...] = ("Bearer", "ApiKey")
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AgentAuthentication`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {"schemes": list(self.schemes)}
 
 
@@ -115,6 +130,11 @@ class AgentCard:
     provider_organization: str = "AI-Native Product Value System"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AgentCard`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "name": self.name,
             "description": self.description,
@@ -138,6 +158,11 @@ class A2AMessage:
     parts: list[dict[str, Any]]
 
     def extract_text(self) -> str:
+        """Execute extract text for ``A2AMessage``.
+
+        Returns:
+            str: Computed result of ``extract_text``.
+        """
         chunks: list[str] = []
         for part in self.parts:
             if isinstance(part, dict):
@@ -162,6 +187,11 @@ class A2ATask:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``A2ATask`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "id": self.id,
             "status": {
@@ -276,6 +306,14 @@ class A2ARegistry:
         }
 
     def get_platform_card(self, base_url: str) -> AgentCard:
+        """Retrieve platform card for ``A2ARegistry``.
+
+        Args:
+            base_url: Input value for base url.
+
+        Returns:
+            AgentCard: Computed result of ``get_platform_card``.
+        """
         clean_base = base_url.rstrip("/")
         all_skills = tuple(
             skill
@@ -294,6 +332,15 @@ class A2ARegistry:
         )
 
     def get_agent_card(self, agent_name: str, base_url: str) -> AgentCard | None:
+        """Retrieve agent card for ``A2ARegistry``.
+
+        Args:
+            agent_name: Input value for agent name.
+            base_url: Input value for base url.
+
+        Returns:
+            AgentCard | None: Computed result of ``get_agent_card``.
+        """
         spec = self._specs.get(agent_name)
         if spec is None:
             return None
@@ -307,6 +354,14 @@ class A2ARegistry:
         )
 
     def list_agent_cards(self, base_url: str) -> list[AgentCard]:
+        """List agent cards for ``A2ARegistry``.
+
+        Args:
+            base_url: Input value for base url.
+
+        Returns:
+            list[AgentCard]: Computed result of ``list_agent_cards``.
+        """
         cards: list[AgentCard] = []
         for name in self._specs:
             card = self.get_agent_card(name, base_url)
@@ -422,6 +477,15 @@ class A2ATaskDispatcher:
         return self._record_to_task(record)
 
     async def get_task(self, task_id: str, *, tenant_id: str) -> A2ATask | None:
+        """Retrieve task for ``A2ATaskDispatcher``.
+
+        Args:
+            task_id: Input value for task id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            A2ATask | None: Computed result of ``get_task``.
+        """
         record = await self.run_store.get_run(task_id, tenant_id=tenant_id)
         if record is None:
             return None

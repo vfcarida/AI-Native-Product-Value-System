@@ -83,9 +83,22 @@ class ReasoningQualityJudge(BaseJudge):
         self.circular_similarity_threshold = float(circular_similarity_threshold)
 
     def name(self) -> str:
+        """Execute name for ``ReasoningQualityJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "reasoning_quality"
 
     async def judge(self, trajectory: Trajectory) -> JudgeResult:
+        """Execute judge for ``ReasoningQualityJudge``.
+
+        Args:
+            trajectory: Input value for trajectory.
+
+        Returns:
+            JudgeResult: Computed result of ``judge``.
+        """
         if not trajectory.steps:
             return JudgeResult(
                 score=1.0,

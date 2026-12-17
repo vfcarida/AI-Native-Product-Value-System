@@ -96,6 +96,11 @@ class BatchCostSummary:
     savings_pct: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BatchCostSummary`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "provider": self.provider,
             "model": self.model,
@@ -122,6 +127,11 @@ class BatchEvalReport:
     results_by_id: dict[str, BatchResult] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BatchEvalReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "jobs": [j.to_dict() for j in self.jobs],
             "results": [r.to_dict() for r in self.results],
@@ -259,7 +269,7 @@ class BatchEvalRunner:
         *,
         realtime_fallback_fn: RealtimeFallbackFn | None = None,
     ) -> list[BatchResult]:
-        """Run batch evaluation on ``samples`` and return sample-ordered ``BatchResult``s."""
+        """Run batch evaluation on ``samples`` and return sample-ordered ``BatchResult`` items."""
         report = await self.run_batch_eval_with_report(
             samples=samples,
             judge_prompt_template=judge_prompt_template,

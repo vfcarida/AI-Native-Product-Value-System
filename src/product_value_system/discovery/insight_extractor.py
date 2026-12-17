@@ -72,6 +72,11 @@ class PainPoint:
     review_status: ReviewStatus = ReviewStatus.PENDING_REVIEW
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``PainPoint`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "description": self.description,
             "severity": self.severity.value,
@@ -85,6 +90,14 @@ class PainPoint:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PainPoint:
+        """Construct a ``PainPoint`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            PainPoint: Computed result of ``from_dict``.
+        """
         return cls(
             description=str(data["description"]),
             severity=_parse_severity(data.get("severity", "medium")),
@@ -113,6 +126,11 @@ class JobToBeDone:
     confidence: float = 0.8
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``JobToBeDone`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "job": self.job,
             "situation": self.situation,
@@ -126,6 +144,14 @@ class JobToBeDone:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> JobToBeDone:
+        """Construct a ``JobToBeDone`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            JobToBeDone: Computed result of ``from_dict``.
+        """
         return cls(
             job=str(data["job"]),
             situation=str(data.get("situation", "")),
@@ -151,6 +177,11 @@ class Quote:
     line_number: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Quote`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "text": self.text,
             "speaker": self.speaker,
@@ -163,6 +194,14 @@ class Quote:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Quote:
+        """Construct a ``Quote`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            Quote: Computed result of ``from_dict``.
+        """
         return cls(
             text=str(data["text"]),
             speaker=str(data.get("speaker", "Participant")),
@@ -209,6 +248,11 @@ class InterviewInsights:
         self.review_notes = notes
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``InterviewInsights`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "interview_id": self.interview_id,
             "created_at": self.created_at,
@@ -224,6 +268,14 @@ class InterviewInsights:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> InterviewInsights:
+        """Construct a ``InterviewInsights`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            InterviewInsights: Computed result of ``from_dict``.
+        """
         return cls(
             interview_id=str(data["interview_id"]),
             pain_points=[PainPoint.from_dict(p) for p in data.get("pain_points", [])],

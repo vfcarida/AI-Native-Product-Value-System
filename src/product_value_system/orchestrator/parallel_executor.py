@@ -47,6 +47,11 @@ class ExecutionResult:
     completed_at: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ExecutionResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "agent_name": self.agent_name,
             "success": self.success,
@@ -71,6 +76,11 @@ class ParallelExecutionSummary:
     resolution_report: ResolutionReport | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ParallelExecutionSummary`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "results": {k: v.to_dict() for k, v in self.results.items()},
             "layers_executed": self.layers_executed,
@@ -109,6 +119,7 @@ class ParallelExecutor:
     (W5-02).
 
     Guarantees:
+
     - All upstream dependencies finish before any downstream agent starts.
     - Concurrency never exceeds ``max_concurrent`` / ``config.max_concurrency`` or
       ``ResourceManager`` bounds.

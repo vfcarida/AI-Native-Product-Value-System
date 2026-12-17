@@ -34,6 +34,11 @@ class FileDiff:
     lines_removed: int
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``FileDiff`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "path": self.path,
             "change_type": self.change_type,
@@ -56,6 +61,11 @@ class BuildIterationRecord:
     diffs: list[FileDiff] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BuildIterationRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "iteration": self.iteration,
             "thought": self.thought,

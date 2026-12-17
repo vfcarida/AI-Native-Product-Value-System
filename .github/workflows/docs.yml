@@ -1,0 +1,64 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and docs dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,docs]"
+
+      - name: Check docstring coverage (>= 90%)
+        run: |
+          interrogate src/product_value_system/ -c pyproject.toml --fail-under=90
+
+      - name: Build Sphinx HTML documentation
+        run: |
+          sphinx-build -b html docs docs/_build/html
+
+      - name: Verify Sphinx HTML output & search index
+        run: |
+          test -f docs/_build/html/index.html
+          test -f docs/_build/html/searchindex.js
+
+      - name: Validate internal & external documentation links
+        continue-on-error: true
+        run: |
+          sphinx-build -b linkcheck docs docs/_build/linkcheck
+
+      - name: Run documentation & 50+ code example test suites
+        run: |
+          pytest tests/docs/ tests/unit/test_docs_truth.py -v
+
+      - name: Upload built HTML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sphinx-docs-html
+          path: docs/_build/html
+
+      - name: Deploy to GitHub Pages (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./docs/_build/html

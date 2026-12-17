@@ -17,10 +17,20 @@ class CompletenessJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``CompletenessJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "completeness"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``CompletenessJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "ai_based"
 
     async def evaluate(
@@ -100,10 +110,20 @@ class ClarityJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``ClarityJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "clarity"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``ClarityJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "ai_based"
 
     async def evaluate(

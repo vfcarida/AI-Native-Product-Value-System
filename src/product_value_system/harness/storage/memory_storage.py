@@ -21,6 +21,13 @@ class InMemoryStorage(BaseStorage):
         self._healthy = True
 
     async def save(self, key: str, data: bytes, metadata: dict[str, Any]) -> None:
+        """Execute save for ``InMemoryStorage``.
+
+        Args:
+            key: Input value for key.
+            data: Input value for data.
+            metadata: Input value for metadata.
+        """
         if not key:
             raise ValueError("Storage key must be non-empty")
         with self._lock:
@@ -28,12 +35,28 @@ class InMemoryStorage(BaseStorage):
             self._metadata[key] = copy.deepcopy(metadata)
 
     async def load(self, key: str) -> tuple[bytes, dict[str, Any]]:
+        """Execute load for ``InMemoryStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            tuple[bytes, dict[str, Any]]: Computed result of ``load``.
+        """
         with self._lock:
             if key not in self._data:
                 raise StorageKeyNotFoundError(f"[memory] Checkpoint key not found: {key!r}")
             return bytes(self._data[key]), copy.deepcopy(self._metadata.get(key, {}))
 
     async def list(self, prefix: str | None = None) -> list[str]:
+        """Execute list for ``InMemoryStorage``.
+
+        Args:
+            prefix: Input value for prefix.
+
+        Returns:
+            list[str]: Computed result of ``list``.
+        """
         with self._lock:
             keys = sorted(self._data.keys())
             if prefix is None:
@@ -41,6 +64,14 @@ class InMemoryStorage(BaseStorage):
             return [k for k in keys if k.startswith(prefix)]
 
     async def delete(self, key: str) -> bool:
+        """Remove an entry for ``InMemoryStorage``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            bool: Computed result of ``delete``.
+        """
         with self._lock:
             existed = key in self._data
             self._data.pop(key, None)
@@ -48,6 +79,11 @@ class InMemoryStorage(BaseStorage):
             return existed
 
     async def health_check(self) -> bool:
+        """Verify operational readiness of the backing store or service for ``InMemoryStorage``.
+
+        Returns:
+            bool: Computed result of ``health_check``.
+        """
         with self._lock:
             return self._healthy
 

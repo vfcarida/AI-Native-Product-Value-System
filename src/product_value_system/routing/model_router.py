@@ -46,6 +46,11 @@ class RoutingDecision:
     bandit_context_key: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RoutingDecision`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "provider": self.provider,
             "model": self.model,
@@ -99,10 +104,20 @@ class ModelRouter:
 
     @property
     def enabled(self) -> bool:
+        """Return the enabled attribute for ``ModelRouter``.
+
+        Returns:
+            bool: Computed result of ``enabled``.
+        """
         return self.policy.enabled
 
     @property
     def shadow_mode(self) -> bool:
+        """Return the shadow mode attribute for ``ModelRouter``.
+
+        Returns:
+            bool: Computed result of ``shadow_mode``.
+        """
         return self.policy.shadow_mode
 
     def reload(self) -> None:

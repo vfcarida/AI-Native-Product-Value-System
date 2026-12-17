@@ -43,6 +43,11 @@ class ModelProvenanceRecord:
     verification_status: str = "verified"
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ModelProvenanceRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model_id": self.model_id,
             "provider": self.provider,
@@ -69,6 +74,11 @@ class SupplyChainRiskAssessment:
     recommendation: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SupplyChainRiskAssessment`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "model_id": self.model_id,
             "approved": self.approved,
@@ -163,6 +173,14 @@ class ModelProvenanceTracker:
         return record
 
     def get_record(self, model_id: str) -> ModelProvenanceRecord | None:
+        """Retrieve record for ``ModelProvenanceTracker``.
+
+        Args:
+            model_id: Input value for model id.
+
+        Returns:
+            ModelProvenanceRecord | None: Computed result of ``get_record``.
+        """
         return self._records.get(model_id)
 
     def verify_integrity(

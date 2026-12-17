@@ -41,6 +41,11 @@ class _VariantOutcomeStats:
     satisfaction_scores: deque[float] = field(default_factory=lambda: deque(maxlen=5_000))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``_VariantOutcomeStats`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         lats = list(self.latencies_ms)
         sats = list(self.satisfaction_scores)
         return {

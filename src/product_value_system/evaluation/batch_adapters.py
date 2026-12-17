@@ -39,6 +39,11 @@ class BatchJob:
     output_tokens: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BatchJob`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "batch_id": self.batch_id,
             "provider": self.provider,
@@ -67,6 +72,11 @@ class BatchResult:
     output_tokens: int = 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BatchResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "custom_id": self.custom_id,
             "content": self.content,
@@ -211,6 +221,14 @@ class OpenAIBatchAdapter(BatchAdapter):
         )
 
     async def get_batch_status(self, batch_id: str) -> dict[str, Any]:
+        """Retrieve batch status for ``OpenAIBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_batch_status``.
+        """
         resp = await self._request_with_retry("GET", f"/batches/{batch_id}")
         data: dict[str, Any] = resp.json()
         completed_raw = data.get("completed_at")
@@ -230,10 +248,26 @@ class OpenAIBatchAdapter(BatchAdapter):
         }
 
     async def download_result_file(self, file_id: str) -> str:
+        """Execute download result file for ``OpenAIBatchAdapter``.
+
+        Args:
+            file_id: Input value for file id.
+
+        Returns:
+            str: Computed result of ``download_result_file``.
+        """
         resp = await self._request_with_retry("GET", f"/files/{file_id}/content")
         return resp.text
 
     async def cancel_batch(self, batch_id: str) -> dict[str, Any]:
+        """Execute cancel batch for ``OpenAIBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``cancel_batch``.
+        """
         resp = await self._request_with_retry("POST", f"/batches/{batch_id}/cancel")
         return dict(resp.json())
 
@@ -360,6 +394,14 @@ class AnthropicBatchAdapter(BatchAdapter):
         )
 
     async def get_batch_status(self, batch_id: str) -> dict[str, Any]:
+        """Retrieve batch status for ``AnthropicBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_batch_status``.
+        """
         resp = await self._request_with_retry("GET", f"/messages/batches/{batch_id}")
         data = resp.json()
         raw_status = str(data.get("processing_status", "in_progress"))
@@ -374,6 +416,14 @@ class AnthropicBatchAdapter(BatchAdapter):
         }
 
     async def download_result_file(self, file_id: str) -> str:
+        """Execute download result file for ``AnthropicBatchAdapter``.
+
+        Args:
+            file_id: Input value for file id.
+
+        Returns:
+            str: Computed result of ``download_result_file``.
+        """
         url = file_id
         if url.startswith(self.base_url):
             url = url[len(self.base_url) :]
@@ -381,6 +431,14 @@ class AnthropicBatchAdapter(BatchAdapter):
         return resp.text
 
     async def cancel_batch(self, batch_id: str) -> dict[str, Any]:
+        """Execute cancel batch for ``AnthropicBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``cancel_batch``.
+        """
         resp = await self._request_with_retry("POST", f"/messages/batches/{batch_id}/cancel")
         return dict(resp.json())
 
@@ -528,6 +586,14 @@ class GeminiBatchAdapter(BatchAdapter):
         )
 
     async def get_batch_status(self, batch_id: str) -> dict[str, Any]:
+        """Retrieve batch status for ``GeminiBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_batch_status``.
+        """
         path = batch_id if batch_id.startswith("/") else f"/{batch_id}"
         resp = await self._request_with_retry("GET", path)
         data = resp.json()
@@ -551,11 +617,27 @@ class GeminiBatchAdapter(BatchAdapter):
         }
 
     async def download_result_file(self, file_id: str) -> str:
+        """Execute download result file for ``GeminiBatchAdapter``.
+
+        Args:
+            file_id: Input value for file id.
+
+        Returns:
+            str: Computed result of ``download_result_file``.
+        """
         path = file_id if file_id.startswith("/") else f"/{file_id}"
         resp = await self._request_with_retry("GET", path)
         return resp.text
 
     async def cancel_batch(self, batch_id: str) -> dict[str, Any]:
+        """Execute cancel batch for ``GeminiBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``cancel_batch``.
+        """
         path = batch_id if batch_id.startswith("/") else f"/{batch_id}"
         resp = await self._request_with_retry("POST", f"{path}:cancel")
         return dict(resp.json()) if resp.text.strip() else {"status": "cancelled"}
@@ -642,6 +724,14 @@ class AzureOpenAIBatchAdapter(BatchAdapter):
                 await client.aclose()
 
     async def submit_batch(self, batch_file: Path) -> BatchJob:
+        """Execute submit batch for ``AzureOpenAIBatchAdapter``.
+
+        Args:
+            batch_file: Input value for batch file.
+
+        Returns:
+            BatchJob: Computed result of ``submit_batch``.
+        """
         raw_bytes = batch_file.read_bytes()
         num_requests = sum(
             1 for line in raw_bytes.decode("utf-8").splitlines() if line.strip()
@@ -674,6 +764,14 @@ class AzureOpenAIBatchAdapter(BatchAdapter):
         )
 
     async def get_batch_status(self, batch_id: str) -> dict[str, Any]:
+        """Retrieve batch status for ``AzureOpenAIBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_batch_status``.
+        """
         resp = await self._request_with_retry("GET", f"/openai/batches/{batch_id}")
         data = resp.json()
         return {
@@ -685,9 +783,25 @@ class AzureOpenAIBatchAdapter(BatchAdapter):
         }
 
     async def download_result_file(self, file_id: str) -> str:
+        """Execute download result file for ``AzureOpenAIBatchAdapter``.
+
+        Args:
+            file_id: Input value for file id.
+
+        Returns:
+            str: Computed result of ``download_result_file``.
+        """
         resp = await self._request_with_retry("GET", f"/openai/files/{file_id}/content")
         return resp.text
 
     async def cancel_batch(self, batch_id: str) -> dict[str, Any]:
+        """Execute cancel batch for ``AzureOpenAIBatchAdapter``.
+
+        Args:
+            batch_id: Input value for batch id.
+
+        Returns:
+            dict[str, Any]: Computed result of ``cancel_batch``.
+        """
         resp = await self._request_with_retry("POST", f"/openai/batches/{batch_id}/cancel")
         return dict(resp.json())

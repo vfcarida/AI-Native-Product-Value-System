@@ -44,6 +44,11 @@ class TestResult:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``TestResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "test_type": self.test_type,
             "statistic": round(self.statistic, 6),
@@ -79,6 +84,11 @@ class BayesianTestResult:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BayesianTestResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "test_type": self.test_type,
             "posterior_mean_treatment": round(self.posterior_mean_treatment, 6),
@@ -640,6 +650,16 @@ class StatisticalTests:
         control: Sequence[float],
         alpha: float = 0.05,
     ) -> TestResult:
+        """Execute welch t test async for ``StatisticalTests``.
+
+        Args:
+            treatment: Input value for treatment.
+            control: Input value for control.
+            alpha: Input value for alpha.
+
+        Returns:
+            TestResult: Computed result of ``welch_t_test_async``.
+        """
         return await asyncio.to_thread(self.welch_t_test, treatment, control, alpha)
 
     async def z_test_proportions_async(
@@ -652,6 +672,19 @@ class StatisticalTests:
         *,
         continuity_correction: bool = False,
     ) -> TestResult:
+        """Execute z test proportions async for ``StatisticalTests``.
+
+        Args:
+            conversions_treatment: Input value for conversions treatment.
+            total_treatment: Input value for total treatment.
+            conversions_control: Input value for conversions control.
+            total_control: Input value for total control.
+            alpha: Input value for alpha.
+            continuity_correction: Input value for continuity correction.
+
+        Returns:
+            TestResult: Computed result of ``z_test_proportions_async``.
+        """
         return await asyncio.to_thread(
             self.z_test_proportions,
             conversions_treatment,
@@ -668,6 +701,16 @@ class StatisticalTests:
         observed_control: Sequence[int],
         alpha: float = 0.05,
     ) -> TestResult:
+        """Execute chi square test async for ``StatisticalTests``.
+
+        Args:
+            observed_treatment: Input value for observed treatment.
+            observed_control: Input value for observed control.
+            alpha: Input value for alpha.
+
+        Returns:
+            TestResult: Computed result of ``chi_square_test_async``.
+        """
         return await asyncio.to_thread(
             self.chi_square_test,
             observed_treatment,
@@ -689,6 +732,23 @@ class StatisticalTests:
         n_samples: int = 25_000,
         seed: int = 42,
     ) -> BayesianTestResult:
+        """Execute bayesian ab test proportions async for ``StatisticalTests``.
+
+        Args:
+            conversions_treatment: Input value for conversions treatment.
+            total_treatment: Input value for total treatment.
+            conversions_control: Input value for conversions control.
+            total_control: Input value for total control.
+            prior_alpha: Input value for prior alpha.
+            prior_beta: Input value for prior beta.
+            credible_level: Input value for credible level.
+            prior_preset: Input value for prior preset.
+            n_samples: Input value for n samples.
+            seed: Input value for seed.
+
+        Returns:
+            BayesianTestResult: Computed result of ``bayesian_ab_test_proportions_async``.
+        """
         return await asyncio.to_thread(
             self.bayesian_ab_test_proportions,
             conversions_treatment,
@@ -713,6 +773,19 @@ class StatisticalTests:
         n_samples: int = 25_000,
         seed: int = 42,
     ) -> BayesianTestResult:
+        """Execute bayesian t test async for ``StatisticalTests``.
+
+        Args:
+            treatment: Input value for treatment.
+            control: Input value for control.
+            credible_level: Input value for credible level.
+            prior_preset: Input value for prior preset.
+            n_samples: Input value for n samples.
+            seed: Input value for seed.
+
+        Returns:
+            BayesianTestResult: Computed result of ``bayesian_t_test_async``.
+        """
         return await asyncio.to_thread(
             self.bayesian_t_test,
             treatment,

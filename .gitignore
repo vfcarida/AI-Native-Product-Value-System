@@ -59,6 +59,8 @@ ENV/
 /artifacts/
 /runs/
 .cache/
+docs/_build/
+docs/api/generated/
 *.db
 *.sqlite
 

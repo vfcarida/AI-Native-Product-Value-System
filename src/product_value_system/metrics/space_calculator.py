@@ -22,6 +22,14 @@ class PrometheusQueryClient(Protocol):
     """Protocol for executing instant PromQL queries returning a scalar float."""
 
     async def query(self, promql: str) -> float | None:
+        """Execute query for ``PrometheusQueryClient``.
+
+        Args:
+            promql: Input value for promql.
+
+        Returns:
+            float | None: Computed result of ``query``.
+        """
         ...
 
 
@@ -37,6 +45,11 @@ class SPACEScores:
     overall: float
 
     def to_dict(self) -> dict[str, float]:
+        """Serialize this ``SPACEScores`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, float]: Computed result of ``to_dict``.
+        """
         return {
             "satisfaction": round(self.satisfaction, 4),
             "performance": round(self.performance, 4),
@@ -62,6 +75,14 @@ class HttpPrometheusQueryClient:
         self._transport = transport
 
     async def query(self, promql: str) -> float | None:
+        """Execute query for ``HttpPrometheusQueryClient``.
+
+        Args:
+            promql: Input value for promql.
+
+        Returns:
+            float | None: Computed result of ``query``.
+        """
         kwargs: dict[str, Any] = {
             "base_url": self.base_url,
             "timeout": httpx.Timeout(self.timeout),
@@ -96,6 +117,14 @@ class LocalDevXQueryAdapter:
         self.tracker = tracker
 
     async def query(self, promql: str) -> float | None:
+        """Execute query for ``LocalDevXQueryAdapter``.
+
+        Args:
+            promql: Input value for promql.
+
+        Returns:
+            float | None: Computed result of ``query``.
+        """
         q = promql.strip()
 
         if "devx_satisfaction_score" in q:

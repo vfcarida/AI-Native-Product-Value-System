@@ -100,6 +100,11 @@ class PRTriageFinding:
     message: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``PRTriageFinding`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "agent": self.agent,
             "rule_id": self.rule_id,
@@ -120,6 +125,11 @@ class SpecSyncProposal:
     suggested_diff_summary: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SpecSyncProposal`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "branch_name": self.branch_name,
             "title": self.title,
@@ -146,6 +156,11 @@ class PRTriageReport:
     generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``PRTriageReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "repo": self.repo,
             "pr_number": self.pr_number,
@@ -215,6 +230,19 @@ class PreHumanPRTriageEngine:
         labels: list[str] | None = None,
         pr_body: str = "",
     ) -> PRTriageReport:
+        """Execute triage pr for ``PreHumanPRTriageEngine``.
+
+        Args:
+            repo: Input value for repo.
+            pr_number: Input value for pr number.
+            pr_title: Input value for pr title.
+            files: Input value for files.
+            labels: Input value for labels.
+            pr_body: Input value for pr body.
+
+        Returns:
+            PRTriageReport: Computed result of ``triage_pr``.
+        """
         findings: list[PRTriageFinding] = []
         norm_labels = {lbl.strip().lower() for lbl in (labels or [])}
         ai_authored = bool(
@@ -403,6 +431,16 @@ class GitHubAPIClient:
         pr_number: int,
         report: PRTriageReport,
     ) -> dict[str, Any]:
+        """Execute post pr review for ``GitHubAPIClient``.
+
+        Args:
+            repo: Input value for repo.
+            pr_number: Input value for pr number.
+            report: Input value for report.
+
+        Returns:
+            dict[str, Any]: Computed result of ``post_pr_review``.
+        """
         event_map = {
             "block_merge": "REQUEST_CHANGES",
             "human_review_required": "COMMENT",
@@ -424,6 +462,16 @@ class GitHubAPIClient:
         *,
         base_branch: str = "main",
     ) -> dict[str, Any]:
+        """Execute open spec sync pr for ``GitHubAPIClient``.
+
+        Args:
+            repo: Input value for repo.
+            proposal: Input value for proposal.
+            base_branch: Input value for base branch.
+
+        Returns:
+            dict[str, Any]: Computed result of ``open_spec_sync_pr``.
+        """
         payload = {
             "title": proposal.title,
             "head": proposal.branch_name,
@@ -439,4 +487,5 @@ class GitHubAPIClient:
         return data
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``GitHubAPIClient``."""
         await self._client.aclose()

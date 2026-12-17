@@ -51,6 +51,11 @@ class ConflictRecord:
     requires_manual_review: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ConflictRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "output_type": self.output_type,
             "key": self.key,
@@ -71,6 +76,11 @@ class ResolutionReport:
     requires_manual_review: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ResolutionReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "resolved_outputs": dict(self.resolved_outputs),
             "conflicts": [c.to_dict() for c in self.conflicts],

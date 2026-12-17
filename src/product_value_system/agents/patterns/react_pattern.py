@@ -104,6 +104,11 @@ class ReActPattern(BasePattern):
         self._last_turn_latency_var.set(value)
 
     def name(self) -> str:
+        """Execute name for ``ReActPattern``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "react"
 
     def _build_prompt(

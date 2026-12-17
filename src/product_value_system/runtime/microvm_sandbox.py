@@ -235,6 +235,13 @@ class OCIHardenedRuntimeProvider:
         )
 
     async def copy_in(self, sandbox: Sandbox, local_path: Path, sandbox_path: Path) -> None:
+        """Execute copy in for ``OCIHardenedRuntimeProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            local_path: Input value for local path.
+            sandbox_path: Input value for sandbox path.
+        """
         buf = BytesIO()
         with tarfile.open(fileobj=buf, mode="w") as tar:
             tar.add(local_path, arcname=local_path.name)
@@ -245,6 +252,13 @@ class OCIHardenedRuntimeProvider:
         )
 
     async def copy_out(self, sandbox: Sandbox, sandbox_path: Path, local_path: Path) -> None:
+        """Execute copy out for ``OCIHardenedRuntimeProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            sandbox_path: Input value for sandbox path.
+            local_path: Input value for local path.
+        """
         container = await asyncio.to_thread(self.client.containers.get, sandbox.id)
         stream, _stat = await asyncio.to_thread(container.get_archive, sandbox_path.as_posix())
         raw = b"".join(stream)
@@ -252,6 +266,11 @@ class OCIHardenedRuntimeProvider:
         _safe_extract_tar(raw, local_path.parent)
 
     async def destroy(self, sandbox: Sandbox) -> None:
+        """Tear down and release a provisioned resource for ``OCIHardenedRuntimeProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+        """
         try:
             container = await asyncio.to_thread(self.client.containers.get, sandbox.id)
             await asyncio.to_thread(container.remove, force=True)
@@ -298,6 +317,14 @@ class E2BMicroVMSandboxProvider:
         self._client = httpx.AsyncClient(**client_kwargs)
 
     async def create(self, config: SandboxConfig) -> Sandbox:
+        """Create and provision a new resource for ``E2BMicroVMSandboxProvider``.
+
+        Args:
+            config: Input value for config.
+
+        Returns:
+            Sandbox: Computed result of ``create``.
+        """
         mv_cfg = (
             config
             if isinstance(config, MicroVMSandboxConfig)
@@ -337,6 +364,16 @@ class E2BMicroVMSandboxProvider:
         command: str,
         timeout_seconds: int | None = None,
     ) -> ExecutionResult:
+        """Execute the requested operation for ``E2BMicroVMSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            command: Input value for command.
+            timeout_seconds: Input value for timeout seconds.
+
+        Returns:
+            ExecutionResult: Computed result of ``execute``.
+        """
         timeout = timeout_seconds or sandbox.config.timeout_seconds
         start = time.perf_counter()
         try:
@@ -359,6 +396,13 @@ class E2BMicroVMSandboxProvider:
         )
 
     async def copy_in(self, sandbox: Sandbox, local_path: Path, sandbox_path: Path) -> None:
+        """Execute copy in for ``E2BMicroVMSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            local_path: Input value for local path.
+            sandbox_path: Input value for sandbox path.
+        """
         encoded = base64.b64encode(local_path.read_bytes()).decode("ascii")
         resp = await self._client.post(
             f"/sandboxes/{sandbox.id}/files",
@@ -367,6 +411,13 @@ class E2BMicroVMSandboxProvider:
         resp.raise_for_status()
 
     async def copy_out(self, sandbox: Sandbox, sandbox_path: Path, local_path: Path) -> None:
+        """Execute copy out for ``E2BMicroVMSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+            sandbox_path: Input value for sandbox path.
+            local_path: Input value for local path.
+        """
         resp = await self._client.get(
             f"/sandboxes/{sandbox.id}/files",
             params={"path": sandbox_path.as_posix()},
@@ -377,6 +428,11 @@ class E2BMicroVMSandboxProvider:
         local_path.write_bytes(raw)
 
     async def destroy(self, sandbox: Sandbox) -> None:
+        """Tear down and release a provisioned resource for ``E2BMicroVMSandboxProvider``.
+
+        Args:
+            sandbox: Input value for sandbox.
+        """
         try:
             resp = await self._client.delete(f"/sandboxes/{sandbox.id}")
             resp.raise_for_status()
@@ -385,6 +441,9 @@ class E2BMicroVMSandboxProvider:
             raise SandboxError(f"E2B microVM destroy failed for {sandbox.id}: {exc}") from exc
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``E2BMicroVMSandboxProvider``.
+        """
         await self._client.aclose()
 
 

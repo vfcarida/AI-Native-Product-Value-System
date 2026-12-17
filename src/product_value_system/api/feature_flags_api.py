@@ -90,6 +90,7 @@ def _validate_flag_key_param(flag_key: str) -> str:
 
 
 class VariantInput(BaseModel):
+    """Validation schema for variant input configuration and payloads."""
     model_config = ConfigDict(extra="ignore")
 
     key: str = Field(..., min_length=1, max_length=128)
@@ -99,6 +100,7 @@ class VariantInput(BaseModel):
 
 
 class TargetingRuleInput(BaseModel):
+    """Validation schema for targeting rule input configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     rule_type: Literal["user_whitelist", "user_blacklist", "cohort", "custom"]
@@ -114,6 +116,7 @@ class TargetingRuleInput(BaseModel):
 
 
 class TargetingBlockInput(BaseModel):
+    """Validation schema for targeting block input configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     user_whitelist: list[str] = Field(default_factory=list)
@@ -124,6 +127,7 @@ class TargetingBlockInput(BaseModel):
 
 
 class FlagCreate(BaseModel):
+    """Validation schema for flag create configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     key: str = Field(..., min_length=2, max_length=64)
@@ -147,6 +151,7 @@ class FlagCreate(BaseModel):
 
 
 class FlagUpdate(BaseModel):
+    """Validation schema for flag update configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -162,6 +167,7 @@ class FlagUpdate(BaseModel):
 
 
 class ToggleRequest(BaseModel):
+    """Validation schema for toggle request configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool | None = None
@@ -169,6 +175,7 @@ class ToggleRequest(BaseModel):
 
 
 class ReplaceRulesRequest(BaseModel):
+    """Validation schema for replace rules request configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     rules: list[TargetingRuleInput]
@@ -176,6 +183,7 @@ class ReplaceRulesRequest(BaseModel):
 
 
 class EvaluationIngestItem(BaseModel):
+    """Validation schema for evaluation ingest item configuration and payloads."""
     model_config = ConfigDict(extra="ignore")
 
     user_id: str = Field(..., min_length=1, max_length=255)
@@ -186,6 +194,7 @@ class EvaluationIngestItem(BaseModel):
 
 
 class EvaluationBatchRequest(BaseModel):
+    """Validation schema for evaluation batch request configuration and payloads."""
     model_config = ConfigDict(extra="forbid")
 
     evaluations: list[EvaluationIngestItem] = Field(..., max_length=1000)
@@ -232,16 +241,31 @@ class FlagConnectionManager:
         self._lock = asyncio.Lock()
 
     async def connect(self, websocket: WebSocket) -> None:
+        """Execute connect for ``FlagConnectionManager``.
+
+        Args:
+            websocket: Input value for websocket.
+        """
         await websocket.accept()
         async with self._lock:
             self._connections.add(websocket)
 
     async def disconnect(self, websocket: WebSocket) -> None:
+        """Execute disconnect for ``FlagConnectionManager``.
+
+        Args:
+            websocket: Input value for websocket.
+        """
         async with self._lock:
             self._connections.discard(websocket)
 
     @property
     def active_count(self) -> int:
+        """Return the active count attribute for ``FlagConnectionManager``.
+
+        Returns:
+            int: Computed result of ``active_count``.
+        """
         return len(self._connections)
 
     async def broadcast(self, event_type: str, flag_key: str) -> int:

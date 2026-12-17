@@ -94,6 +94,7 @@ class StrictConfigModel(BaseModel):
 
 
 class ParallelExecutionSchema(StrictConfigModel):
+    """Validation schema for parallel execution schema configuration and payloads."""
     enabled: bool = True
     max_concurrent_agents: int = Field(default=5, ge=1, le=100)
     max_concurrent_llm_calls: int = Field(default=10, ge=1, le=500)
@@ -104,10 +105,12 @@ class ParallelExecutionSchema(StrictConfigModel):
 
 
 class OrchestratorBlockSchema(StrictConfigModel):
+    """Validation schema for orchestrator block schema configuration and payloads."""
     parallel_execution: ParallelExecutionSchema = Field(default_factory=ParallelExecutionSchema)
 
 
 class OrchestratorConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating orchestrator config file."""
     orchestrator: OrchestratorBlockSchema
 
 
@@ -117,6 +120,7 @@ class OrchestratorConfigFile(StrictConfigModel):
 
 
 class RedisCacheSchema(StrictConfigModel):
+    """Validation schema for redis cache schema configuration and payloads."""
     host: str = "localhost"
     port: int = Field(default=6379, ge=1, le=65535)
     db: int = Field(default=0, ge=0)
@@ -124,16 +128,19 @@ class RedisCacheSchema(StrictConfigModel):
 
 
 class SQLiteCacheSchema(StrictConfigModel):
+    """Validation schema for sq lite cache schema configuration and payloads."""
     path: str = ".cache/llm_cache.db"
 
 
 class L1MemoryCacheSchema(StrictConfigModel):
+    """Validation schema for l1 memory cache schema configuration and payloads."""
     enabled: bool = True
     max_size: int = Field(default=10000, ge=1)
     ttl: int = Field(default=3600, ge=0)
 
 
 class L2DiskCacheSchema(StrictConfigModel):
+    """Validation schema for l2 disk cache schema configuration and payloads."""
     enabled: bool = True
     max_size_mb: int = Field(default=10240, ge=1)
     path: str = "data/cache/"
@@ -144,6 +151,7 @@ class L2DiskCacheSchema(StrictConfigModel):
 
 
 class L3RedisCacheSchema(StrictConfigModel):
+    """Validation schema for l3 redis cache schema configuration and payloads."""
     enabled: bool = False
     url: str = "redis://localhost:6379/0"
     password: str | None = None
@@ -154,6 +162,7 @@ class L3RedisCacheSchema(StrictConfigModel):
 
 
 class L4SemanticCacheSchema(StrictConfigModel):
+    """Validation schema for l4 semantic cache schema configuration and payloads."""
     enabled: bool = False
     db_url: str | None = None
     embedding_model: str = "all-MiniLM-L6-v2"
@@ -163,21 +172,25 @@ class L4SemanticCacheSchema(StrictConfigModel):
 
 
 class CacheKeyConfigSchema(StrictConfigModel):
+    """Validation schema for cache key config schema configuration and payloads."""
     normalize: bool = True
     include_kwargs: bool = True
 
 
 class CacheMetricsConfigSchema(StrictConfigModel):
+    """Validation schema for cache metrics config schema configuration and payloads."""
     enabled: bool = True
     emit_interval: int = Field(default=60, ge=1)
 
 
 class WarmCacheConfigSchema(StrictConfigModel):
+    """Validation schema for warm cache config schema configuration and payloads."""
     enabled: bool = True
     prompts_file: str = "config/warm_cache_prompts.txt"
 
 
 class CachingBlockSchema(StrictConfigModel):
+    """Validation schema for caching block schema configuration and payloads."""
     enabled: bool = True
     backend: Literal["memory", "sqlite", "redis", "tiered"] = "memory"
     redis: RedisCacheSchema = Field(default_factory=RedisCacheSchema)
@@ -199,6 +212,7 @@ class CachingBlockSchema(StrictConfigModel):
 
 
 class CachingConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating caching config file."""
     caching: CachingBlockSchema
 
 
@@ -208,6 +222,7 @@ class CachingConfigFile(StrictConfigModel):
 
 
 class RoutedModelEntrySchema(StrictConfigModel):
+    """Validation schema for routed model entry schema configuration and payloads."""
     provider: Literal["openai", "anthropic", "gemini", "azure_openai", "ollama"]
     model: str = Field(min_length=1)
     cost_per_1m_input: float = Field(ge=0.0)
@@ -215,23 +230,27 @@ class RoutedModelEntrySchema(StrictConfigModel):
 
 
 class RoutingModelsSchema(StrictConfigModel):
+    """Validation schema for routing models schema configuration and payloads."""
     low_complexity: list[RoutedModelEntrySchema] = Field(min_length=1)
     medium_complexity: list[RoutedModelEntrySchema] = Field(min_length=1)
     high_complexity: list[RoutedModelEntrySchema] = Field(min_length=1)
 
 
 class RoutingQualityCheckSchema(StrictConfigModel):
+    """Validation schema for routing quality check schema configuration and payloads."""
     enabled: bool = True
     fallback_on_failure: bool = True
     validation_method: Literal["schema_compliance", "llm_judge"] = "schema_compliance"
 
 
 class RoutingCostTrackingSchema(StrictConfigModel):
+    """Validation schema for routing cost tracking schema configuration and payloads."""
     enabled: bool = True
     alert_threshold_usd: float = Field(default=100.0, gt=0.0)
 
 
 class RoutingBlockSchema(StrictConfigModel):
+    """Validation schema for routing block schema configuration and payloads."""
     enabled: bool = True
     shadow_mode: bool = False
     force_tier: Literal["low", "medium", "high"] | None = None
@@ -245,6 +264,7 @@ class RoutingBlockSchema(StrictConfigModel):
 
 
 class RoutingConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating routing config file."""
     routing: RoutingBlockSchema
 
 
@@ -254,6 +274,7 @@ class RoutingConfigFile(StrictConfigModel):
 
 
 class BatchModeSchema(StrictConfigModel):
+    """Validation schema for batch mode schema configuration and payloads."""
     enabled: bool = True
     provider: Literal["openai", "anthropic", "gemini", "azure_openai"] = "openai"
     batch_size: int = Field(default=50, ge=1, le=50000)
@@ -266,10 +287,12 @@ class BatchModeSchema(StrictConfigModel):
 
 
 class EvaluationBlockSchema(StrictConfigModel):
+    """Validation schema for evaluation block schema configuration and payloads."""
     batch_mode: BatchModeSchema = Field(default_factory=BatchModeSchema)
 
 
 class EvaluationConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating evaluation config file."""
     evaluation: EvaluationBlockSchema
 
 
@@ -279,6 +302,7 @@ class EvaluationConfigFile(StrictConfigModel):
 
 
 class SandboxAllowlistEntrySchema(StrictConfigModel):
+    """Validation schema for sandbox allowlist entry schema configuration and payloads."""
     domain: str | None = None
     ip: str | None = None
     port: int | Literal["any"] = 443
@@ -294,6 +318,7 @@ class SandboxAllowlistEntrySchema(StrictConfigModel):
 
 
 class SandboxNetworkSchema(StrictConfigModel):
+    """Validation schema for sandbox network schema configuration and payloads."""
     filtering_enabled: bool = True
     mode: Literal["allowlist", "denylist"] = "allowlist"
     dns_cache_ttl_seconds: int = Field(default=300, ge=1)
@@ -305,10 +330,12 @@ class SandboxNetworkSchema(StrictConfigModel):
 
 
 class SandboxBlockSchema(StrictConfigModel):
+    """Validation schema for sandbox block schema configuration and payloads."""
     network: SandboxNetworkSchema = Field(default_factory=SandboxNetworkSchema)
 
 
 class SandboxConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating sandbox config file."""
     sandbox: SandboxBlockSchema
 
 
@@ -318,6 +345,7 @@ class SandboxConfigFile(StrictConfigModel):
 
 
 class GitAnalysisSchema(StrictConfigModel):
+    """Validation schema for git analysis schema configuration and payloads."""
     enabled: bool = True
     lookback_days: int = Field(default=180, ge=1)
     min_commits_for_hotspot: int = Field(default=10, ge=1)
@@ -332,6 +360,7 @@ class GitAnalysisSchema(StrictConfigModel):
 
 
 class BoundaryDetectionSchema(StrictConfigModel):
+    """Validation schema for boundary detection schema configuration and payloads."""
     method: Literal["static_analysis", "dependency_graph", "ml"] = "static_analysis"
     min_module_size_lines: int = Field(default=500, ge=0)
     max_module_size_lines: int = Field(default=10000, ge=1)
@@ -344,6 +373,7 @@ class BoundaryDetectionSchema(StrictConfigModel):
 
 
 class StranglerRoutingSchema(StrictConfigModel):
+    """Validation schema for strangler routing schema configuration and payloads."""
     strategy: Literal["feature_flag", "reverse_proxy", "api_gateway"] = "feature_flag"
     initial_percentage: int = Field(default=1, ge=0, le=100)
     stages: list[int] = Field(default_factory=lambda: [1, 5, 25, 50, 100])
@@ -359,6 +389,7 @@ class StranglerRoutingSchema(StrictConfigModel):
 
 
 class StranglerFigSchema(StrictConfigModel):
+    """Validation schema for strangler fig schema configuration and payloads."""
     enabled: bool = True
     top_candidates: int = Field(default=3, ge=1)
     boundary_detection: BoundaryDetectionSchema = Field(default_factory=BoundaryDetectionSchema)
@@ -367,11 +398,13 @@ class StranglerFigSchema(StrictConfigModel):
 
 
 class BrownfieldBlockSchema(StrictConfigModel):
+    """Validation schema for brownfield block schema configuration and payloads."""
     git_analysis: GitAnalysisSchema = Field(default_factory=GitAnalysisSchema)
     strangler_fig: StranglerFigSchema = Field(default_factory=StranglerFigSchema)
 
 
 class BrownfieldConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating brownfield config file."""
     brownfield: BrownfieldBlockSchema
 
 
@@ -381,34 +414,40 @@ class BrownfieldConfigFile(StrictConfigModel):
 
 
 class CycleTimeStageSchema(StrictConfigModel):
+    """Validation schema for cycle time stage schema configuration and payloads."""
     name: str = Field(min_length=1)
     start_event: str = Field(min_length=1)
     end_event: str = Field(min_length=1)
 
 
 class CycleTimeBlockSchema(StrictConfigModel):
+    """Validation schema for cycle time block schema configuration and payloads."""
     stages: list[CycleTimeStageSchema] = Field(default_factory=list)
 
 
 class SurveyQuestionSchema(StrictConfigModel):
+    """Validation schema for survey question schema configuration and payloads."""
     id: str = Field(min_length=1)
     text: str = Field(min_length=1)
     type: Literal["rating", "numeric", "free_text"] = "rating"
 
 
 class SurveysBlockSchema(StrictConfigModel):
+    """Validation schema for surveys block schema configuration and payloads."""
     enabled: bool = True
     frequency_days: int = Field(default=14, ge=1)
     questions: list[SurveyQuestionSchema] = Field(default_factory=list)
 
 
 class AIAssistBlockSchema(StrictConfigModel):
+    """Validation schema for ai assist block schema configuration and payloads."""
     track_usage: bool = True
     track_acceptance: bool = True
     track_corrections: bool = True
 
 
 class DevXBlockSchema(StrictConfigModel):
+    """Validation schema for dev x block schema configuration and payloads."""
     enabled: bool = True
     dimensions: dict[str, bool] = Field(default_factory=dict)
     cycle_time: CycleTimeBlockSchema = Field(default_factory=CycleTimeBlockSchema)
@@ -420,6 +459,7 @@ class DevXBlockSchema(StrictConfigModel):
 
 
 class MetricsConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating metrics config file."""
     devx: DevXBlockSchema
 
 
@@ -429,6 +469,7 @@ class MetricsConfigFile(StrictConfigModel):
 
 
 class BudgetDefaultLimitsSchema(StrictConfigModel):
+    """Validation schema for budget default limits schema configuration and payloads."""
     per_run: float = Field(gt=0.0)
     daily: float = Field(gt=0.0)
     monthly: float = Field(gt=0.0)
@@ -441,15 +482,18 @@ class BudgetDefaultLimitsSchema(StrictConfigModel):
 
 
 class BudgetAlertsSchema(StrictConfigModel):
+    """Validation schema for budget alerts schema configuration and payloads."""
     threshold: float = Field(default=0.8, gt=0.0, le=1.0)
 
 
 class EmergencyStopSchema(StrictConfigModel):
+    """Validation schema for emergency stop schema configuration and payloads."""
     enabled: bool = True
     env_var: str = Field(default="EMERGENCY_STOP", min_length=1)
 
 
 class BudgetLimitsConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating budget limits config file."""
     default_limits: BudgetDefaultLimitsSchema
     alerts: BudgetAlertsSchema = Field(default_factory=BudgetAlertsSchema)
     emergency_stop: EmergencyStopSchema = Field(default_factory=EmergencyStopSchema)
@@ -461,6 +505,7 @@ class BudgetLimitsConfigFile(StrictConfigModel):
 
 
 class SecretDetectionBlockSchema(StrictConfigModel):
+    """Validation schema for secret detection block schema configuration and payloads."""
     enabled: bool = True
     use_ml: bool = True
     confidence_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
@@ -470,6 +515,7 @@ class SecretDetectionBlockSchema(StrictConfigModel):
 
 
 class SecretDetectionConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating secret detection config file."""
     secret_detection: SecretDetectionBlockSchema
 
 
@@ -479,11 +525,13 @@ class SecretDetectionConfigFile(StrictConfigModel):
 
 
 class PromptInjectionPatternsSchema(StrictConfigModel):
+    """Validation schema for prompt injection patterns schema configuration and payloads."""
     path: str = "tests/fixtures/adversarial_prompts.jsonl"
     reload_interval: int = Field(default=3600, ge=0)
 
 
 class PromptInjectionHeuristicsSchema(StrictConfigModel):
+    """Validation schema for prompt injection heuristics schema configuration and payloads."""
     instruction_keyword_weight: float = Field(default=0.30, ge=0.0, le=1.0)
     delimiter_weight: float = Field(default=0.20, ge=0.0, le=1.0)
     length_anomaly_weight: float = Field(default=0.15, ge=0.0, le=1.0)
@@ -492,12 +540,14 @@ class PromptInjectionHeuristicsSchema(StrictConfigModel):
 
 
 class PromptInjectionLoggingSchema(StrictConfigModel):
+    """Validation schema for prompt injection logging schema configuration and payloads."""
     log_detections: bool = True
     log_benign: bool = False
     include_text: bool = False
 
 
 class PromptInjectionBlockSchema(StrictConfigModel):
+    """Validation schema for prompt injection block schema configuration and payloads."""
     enabled: bool = True
     threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     max_text_length: int = Field(default=10_000, ge=100)
@@ -510,6 +560,7 @@ class PromptInjectionBlockSchema(StrictConfigModel):
 
 
 class SecurityHybridSecretSchema(StrictConfigModel):
+    """Validation schema for security hybrid secret schema configuration and payloads."""
     confidence_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     enable_ml: bool = True
     enable_regex_fastpath: bool = True
@@ -517,10 +568,12 @@ class SecurityHybridSecretSchema(StrictConfigModel):
 
 
 class SecurityEntityTypesSchema(StrictConfigModel):
+    """Validation schema for security entity types schema configuration and payloads."""
     enabled: list[str] = Field(default_factory=list)
 
 
 class SecurityPerformanceSchema(StrictConfigModel):
+    """Validation schema for security performance schema configuration and payloads."""
     max_text_length: int = Field(default=50_000, ge=256)
     timeout_ms: int = Field(default=150, ge=1)
     cache_results: bool = True
@@ -528,11 +581,13 @@ class SecurityPerformanceSchema(StrictConfigModel):
 
 
 class SecurityAnonymizationSchema(StrictConfigModel):
+    """Validation schema for security anonymization schema configuration and payloads."""
     enabled: bool = True
     method: Literal["replace", "redact", "hash"] = "replace"
 
 
 class SecuritySecretDetectionBlockSchema(StrictConfigModel):
+    """Validation schema for security secret detection block schema configuration and payloads."""
     enabled: bool = True
     detector_type: Literal["hybrid", "regex", "ml"] = "hybrid"
     hybrid: SecurityHybridSecretSchema = Field(default_factory=SecurityHybridSecretSchema)
@@ -542,6 +597,7 @@ class SecuritySecretDetectionBlockSchema(StrictConfigModel):
 
 
 class SecurityConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating security config file."""
     prompt_injection: PromptInjectionBlockSchema
     secret_detection: SecuritySecretDetectionBlockSchema | None = None
 
@@ -552,6 +608,7 @@ class SecurityConfigFile(StrictConfigModel):
 
 
 class RemoteModelAdapterSchema(StrictConfigModel):
+    """Validation schema for remote model adapter schema configuration and payloads."""
     api_key: str = Field(min_length=1)
     base_url: str = Field(min_length=1)
     model: str = Field(min_length=1)
@@ -563,17 +620,20 @@ class RemoteModelAdapterSchema(StrictConfigModel):
 
 
 class MockModelAdapterSchema(StrictConfigModel):
+    """Validation schema for mock model adapter schema configuration and payloads."""
     default_response: str = "Mock response"
     simulate_latency_ms: int = Field(default=0, ge=0)
 
 
 class ModelAdaptersMapSchema(StrictConfigModel):
+    """Validation schema for model adapters map schema configuration and payloads."""
     openai: RemoteModelAdapterSchema | None = None
     anthropic: RemoteModelAdapterSchema | None = None
     mock: MockModelAdapterSchema = Field(default_factory=MockModelAdapterSchema)
 
 
 class ModelAdaptersConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating model adapters config file."""
     default_adapter: Literal["openai", "anthropic", "mock"] = "mock"
     adapters: ModelAdaptersMapSchema
 
@@ -584,6 +644,7 @@ class ModelAdaptersConfigFile(StrictConfigModel):
 
 
 class SQLAnalyticsAdapterSchema(StrictConfigModel):
+    """Validation schema for sql analytics adapter schema configuration and payloads."""
     type: Literal["sql"] = "sql"
     connection_string: str = Field(min_length=1)
     table: str = Field(default="metrics", min_length=1)
@@ -591,12 +652,14 @@ class SQLAnalyticsAdapterSchema(StrictConfigModel):
 
 
 class PrometheusAnalyticsAdapterSchema(StrictConfigModel):
+    """Validation schema for prometheus analytics adapter schema configuration and payloads."""
     type: Literal["prometheus"] = "prometheus"
     base_url: str = Field(min_length=1)
     timeout_seconds: float = Field(default=15.0, gt=0.0)
 
 
 class MockAnalyticsAdapterSchema(StrictConfigModel):
+    """Validation schema for mock analytics adapter schema configuration and payloads."""
     type: Literal["mock"] = "mock"
     sample_size: int = Field(default=1000, ge=1)
     ci_half_width_ratio: float = Field(default=0.05, gt=0.0, lt=1.0)
@@ -605,12 +668,14 @@ class MockAnalyticsAdapterSchema(StrictConfigModel):
 
 
 class AnalyticsAdaptersMapSchema(StrictConfigModel):
+    """Validation schema for analytics adapters map schema configuration and payloads."""
     sql: SQLAnalyticsAdapterSchema | None = None
     prometheus: PrometheusAnalyticsAdapterSchema | None = None
     mock: MockAnalyticsAdapterSchema = Field(default_factory=MockAnalyticsAdapterSchema)
 
 
 class AnalyticsAlertsSchema(StrictConfigModel):
+    """Validation schema for analytics alerts schema configuration and payloads."""
     on_regression: Literal["info", "warning", "critical"] = "critical"
     on_guardrail_breach: Literal["info", "warning", "critical"] = "critical"
     on_target_missed: Literal["info", "warning", "critical"] = "warning"
@@ -618,6 +683,7 @@ class AnalyticsAlertsSchema(StrictConfigModel):
 
 
 class AnalyticsMeasurementSchema(StrictConfigModel):
+    """Validation schema for analytics measurement schema configuration and payloads."""
     default_measurement_window_days: int = Field(default=30, ge=1)
     default_baseline_window_days: int = Field(default=30, ge=1)
     significance_alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
@@ -626,6 +692,7 @@ class AnalyticsMeasurementSchema(StrictConfigModel):
 
 
 class AnalyticsAdaptersConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating analytics adapters config file."""
     default_adapter: Literal["sql", "prometheus", "mock"] = "mock"
     adapters: AnalyticsAdaptersMapSchema
     measurement: AnalyticsMeasurementSchema
@@ -637,11 +704,13 @@ class AnalyticsAdaptersConfigFile(StrictConfigModel):
 
 
 class SecretAllowlistEntrySchema(StrictConfigModel):
+    """Validation schema for secret allowlist entry schema configuration and payloads."""
     pattern: str = Field(min_length=1)
     reason: str = Field(min_length=1)
 
 
 class SecretDetectionAllowlistConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating secret detection allowlist config file."""
     allowlist: list[SecretAllowlistEntrySchema] = Field(default_factory=list)
 
 
@@ -651,6 +720,7 @@ class SecretDetectionAllowlistConfigFile(StrictConfigModel):
 
 
 class NetworkAllowlistRuleSchema(StrictConfigModel):
+    """Validation schema for network allowlist rule schema configuration and payloads."""
     destination: str = Field(min_length=1)
     port: int | Literal["any"] = 443
     protocol: Literal["tcp", "udp", "icmp", "any"] = "tcp"
@@ -664,6 +734,7 @@ class NetworkAllowlistRuleSchema(StrictConfigModel):
 
 
 class NetworkAllowlistConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating network allowlist config file."""
     version: str = "1.0"
     description: str = ""
     allowlist: list[NetworkAllowlistRuleSchema] = Field(default_factory=list)
@@ -677,6 +748,7 @@ _CRON_FIELD_RE = re.compile(r"^(\S+\s+){4}\S+$")
 
 
 class ComplianceAuditSchema(StrictConfigModel):
+    """Validation schema for compliance audit schema configuration and payloads."""
     enabled: bool = True
     async_mode: bool = True
     queue_size: int = Field(default=10000, ge=1, le=1000000)
@@ -684,6 +756,7 @@ class ComplianceAuditSchema(StrictConfigModel):
 
 
 class ComplianceRetentionSchema(StrictConfigModel):
+    """Validation schema for compliance retention schema configuration and payloads."""
     hot_storage_days: int = Field(default=90, ge=1)
     cold_storage_days: int = Field(default=2555, ge=1)
     archival_schedule: str = "0 2 * * *"
@@ -701,6 +774,7 @@ class ComplianceRetentionSchema(StrictConfigModel):
 
 
 class CompliancePrivacySchema(StrictConfigModel):
+    """Validation schema for compliance privacy schema configuration and payloads."""
     enabled: bool = True
     dsar_sla_days: int = Field(default=30, ge=1, le=30)
     deletion_sla_days: int = Field(default=30, ge=1, le=30)
@@ -709,12 +783,14 @@ class CompliancePrivacySchema(StrictConfigModel):
 
 
 class ComplianceControlsSchema(StrictConfigModel):
+    """Validation schema for compliance controls schema configuration and payloads."""
     enabled: bool = True
     quarterly_access_review: bool = True
     control_mapping_file: str = Field(default="docs/compliance/soc2-controls.md", min_length=1)
 
 
 class ComplianceArchiveSchema(StrictConfigModel):
+    """Validation schema for compliance archive schema configuration and payloads."""
     bucket: str = Field(default="pvs-audit-archive", min_length=3)
     region: str = Field(default="us-east-1", min_length=2)
     storage_class: Literal["STANDARD", "STANDARD_IA", "GLACIER", "GLACIER_IR", "DEEP_ARCHIVE"] = (
@@ -724,6 +800,7 @@ class ComplianceArchiveSchema(StrictConfigModel):
 
 
 class ComplianceBlockSchema(StrictConfigModel):
+    """Validation schema for compliance block schema configuration and payloads."""
     audit: ComplianceAuditSchema = Field(default_factory=ComplianceAuditSchema)
     retention: ComplianceRetentionSchema = Field(default_factory=ComplianceRetentionSchema)
     gdpr: CompliancePrivacySchema = Field(default_factory=CompliancePrivacySchema)
@@ -732,6 +809,7 @@ class ComplianceBlockSchema(StrictConfigModel):
 
 
 class ComplianceConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating compliance config file."""
     compliance: ComplianceBlockSchema
 
 
@@ -741,10 +819,12 @@ class ComplianceConfigFile(StrictConfigModel):
 
 
 class OnCallUserSchema(StrictConfigModel):
+    """Validation schema for on call user schema configuration and payloads."""
     email: str = Field(min_length=3)
 
 
 class OnCallLayerSchema(StrictConfigModel):
+    """Validation schema for on call layer schema configuration and payloads."""
     name: str = Field(min_length=1)
     start: str = Field(min_length=10)
     rotation_virtual_start: str | None = None
@@ -753,6 +833,7 @@ class OnCallLayerSchema(StrictConfigModel):
 
 
 class OnCallScheduleSchema(StrictConfigModel):
+    """Validation schema for on call schedule schema configuration and payloads."""
     name: str = Field(min_length=1)
     time_zone: str = Field(min_length=2)
     description: str = ""
@@ -760,16 +841,19 @@ class OnCallScheduleSchema(StrictConfigModel):
 
 
 class EscalationTargetSchema(StrictConfigModel):
+    """Validation schema for escalation target schema configuration and payloads."""
     type: Literal["schedule_reference", "user_reference"]
     id: str = Field(min_length=1)
 
 
 class EscalationRuleSchema(StrictConfigModel):
+    """Validation schema for escalation rule schema configuration and payloads."""
     escalation_delay_in_minutes: int = Field(ge=0, le=1440)
     targets: list[EscalationTargetSchema] = Field(min_length=1)
 
 
 class EscalationPolicySchema(StrictConfigModel):
+    """Validation schema for escalation policy schema configuration and payloads."""
     name: str = Field(min_length=1)
     description: str = ""
     num_loops: int = Field(default=1, ge=0, le=9)
@@ -777,11 +861,13 @@ class EscalationPolicySchema(StrictConfigModel):
 
 
 class IncidentUrgencyRuleSchema(StrictConfigModel):
+    """Validation schema for incident urgency rule schema configuration and payloads."""
     type: Literal["constant", "use_support_hours"] = "constant"
     urgency: Literal["high", "low", "severity_based"] = "high"
 
 
 class OnCallServiceSchema(StrictConfigModel):
+    """Validation schema for on call service schema configuration and payloads."""
     name: str = Field(min_length=1)
     description: str = ""
     escalation_policy: str = Field(min_length=1)
@@ -794,6 +880,7 @@ class OnCallServiceSchema(StrictConfigModel):
 
 
 class PagerDutyScheduleConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating pager duty schedule config file."""
     schedules: list[OnCallScheduleSchema] = Field(min_length=1)
     escalation_policies: list[EscalationPolicySchema] = Field(min_length=1)
     services: list[OnCallServiceSchema] = Field(min_length=1)
@@ -814,6 +901,7 @@ class PagerDutyScheduleConfigFile(StrictConfigModel):
 
 
 class FeatureFlagsApiSchema(StrictConfigModel):
+    """Validation schema for feature flags api schema configuration and payloads."""
     url: str = Field(default="http://localhost:8000", min_length=1)
     api_key: str = Field(default="${FEATURE_FLAG_API_KEY}", min_length=1)
     timeout_sec: float = Field(default=5.0, gt=0.0, le=60.0)
@@ -821,15 +909,18 @@ class FeatureFlagsApiSchema(StrictConfigModel):
 
 
 class FeatureFlagsCacheSchema(StrictConfigModel):
+    """Validation schema for feature flags cache schema configuration and payloads."""
     ttl_sec: float = Field(default=10.0, ge=0.0, le=3600.0)
     max_size: int = Field(default=10_000, ge=1, le=1_000_000)
 
 
 class FeatureFlagsDefaultsSchema(StrictConfigModel):
+    """Validation schema for feature flags defaults schema configuration and payloads."""
     default_enabled: bool = False
 
 
 class FeatureFlagsDatabaseSchema(StrictConfigModel):
+    """Validation schema for feature flags database schema configuration and payloads."""
     url: str = Field(default="${DATABASE_URL}", min_length=1)
     pool_min_size: int = Field(default=5, ge=1, le=200)
     pool_max_size: int = Field(default=20, ge=1, le=500)
@@ -842,17 +933,20 @@ class FeatureFlagsDatabaseSchema(StrictConfigModel):
 
 
 class FeatureFlagsWebSocketSchema(StrictConfigModel):
+    """Validation schema for feature flags web socket schema configuration and payloads."""
     ping_interval_sec: float = Field(default=30.0, gt=0.0, le=300.0)
     reconnect_delay_sec: float = Field(default=5.0, gt=0.0, le=120.0)
 
 
 class FeatureFlagsAnalyticsSchema(StrictConfigModel):
+    """Validation schema for feature flags analytics schema configuration and payloads."""
     enabled: bool = True
     batch_size: int = Field(default=100, ge=1, le=10_000)
     flush_interval_sec: float = Field(default=10.0, gt=0.0, le=600.0)
 
 
 class FeatureFlagsConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating feature flags config file."""
     api: FeatureFlagsApiSchema = Field(default_factory=FeatureFlagsApiSchema)
     cache: FeatureFlagsCacheSchema = Field(default_factory=FeatureFlagsCacheSchema)
     defaults: FeatureFlagsDefaultsSchema = Field(default_factory=FeatureFlagsDefaultsSchema)
@@ -867,27 +961,32 @@ class FeatureFlagsConfigFile(StrictConfigModel):
 
 
 class TrajectoryStorageSchema(StrictConfigModel):
+    """Validation schema for trajectory storage schema configuration and payloads."""
     type: Literal["file", "memory", "database"] = "file"
     path: str = Field(default="data/trajectories/", min_length=1)
     max_size_mb: float = Field(default=1000.0, gt=0.0)
 
 
 class TrajectoryPerformanceSchema(StrictConfigModel):
+    """Validation schema for trajectory performance schema configuration and payloads."""
     max_overhead_percent: float = Field(default=5.0, gt=0.0, le=100.0)
 
 
 class TrajectoryCaptureConfigSchema(StrictConfigModel):
+    """Validation schema for trajectory capture config schema configuration and payloads."""
     enabled: bool = False
     storage: TrajectoryStorageSchema = Field(default_factory=TrajectoryStorageSchema)
     performance: TrajectoryPerformanceSchema = Field(default_factory=TrajectoryPerformanceSchema)
 
 
 class TrajectoryJudgeEntrySchema(StrictConfigModel):
+    """Validation schema for trajectory judge entry schema configuration and payloads."""
     enabled: bool = True
     weight: float = Field(default=0.25, ge=0.0, le=1.0)
 
 
 class TrajectoryJudgesConfigSchema(StrictConfigModel):
+    """Validation schema for trajectory judges config schema configuration and payloads."""
     reasoning_quality: TrajectoryJudgeEntrySchema = Field(
         default_factory=lambda: TrajectoryJudgeEntrySchema(enabled=True, weight=0.35)
     )
@@ -903,6 +1002,7 @@ class TrajectoryJudgesConfigSchema(StrictConfigModel):
 
 
 class TrajectoryAntiPatternsSchema(StrictConfigModel):
+    """Validation schema for trajectory anti patterns schema configuration and payloads."""
     infinite_loop_threshold: int = Field(default=10, ge=2, le=1000)
     retry_threshold: int = Field(default=5, ge=1, le=500)
     circular_reasoning_enabled: bool = True
@@ -911,11 +1011,13 @@ class TrajectoryAntiPatternsSchema(StrictConfigModel):
 
 
 class TrajectoryThresholdsSchema(StrictConfigModel):
+    """Validation schema for trajectory thresholds schema configuration and payloads."""
     acceptable_quality_score: float = Field(default=70.0, ge=0.0, le=100.0)
     human_agreement_target: float = Field(default=0.85, ge=0.0, le=1.0)
 
 
 class TrajectoryEvaluationConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating trajectory evaluation config file."""
     trajectory_capture: TrajectoryCaptureConfigSchema = Field(
         default_factory=TrajectoryCaptureConfigSchema
     )
@@ -927,6 +1029,7 @@ class TrajectoryEvaluationConfigFile(StrictConfigModel):
 
 
 class ReActPatternConfigSchema(StrictConfigModel):
+    """Validation schema for re act pattern config schema configuration and payloads."""
     enabled: bool = True
     max_iterations: int = Field(default=15, ge=1, le=100)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
@@ -940,6 +1043,7 @@ class ReActPatternConfigSchema(StrictConfigModel):
 
 
 class ReflexionPatternConfigSchema(StrictConfigModel):
+    """Validation schema for reflexion pattern config schema configuration and payloads."""
     enabled: bool = True
     max_reflections: int = Field(default=3, ge=0, le=10)
     max_iterations: int = Field(default=12, ge=1, le=100)
@@ -954,6 +1058,7 @@ class ReflexionPatternConfigSchema(StrictConfigModel):
 
 
 class TreeOfThoughtsPatternConfigSchema(StrictConfigModel):
+    """Validation schema for tree of thoughts pattern config schema configuration and payloads."""
     enabled: bool = True
     branching_factor: int = Field(default=3, ge=1, le=10)
     top_k_branches: int = Field(default=2, ge=1, le=10)
@@ -970,6 +1075,7 @@ class TreeOfThoughtsPatternConfigSchema(StrictConfigModel):
 
 
 class PatternsGroupConfigSchema(StrictConfigModel):
+    """Validation schema for patterns group config schema configuration and payloads."""
     react: ReActPatternConfigSchema = Field(default_factory=ReActPatternConfigSchema)
     reflexion: ReflexionPatternConfigSchema = Field(default_factory=ReflexionPatternConfigSchema)
     tree_of_thoughts: TreeOfThoughtsPatternConfigSchema = Field(
@@ -978,6 +1084,7 @@ class PatternsGroupConfigSchema(StrictConfigModel):
 
 
 class PatternSelectorConfigSchema(StrictConfigModel):
+    """Validation schema for pattern selector config schema configuration and payloads."""
     default_pattern: str = Field(
         default="react", pattern="^(react|reflexion|tree_of_thoughts|tot)$"
     )
@@ -986,6 +1093,7 @@ class PatternSelectorConfigSchema(StrictConfigModel):
 
 
 class PatternOrchestratorConfigSchema(StrictConfigModel):
+    """Validation schema for pattern orchestrator config schema configuration and payloads."""
     enable_fallback: bool = True
     fallback_pattern: str = Field(
         default="react", pattern="^(react|reflexion|tree_of_thoughts|tot)$"
@@ -995,6 +1103,7 @@ class PatternOrchestratorConfigSchema(StrictConfigModel):
 
 
 class PatternsConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating patterns config file."""
     patterns: PatternsGroupConfigSchema = Field(default_factory=PatternsGroupConfigSchema)
     pattern_selector: PatternSelectorConfigSchema = Field(
         default_factory=PatternSelectorConfigSchema
@@ -1005,6 +1114,7 @@ class PatternsConfigFile(StrictConfigModel):
 
 
 class HarnessStorageConfigSchema(StrictConfigModel):
+    """Validation schema for harness storage config schema configuration and payloads."""
     type: str = Field(default="sqlite", pattern="^(sqlite|redis|memory)$")
     path: str = "data/checkpoints/agent_checkpoints.db"
     redis_url: str | None = None
@@ -1013,6 +1123,7 @@ class HarnessStorageConfigSchema(StrictConfigModel):
 
 
 class HarnessCheckpointStrategySchema(StrictConfigModel):
+    """Validation schema for harness checkpoint strategy schema configuration and payloads."""
     type: str = Field(default="hybrid", pattern="^(time|step|event|hybrid)$")
     time_interval_seconds: float = Field(default=300.0, gt=0.0, le=86400.0)
     step_interval: int = Field(default=10, ge=1, le=10000)
@@ -1022,6 +1133,7 @@ class HarnessCheckpointStrategySchema(StrictConfigModel):
 
 
 class HarnessCheckpointCleanupSchema(StrictConfigModel):
+    """Validation schema for harness checkpoint cleanup schema configuration and payloads."""
     policy: str = Field(
         default="keep_recent_and_quota",
         pattern="^(keep_recent|ttl|quota|keep_recent_and_quota|all)$",
@@ -1032,12 +1144,14 @@ class HarnessCheckpointCleanupSchema(StrictConfigModel):
 
 
 class HarnessSerializationSchema(StrictConfigModel):
+    """Validation schema for harness serialization schema configuration and payloads."""
     format: str = Field(default="messagepack", pattern="^(messagepack|json)$")
     compression: str = Field(default="auto", pattern="^(auto|always|never)$")
     incremental: bool = False
 
 
 class HarnessCheckpointConfigSchema(StrictConfigModel):
+    """Validation schema for harness checkpoint config schema configuration and payloads."""
     enabled: bool = True
     storage: HarnessStorageConfigSchema = Field(default_factory=HarnessStorageConfigSchema)
     strategy: HarnessCheckpointStrategySchema = Field(
@@ -1048,6 +1162,7 @@ class HarnessCheckpointConfigSchema(StrictConfigModel):
 
 
 class HarnessMemoryBudgetSchema(StrictConfigModel):
+    """Validation schema for harness memory budget schema configuration and payloads."""
     max_working_tokens: int = Field(default=4000, ge=1, le=2_000_000)
     max_semantic_tokens: int = Field(default=2000, ge=0, le=2_000_000)
     max_system_tokens: int = Field(default=2000, ge=0, le=2_000_000)
@@ -1056,6 +1171,7 @@ class HarnessMemoryBudgetSchema(StrictConfigModel):
 
 
 class HarnessMemoryPruningSchema(StrictConfigModel):
+    """Validation schema for harness memory pruning schema configuration and payloads."""
     strategy: str = Field(
         default="relevance_and_recency",
         pattern="^(recency|relevance|importance|relevance_and_recency)$",
@@ -1066,6 +1182,7 @@ class HarnessMemoryPruningSchema(StrictConfigModel):
 
 
 class HarnessMemoryConfigSchema(StrictConfigModel):
+    """Validation schema for harness memory config schema configuration and payloads."""
     enabled: bool = True
     budget: HarnessMemoryBudgetSchema = Field(default_factory=HarnessMemoryBudgetSchema)
     pruning: HarnessMemoryPruningSchema = Field(default_factory=HarnessMemoryPruningSchema)
@@ -1073,6 +1190,7 @@ class HarnessMemoryConfigSchema(StrictConfigModel):
 
 
 class HarnessQualityThresholdsSchema(StrictConfigModel):
+    """Validation schema for harness quality thresholds schema configuration and payloads."""
     acceptable_task_progress: float = Field(default=20.0, ge=0.0, le=100.0)
     acceptable_reasoning_quality: float = Field(default=50.0, ge=0.0, le=100.0)
     acceptable_action_success_rate: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -1083,6 +1201,7 @@ class HarnessQualityThresholdsSchema(StrictConfigModel):
 
 
 class HarnessQualityConfigSchema(StrictConfigModel):
+    """Validation schema for harness quality config schema configuration and payloads."""
     enabled: bool = True
     thresholds: HarnessQualityThresholdsSchema = Field(
         default_factory=HarnessQualityThresholdsSchema
@@ -1094,6 +1213,7 @@ class HarnessQualityConfigSchema(StrictConfigModel):
 
 
 class HarnessPerformanceSchema(StrictConfigModel):
+    """Validation schema for harness performance schema configuration and payloads."""
     max_overhead_percent: float = Field(default=10.0, gt=0.0, le=1000.0)
     max_quality_check_ms: float = Field(default=50.0, gt=0.0, le=60000.0)
     max_checkpoint_save_seconds: float = Field(default=5.0, gt=0.0, le=300.0)
@@ -1101,6 +1221,7 @@ class HarnessPerformanceSchema(StrictConfigModel):
 
 
 class EnhancedHarnessSectionSchema(StrictConfigModel):
+    """Validation schema for enhanced harness section schema configuration and payloads."""
     enabled: bool = True
     graceful_degradation: bool = True
     checkpoint: HarnessCheckpointConfigSchema = Field(default_factory=HarnessCheckpointConfigSchema)
@@ -1110,29 +1231,34 @@ class EnhancedHarnessSectionSchema(StrictConfigModel):
 
 
 class EnhancedHarnessConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating enhanced harness config file."""
     enhanced_harness: EnhancedHarnessSectionSchema = Field(
         default_factory=EnhancedHarnessSectionSchema
     )
 
 
 class BehavioralToolUsageSchema(StrictConfigModel):
+    """Validation schema for behavioral tool usage schema configuration and payloads."""
     enabled: bool = True
     redundancy_threshold_seconds: float = Field(default=5.0, ge=0.0, le=3600.0)
     weight: float = Field(default=0.30, ge=0.0, le=1.0)
 
 
 class BehavioralWeightedDimensionSchema(StrictConfigModel):
+    """Validation schema for behavioral weighted dimension schema configuration and payloads."""
     enabled: bool = True
     weight: float = Field(default=0.25, ge=0.0, le=1.0)
 
 
 class BehavioralConsistencySchema(StrictConfigModel):
+    """Validation schema for behavioral consistency schema configuration and payloads."""
     enabled: bool = True
     similarity_threshold: float = Field(default=0.85, gt=0.0, le=1.0)
     weight: float = Field(default=0.20, ge=0.0, le=1.0)
 
 
 class BehavioralEvaluationSectionSchema(StrictConfigModel):
+    """Validation schema for behavioral evaluation section schema configuration and payloads."""
     enabled: bool = False
     min_trajectories: int = Field(default=10, ge=1, le=100000)
     tool_usage: BehavioralToolUsageSchema = Field(default_factory=BehavioralToolUsageSchema)
@@ -1146,6 +1272,9 @@ class BehavioralEvaluationSectionSchema(StrictConfigModel):
 
 
 class BehavioralRegressionThresholdsSchema(StrictConfigModel):
+    """
+    Validation schema for behavioral regression thresholds schema configuration and payloads.
+    """
     tool_usage_redundancy_increase: float = Field(default=0.15, ge=0.0, le=1.0)
     tool_success_rate_decrease: float = Field(default=0.10, ge=0.0, le=1.0)
     consistency_score_decrease: float = Field(default=0.10, ge=0.0, le=1.0)
@@ -1156,11 +1285,13 @@ class BehavioralRegressionThresholdsSchema(StrictConfigModel):
 
 
 class BehavioralBlockingSchema(StrictConfigModel):
+    """Validation schema for behavioral blocking schema configuration and payloads."""
     enabled: bool = True
     severity_to_block: list[str] = Field(default_factory=lambda: ["critical"])
 
 
 class BehavioralRegressionDetectionSchema(StrictConfigModel):
+    """Validation schema for behavioral regression detection schema configuration and payloads."""
     enabled: bool = True
     statistical_test: str = Field(
         default="mann_whitney", pattern="^(mann_whitney|kolmogorov_smirnov)$"
@@ -1173,12 +1304,14 @@ class BehavioralRegressionDetectionSchema(StrictConfigModel):
 
 
 class BehavioralBaselinesSchema(StrictConfigModel):
+    """Validation schema for behavioral baselines schema configuration and payloads."""
     storage_path: str = "data/behavioral_baselines/"
     max_age_days: int = Field(default=30, ge=1, le=3650)
     auto_update: bool = True
 
 
 class BehavioralEvaluationConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating behavioral evaluation config file."""
     behavioral_evaluation: BehavioralEvaluationSectionSchema = Field(
         default_factory=BehavioralEvaluationSectionSchema
     )
@@ -1194,6 +1327,7 @@ class BehavioralEvaluationConfigFile(StrictConfigModel):
 
 
 class SagaPersistenceConfigSchema(StrictConfigModel):
+    """Validation schema for saga persistence config schema configuration and payloads."""
     storage_type: Literal["memory", "sqlite", "postgresql"] = "sqlite"
     connection_string: str = Field(default="sqlite:///data/sagas/sagas.db", min_length=1)
     retention_days: int = Field(default=30, ge=0, le=3650)
@@ -1201,18 +1335,21 @@ class SagaPersistenceConfigSchema(StrictConfigModel):
 
 
 class SagaIdempotencyConfigSchema(StrictConfigModel):
+    """Validation schema for saga idempotency config schema configuration and payloads."""
     enabled: bool = True
     max_cache_size: int = Field(default=10_000, ge=1, le=1_000_000)
     ttl_seconds: float = Field(default=86400.0, gt=0.0, le=31_536_000.0)
 
 
 class SagaCompensationConfigSchema(StrictConfigModel):
+    """Validation schema for saga compensation config schema configuration and payloads."""
     max_retries: int = Field(default=3, ge=1, le=20)
     backoff_multiplier: float = Field(default=2.0, ge=1.0, le=10.0)
     initial_delay_ms: float = Field(default=100.0, ge=0.0, le=60_000.0)
 
 
 class SagaRecoveryConfigSchema(StrictConfigModel):
+    """Validation schema for saga recovery config schema configuration and payloads."""
     enabled_on_startup: bool = True
     zombie_timeout_hours: float = Field(default=24.0, gt=0.0, le=8760.0)
     concurrency: int = Field(default=10, ge=1, le=1000)
@@ -1220,23 +1357,27 @@ class SagaRecoveryConfigSchema(StrictConfigModel):
 
 
 class SagaPerformanceConfigSchema(StrictConfigModel):
+    """Validation schema for saga performance config schema configuration and payloads."""
     max_coordination_overhead_ms: float = Field(default=100.0, gt=0.0, le=60_000.0)
     max_checkpoint_persistence_ms: float = Field(default=50.0, gt=0.0, le=60_000.0)
     max_startup_recovery_seconds: float = Field(default=5.0, gt=0.0, le=3600.0)
 
 
 class SagaObservabilityConfigSchema(StrictConfigModel):
+    """Validation schema for saga observability config schema configuration and payloads."""
     trace_integration: bool = True
     emit_metrics: bool = True
     log_transitions: bool = True
 
 
 class SagaThresholdsConfigSchema(StrictConfigModel):
+    """Validation schema for saga thresholds config schema configuration and payloads."""
     min_rollback_consistency_rate: float = Field(default=1.0, ge=0.0, le=1.0)
     max_compensation_failure_rate: float = Field(default=0.01, ge=0.0, le=1.0)
 
 
 class SagaSectionConfigSchema(StrictConfigModel):
+    """Validation schema for saga section config schema configuration and payloads."""
     enabled: bool = False
     recovery_strategy: Literal["backward", "forward", "mixed"] = "backward"
     default_retry_attempts: int = Field(default=3, ge=1, le=20)
@@ -1253,6 +1394,7 @@ class SagaSectionConfigSchema(StrictConfigModel):
 
 
 class SagaConfigurationConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating saga configuration config file."""
     saga: SagaSectionConfigSchema = Field(default_factory=SagaSectionConfigSchema)
 
 
@@ -1262,12 +1404,14 @@ class SagaConfigurationConfigFile(StrictConfigModel):
 
 
 class EnhancedWorkflowFlagsSchema(StrictConfigModel):
+    """Validation schema for enhanced workflow flags schema configuration and payloads."""
     enable_conditional_branching: bool = True
     enable_parallel_execution: bool = False
     enable_dynamic_stages: bool = True
 
 
 class EnhancedWorkflowParallelSchema(StrictConfigModel):
+    """Validation schema for enhanced workflow parallel schema configuration and payloads."""
     max_concurrency: int = Field(default=5, ge=1, le=256)
     fail_fast: bool = False
     timeout_seconds: float | None = Field(default=300.0, gt=0.0, le=86400.0)
@@ -1275,6 +1419,7 @@ class EnhancedWorkflowParallelSchema(StrictConfigModel):
 
 
 class EnhancedWorkflowRetryDefaultSchema(StrictConfigModel):
+    """Validation schema for enhanced workflow retry default schema configuration and payloads."""
     max_attempts: int = Field(default=3, ge=1, le=20)
     backoff_strategy: Literal["constant", "linear", "exponential", "exponential_jitter"] = (
         "exponential_jitter"
@@ -1285,12 +1430,18 @@ class EnhancedWorkflowRetryDefaultSchema(StrictConfigModel):
 
 
 class EnhancedWorkflowCircuitBreakerSchema(StrictConfigModel):
+    """
+    Validation schema for enhanced workflow circuit breaker schema configuration and payloads.
+    """
     enabled: bool = True
     failure_threshold: int = Field(default=5, ge=1, le=1000)
     reset_timeout_seconds: float = Field(default=300.0, ge=0.0, le=86400.0)
 
 
 class EnhancedWorkflowRetryPoliciesSchema(StrictConfigModel):
+    """
+    Validation schema for enhanced workflow retry policies schema configuration and payloads.
+    """
     default: EnhancedWorkflowRetryDefaultSchema = Field(
         default_factory=EnhancedWorkflowRetryDefaultSchema
     )
@@ -1300,11 +1451,15 @@ class EnhancedWorkflowRetryPoliciesSchema(StrictConfigModel):
 
 
 class EnhancedWorkflowSkipPoliciesSchema(StrictConfigModel):
+    """Validation schema for enhanced workflow skip policies schema configuration and payloads."""
     enable_idempotency: bool = True
     enable_low_priority_skip: bool = True
 
 
 class EnhancedWorkflowTemplatePresetSchema(StrictConfigModel):
+    """
+    Validation schema for enhanced workflow template preset schema configuration and payloads.
+    """
     skip_tests: bool = False
     skip_security_review: bool = False
     parallel_research: bool = True
@@ -1312,6 +1467,7 @@ class EnhancedWorkflowTemplatePresetSchema(StrictConfigModel):
 
 
 class EnhancedWorkflowTemplatesSchema(StrictConfigModel):
+    """Validation schema for enhanced workflow templates schema configuration and payloads."""
     prototype: EnhancedWorkflowTemplatePresetSchema = Field(
         default_factory=lambda: EnhancedWorkflowTemplatePresetSchema(
             skip_tests=True, skip_security_review=True, parallel_research=True
@@ -1331,6 +1487,7 @@ class EnhancedWorkflowTemplatesSchema(StrictConfigModel):
 
 
 class EnhancedWorkflowObservabilitySchema(StrictConfigModel):
+    """Validation schema for enhanced workflow observability schema configuration and payloads."""
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     export_execution_graph: bool = True
     graph_format: Literal["dot"] = "dot"
@@ -1338,6 +1495,7 @@ class EnhancedWorkflowObservabilitySchema(StrictConfigModel):
 
 
 class EnhancedWorkflowConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating enhanced workflow config file."""
     workflow_engine: EnhancedWorkflowFlagsSchema = Field(
         default_factory=EnhancedWorkflowFlagsSchema
     )
@@ -1364,6 +1522,7 @@ class EnhancedWorkflowConfigFile(StrictConfigModel):
 
 
 class PolicyTestingCoreSchema(StrictConfigModel):
+    """Validation schema for policy testing core schema configuration and payloads."""
     enabled: bool = True
     policy_dir: str = Field(default="policies/", min_length=1)
     schema_file: str = Field(default="policies/schema.cedarschema", min_length=1)
@@ -1374,6 +1533,7 @@ class PolicyTestingCoreSchema(StrictConfigModel):
 
 
 class PolicyTestingCoverageSchema(StrictConfigModel):
+    """Validation schema for policy testing coverage schema configuration and payloads."""
     target_percent: float = Field(default=100.0, ge=0.0, le=100.0)
     fail_on_uncovered: bool = True
     report_format: Literal["html", "json", "both"] = "html"
@@ -1381,6 +1541,7 @@ class PolicyTestingCoverageSchema(StrictConfigModel):
 
 
 class PolicyTestingPropertyBasedSchema(StrictConfigModel):
+    """Validation schema for policy testing property based schema configuration and payloads."""
     enabled: bool = True
     examples_per_test: int = Field(default=1000, ge=10, le=100_000)
     shrink_examples: bool = True
@@ -1389,6 +1550,7 @@ class PolicyTestingPropertyBasedSchema(StrictConfigModel):
 
 
 class PolicyTestingVersioningSchema(StrictConfigModel):
+    """Validation schema for policy testing versioning schema configuration and payloads."""
     enforce_semver: bool = True
     require_version_comment: bool = True
     detect_breaking_changes: bool = True
@@ -1397,18 +1559,21 @@ class PolicyTestingVersioningSchema(StrictConfigModel):
 
 
 class PolicyTestingRegressionSchema(StrictConfigModel):
+    """Validation schema for policy testing regression schema configuration and payloads."""
     golden_dataset_min_size: int = Field(default=200, ge=1, le=100_000)
     fail_on_decision_change: bool = True
     allow_snapshot_update: bool = False
 
 
 class PolicyTestingCISchema(StrictConfigModel):
+    """Validation schema for policy testing ci schema configuration and payloads."""
     run_on_pr: bool = True
     fail_on_coverage_below: float = Field(default=100.0, ge=0.0, le=100.0)
     fail_on_breaking_change_without_bump: bool = True
 
 
 class PolicyTestingConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating policy testing config file."""
     policy_testing: PolicyTestingCoreSchema = Field(default_factory=PolicyTestingCoreSchema)
     coverage: PolicyTestingCoverageSchema = Field(default_factory=PolicyTestingCoverageSchema)
     property_based: PolicyTestingPropertyBasedSchema = Field(
@@ -1425,6 +1590,7 @@ class PolicyTestingConfigFile(StrictConfigModel):
 
 
 class SimulationTinyTroupeSchema(StrictConfigModel):
+    """Validation schema for simulation tiny troupe schema configuration and payloads."""
     enabled: bool = False
     llm_provider: str = Field(default="openai", min_length=1)
     model: str = Field(default="gpt-4-turbo", min_length=1)
@@ -1436,6 +1602,9 @@ class SimulationTinyTroupeSchema(StrictConfigModel):
 
 
 class SimulationDiversityRequirementsSchema(StrictConfigModel):
+    """
+    Validation schema for simulation diversity requirements schema configuration and payloads.
+    """
     min_age_groups: int = Field(default=5, ge=1)
     min_income_levels: int = Field(default=3, ge=1)
     min_tech_levels: int = Field(default=3, ge=1)
@@ -1445,6 +1614,7 @@ class SimulationDiversityRequirementsSchema(StrictConfigModel):
 
 
 class SimulationPersonasSchema(StrictConfigModel):
+    """Validation schema for simulation personas schema configuration and payloads."""
     templates_dir: str = Field(min_length=1)
     min_library_size: int = Field(default=50, ge=1)
     max_template_file_kb: int = Field(default=50, ge=1)
@@ -1454,6 +1624,7 @@ class SimulationPersonasSchema(StrictConfigModel):
 
 
 class SimulationScenariosSchema(StrictConfigModel):
+    """Validation schema for simulation scenarios schema configuration and payloads."""
     definitions_dir: str = Field(min_length=1)
     min_library_size: int = Field(default=50, ge=1)
     max_turns_per_scenario: int = Field(default=20, ge=1)
@@ -1463,6 +1634,7 @@ class SimulationScenariosSchema(StrictConfigModel):
 
 
 class SimulationRealismWeightsSchema(StrictConfigModel):
+    """Validation schema for simulation realism weights schema configuration and payloads."""
     response_diversity: float = Field(default=0.25, ge=0.0, le=1.0)
     demographic_consistency: float = Field(default=0.25, ge=0.0, le=1.0)
     interaction_plausibility: float = Field(default=0.30, ge=0.0, le=1.0)
@@ -1470,6 +1642,7 @@ class SimulationRealismWeightsSchema(StrictConfigModel):
 
 
 class SimulationRealismEvaluationSchema(StrictConfigModel):
+    """Validation schema for simulation realism evaluation schema configuration and payloads."""
     enabled: bool = True
     realism_threshold: float = Field(default=70.0, ge=0.0, le=100.0)
     baseline_comparison_enabled: bool = True
@@ -1480,6 +1653,7 @@ class SimulationRealismEvaluationSchema(StrictConfigModel):
 
 
 class SimulationValidationWorkflowSchema(StrictConfigModel):
+    """Validation schema for simulation validation workflow schema configuration and payloads."""
     default_personas_per_validation: int = Field(default=10, ge=1)
     default_scenarios_per_validation: int = Field(default=4, ge=1)
     require_realism_check: bool = True
@@ -1487,6 +1661,7 @@ class SimulationValidationWorkflowSchema(StrictConfigModel):
 
 
 class SimulationBlockSchema(StrictConfigModel):
+    """Validation schema for simulation block schema configuration and payloads."""
     tinytroupe: SimulationTinyTroupeSchema = Field(default_factory=SimulationTinyTroupeSchema)
     personas: SimulationPersonasSchema
     scenarios: SimulationScenariosSchema
@@ -1497,6 +1672,7 @@ class SimulationBlockSchema(StrictConfigModel):
 
 
 class SimulationConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating simulation config file."""
     simulation: SimulationBlockSchema
 
 
@@ -1506,6 +1682,7 @@ class SimulationConfigFile(StrictConfigModel):
 
 
 class ExperimentDesignDefaultsSchema(StrictConfigModel):
+    """Validation schema for experiment design defaults schema configuration and payloads."""
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     power: float = Field(default=0.80, gt=0.0, lt=1.0)
     min_duration_days: int = Field(default=7, ge=1)
@@ -1513,18 +1690,21 @@ class ExperimentDesignDefaultsSchema(StrictConfigModel):
 
 
 class ExperimentDesignValidationSchema(StrictConfigModel):
+    """Validation schema for experiment design validation schema configuration and payloads."""
     warn_if_underpowered: bool = True
     warn_if_short_duration: bool = True
     require_guardrails: bool = True
 
 
 class EffectSizeGuidelinesSchema(StrictConfigModel):
+    """Validation schema for effect size guidelines schema configuration and payloads."""
     small: float = Field(default=0.20, gt=0.0)
     medium: float = Field(default=0.50, gt=0.0)
     large: float = Field(default=0.80, gt=0.0)
 
 
 class ExperimentDesignBlockSchema(StrictConfigModel):
+    """Validation schema for experiment design block schema configuration and payloads."""
     defaults: ExperimentDesignDefaultsSchema = Field(default_factory=ExperimentDesignDefaultsSchema)
     validation: ExperimentDesignValidationSchema = Field(
         default_factory=ExperimentDesignValidationSchema
@@ -1535,12 +1715,14 @@ class ExperimentDesignBlockSchema(StrictConfigModel):
 
 
 class StatisticalTestsBayesianSchema(StrictConfigModel):
+    """Validation schema for statistical tests bayesian schema configuration and payloads."""
     default_prior_alpha: float = Field(default=1.0, gt=0.0)
     default_prior_beta: float = Field(default=1.0, gt=0.0)
     credible_interval: float = Field(default=0.95, gt=0.5, lt=1.0)
 
 
 class StatisticalTestsConfigSchema(StrictConfigModel):
+    """Validation schema for statistical tests config schema configuration and payloads."""
     default_alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     confidence_level: float = Field(default=0.95, gt=0.5, lt=1.0)
     multiple_comparison_adjustment: Literal["bonferroni", "benjamini_hochberg", "none"] = (
@@ -1550,21 +1732,25 @@ class StatisticalTestsConfigSchema(StrictConfigModel):
 
 
 class BanditEpsilonGreedySchema(StrictConfigModel):
+    """Validation schema for bandit epsilon greedy schema configuration and payloads."""
     initial_epsilon: float = Field(default=0.30, ge=0.0, le=1.0)
     final_epsilon: float = Field(default=0.05, ge=0.0, le=1.0)
     decay_schedule: Literal["none", "linear", "exponential"] = "exponential"
 
 
 class BanditUCB1Schema(StrictConfigModel):
+    """Validation schema for bandit ucb1 schema configuration and payloads."""
     exploration_parameter: float = Field(default=1.0, gt=0.0)
 
 
 class BanditThompsonSchema(StrictConfigModel):
+    """Validation schema for bandit thompson schema configuration and payloads."""
     prior_alpha: float = Field(default=1.0, gt=0.0)
     prior_beta: float = Field(default=1.0, gt=0.0)
 
 
 class BanditConfigSchema(StrictConfigModel):
+    """Validation schema for bandit config schema configuration and payloads."""
     default_algorithm: Literal["thompson_sampling", "ucb1", "epsilon_greedy"] = "thompson_sampling"
     epsilon_greedy: BanditEpsilonGreedySchema = Field(default_factory=BanditEpsilonGreedySchema)
     ucb1: BanditUCB1Schema = Field(default_factory=BanditUCB1Schema)
@@ -1572,6 +1758,7 @@ class BanditConfigSchema(StrictConfigModel):
 
 
 class ExperimentMLflowConfigSchema(StrictConfigModel):
+    """Validation schema for experiment m lflow config schema configuration and payloads."""
     enabled: bool = False
     tracking_uri: str = Field(default="local", min_length=1)
     experiment_name_prefix: str = Field(default="product_experiments_", min_length=1)
@@ -1580,6 +1767,7 @@ class ExperimentMLflowConfigSchema(StrictConfigModel):
 
 
 class ExperimentConfigFile(StrictConfigModel):
+    """Data structure and behavior encapsulating experiment config file."""
     experiment_design: ExperimentDesignBlockSchema
     statistical_tests: StatisticalTestsConfigSchema
     bandit: BanditConfigSchema
@@ -1630,9 +1818,19 @@ class ConfigValidationReport:
 
     @property
     def is_valid(self) -> bool:
+        """Return the is valid attribute for ``ConfigValidationReport``.
+
+        Returns:
+            bool: Computed result of ``is_valid``.
+        """
         return len(self.errors) == 0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ConfigValidationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "is_valid": self.is_valid,
             "validated_files": list(self.validated_files),

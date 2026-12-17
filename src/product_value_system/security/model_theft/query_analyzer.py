@@ -22,6 +22,11 @@ class QueryProfile:
     burst_rate_qps: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``QueryProfile`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "actor_id": self.actor_id,
             "total_queries": self.total_queries,
@@ -44,6 +49,11 @@ class AccessAnomalyReport:
     profile: QueryProfile | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AccessAnomalyReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "allowed": self.allowed,
             "is_rate_limited": self.is_rate_limited,

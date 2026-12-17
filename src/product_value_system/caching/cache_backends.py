@@ -42,6 +42,14 @@ class CachedResponse:
     valid_until: datetime | None = None
 
     def is_expired(self, *, now: datetime | None = None) -> bool:
+        """Return whether this ``CachedResponse`` has passed its expiration time.
+
+        Args:
+            now: Input value for now.
+
+        Returns:
+            bool: Computed result of ``is_expired``.
+        """
         ref = now or datetime.now(UTC)
         if self.valid_until is not None:
             vu_utc = (
@@ -59,6 +67,11 @@ class CachedResponse:
         return (ref - cached_utc).total_seconds() > self.ttl_seconds
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CachedResponse`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "response": self.response,
             "cache_key": self.cache_key,
@@ -77,6 +90,14 @@ class CachedResponse:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CachedResponse:
+        """Construct a ``CachedResponse`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            CachedResponse: Computed result of ``from_dict``.
+        """
         raw_vu = data.get("valid_until")
         return cls(
             response=dict(data["response"]),
@@ -136,6 +157,14 @@ class MemoryCacheBackend(CacheBackend):
         self._lock = asyncio.Lock()
 
     async def get(self, key: str) -> CachedResponse | None:
+        """Retrieve an entry by key for ``MemoryCacheBackend``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            CachedResponse | None: Computed result of ``get``.
+        """
         async with self._lock:
             entry = self._cache.get(key)
             if entry is not None:
@@ -143,6 +172,12 @@ class MemoryCacheBackend(CacheBackend):
             return entry
 
     async def set(self, key: str, value: CachedResponse) -> None:
+        """Store or update an entry for ``MemoryCacheBackend``.
+
+        Args:
+            key: Input value for key.
+            value: Input value for value.
+        """
         async with self._lock:
             self._cache[key] = value
             self._cache.move_to_end(key)
@@ -150,14 +185,28 @@ class MemoryCacheBackend(CacheBackend):
                 self._cache.popitem(last=False)
 
     async def delete(self, key: str) -> None:
+        """Remove an entry for ``MemoryCacheBackend``.
+
+        Args:
+            key: Input value for key.
+        """
         async with self._lock:
             self._cache.pop(key, None)
 
     async def clear(self) -> None:
+        """Clear all stored entries for ``MemoryCacheBackend``."""
         async with self._lock:
             self._cache.clear()
 
     async def list_entries(self, model: str | None = None) -> list[CachedResponse]:
+        """List entries for ``MemoryCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            list[CachedResponse]: Computed result of ``list_entries``.
+        """
         async with self._lock:
             entries = list(self._cache.values())
         if model is not None:
@@ -165,6 +214,14 @@ class MemoryCacheBackend(CacheBackend):
         return entries
 
     async def delete_by_model(self, model: str) -> int:
+        """Delete by model for ``MemoryCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            int: Computed result of ``delete_by_model``.
+        """
         async with self._lock:
             keys = [k for k, v in self._cache.items() if v.model == model]
             for k in keys:
@@ -172,6 +229,11 @@ class MemoryCacheBackend(CacheBackend):
             return len(keys)
 
     async def size(self) -> int:
+        """Execute size for ``MemoryCacheBackend``.
+
+        Returns:
+            int: Computed result of ``size``.
+        """
         async with self._lock:
             return len(self._cache)
 
@@ -207,12 +269,26 @@ class RedisCacheBackend(CacheBackend):
         return f"{self.prefix}{key}"
 
     async def get(self, key: str) -> CachedResponse | None:
+        """Retrieve an entry by key for ``RedisCacheBackend``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            CachedResponse | None: Computed result of ``get``.
+        """
         raw = await self.client.get(self._prefixed(key))
         if not raw:
             return None
         return CachedResponse.from_dict(json.loads(raw))
 
     async def set(self, key: str, value: CachedResponse) -> None:
+        """Store or update an entry for ``RedisCacheBackend``.
+
+        Args:
+            key: Input value for key.
+            value: Input value for value.
+        """
         await self.client.set(
             self._prefixed(key),
             json.dumps(value.to_dict()),
@@ -220,14 +296,28 @@ class RedisCacheBackend(CacheBackend):
         )
 
     async def delete(self, key: str) -> None:
+        """Remove an entry for ``RedisCacheBackend``.
+
+        Args:
+            key: Input value for key.
+        """
         await self.client.delete(self._prefixed(key))
 
     async def clear(self) -> None:
+        """Clear all stored entries for ``RedisCacheBackend``."""
         keys = await self.client.keys(f"{self.prefix}*")
         if keys:
             await self.client.delete(*keys)
 
     async def list_entries(self, model: str | None = None) -> list[CachedResponse]:
+        """List entries for ``RedisCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            list[CachedResponse]: Computed result of ``list_entries``.
+        """
         keys = await self.client.keys(f"{self.prefix}*")
         entries: list[CachedResponse] = []
         for full_key in keys:
@@ -240,12 +330,25 @@ class RedisCacheBackend(CacheBackend):
         return entries
 
     async def delete_by_model(self, model: str) -> int:
+        """Delete by model for ``RedisCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            int: Computed result of ``delete_by_model``.
+        """
         entries = await self.list_entries(model=model)
         for entry in entries:
             await self.delete(entry.cache_key)
         return len(entries)
 
     async def size(self) -> int:
+        """Execute size for ``RedisCacheBackend``.
+
+        Returns:
+            int: Computed result of ``size``.
+        """
         keys = await self.client.keys(f"{self.prefix}*")
         return len(keys)
 
@@ -527,30 +630,71 @@ class SQLiteCacheBackend(CacheBackend):
             return int(conn.execute("SELECT COUNT(*) FROM llm_cache").fetchone()[0])
 
     async def get(self, key: str) -> CachedResponse | None:
+        """Retrieve an entry by key for ``SQLiteCacheBackend``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            CachedResponse | None: Computed result of ``get``.
+        """
         async with self._lock:
             return await asyncio.to_thread(self._get_sync, key)
 
     async def set(self, key: str, value: CachedResponse) -> None:
+        """Store or update an entry for ``SQLiteCacheBackend``.
+
+        Args:
+            key: Input value for key.
+            value: Input value for value.
+        """
         async with self._lock:
             await asyncio.to_thread(self._set_sync, key, value)
 
     async def delete(self, key: str) -> None:
+        """Remove an entry for ``SQLiteCacheBackend``.
+
+        Args:
+            key: Input value for key.
+        """
         async with self._lock:
             await asyncio.to_thread(self._delete_sync, key)
 
     async def clear(self) -> None:
+        """Clear all stored entries for ``SQLiteCacheBackend``."""
         async with self._lock:
             await asyncio.to_thread(self._clear_sync)
 
     async def list_entries(self, model: str | None = None) -> list[CachedResponse]:
+        """List entries for ``SQLiteCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            list[CachedResponse]: Computed result of ``list_entries``.
+        """
         async with self._lock:
             return await asyncio.to_thread(self._list_sync, model)
 
     async def delete_by_model(self, model: str) -> int:
+        """Delete by model for ``SQLiteCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            int: Computed result of ``delete_by_model``.
+        """
         async with self._lock:
             return await asyncio.to_thread(self._delete_by_model_sync, model)
 
     async def size(self) -> int:
+        """Execute size for ``SQLiteCacheBackend``.
+
+        Returns:
+            int: Computed result of ``size``.
+        """
         async with self._lock:
             return await asyncio.to_thread(self._size_sync)
 
@@ -563,6 +707,14 @@ class TieredCacheBackend(CacheBackend):
         self.l2 = l2
 
     async def get(self, key: str) -> CachedResponse | None:
+        """Retrieve an entry by key for ``TieredCacheBackend``.
+
+        Args:
+            key: Input value for key.
+
+        Returns:
+            CachedResponse | None: Computed result of ``get``.
+        """
         entry = await self.l1.get(key)
         if entry is not None:
             return entry
@@ -572,23 +724,56 @@ class TieredCacheBackend(CacheBackend):
         return entry
 
     async def set(self, key: str, value: CachedResponse) -> None:
+        """Store or update an entry for ``TieredCacheBackend``.
+
+        Args:
+            key: Input value for key.
+            value: Input value for value.
+        """
         await self.l1.set(key, value)
         await self.l2.set(key, value)
 
     async def delete(self, key: str) -> None:
+        """Remove an entry for ``TieredCacheBackend``.
+
+        Args:
+            key: Input value for key.
+        """
         await self.l1.delete(key)
         await self.l2.delete(key)
 
     async def clear(self) -> None:
+        """Clear all stored entries for ``TieredCacheBackend``."""
         await self.l1.clear()
         await self.l2.clear()
 
     async def list_entries(self, model: str | None = None) -> list[CachedResponse]:
+        """List entries for ``TieredCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            list[CachedResponse]: Computed result of ``list_entries``.
+        """
         return await self.l2.list_entries(model=model)
 
     async def delete_by_model(self, model: str) -> int:
+        """Delete by model for ``TieredCacheBackend``.
+
+        Args:
+            model: Input value for model.
+
+        Returns:
+            int: Computed result of ``delete_by_model``.
+        """
         await self.l1.delete_by_model(model)
         return await self.l2.delete_by_model(model)
 
     async def size(self) -> int:
+        """Execute size for ``TieredCacheBackend``.
+
+        Returns:
+            int: Computed result of ``size``.
+        """
         return await self.l2.size()

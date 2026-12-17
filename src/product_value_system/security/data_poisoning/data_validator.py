@@ -32,6 +32,11 @@ class DataValidationReport:
     errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DataValidationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "is_valid": self.is_valid,
             "dataset_sha256": self.dataset_sha256,

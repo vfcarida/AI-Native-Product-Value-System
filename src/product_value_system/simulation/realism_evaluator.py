@@ -141,6 +141,11 @@ class RealismScore:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RealismScore`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "overall_score": round(self.overall_score, 2),
             "response_diversity": round(self.response_diversity, 2),

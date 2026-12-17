@@ -74,6 +74,14 @@ class StepOutcome:
 
     @classmethod
     def coerce(cls, raw: StepOutcome | Mapping[str, Any]) -> StepOutcome:
+        """Execute coerce for ``StepOutcome``.
+
+        Args:
+            raw: Input value for raw.
+
+        Returns:
+            StepOutcome: Computed result of ``coerce``.
+        """
         if isinstance(raw, StepOutcome):
             return raw
         return cls(
@@ -121,6 +129,11 @@ class EnhancedExecutionResult:
     error_message: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``EnhancedExecutionResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "output": self.output,
             "success": self.success,

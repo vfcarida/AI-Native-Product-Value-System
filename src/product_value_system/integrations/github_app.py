@@ -59,6 +59,11 @@ class DraftPRResult:
     files_committed: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``DraftPRResult`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "repo": self.repo,
             "pr_number": self.pr_number,
@@ -305,4 +310,5 @@ class GitHubAppClient:
         )
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``GitHubAppClient``."""
         await self._client.aclose()

@@ -21,6 +21,11 @@ class Hotspot:
     is_top_decile: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Hotspot`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file_path": self.file_path,
             "change_count": self.change_count,

@@ -110,6 +110,14 @@ class SecretRedactingFilter(logging.Filter):
         return obj
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Execute filter for ``SecretRedactingFilter``.
+
+        Args:
+            record: Input value for record.
+
+        Returns:
+            bool: Computed result of ``filter``.
+        """
         if isinstance(record.msg, str):
             record.msg = self.redact_text(record.msg)
         if record.args:
@@ -128,6 +136,14 @@ class StructuredJsonFormatter(logging.Formatter):
         self.service_name = service_name
 
     def format(self, record: logging.LogRecord) -> str:
+        """Execute format for ``StructuredJsonFormatter``.
+
+        Args:
+            record: Input value for record.
+
+        Returns:
+            str: Computed result of ``format``.
+        """
         timestamp = datetime.fromtimestamp(record.created, tz=UTC).isoformat()
         payload: dict[str, Any] = {
             "timestamp": timestamp,

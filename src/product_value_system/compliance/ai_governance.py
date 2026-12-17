@@ -42,6 +42,11 @@ class AgentRiskCard:
     known_limitations: list[str]
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AgentRiskCard`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "agent_name": self.agent_name,
             "eu_ai_act_risk_tier": self.eu_ai_act_risk_tier,
@@ -68,6 +73,11 @@ class HumanOversightEvidence:
     audit_hmac_valid: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``HumanOversightEvidence`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "total_runs_inspected": self.total_runs_inspected,
             "human_gated_runs": self.human_gated_runs,
@@ -96,6 +106,11 @@ class GovernanceAuditPack:
     content_sha256: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``GovernanceAuditPack`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "organization": self.organization,
             "platform_version": self.platform_version,
@@ -320,6 +335,17 @@ class EnterpriseGovernancePackGenerator:
         audit_logger: AuditLogger | None = None,
         redteam_report: RedTeamReport | None = None,
     ) -> GovernanceAuditPack:
+        """Execute generate for ``EnterpriseGovernancePackGenerator``.
+
+        Args:
+            run_store: Input value for run store.
+            tenant_ids: Input value for tenant ids.
+            audit_logger: Input value for audit logger.
+            redteam_report: Input value for redteam report.
+
+        Returns:
+            GovernanceAuditPack: Computed result of ``generate``.
+        """
         now = datetime.now(UTC).isoformat()
         inventory = self._discover_inventory()
         risk_cards = self._build_agent_risk_cards()

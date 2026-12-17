@@ -35,6 +35,11 @@ class DriftScanResult:
 
     @property
     def total_checked(self) -> int:
+        """Return the total checked attribute for ``DriftScanResult``.
+
+        Returns:
+            int: Computed result of ``total_checked``.
+        """
         return self.spec_functions_count + self.spec_endpoints_count + self.behavioral_specs_count
 
 

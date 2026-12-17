@@ -222,6 +222,18 @@ class BedrockAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> ModelResponse:
+        """Execute complete for ``BedrockAdapter``.
+
+        Args:
+            messages: Input value for messages.
+            tools: Input value for tools.
+            temperature: Input value for temperature.
+            max_tokens: Input value for max tokens.
+            kwargs: Input value for kwargs.
+
+        Returns:
+            ModelResponse: Computed result of ``complete``.
+        """
         from product_value_system.feature_flags.client import resolve_adapter_flags
 
         explicit_model = kwargs.pop("model", None)
@@ -339,6 +351,18 @@ class BedrockAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ModelChunk]:
+        """Execute stream for ``BedrockAdapter``.
+
+        Args:
+            messages: Input value for messages.
+            tools: Input value for tools.
+            temperature: Input value for temperature.
+            max_tokens: Input value for max tokens.
+            kwargs: Input value for kwargs.
+
+        Returns:
+            AsyncIterator[ModelChunk]: Computed result of ``stream``.
+        """
         model_id = str(kwargs.pop("model", None) or self.default_model)
         system_blocks, converse_msgs = self._normalize_messages(messages)
         inference_cfg: dict[str, Any] = {"temperature": float(temperature)}

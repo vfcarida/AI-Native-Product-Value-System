@@ -27,9 +27,22 @@ class EfficiencyJudge(BaseJudge):
         self.default_ideal_steps = max(1, int(default_ideal_steps))
 
     def name(self) -> str:
+        """Execute name for ``EfficiencyJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "efficiency"
 
     async def judge(self, trajectory: Trajectory) -> JudgeResult:
+        """Execute judge for ``EfficiencyJudge``.
+
+        Args:
+            trajectory: Input value for trajectory.
+
+        Returns:
+            JudgeResult: Computed result of ``judge``.
+        """
         if not trajectory.steps:
             return JudgeResult(
                 score=1.0,

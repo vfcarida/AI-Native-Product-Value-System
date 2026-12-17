@@ -36,6 +36,14 @@ class TenantContext:
     groups: frozenset[str] = frozenset()
 
     def has_permission(self, permission: str) -> bool:
+        """Return whether has permission for ``TenantContext``.
+
+        Args:
+            permission: Input value for permission.
+
+        Returns:
+            bool: Computed result of ``has_permission``.
+        """
         return "*" in self.permissions or permission in self.permissions
 
 
@@ -134,6 +142,14 @@ class OIDCGroupMappingConfig:
     default_squad: str = ""
 
     def resolve(self, claims: Mapping[str, Any]) -> tuple[str | None, str | None, frozenset[str]]:
+        """Execute resolve for ``OIDCGroupMappingConfig``.
+
+        Args:
+            claims: Input value for claims.
+
+        Returns:
+            tuple[str | None, str | None, frozenset[str]]: Computed result of ``resolve``.
+        """
         raw_groups = claims.get(self.groups_claim) or claims.get("roles") or []
         if isinstance(raw_groups, str):
             groups_list = [g.strip() for g in raw_groups.split(",") if g.strip()]

@@ -22,6 +22,11 @@ class Ownership:
     is_knowledge_silo: bool
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``Ownership`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file_path": self.file_path,
             "primary_author": self.primary_author,

@@ -27,6 +27,11 @@ class StratumDefinition:
     bins: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``StratumDefinition`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "name": self.name,
             "column": self.column,
@@ -51,6 +56,11 @@ class SamplingPlan:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SamplingPlan`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "strata": [s.to_dict() for s in self.strata],
             "allocation_strategy": self.allocation_strategy,
@@ -65,6 +75,11 @@ class SamplingPlan:
         }
 
     def to_json(self) -> str:
+        """Execute to json for ``SamplingPlan``.
+
+        Returns:
+            str: Computed result of ``to_json``.
+        """
         return json.dumps(self.to_dict(), indent=2, sort_keys=True)
 
 

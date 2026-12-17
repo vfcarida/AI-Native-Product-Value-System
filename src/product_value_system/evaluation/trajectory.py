@@ -208,22 +208,47 @@ class Trajectory:
 
     @property
     def trajectory_id(self) -> str:
+        """Return the trajectory id attribute for ``Trajectory``.
+
+        Returns:
+            str: Computed result of ``trajectory_id``.
+        """
         return str(self.metadata.get("trajectory_id", ""))
 
     @property
     def task(self) -> str:
+        """Return the task attribute for ``Trajectory``.
+
+        Returns:
+            str: Computed result of ``task``.
+        """
         return str(self.metadata.get("task", ""))
 
     @property
     def agent_type(self) -> str:
+        """Return the agent type attribute for ``Trajectory``.
+
+        Returns:
+            str: Computed result of ``agent_type``.
+        """
         return str(self.metadata.get("agent_type", "unknown"))
 
     @property
     def start_time(self) -> datetime | None:
+        """Return the start time attribute for ``Trajectory``.
+
+        Returns:
+            datetime | None: Computed result of ``start_time``.
+        """
         return _parse_iso(self.metadata.get("start_time"))
 
     @property
     def end_time(self) -> datetime | None:
+        """Return the end time attribute for ``Trajectory``.
+
+        Returns:
+            datetime | None: Computed result of ``end_time``.
+        """
         return _parse_iso(self.metadata.get("end_time"))
 
     @property
@@ -238,15 +263,30 @@ class Trajectory:
 
     @property
     def success(self) -> bool:
+        """Return the success attribute for ``Trajectory``.
+
+        Returns:
+            bool: Computed result of ``success``.
+        """
         return bool(self.metadata.get("success", True))
 
     @property
     def error_message(self) -> str | None:
+        """Return the error message attribute for ``Trajectory``.
+
+        Returns:
+            str | None: Computed result of ``error_message``.
+        """
         raw = self.metadata.get("error_message")
         return str(raw) if raw is not None else None
 
     @property
     def expected_min_steps(self) -> int | None:
+        """Return the expected min steps attribute for ``Trajectory``.
+
+        Returns:
+            int | None: Computed result of ``expected_min_steps``.
+        """
         raw = self.metadata.get("expected_min_steps")
         if isinstance(raw, int) and raw > 0:
             return raw
@@ -254,18 +294,38 @@ class Trajectory:
 
     @property
     def total_steps(self) -> int:
+        """Return the total steps attribute for ``Trajectory``.
+
+        Returns:
+            int: Computed result of ``total_steps``.
+        """
         return len(self.steps)
 
     @property
     def tool_calls(self) -> int:
+        """Return the tool calls attribute for ``Trajectory``.
+
+        Returns:
+            int: Computed result of ``tool_calls``.
+        """
         return sum(1 for step in self.steps if step.uses_tool)
 
     @property
     def successful_tool_calls(self) -> int:
+        """Return the successful tool calls attribute for ``Trajectory``.
+
+        Returns:
+            int: Computed result of ``successful_tool_calls``.
+        """
         return sum(1 for step in self.steps if step.uses_tool and not _step_has_error(step))
 
     @property
     def failed_steps(self) -> int:
+        """Return the failed steps attribute for ``Trajectory``.
+
+        Returns:
+            int: Computed result of ``failed_steps``.
+        """
         return sum(1 for step in self.steps if _step_has_error(step))
 
     @property

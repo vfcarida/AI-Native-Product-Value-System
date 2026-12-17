@@ -54,6 +54,11 @@ def _dt(value: Any) -> datetime | None:
 
 
 def new_job_id() -> str:
+    """Build a new job id.
+
+    Returns:
+        str: Computed result of ``new_job_id``.
+    """
     return f"job-{uuid4().hex[:12]}"
 
 
@@ -70,6 +75,11 @@ class RunEvent:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RunEvent`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "seq": self.seq,
             "run_id": self.run_id,
@@ -106,6 +116,11 @@ class RunJob:
     completed_at: datetime | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RunJob`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "job_id": self.job_id,
             "run_id": self.run_id,
@@ -130,7 +145,9 @@ class RunJob:
 class RunJobQueue(Protocol):
     """Durable queue & event log contract shared by SQLite and PostgreSQL backends."""
 
-    async def initialize(self) -> None: ...
+    async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``RunJobQueue``."""
+        ...
 
     async def enqueue(
         self,
@@ -140,18 +157,57 @@ class RunJobQueue(Protocol):
         job_type: str = "start",
         payload: dict[str, Any] | None = None,
         max_attempts: int = 3,
-    ) -> RunJob: ...
+    ) -> RunJob:
+        """Execute enqueue for ``RunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            job_type: Input value for job type.
+            payload: Input value for payload.
+            max_attempts: Input value for max attempts.
+
+        Returns:
+            RunJob: Computed result of ``enqueue``.
+        """
+        ...
 
     async def claim_next(
         self,
         worker_id: str,
         *,
         lease_seconds: float = 60.0,
-    ) -> RunJob | None: ...
+    ) -> RunJob | None:
+        """Execute claim next for ``RunJobQueue``.
 
-    async def complete(self, job_id: str) -> None: ...
+        Args:
+            worker_id: Input value for worker id.
+            lease_seconds: Input value for lease seconds.
 
-    async def fail(self, job_id: str, error: str) -> RunJob | None: ...
+        Returns:
+            RunJob | None: Computed result of ``claim_next``.
+        """
+        ...
+
+    async def complete(self, job_id: str) -> None:
+        """Execute complete for ``RunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+        """
+        ...
+
+    async def fail(self, job_id: str, error: str) -> RunJob | None:
+        """Execute fail for ``RunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+            error: Input value for error.
+
+        Returns:
+            RunJob | None: Computed result of ``fail``.
+        """
+        ...
 
     async def append_event(
         self,
@@ -161,7 +217,20 @@ class RunJobQueue(Protocol):
         event_type: str,
         stage_name: str = "",
         payload: dict[str, Any] | None = None,
-    ) -> RunEvent: ...
+    ) -> RunEvent:
+        """Execute append event for ``RunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            event_type: Input value for event type.
+            stage_name: Input value for stage name.
+            payload: Input value for payload.
+
+        Returns:
+            RunEvent: Computed result of ``append_event``.
+        """
+        ...
 
     async def fetch_events(
         self,
@@ -170,11 +239,31 @@ class RunJobQueue(Protocol):
         tenant_id: str,
         after_seq: int = 0,
         limit: int = 500,
-    ) -> list[RunEvent]: ...
+    ) -> list[RunEvent]:
+        """Fetch events for ``RunJobQueue``.
 
-    async def queue_stats(self) -> dict[str, int]: ...
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            after_seq: Input value for after seq.
+            limit: Input value for limit.
 
-    async def close(self) -> None: ...
+        Returns:
+            list[RunEvent]: Computed result of ``fetch_events``.
+        """
+        ...
+
+    async def queue_stats(self) -> dict[str, int]:
+        """Execute queue stats for ``RunJobQueue``.
+
+        Returns:
+            dict[str, int]: Computed result of ``queue_stats``.
+        """
+        ...
+
+    async def close(self) -> None:
+        """Release underlying network or storage resources held by ``RunJobQueue``."""
+        ...
 
 
 class SQLiteRunJobQueue:
@@ -191,6 +280,7 @@ class SQLiteRunJobQueue:
         return self._conn
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``SQLiteRunJobQueue``."""
         with self._lock:
             if self._conn is not None:
                 return
@@ -270,6 +360,18 @@ class SQLiteRunJobQueue:
         payload: dict[str, Any] | None = None,
         max_attempts: int = 3,
     ) -> RunJob:
+        """Execute enqueue for ``SQLiteRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            job_type: Input value for job type.
+            payload: Input value for payload.
+            max_attempts: Input value for max attempts.
+
+        Returns:
+            RunJob: Computed result of ``enqueue``.
+        """
         if job_type not in {"start", "resume"}:
             raise ValueError(f"Unsupported job_type: {job_type!r}")
         now = datetime.now(UTC)
@@ -321,6 +423,15 @@ class SQLiteRunJobQueue:
         *,
         lease_seconds: float = 60.0,
     ) -> RunJob | None:
+        """Execute claim next for ``SQLiteRunJobQueue``.
+
+        Args:
+            worker_id: Input value for worker id.
+            lease_seconds: Input value for lease seconds.
+
+        Returns:
+            RunJob | None: Computed result of ``claim_next``.
+        """
         now = datetime.now(UTC)
         now_iso = now.isoformat(timespec="microseconds")
         lease_iso = (now + timedelta(seconds=max(1.0, lease_seconds))).isoformat(
@@ -371,6 +482,11 @@ class SQLiteRunJobQueue:
             return self._row_to_job(claimed) if claimed is not None else None
 
     async def complete(self, job_id: str) -> None:
+        """Execute complete for ``SQLiteRunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+        """
         now_iso = datetime.now(UTC).isoformat(timespec="microseconds")
         with self._lock:
             conn = self._require_conn()
@@ -386,6 +502,15 @@ class SQLiteRunJobQueue:
             conn.commit()
 
     async def fail(self, job_id: str, error: str) -> RunJob | None:
+        """Execute fail for ``SQLiteRunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+            error: Input value for error.
+
+        Returns:
+            RunJob | None: Computed result of ``fail``.
+        """
         now_iso = datetime.now(UTC).isoformat(timespec="microseconds")
         with self._lock:
             conn = self._require_conn()
@@ -416,6 +541,18 @@ class SQLiteRunJobQueue:
         stage_name: str = "",
         payload: dict[str, Any] | None = None,
     ) -> RunEvent:
+        """Execute append event for ``SQLiteRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            event_type: Input value for event type.
+            stage_name: Input value for stage name.
+            payload: Input value for payload.
+
+        Returns:
+            RunEvent: Computed result of ``append_event``.
+        """
         now = datetime.now(UTC)
         payload_dict = dict(payload or {})
         with self._lock:
@@ -455,6 +592,17 @@ class SQLiteRunJobQueue:
         after_seq: int = 0,
         limit: int = 500,
     ) -> list[RunEvent]:
+        """Fetch events for ``SQLiteRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            after_seq: Input value for after seq.
+            limit: Input value for limit.
+
+        Returns:
+            list[RunEvent]: Computed result of ``fetch_events``.
+        """
         capped = max(1, min(limit, 2000))
         with self._lock:
             conn = self._require_conn()
@@ -482,6 +630,11 @@ class SQLiteRunJobQueue:
         ]
 
     async def queue_stats(self) -> dict[str, int]:
+        """Execute queue stats for ``SQLiteRunJobQueue``.
+
+        Returns:
+            dict[str, int]: Computed result of ``queue_stats``.
+        """
         with self._lock:
             conn = self._require_conn()
             rows = conn.execute(
@@ -493,6 +646,7 @@ class SQLiteRunJobQueue:
         return stats
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``SQLiteRunJobQueue``."""
         with self._lock:
             if self._conn is not None:
                 self._conn.close()
@@ -509,6 +663,7 @@ class PostgresRunJobQueue:
         self._db = database
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``PostgresRunJobQueue``."""
         if not self._db.is_connected:
             await self._db.connect()
         await self._db.migrate()
@@ -549,6 +704,18 @@ class PostgresRunJobQueue:
         payload: dict[str, Any] | None = None,
         max_attempts: int = 3,
     ) -> RunJob:
+        """Execute enqueue for ``PostgresRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            job_type: Input value for job type.
+            payload: Input value for payload.
+            max_attempts: Input value for max attempts.
+
+        Returns:
+            RunJob: Computed result of ``enqueue``.
+        """
         if job_type not in {"start", "resume"}:
             raise ValueError(f"Unsupported job_type: {job_type!r}")
         now = datetime.now(UTC)
@@ -600,6 +767,15 @@ class PostgresRunJobQueue:
         *,
         lease_seconds: float = 60.0,
     ) -> RunJob | None:
+        """Execute claim next for ``PostgresRunJobQueue``.
+
+        Args:
+            worker_id: Input value for worker id.
+            lease_seconds: Input value for lease seconds.
+
+        Returns:
+            RunJob | None: Computed result of ``claim_next``.
+        """
         now = datetime.now(UTC)
         lease_until = now + timedelta(seconds=max(1.0, lease_seconds))
         row = await self._db.fetchrow(
@@ -632,6 +808,11 @@ class PostgresRunJobQueue:
         return None if row is None else self._row_to_job(row)
 
     async def complete(self, job_id: str) -> None:
+        """Execute complete for ``PostgresRunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+        """
         now = datetime.now(UTC)
         await self._db.execute(
             """
@@ -645,6 +826,15 @@ class PostgresRunJobQueue:
         )
 
     async def fail(self, job_id: str, error: str) -> RunJob | None:
+        """Execute fail for ``PostgresRunJobQueue``.
+
+        Args:
+            job_id: Input value for job id.
+            error: Input value for error.
+
+        Returns:
+            RunJob | None: Computed result of ``fail``.
+        """
         now = datetime.now(UTC)
         row = await self._db.fetchrow(
             """
@@ -673,6 +863,18 @@ class PostgresRunJobQueue:
         stage_name: str = "",
         payload: dict[str, Any] | None = None,
     ) -> RunEvent:
+        """Execute append event for ``PostgresRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            event_type: Input value for event type.
+            stage_name: Input value for stage name.
+            payload: Input value for payload.
+
+        Returns:
+            RunEvent: Computed result of ``append_event``.
+        """
         now = datetime.now(UTC)
         payload_dict = dict(payload or {})
         fetchrow_fn = getattr(self._db, "fetchrow_for_tenant", None)
@@ -706,6 +908,17 @@ class PostgresRunJobQueue:
         after_seq: int = 0,
         limit: int = 500,
     ) -> list[RunEvent]:
+        """Fetch events for ``PostgresRunJobQueue``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            after_seq: Input value for after seq.
+            limit: Input value for limit.
+
+        Returns:
+            list[RunEvent]: Computed result of ``fetch_events``.
+        """
         capped = max(1, min(limit, 2000))
         fetch_fn = getattr(self._db, "fetch_for_tenant", None)
         sql = """
@@ -738,6 +951,11 @@ class PostgresRunJobQueue:
         return out
 
     async def queue_stats(self) -> dict[str, int]:
+        """Execute queue stats for ``PostgresRunJobQueue``.
+
+        Returns:
+            dict[str, int]: Computed result of ``queue_stats``.
+        """
         rows = await self._db.fetch(
             "SELECT status, COUNT(*) AS cnt FROM run_jobs GROUP BY status"
         )
@@ -747,6 +965,7 @@ class PostgresRunJobQueue:
         return stats
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``PostgresRunJobQueue``."""
         return None
 
 
@@ -814,6 +1033,18 @@ class RunEventBus:
         stage_name: str = "",
         payload: dict[str, Any] | None = None,
     ) -> RunEvent:
+        """Execute publish for ``RunEventBus``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            event_type: Input value for event type.
+            stage_name: Input value for stage name.
+            payload: Input value for payload.
+
+        Returns:
+            RunEvent: Computed result of ``publish``.
+        """
         if self._queue is not None:
             event = await self._queue.append_event(
                 run_id=run_id,
@@ -860,6 +1091,17 @@ class RunEventBus:
         after_seq: int = 0,
         limit: int = 500,
     ) -> list[RunEvent]:
+        """List events for ``RunEventBus``.
+
+        Args:
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            after_seq: Input value for after seq.
+            limit: Input value for limit.
+
+        Returns:
+            list[RunEvent]: Computed result of ``list_events``.
+        """
         if self._queue is not None:
             return await self._queue.fetch_events(
                 run_id, tenant_id=tenant_id, after_seq=after_seq, limit=limit

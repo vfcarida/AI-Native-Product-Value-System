@@ -54,26 +54,56 @@ class BaseAgent:
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``BaseAgent``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return self._name
 
     @property
     def version(self) -> str:
+        """Return the version attribute for ``BaseAgent``.
+
+        Returns:
+            str: Computed result of ``version``.
+        """
         return self._version
 
     @property
     def capabilities(self) -> list[str]:
+        """Return the capabilities attribute for ``BaseAgent``.
+
+        Returns:
+            list[str]: Computed result of ``capabilities``.
+        """
         return self._capabilities
 
     @property
     def required_tools(self) -> list[str]:
+        """Return the required tools attribute for ``BaseAgent``.
+
+        Returns:
+            list[str]: Computed result of ``required_tools``.
+        """
         return self._required_tools
 
     @property
     def input_schema(self) -> str:
+        """Return the input schema attribute for ``BaseAgent``.
+
+        Returns:
+            str: Computed result of ``input_schema``.
+        """
         return self._input_schema
 
     @property
     def output_schema(self) -> str:
+        """Return the output schema attribute for ``BaseAgent``.
+
+        Returns:
+            str: Computed result of ``output_schema``.
+        """
         return self._output_schema
 
     @traced("agent.execute")

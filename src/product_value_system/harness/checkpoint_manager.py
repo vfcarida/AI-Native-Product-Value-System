@@ -58,6 +58,11 @@ class CheckpointMetadata:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CheckpointMetadata`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "checkpoint_id": self.checkpoint_id,
             "timestamp": self.timestamp.isoformat(),
@@ -74,6 +79,15 @@ class CheckpointMetadata:
 
     @classmethod
     def from_dict(cls, checkpoint_id: str, raw: Mapping[str, Any]) -> CheckpointMetadata:
+        """Construct a ``CheckpointMetadata`` instance from a serialized dictionary.
+
+        Args:
+            checkpoint_id: Input value for checkpoint id.
+            raw: Input value for raw.
+
+        Returns:
+            CheckpointMetadata: Computed result of ``from_dict``.
+        """
         ts_raw = raw.get("timestamp")
         if isinstance(ts_raw, datetime):
             ts = ts_raw if ts_raw.tzinfo is not None else ts_raw.replace(tzinfo=UTC)
@@ -127,6 +141,16 @@ class TimeBasedStrategy(CheckpointStrategy):
         step: int,
         event: str | None = None,
     ) -> bool:
+        """Execute should checkpoint for ``TimeBasedStrategy``.
+
+        Args:
+            elapsed: Input value for elapsed.
+            step: Input value for step.
+            event: Input value for event.
+
+        Returns:
+            bool: Computed result of ``should_checkpoint``.
+        """
         return elapsed >= self.interval_seconds
 
 
@@ -144,6 +168,16 @@ class StepBasedStrategy(CheckpointStrategy):
         step: int,
         event: str | None = None,
     ) -> bool:
+        """Execute should checkpoint for ``StepBasedStrategy``.
+
+        Args:
+            elapsed: Input value for elapsed.
+            step: Input value for step.
+            event: Input value for event.
+
+        Returns:
+            bool: Computed result of ``should_checkpoint``.
+        """
         return step > 0 and (step % self.step_interval == 0)
 
 
@@ -159,6 +193,16 @@ class EventBasedStrategy(CheckpointStrategy):
         step: int,
         event: str | None = None,
     ) -> bool:
+        """Execute should checkpoint for ``EventBasedStrategy``.
+
+        Args:
+            elapsed: Input value for elapsed.
+            step: Input value for step.
+            event: Input value for event.
+
+        Returns:
+            bool: Computed result of ``should_checkpoint``.
+        """
         return event is not None and event.strip().lower() in self.events
 
 
@@ -181,6 +225,16 @@ class HybridStrategy(CheckpointStrategy):
         step: int,
         event: str | None = None,
     ) -> bool:
+        """Execute should checkpoint for ``HybridStrategy``.
+
+        Args:
+            elapsed: Input value for elapsed.
+            step: Input value for step.
+            event: Input value for event.
+
+        Returns:
+            bool: Computed result of ``should_checkpoint``.
+        """
         return (
             self.time_strategy.should_checkpoint(elapsed, step, event)
             or self.step_strategy.should_checkpoint(elapsed, step, event)
@@ -218,6 +272,15 @@ class KeepRecentPolicy(CleanupPolicy):
         *,
         now: datetime | None = None,
     ) -> set[str]:
+        """Execute select for deletion for ``KeepRecentPolicy``.
+
+        Args:
+            checkpoints: Input value for checkpoints.
+            now: Input value for now.
+
+        Returns:
+            set[str]: Computed result of ``select_for_deletion``.
+        """
         ordered = sorted(checkpoints, key=lambda c: (c.timestamp, c.version), reverse=True)
         return {cp.checkpoint_id for cp in ordered[self.keep :]}
 
@@ -241,6 +304,15 @@ class TTLPolicy(CleanupPolicy):
         *,
         now: datetime | None = None,
     ) -> set[str]:
+        """Execute select for deletion for ``TTLPolicy``.
+
+        Args:
+            checkpoints: Input value for checkpoints.
+            now: Input value for now.
+
+        Returns:
+            set[str]: Computed result of ``select_for_deletion``.
+        """
         ref = now or datetime.now(UTC)
         cutoff = ref - self.ttl
         return {cp.checkpoint_id for cp in checkpoints if cp.timestamp < cutoff}
@@ -270,6 +342,15 @@ class StorageQuotaPolicy(CleanupPolicy):
         *,
         now: datetime | None = None,
     ) -> set[str]:
+        """Execute select for deletion for ``StorageQuotaPolicy``.
+
+        Args:
+            checkpoints: Input value for checkpoints.
+            now: Input value for now.
+
+        Returns:
+            set[str]: Computed result of ``select_for_deletion``.
+        """
         ordered = sorted(checkpoints, key=lambda c: (c.timestamp, c.version), reverse=True)
         running = 0
         to_delete: set[str] = set()
@@ -293,6 +374,15 @@ class CompositeCleanupPolicy(CleanupPolicy):
         *,
         now: datetime | None = None,
     ) -> set[str]:
+        """Execute select for deletion for ``CompositeCleanupPolicy``.
+
+        Args:
+            checkpoints: Input value for checkpoints.
+            now: Input value for now.
+
+        Returns:
+            set[str]: Computed result of ``select_for_deletion``.
+        """
         victims: set[str] = set()
         for policy in self.policies:
             victims.update(policy.select_for_deletion(checkpoints, now=now))

@@ -45,6 +45,14 @@ def format_coverage_report(controller: OWASPCompleteController | None = None) ->
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Execute main.
+
+    Args:
+        argv: Input value for argv.
+
+    Returns:
+        int: Computed result of ``main``.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m product_value_system.security.owasp_coverage_report",
         description="Display OWASP LLM Top 10 coverage status.",

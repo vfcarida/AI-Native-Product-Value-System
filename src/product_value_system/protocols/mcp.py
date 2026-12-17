@@ -60,6 +60,11 @@ class MCPResource:
     reader: Callable[[], str | Awaitable[str]] = field(default=lambda: "{}")
 
     def to_metadata(self) -> dict[str, Any]:
+        """Export ``MCPResource`` metadata as a JSON-compatible dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_metadata``.
+        """
         return {
             "uri": self.uri,
             "name": self.name,
@@ -78,6 +83,11 @@ class MCPPrompt:
     renderer: Callable[[dict[str, Any]], str] = field(default=lambda _args: "")
 
     def to_metadata(self) -> dict[str, Any]:
+        """Export ``MCPPrompt`` metadata as a JSON-compatible dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_metadata``.
+        """
         return {
             "name": self.name,
             "description": self.description,
@@ -124,9 +134,19 @@ class MCPServer:
         self._prompts: dict[str, MCPPrompt] = {}
 
     def register_resource(self, resource: MCPResource) -> None:
+        """Register resource for ``MCPServer``.
+
+        Args:
+            resource: Input value for resource.
+        """
         self._resources[resource.uri] = resource
 
     def register_prompt(self, prompt: MCPPrompt) -> None:
+        """Register prompt for ``MCPServer``.
+
+        Args:
+            prompt: Input value for prompt.
+        """
         self._prompts[prompt.name] = prompt
 
     async def handle_jsonrpc(
@@ -428,17 +448,40 @@ class MCPToolProxy:
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``MCPToolProxy``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return self._name
 
     @property
     def description(self) -> str:
+        """Return the description attribute for ``MCPToolProxy``.
+
+        Returns:
+            str: Computed result of ``description``.
+        """
         return self._description
 
     @property
     def parameters(self) -> dict[str, Any]:
+        """Return the parameters attribute for ``MCPToolProxy``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``parameters``.
+        """
         return self._parameters
 
     async def execute(self, **kwargs: Any) -> Any:
+        """Execute the requested operation for ``MCPToolProxy``.
+
+        Args:
+            kwargs: Input value for kwargs.
+
+        Returns:
+            Any: Computed result of ``execute``.
+        """
         return await self._client.call_tool(self._name, kwargs)
 
 
@@ -503,6 +546,11 @@ class MCPClient:
         return result
 
     async def initialize(self) -> dict[str, Any]:
+        """Initialize backing schema and runtime connections for ``MCPClient``.
+
+        Returns:
+            dict[str, Any]: Computed result of ``initialize``.
+        """
         return await self._rpc(
             "initialize",
             {
@@ -512,11 +560,25 @@ class MCPClient:
         )
 
     async def list_tools(self) -> list[dict[str, Any]]:
+        """List tools for ``MCPClient``.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``list_tools``.
+        """
         res = await self._rpc("tools/list")
         tools = res.get("tools", [])
         return list(tools) if isinstance(tools, list) else []
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> str:
+        """Execute call tool for ``MCPClient``.
+
+        Args:
+            name: Input value for name.
+            arguments: Input value for arguments.
+
+        Returns:
+            str: Computed result of ``call_tool``.
+        """
         res = await self._rpc("tools/call", {"name": name, "arguments": arguments or {}})
         contents = res.get("content", [])
         text = "\n".join(
@@ -553,5 +615,6 @@ class MCPClient:
         return names
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``MCPClient``."""
         if self._client is not None:
             await self._client.aclose()

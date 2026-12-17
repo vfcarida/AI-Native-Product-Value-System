@@ -50,6 +50,11 @@ def _as_str_tuple(raw: Any) -> tuple[str, ...]:
 
 
 def new_decision_id() -> str:
+    """Build a new decision id.
+
+    Returns:
+        str: Computed result of ``new_decision_id``.
+    """
     return f"dec-{uuid4().hex[:12]}"
 
 
@@ -71,6 +76,11 @@ class SquadRecord:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SquadRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "squad_id": self.squad_id,
             "name": self.name,
@@ -121,6 +131,11 @@ class RepositoryRecord:
             self.required_roles = tuple(str(r).strip().lower() for r in self.required_roles if r)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RepositoryRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "repo_id": self.repo_id,
             "squad_id": self.squad_id,
@@ -151,6 +166,11 @@ class ApprovalVoteRecord:
     decided_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ApprovalVoteRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "decision_id": self.decision_id,
             "approval_id": self.approval_id,
@@ -179,6 +199,11 @@ class ApprovalQuorumStatus:
     votes: tuple[ApprovalVoteRecord, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ApprovalQuorumStatus`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "approval_id": self.approval_id,
             "required_approvals": self.required_approvals,
@@ -255,23 +280,82 @@ def evaluate_approval_quorum(
 class PlatformCatalogStore(Protocol):
     """Protocol for squads, repositories, and multi-approver quorum vote persistence."""
 
-    async def initialize(self) -> None: ...
+    async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``PlatformCatalogStore``."""
+        ...
 
-    async def close(self) -> None: ...
+    async def close(self) -> None:
+        """Release underlying network or storage resources held by ``PlatformCatalogStore``."""
+        ...
 
-    async def upsert_squad(self, squad: SquadRecord) -> SquadRecord: ...
+    async def upsert_squad(self, squad: SquadRecord) -> SquadRecord:
+        """Execute upsert squad for ``PlatformCatalogStore``.
 
-    async def get_squad(self, squad_id: str) -> SquadRecord | None: ...
+        Args:
+            squad: Input value for squad.
 
-    async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]: ...
+        Returns:
+            SquadRecord: Computed result of ``upsert_squad``.
+        """
+        ...
 
-    async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord: ...
+    async def get_squad(self, squad_id: str) -> SquadRecord | None:
+        """Retrieve squad for ``PlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            SquadRecord | None: Computed result of ``get_squad``.
+        """
+        ...
+
+    async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
+        """List squads for ``PlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[SquadRecord]: Computed result of ``list_squads``.
+        """
+        ...
+
+    async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord:
+        """Execute upsert repository for ``PlatformCatalogStore``.
+
+        Args:
+            repo: Input value for repo.
+
+        Returns:
+            RepositoryRecord: Computed result of ``upsert_repository``.
+        """
+        ...
 
     async def get_repository(
         self, repo_id: str, *, squad_id: str | None = None
-    ) -> RepositoryRecord | None: ...
+    ) -> RepositoryRecord | None:
+        """Retrieve repository for ``PlatformCatalogStore``.
 
-    async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]: ...
+        Args:
+            repo_id: Input value for repo id.
+            squad_id: Input value for squad id.
+
+        Returns:
+            RepositoryRecord | None: Computed result of ``get_repository``.
+        """
+        ...
+
+    async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:
+        """List repositories for ``PlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[RepositoryRecord]: Computed result of ``list_repositories``.
+        """
+        ...
 
     async def record_approval_vote(
         self,
@@ -287,11 +371,40 @@ class PlatformCatalogStore(Protocol):
         required_roles: tuple[str, ...] = ("approver",),
         run_created_by: str | None = None,
         block_self_approval: bool = False,
-    ) -> ApprovalQuorumStatus: ...
+    ) -> ApprovalQuorumStatus:
+        """Record approval vote for ``PlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            decision: Input value for decision.
+            comment: Input value for comment.
+            required_approvals: Input value for required approvals.
+            required_roles: Input value for required roles.
+            run_created_by: Input value for run created by.
+            block_self_approval: Input value for block self approval.
+
+        Returns:
+            ApprovalQuorumStatus: Computed result of ``record_approval_vote``.
+        """
+        ...
 
     async def list_approval_votes(
         self, approval_id: str, *, tenant_id: str
-    ) -> list[ApprovalVoteRecord]: ...
+    ) -> list[ApprovalVoteRecord]:
+        """List approval votes for ``PlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            list[ApprovalVoteRecord]: Computed result of ``list_approval_votes``.
+        """
+        ...
 
 
 _SQLITE_PLATFORM_SCHEMA = """
@@ -352,6 +465,9 @@ class SQLitePlatformCatalogStore:
         self._conn: sqlite3.Connection | None = None
 
     async def initialize(self) -> None:
+        """
+        Initialize backing schema and runtime connections for ``SQLitePlatformCatalogStore``.
+        """
         with self._lock:
             if self._conn is not None:
                 return
@@ -374,6 +490,9 @@ class SQLitePlatformCatalogStore:
         return self._conn
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``SQLitePlatformCatalogStore``.
+        """
         with self._lock:
             if self._conn is not None:
                 self._conn.close()
@@ -427,6 +546,14 @@ class SQLitePlatformCatalogStore:
         )
 
     async def upsert_squad(self, squad: SquadRecord) -> SquadRecord:
+        """Execute upsert squad for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            squad: Input value for squad.
+
+        Returns:
+            SquadRecord: Computed result of ``upsert_squad``.
+        """
         with self._lock:
             conn = self._require_conn()
             now = datetime.now(UTC)
@@ -469,6 +596,14 @@ class SQLitePlatformCatalogStore:
             return squad
 
     async def get_squad(self, squad_id: str) -> SquadRecord | None:
+        """Retrieve squad for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            SquadRecord | None: Computed result of ``get_squad``.
+        """
         with self._lock:
             conn = self._require_conn()
             row = conn.execute(
@@ -478,6 +613,14 @@ class SQLitePlatformCatalogStore:
             return None if row is None else self._row_to_squad(row)
 
     async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
+        """List squads for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[SquadRecord]: Computed result of ``list_squads``.
+        """
         with self._lock:
             conn = self._require_conn()
             if squad_id:
@@ -490,6 +633,14 @@ class SQLitePlatformCatalogStore:
             return [self._row_to_squad(r) for r in rows]
 
     async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord:
+        """Execute upsert repository for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            repo: Input value for repo.
+
+        Returns:
+            RepositoryRecord: Computed result of ``upsert_repository``.
+        """
         with self._lock:
             conn = self._require_conn()
             now = datetime.now(UTC)
@@ -543,6 +694,15 @@ class SQLitePlatformCatalogStore:
     async def get_repository(
         self, repo_id: str, *, squad_id: str | None = None
     ) -> RepositoryRecord | None:
+        """Retrieve repository for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            repo_id: Input value for repo id.
+            squad_id: Input value for squad id.
+
+        Returns:
+            RepositoryRecord | None: Computed result of ``get_repository``.
+        """
         with self._lock:
             conn = self._require_conn()
             if squad_id is None:
@@ -558,6 +718,14 @@ class SQLitePlatformCatalogStore:
             return None if row is None else self._row_to_repo(row)
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:
+        """List repositories for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[RepositoryRecord]: Computed result of ``list_repositories``.
+        """
         with self._lock:
             conn = self._require_conn()
             rows = conn.execute(
@@ -581,6 +749,24 @@ class SQLitePlatformCatalogStore:
         run_created_by: str | None = None,
         block_self_approval: bool = False,
     ) -> ApprovalQuorumStatus:
+        """Record approval vote for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            decision: Input value for decision.
+            comment: Input value for comment.
+            required_approvals: Input value for required approvals.
+            required_roles: Input value for required roles.
+            run_created_by: Input value for run created by.
+            block_self_approval: Input value for block self approval.
+
+        Returns:
+            ApprovalQuorumStatus: Computed result of ``record_approval_vote``.
+        """
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         if (
@@ -642,6 +828,15 @@ class SQLitePlatformCatalogStore:
     async def list_approval_votes(
         self, approval_id: str, *, tenant_id: str
     ) -> list[ApprovalVoteRecord]:
+        """List approval votes for ``SQLitePlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            list[ApprovalVoteRecord]: Computed result of ``list_approval_votes``.
+        """
         with self._lock:
             conn = self._require_conn()
             rows = conn.execute(
@@ -659,9 +854,15 @@ class PostgresPlatformCatalogStore:
         self._db = database
 
     async def initialize(self) -> None:
+        """
+        Initialize backing schema and runtime connections for ``PostgresPlatformCatalogStore``.
+        """
         return None
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``PostgresPlatformCatalogStore``.
+        """
         return None
 
     async def _exec_tenant(self, tenant_id: str, sql: str, *args: Any) -> str:
@@ -689,6 +890,14 @@ class PostgresPlatformCatalogStore:
         return row_fallback
 
     async def upsert_squad(self, squad: SquadRecord) -> SquadRecord:
+        """Execute upsert squad for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            squad: Input value for squad.
+
+        Returns:
+            SquadRecord: Computed result of ``upsert_squad``.
+        """
         squad.updated_at = datetime.now(UTC)
         await self._db.execute(
             """
@@ -725,10 +934,26 @@ class PostgresPlatformCatalogStore:
         return squad
 
     async def get_squad(self, squad_id: str) -> SquadRecord | None:
+        """Retrieve squad for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            SquadRecord | None: Computed result of ``get_squad``.
+        """
         row = await self._db.fetchrow("SELECT * FROM squads WHERE squad_id = $1", squad_id)
         return None if row is None else SQLitePlatformCatalogStore._row_to_squad(row)
 
     async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
+        """List squads for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[SquadRecord]: Computed result of ``list_squads``.
+        """
         if squad_id:
             rows = await self._db.fetch(
                 "SELECT * FROM squads WHERE squad_id = $1 ORDER BY squad_id ASC", squad_id
@@ -738,6 +963,14 @@ class PostgresPlatformCatalogStore:
         return [SQLitePlatformCatalogStore._row_to_squad(r) for r in rows]
 
     async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord:
+        """Execute upsert repository for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            repo: Input value for repo.
+
+        Returns:
+            RepositoryRecord: Computed result of ``upsert_repository``.
+        """
         now = datetime.now(UTC)
         repo.updated_at = now
         await self._db.execute(
@@ -786,6 +1019,15 @@ class PostgresPlatformCatalogStore:
     async def get_repository(
         self, repo_id: str, *, squad_id: str | None = None
     ) -> RepositoryRecord | None:
+        """Retrieve repository for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            repo_id: Input value for repo id.
+            squad_id: Input value for squad id.
+
+        Returns:
+            RepositoryRecord | None: Computed result of ``get_repository``.
+        """
         if squad_id is None:
             row = await self._db.fetchrow(
                 "SELECT * FROM repositories WHERE repo_id = $1",
@@ -801,6 +1043,14 @@ class PostgresPlatformCatalogStore:
         return None if row is None else SQLitePlatformCatalogStore._row_to_repo(row)
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:
+        """List repositories for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+
+        Returns:
+            list[RepositoryRecord]: Computed result of ``list_repositories``.
+        """
         rows = await self._fetch_tenant(
             squad_id,
             "SELECT * FROM repositories WHERE squad_id = $1 ORDER BY repo_id ASC",
@@ -823,6 +1073,24 @@ class PostgresPlatformCatalogStore:
         run_created_by: str | None = None,
         block_self_approval: bool = False,
     ) -> ApprovalQuorumStatus:
+        """Record approval vote for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            run_id: Input value for run id.
+            tenant_id: Input value for tenant id.
+            actor_user_id: Input value for actor user id.
+            actor_role: Input value for actor role.
+            decision: Input value for decision.
+            comment: Input value for comment.
+            required_approvals: Input value for required approvals.
+            required_roles: Input value for required roles.
+            run_created_by: Input value for run created by.
+            block_self_approval: Input value for block self approval.
+
+        Returns:
+            ApprovalQuorumStatus: Computed result of ``record_approval_vote``.
+        """
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         if (
@@ -875,6 +1143,15 @@ class PostgresPlatformCatalogStore:
     async def list_approval_votes(
         self, approval_id: str, *, tenant_id: str
     ) -> list[ApprovalVoteRecord]:
+        """List approval votes for ``PostgresPlatformCatalogStore``.
+
+        Args:
+            approval_id: Input value for approval id.
+            tenant_id: Input value for tenant id.
+
+        Returns:
+            list[ApprovalVoteRecord]: Computed result of ``list_approval_votes``.
+        """
         rows = await self._fetch_tenant(
             tenant_id,
             "SELECT * FROM approval_decisions WHERE approval_id = $1 AND tenant_id = $2 "

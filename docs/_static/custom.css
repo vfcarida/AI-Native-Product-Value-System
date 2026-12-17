@@ -1,0 +1,16 @@
+/* Responsive layout & contrast tweaks for WCAG 2.1 AA compliance (W8-01). */
+.wy-nav-content {
+    max-width: 1120px;
+}
+
+.rst-content code.literal {
+    color: #1a365d;
+    background-color: #f1f5f9;
+    border-radius: 3px;
+    padding: 0.1em 0.35em;
+}
+
+.rst-content table.docutils td,
+.rst-content table.docutils th {
+    white-space: normal;
+}

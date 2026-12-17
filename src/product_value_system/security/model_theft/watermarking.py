@@ -38,6 +38,11 @@ class WatermarkVerification:
     stripped_text: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``WatermarkVerification`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "detected": self.detected,
             "authentic": self.authentic,

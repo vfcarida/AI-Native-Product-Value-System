@@ -16,10 +16,20 @@ class SchemaValidationJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``SchemaValidationJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "schema-validation"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``SchemaValidationJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "deterministic"
 
     async def evaluate(
@@ -59,10 +69,20 @@ class PythonSyntaxJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``PythonSyntaxJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "python-syntax"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``PythonSyntaxJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "deterministic"
 
     async def evaluate(
@@ -102,10 +122,20 @@ class TestCoverageJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``TestCoverageJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "test-coverage"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``TestCoverageJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "deterministic"
 
     async def evaluate(

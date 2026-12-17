@@ -47,6 +47,11 @@ class CalibrationReport:
     per_sample: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``CalibrationReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "judge_name": self.judge_name,
             "sample_count": self.sample_count,

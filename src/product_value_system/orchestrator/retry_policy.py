@@ -94,11 +94,21 @@ class CircuitBreaker:
 
     @property
     def consecutive_failures(self) -> int:
+        """Return the consecutive failures attribute for ``CircuitBreaker``.
+
+        Returns:
+            int: Computed result of ``consecutive_failures``.
+        """
         with self._lock:
             return self._consecutive_failures
 
     @property
     def state(self) -> CircuitState:
+        """Return the state attribute for ``CircuitBreaker``.
+
+        Returns:
+            CircuitState: Computed result of ``state``.
+        """
         return self.get_state()
 
     def get_state(self, *, now: float | None = None) -> CircuitState:

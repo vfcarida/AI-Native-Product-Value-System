@@ -25,6 +25,11 @@ class ArmState:
     sum_sq_reward: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ArmState`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "arm_id": self.arm_id,
             "successes": self.successes,
@@ -46,6 +51,11 @@ class BanditState:
     allocation_proportions: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BanditState`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "algorithm": self.algorithm,
             "total_rounds": self.total_rounds,

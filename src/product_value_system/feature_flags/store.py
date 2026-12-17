@@ -334,6 +334,16 @@ class InMemoryFlagRepository:
         enabled: bool | None = None,
         search: str | None = None,
     ) -> list[dict[str, Any]]:
+        """List flags for ``InMemoryFlagRepository``.
+
+        Args:
+            tag: Input value for tag.
+            enabled: Input value for enabled.
+            search: Input value for search.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``list_flags``.
+        """
         async with self._lock:
             items = [
                 self._build_detail(rec)
@@ -357,6 +367,14 @@ class InMemoryFlagRepository:
         return items
 
     async def get_flag(self, flag_key: str) -> dict[str, Any]:
+        """Retrieve flag for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_flag``.
+        """
         async with self._lock:
             return self._build_detail(self._require_active(flag_key))
 
@@ -367,6 +385,16 @@ class InMemoryFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Create flag for ``InMemoryFlagRepository``.
+
+        Args:
+            payload: Input value for payload.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``create_flag``.
+        """
         key = str(payload["key"])
         async with self._lock:
             existing = self._flags.get(key)
@@ -422,6 +450,17 @@ class InMemoryFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Update flag for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            payload: Input value for payload.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``update_flag``.
+        """
         async with self._lock:
             record = self._require_active(flag_key)
             fid = int(record["id"])
@@ -466,6 +505,17 @@ class InMemoryFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Execute toggle flag for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            enabled: Input value for enabled.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``toggle_flag``.
+        """
         async with self._lock:
             record = self._require_active(flag_key)
             previous = bool(record["enabled"])
@@ -488,6 +538,16 @@ class InMemoryFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Delete flag for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``delete_flag``.
+        """
         async with self._lock:
             record = self._require_active(flag_key)
             now_iso = _iso(datetime.now(UTC))
@@ -512,6 +572,17 @@ class InMemoryFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> list[dict[str, Any]]:
+        """Execute replace targeting rules for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            rules: Input value for rules.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``replace_targeting_rules``.
+        """
         async with self._lock:
             record = self._require_active(flag_key)
             fid = int(record["id"])
@@ -537,6 +608,16 @@ class InMemoryFlagRepository:
         reason: str,
         timestamp: datetime | None = None,
     ) -> None:
+        """Record evaluation for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            user_id: Input value for user id.
+            variant: Input value for variant.
+            enabled: Input value for enabled.
+            reason: Input value for reason.
+            timestamp: Input value for timestamp.
+        """
         async with self._lock:
             record = self._flags.get(flag_key)
             if record is None or record.get("deleted_at") is not None:
@@ -558,6 +639,16 @@ class InMemoryFlagRepository:
         start_date: datetime | None = None,
         end_date: datetime | None = None,
     ) -> dict[str, Any]:
+        """Retrieve analytics for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_analytics``.
+        """
         async with self._lock:
             record = self._require_active(flag_key)
             events = list(self._evaluations[int(record["id"])])
@@ -582,6 +673,15 @@ class InMemoryFlagRepository:
         }
 
     async def get_audit_log(self, flag_key: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        """Retrieve audit log for ``InMemoryFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            limit: Input value for limit.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_audit_log``.
+        """
         async with self._lock:
             record = self._flags.get(flag_key)
             if record is None:
@@ -590,9 +690,15 @@ class InMemoryFlagRepository:
         return copy.deepcopy(entries[: max(1, int(limit))])
 
     async def ping(self) -> bool:
+        """Execute ping for ``InMemoryFlagRepository``.
+
+        Returns:
+            bool: Computed result of ``ping``.
+        """
         return True
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``InMemoryFlagRepository``."""
         return None
 
 
@@ -729,6 +835,16 @@ class PostgresFlagRepository:
         enabled: bool | None = None,
         search: str | None = None,
     ) -> list[dict[str, Any]]:
+        """List flags for ``PostgresFlagRepository``.
+
+        Args:
+            tag: Input value for tag.
+            enabled: Input value for enabled.
+            search: Input value for search.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``list_flags``.
+        """
         clauses = ["deleted_at IS NULL"]
         params: list[Any] = []
         if tag is not None:
@@ -756,6 +872,14 @@ class PostgresFlagRepository:
             raise FlagStorageUnavailableError(f"Failed to list flags: {exc}") from exc
 
     async def get_flag(self, flag_key: str) -> dict[str, Any]:
+        """Retrieve flag for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_flag``.
+        """
         try:
             async with self._pool.acquire() as conn:
                 row = await conn.fetchrow(
@@ -781,6 +905,16 @@ class PostgresFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Create flag for ``PostgresFlagRepository``.
+
+        Args:
+            payload: Input value for payload.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``create_flag``.
+        """
         key = str(payload["key"])
         try:
             async with self._pool.acquire() as conn, conn.transaction():
@@ -845,6 +979,17 @@ class PostgresFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Update flag for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            payload: Input value for payload.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``update_flag``.
+        """
         try:
             async with self._pool.acquire() as conn, conn.transaction():
                 row = await conn.fetchrow(
@@ -910,6 +1055,17 @@ class PostgresFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Execute toggle flag for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            enabled: Input value for enabled.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``toggle_flag``.
+        """
         try:
             async with self._pool.acquire() as conn, conn.transaction():
                 row = await conn.fetchrow(
@@ -949,6 +1105,16 @@ class PostgresFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> dict[str, Any]:
+        """Delete flag for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            dict[str, Any]: Computed result of ``delete_flag``.
+        """
         try:
             async with self._pool.acquire() as conn, conn.transaction():
                 row = await conn.fetchrow(
@@ -981,6 +1147,17 @@ class PostgresFlagRepository:
         changed_by: str,
         reason: str | None = None,
     ) -> list[dict[str, Any]]:
+        """Execute replace targeting rules for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            rules: Input value for rules.
+            changed_by: Input value for changed by.
+            reason: Input value for reason.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``replace_targeting_rules``.
+        """
         try:
             async with self._pool.acquire() as conn, conn.transaction():
                 row = await conn.fetchrow(
@@ -1015,6 +1192,16 @@ class PostgresFlagRepository:
         reason: str,
         timestamp: datetime | None = None,
     ) -> None:
+        """Record evaluation for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            user_id: Input value for user id.
+            variant: Input value for variant.
+            enabled: Input value for enabled.
+            reason: Input value for reason.
+            timestamp: Input value for timestamp.
+        """
         ts = _parse_dt(timestamp) or datetime.now(UTC)
         try:
             async with self._pool.acquire() as conn:
@@ -1040,6 +1227,16 @@ class PostgresFlagRepository:
         start_date: datetime | None = None,
         end_date: datetime | None = None,
     ) -> dict[str, Any]:
+        """Retrieve analytics for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            start_date: Input value for start date.
+            end_date: Input value for end date.
+
+        Returns:
+            dict[str, Any]: Computed result of ``get_analytics``.
+        """
         try:
             async with self._pool.acquire() as conn:
                 flag = await conn.fetchrow(
@@ -1085,6 +1282,15 @@ class PostgresFlagRepository:
             raise FlagStorageUnavailableError(f"Failed to read analytics: {exc}") from exc
 
     async def get_audit_log(self, flag_key: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        """Retrieve audit log for ``PostgresFlagRepository``.
+
+        Args:
+            flag_key: Input value for flag key.
+            limit: Input value for limit.
+
+        Returns:
+            list[dict[str, Any]]: Computed result of ``get_audit_log``.
+        """
         try:
             async with self._pool.acquire() as conn:
                 flag = await conn.fetchrow(
@@ -1107,6 +1313,11 @@ class PostgresFlagRepository:
             raise FlagStorageUnavailableError(f"Failed to read audit log: {exc}") from exc
 
     async def ping(self) -> bool:
+        """Execute ping for ``PostgresFlagRepository``.
+
+        Returns:
+            bool: Computed result of ``ping``.
+        """
         try:
             async with self._pool.acquire() as conn:
                 val = await conn.fetchval("SELECT 1")
@@ -1115,6 +1326,7 @@ class PostgresFlagRepository:
             return False
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``PostgresFlagRepository``."""
         await self._pool.close()
 
 

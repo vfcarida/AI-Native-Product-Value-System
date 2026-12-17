@@ -99,6 +99,11 @@ class PolicyChangeReport:
     changelog: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``PolicyChangeReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "old_version": self.old_version,
             "new_version": self.new_version,

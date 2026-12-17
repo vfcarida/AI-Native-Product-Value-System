@@ -24,6 +24,11 @@ class FileAge:
     stability: str  # 'volatile', 'active', 'aging', 'stable_legacy'
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``FileAge`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "file_path": self.file_path,
             "first_commit_date": self.first_commit_date.isoformat(),

@@ -269,9 +269,19 @@ class AccessReviewReport:
 
     @property
     def passed(self) -> bool:
+        """Return the passed attribute for ``AccessReviewReport``.
+
+        Returns:
+            bool: Computed result of ``passed``.
+        """
         return not any(f.severity == "high" for f in self.findings)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AccessReviewReport`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "review_quarter": self.review_quarter,
             "generated_at": _ensure_utc(self.generated_at).isoformat(),
@@ -292,6 +302,11 @@ class AccessReviewReport:
         }
 
     def to_markdown(self) -> str:
+        """Execute to markdown for ``AccessReviewReport``.
+
+        Returns:
+            str: Computed result of ``to_markdown``.
+        """
         lines = [
             f"# SOC2 Quarterly Access Review — {self.review_quarter}",
             "",

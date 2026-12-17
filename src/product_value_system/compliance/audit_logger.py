@@ -260,7 +260,13 @@ class AuditEvent:
 class AuditStore(Protocol):
     """Append-only storage contract for compliance audit events."""
 
-    async def insert(self, event: AuditEvent) -> None: ...
+    async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``AuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
+        ...
 
     async def query(
         self,
@@ -274,17 +280,68 @@ class AuditStore(Protocol):
         end_time: datetime | None = None,
         limit: int = 100,
         offset: int = 0,
-    ) -> list[AuditEvent]: ...
+    ) -> list[AuditEvent]:
+        """Execute query for ``AuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
+        ...
 
     async def query_older_than(
         self, cutoff: datetime, *, limit: int = 10000
-    ) -> list[AuditEvent]: ...
+    ) -> list[AuditEvent]:
+        """Query older than for ``AuditStore``.
 
-    async def archive_and_prune(self, event_ids: Sequence[str]) -> int: ...
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
 
-    async def anonymize_subject(self, subject_id: str) -> int: ...
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
+        ...
 
-    async def count(self) -> int: ...
+    async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Execute archive and prune for ``AuditStore``.
+
+        Args:
+            event_ids: Input value for event ids.
+
+        Returns:
+            int: Computed result of ``archive_and_prune``.
+        """
+        ...
+
+    async def anonymize_subject(self, subject_id: str) -> int:
+        """Execute anonymize subject for ``AuditStore``.
+
+        Args:
+            subject_id: Input value for subject id.
+
+        Returns:
+            int: Computed result of ``anonymize_subject``.
+        """
+        ...
+
+    async def count(self) -> int:
+        """Execute count for ``AuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
+        ...
 
 
 class InMemoryAuditStore:
@@ -294,12 +351,29 @@ class InMemoryAuditStore:
         self._events: list[AuditEvent] = []
 
     async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``InMemoryAuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
         self._events.append(AuditEvent.from_dict(event.to_dict()))
 
     def update(self, *_args: Any, **_kwargs: Any) -> None:
+        """Execute update for ``InMemoryAuditStore``.
+
+        Args:
+            _args: Input value for args.
+            _kwargs: Input value for kwargs.
+        """
         raise PermissionError("audit_logs is append-only: UPDATE is prohibited")
 
     def delete(self, *_args: Any, **_kwargs: Any) -> None:
+        """Remove an entry for ``InMemoryAuditStore``.
+
+        Args:
+            _args: Input value for args.
+            _kwargs: Input value for kwargs.
+        """
         raise PermissionError("audit_logs is append-only: DELETE is prohibited")
 
     async def query(
@@ -315,6 +389,22 @@ class InMemoryAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
+        """Execute query for ``InMemoryAuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
         start_utc = _ensure_utc(start_time) if start_time else None
         end_utc = _ensure_utc(end_time) if end_time else None
         matched: list[AuditEvent] = []
@@ -338,6 +428,15 @@ class InMemoryAuditStore:
         return matched[offset : offset + limit]
 
     async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``InMemoryAuditStore``.
+
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
         cutoff_utc = _ensure_utc(cutoff)
         old = [
             AuditEvent.from_dict(ev.to_dict())
@@ -348,12 +447,28 @@ class InMemoryAuditStore:
         return old[:limit]
 
     async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Execute archive and prune for ``InMemoryAuditStore``.
+
+        Args:
+            event_ids: Input value for event ids.
+
+        Returns:
+            int: Computed result of ``archive_and_prune``.
+        """
         id_set = set(event_ids)
         before = len(self._events)
         self._events = [ev for ev in self._events if ev.event_id not in id_set]
         return before - len(self._events)
 
     async def anonymize_subject(self, subject_id: str) -> int:
+        """Execute anonymize subject for ``InMemoryAuditStore``.
+
+        Args:
+            subject_id: Input value for subject id.
+
+        Returns:
+            int: Computed result of ``anonymize_subject``.
+        """
         updated = 0
         for ev in self._events:
             if ev.subject_id == subject_id or ev.user_id == subject_id:
@@ -367,6 +482,11 @@ class InMemoryAuditStore:
         return updated
 
     async def count(self) -> int:
+        """Execute count for ``InMemoryAuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
         return len(self._events)
 
 
@@ -401,6 +521,11 @@ class SQLiteAuditStore:
         self._conn.close()
 
     async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``SQLiteAuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
         self._conn.execute(
             """
             INSERT INTO audit_logs (
@@ -441,6 +566,22 @@ class SQLiteAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
+        """Execute query for ``SQLiteAuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
         clauses: list[str] = []
         params: list[Any] = []
         if user_id is not None:
@@ -477,6 +618,15 @@ class SQLiteAuditStore:
         return [AuditEvent.from_dict(dict(row)) for row in rows]
 
     async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``SQLiteAuditStore``.
+
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
         rows = self._conn.execute(
             """
             SELECT event_id, event_type, timestamp, user_id, subject_id, action,
@@ -548,6 +698,11 @@ class SQLiteAuditStore:
         return updated
 
     async def count(self) -> int:
+        """Execute count for ``SQLiteAuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
         row = self._conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()
         return int(row["cnt"]) if row else 0
 
@@ -559,6 +714,11 @@ class PostgresAuditStore:
         self._pool = pool
 
     async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``PostgresAuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
         async with self._pool.acquire() as conn:
             await conn.execute(
                 """
@@ -597,6 +757,22 @@ class PostgresAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
+        """Execute query for ``PostgresAuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
         clauses: list[str] = []
         params: list[Any] = []
 
@@ -635,6 +811,15 @@ class PostgresAuditStore:
         return [AuditEvent.from_dict(dict(row)) for row in rows]
 
     async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``PostgresAuditStore``.
+
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 """
@@ -652,6 +837,14 @@ class PostgresAuditStore:
         return [AuditEvent.from_dict(dict(row)) for row in rows]
 
     async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Execute archive and prune for ``PostgresAuditStore``.
+
+        Args:
+            event_ids: Input value for event ids.
+
+        Returns:
+            int: Computed result of ``archive_and_prune``.
+        """
         if not event_ids:
             return 0
         async with self._pool.acquire() as conn:
@@ -663,6 +856,14 @@ class PostgresAuditStore:
         return int(parts[-1]) if parts and parts[-1].isdigit() else 0
 
     async def anonymize_subject(self, subject_id: str) -> int:
+        """Execute anonymize subject for ``PostgresAuditStore``.
+
+        Args:
+            subject_id: Input value for subject id.
+
+        Returns:
+            int: Computed result of ``anonymize_subject``.
+        """
         async with self._pool.acquire() as conn:
             result = await conn.execute(
                 """
@@ -679,6 +880,11 @@ class PostgresAuditStore:
         return int(parts[-1]) if parts and parts[-1].isdigit() else 0
 
     async def count(self) -> int:
+        """Execute count for ``PostgresAuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
         async with self._pool.acquire() as conn:
             return int(await conn.fetchval("SELECT COUNT(*) FROM audit_logs"))
 
@@ -717,6 +923,11 @@ class DeferredSQLiteAuditStore:
             self._store = None
 
     async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``DeferredSQLiteAuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
         await self._ensure_store().insert(event)
 
     async def query(
@@ -732,6 +943,22 @@ class DeferredSQLiteAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
+        """Execute query for ``DeferredSQLiteAuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
         return await self._ensure_store().query(
             user_id=user_id,
             subject_id=subject_id,
@@ -745,15 +972,45 @@ class DeferredSQLiteAuditStore:
         )
 
     async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``DeferredSQLiteAuditStore``.
+
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
         return await self._ensure_store().query_older_than(cutoff, limit=limit)
 
     async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Execute archive and prune for ``DeferredSQLiteAuditStore``.
+
+        Args:
+            event_ids: Input value for event ids.
+
+        Returns:
+            int: Computed result of ``archive_and_prune``.
+        """
         return await self._ensure_store().archive_and_prune(event_ids)
 
     async def anonymize_subject(self, subject_id: str) -> int:
+        """Execute anonymize subject for ``DeferredSQLiteAuditStore``.
+
+        Args:
+            subject_id: Input value for subject id.
+
+        Returns:
+            int: Computed result of ``anonymize_subject``.
+        """
         return await self._ensure_store().anonymize_subject(subject_id)
 
     async def count(self) -> int:
+        """Execute count for ``DeferredSQLiteAuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
         return await self._ensure_store().count()
 
 
@@ -777,12 +1034,23 @@ class DeferredPostgresAuditStore:
         return PostgresAuditStore(pool)
 
     async def initialize(self) -> None:
+        """
+        Initialize backing schema and runtime connections for ``DeferredPostgresAuditStore``.
+        """
         return None
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``DeferredPostgresAuditStore``.
+        """
         return None
 
     async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``DeferredPostgresAuditStore``.
+
+        Args:
+            event: Input value for event.
+        """
         await self._ensure_store().insert(event)
 
     async def query(
@@ -798,6 +1066,22 @@ class DeferredPostgresAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
+        """Execute query for ``DeferredPostgresAuditStore``.
+
+        Args:
+            user_id: Input value for user id.
+            subject_id: Input value for subject id.
+            event_type: Input value for event type.
+            resource_type: Input value for resource type.
+            session_id: Input value for session id.
+            start_time: Input value for start time.
+            end_time: Input value for end time.
+            limit: Input value for limit.
+            offset: Input value for offset.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query``.
+        """
         return await self._ensure_store().query(
             user_id=user_id,
             subject_id=subject_id,
@@ -811,15 +1095,45 @@ class DeferredPostgresAuditStore:
         )
 
     async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``DeferredPostgresAuditStore``.
+
+        Args:
+            cutoff: Input value for cutoff.
+            limit: Input value for limit.
+
+        Returns:
+            list[AuditEvent]: Computed result of ``query_older_than``.
+        """
         return await self._ensure_store().query_older_than(cutoff, limit=limit)
 
     async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Execute archive and prune for ``DeferredPostgresAuditStore``.
+
+        Args:
+            event_ids: Input value for event ids.
+
+        Returns:
+            int: Computed result of ``archive_and_prune``.
+        """
         return await self._ensure_store().archive_and_prune(event_ids)
 
     async def anonymize_subject(self, subject_id: str) -> int:
+        """Execute anonymize subject for ``DeferredPostgresAuditStore``.
+
+        Args:
+            subject_id: Input value for subject id.
+
+        Returns:
+            int: Computed result of ``anonymize_subject``.
+        """
         return await self._ensure_store().anonymize_subject(subject_id)
 
     async def count(self) -> int:
+        """Execute count for ``DeferredPostgresAuditStore``.
+
+        Returns:
+            int: Computed result of ``count``.
+        """
         return await self._ensure_store().count()
 
 

@@ -42,6 +42,11 @@ class WorkflowExecutionEvent:
     details: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``WorkflowExecutionEvent`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "timestamp": self.timestamp,
             "event_type": self.event_type,
@@ -51,6 +56,14 @@ class WorkflowExecutionEvent:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WorkflowExecutionEvent:
+        """Construct a ``WorkflowExecutionEvent`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            WorkflowExecutionEvent: Computed result of ``from_dict``.
+        """
         return cls(
             timestamp=str(data.get("timestamp", _utc_now_iso())),
             event_type=str(data.get("event_type", "unknown")),
@@ -268,18 +281,38 @@ class WorkflowResult:
 
     @property
     def failed(self) -> bool:
+        """Return the failed attribute for ``WorkflowResult``.
+
+        Returns:
+            bool: Computed result of ``failed``.
+        """
         return not self.succeeded
 
     @property
     def stages_executed(self) -> int:
+        """Return the stages executed attribute for ``WorkflowResult``.
+
+        Returns:
+            int: Computed result of ``stages_executed``.
+        """
         return len(self.executed_stages)
 
     @property
     def stages_skipped(self) -> int:
+        """Return the stages skipped attribute for ``WorkflowResult``.
+
+        Returns:
+            int: Computed result of ``stages_skipped``.
+        """
         return len(self.skipped_stages)
 
     @property
     def stages_failed(self) -> int:
+        """Return the stages failed attribute for ``WorkflowResult``.
+
+        Returns:
+            int: Computed result of ``stages_failed``.
+        """
         return len(self.failed_stages)
 
     def to_dict(self) -> dict[str, Any]:

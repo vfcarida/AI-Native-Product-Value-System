@@ -159,6 +159,11 @@ class CircuitBreaker:
 
     @property
     def state(self) -> CircuitState:
+        """Return the state attribute for ``CircuitBreaker``.
+
+        Returns:
+            CircuitState: Computed result of ``state``.
+        """
         if (
             self._state == CircuitState.OPEN
             and self._opened_at is not None
@@ -183,6 +188,7 @@ class CircuitBreaker:
         return False
 
     def record_success(self) -> None:
+        """Record success for ``CircuitBreaker``."""
         self.total_calls += 1
         self._consecutive_failures = 0
         self._half_open_in_flight = 0
@@ -192,6 +198,7 @@ class CircuitBreaker:
         self._opened_at = None
 
     def record_failure(self) -> None:
+        """Record failure for ``CircuitBreaker``."""
         self.total_calls += 1
         self.total_failures += 1
         self._consecutive_failures += 1
@@ -209,12 +216,18 @@ class CircuitBreaker:
             )
 
     def reset(self) -> None:
+        """Execute reset for ``CircuitBreaker``."""
         self._state = CircuitState.CLOSED
         self._consecutive_failures = 0
         self._opened_at = None
         self._half_open_in_flight = 0
 
     def get_stats(self) -> CircuitBreakerStats:
+        """Retrieve stats for ``CircuitBreaker``.
+
+        Returns:
+            CircuitBreakerStats: Computed result of ``get_stats``.
+        """
         return CircuitBreakerStats(
             name=self.name,
             state=self.state.value,

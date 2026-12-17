@@ -11,6 +11,14 @@ from product_value_system.caching.optimized_cache import OptimizedCache
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Execute main.
+
+    Args:
+        argv: Input value for argv.
+
+    Returns:
+        int: Computed result of ``main``.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m product_value_system.caching",
         description="Manage W6-03 multi-tier prompt caches (clear, stats).",

@@ -101,6 +101,11 @@ class ReflexionPattern(BasePattern):
         self._last_reflection_tokens_var.set(value)
 
     def name(self) -> str:
+        """Execute name for ``ReflexionPattern``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "reflexion"
 
     def get_reflections(self, task: str) -> list[str]:

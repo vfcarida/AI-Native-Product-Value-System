@@ -71,6 +71,11 @@ class EpisodicEntry:
     checksum_sha256: str = ""
 
     def compute_checksum(self) -> str:
+        """Compute a deterministic SHA-256 integrity checksum for ``EpisodicEntry``.
+
+        Returns:
+            str: Computed result of ``compute_checksum``.
+        """
         return compute_record_checksum(
             {
                 "entry_id": self.entry_id,
@@ -83,6 +88,7 @@ class EpisodicEntry:
         )
 
     def verify_integrity(self) -> None:
+        """Verify stored content against its integrity checksum for ``EpisodicEntry``."""
         if self.checksum_sha256 != self.compute_checksum():
             raise MemoryIntegrityError(
                 f"Episodic entry '{self.entry_id}' failed OWASP ASI06 integrity verification"
@@ -103,6 +109,11 @@ class SemanticChunk:
     checksum_sha256: str = ""
 
     def compute_checksum(self) -> str:
+        """Compute a deterministic SHA-256 integrity checksum for ``SemanticChunk``.
+
+        Returns:
+            str: Computed result of ``compute_checksum``.
+        """
         return compute_record_checksum(
             {
                 "chunk_id": self.chunk_id,
@@ -114,6 +125,7 @@ class SemanticChunk:
         )
 
     def verify_integrity(self) -> None:
+        """Verify stored content against its integrity checksum for ``SemanticChunk``."""
         if self.checksum_sha256 != self.compute_checksum():
             raise MemoryIntegrityError(
                 f"Semantic chunk '{self.chunk_id}' failed OWASP ASI06 integrity verification"
@@ -132,6 +144,11 @@ class ArtifactEntry:
     checksum_sha256: str = ""
 
     def compute_checksum(self) -> str:
+        """Compute a deterministic SHA-256 integrity checksum for ``ArtifactEntry``.
+
+        Returns:
+            str: Computed result of ``compute_checksum``.
+        """
         return compute_record_checksum(
             {
                 "key": self.key,
@@ -142,6 +159,7 @@ class ArtifactEntry:
         )
 
     def verify_integrity(self) -> None:
+        """Verify stored content against its integrity checksum for ``ArtifactEntry``."""
         if self.checksum_sha256 != self.compute_checksum():
             raise MemoryIntegrityError(
                 f"Artifact '{self.key}' v{self.version} failed OWASP ASI06 integrity verification"
@@ -256,6 +274,13 @@ class ContextManager:
         *,
         cache_control: bool = False,
     ) -> None:
+        """Register working message for ``ContextManager``.
+
+        Args:
+            role: Input value for role.
+            content: Input value for content.
+            cache_control: Input value for cache control.
+        """
         resolved_role = role if isinstance(role, Role) else Role(str(role))
         if resolved_role in {Role.USER, Role.TOOL}:
             self._guard_text(content, layer="working")
@@ -294,6 +319,18 @@ class ContextManager:
         summary: str,
         outcome: str = "completed",
     ) -> EpisodicEntry:
+        """Record episode for ``ContextManager``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            run_id: Input value for run id.
+            stage: Input value for stage.
+            summary: Input value for summary.
+            outcome: Input value for outcome.
+
+        Returns:
+            EpisodicEntry: Computed result of ``record_episode``.
+        """
         self._guard_text(summary, layer="episodic")
         entry = EpisodicEntry(
             entry_id=f"ep-{uuid4().hex[:12]}",
@@ -314,6 +351,15 @@ class ContextManager:
         tenant_id: str,
         limit: int = 5,
     ) -> list[EpisodicEntry]:
+        """Retrieve episodes for ``ContextManager``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            limit: Input value for limit.
+
+        Returns:
+            list[EpisodicEntry]: Computed result of ``get_episodes``.
+        """
         matching = [e for e in self._episodic if e.tenant_id == tenant_id]
         recent = matching[-max(1, limit) :]
         for item in recent:
@@ -332,6 +378,17 @@ class ContextManager:
         content: str,
         metadata: dict[str, Any] | None = None,
     ) -> SemanticChunk:
+        """Execute index semantic chunk for ``ContextManager``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            source_id: Input value for source id.
+            content: Input value for content.
+            metadata: Input value for metadata.
+
+        Returns:
+            SemanticChunk: Computed result of ``index_semantic_chunk``.
+        """
         self._guard_text(content, layer="semantic")
         embedding = await self.embedding_adapter.embed(content)
         chunk = SemanticChunk(
@@ -385,6 +442,16 @@ class ContextManager:
     # Layer 4: Structured Artifacts
     # ------------------------------------------------------------------
     def put_artifact(self, *, tenant_id: str, key: str, payload: Any) -> ArtifactEntry:
+        """Execute put artifact for ``ContextManager``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            key: Input value for key.
+            payload: Input value for payload.
+
+        Returns:
+            ArtifactEntry: Computed result of ``put_artifact``.
+        """
         serialized = json.dumps(payload, default=str)
         self._guard_text(serialized, layer="artifact")
         tenant_bucket = self._artifacts.setdefault(tenant_id, {})
@@ -402,6 +469,15 @@ class ContextManager:
         return entry
 
     def get_artifact(self, *, tenant_id: str, key: str) -> ArtifactEntry | None:
+        """Retrieve artifact for ``ContextManager``.
+
+        Args:
+            tenant_id: Input value for tenant id.
+            key: Input value for key.
+
+        Returns:
+            ArtifactEntry | None: Computed result of ``get_artifact``.
+        """
         entry = self._artifacts.get(tenant_id, {}).get(key)
         if entry is not None and self.enforce_integrity:
             entry.verify_integrity()

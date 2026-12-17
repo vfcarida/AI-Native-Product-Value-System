@@ -36,6 +36,11 @@ class RolloutStage:
     success_criteria: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``RolloutStage`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "stage_number": self.stage_number,
             "percentage": self.percentage,
@@ -58,6 +63,11 @@ class TrafficRoutingPlan:
     code_snippet: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``TrafficRoutingPlan`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "module_name": self.module_name,
             "strategy_type": self.strategy_type.value,
@@ -69,6 +79,11 @@ class TrafficRoutingPlan:
         }
 
     def to_markdown(self) -> str:
+        """Execute to markdown for ``TrafficRoutingPlan``.
+
+        Returns:
+            str: Computed result of ``to_markdown``.
+        """
         stage_lines = "\n".join(
             f"- **Stage {s.stage_number}**: {s.percentage}% traffic ({s.audience}) — "
             f"monitor {s.monitoring_duration_hours}h"

@@ -55,6 +55,11 @@ class ValueStreamActivityOutput:
     budget_error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``ValueStreamActivityOutput`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "stage_name": self.stage_name,
             "status": self.status,

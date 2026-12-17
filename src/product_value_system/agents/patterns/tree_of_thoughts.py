@@ -239,6 +239,11 @@ class TreeOfThoughtsPattern(BasePattern):
         self._get_state().last_eval_is_solution = value
 
     def name(self) -> str:
+        """Execute name for ``TreeOfThoughtsPattern``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "tree_of_thoughts"
 
     def _new_node(

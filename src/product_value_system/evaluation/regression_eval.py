@@ -60,10 +60,20 @@ class RubricComplianceJudge(Judge):
 
     @property
     def name(self) -> str:
+        """Return the name attribute for ``RubricComplianceJudge``.
+
+        Returns:
+            str: Computed result of ``name``.
+        """
         return "rubric-compliance"
 
     @property
     def judge_type(self) -> str:
+        """Return the judge type attribute for ``RubricComplianceJudge``.
+
+        Returns:
+            str: Computed result of ``judge_type``.
+        """
         return "deterministic"
 
     async def evaluate(

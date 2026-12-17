@@ -51,6 +51,11 @@ class EntityRef:
     parents: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``EntityRef`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         payload: dict[str, Any] = {
             "type": self.type,
             "id": self.id,
@@ -62,6 +67,15 @@ class EntityRef:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | str, *, default_type: str = "Agent") -> EntityRef:
+        """Construct a ``EntityRef`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+            default_type: Input value for default type.
+
+        Returns:
+            EntityRef: Computed result of ``from_dict``.
+        """
         if isinstance(data, str):
             return cls(type=default_type, id=data)
         raw_attrs = data.get("attributes")
@@ -90,6 +104,11 @@ class AuthorizationRequest:
     context: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``AuthorizationRequest`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "principal": self.principal.to_dict(),
             "action": self.action,
@@ -130,6 +149,14 @@ class AuthorizationRequest:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> AuthorizationRequest:
+        """Construct a ``AuthorizationRequest`` instance from a serialized dictionary.
+
+        Args:
+            data: Input value for data.
+
+        Returns:
+            AuthorizationRequest: Computed result of ``from_dict``.
+        """
         raw_action = data.get("action", "")
         action = (
             str(raw_action.get("id", raw_action.get("type", "")))
@@ -151,6 +178,17 @@ class AuthorizationRequest:
         resource: Tool | EntityRef | Mapping[str, Any] | str,
         context: AuthorizationContext | Mapping[str, Any],
     ) -> AuthorizationRequest:
+        """Execute from entities for ``AuthorizationRequest``.
+
+        Args:
+            principal: Input value for principal.
+            action: Input value for action.
+            resource: Input value for resource.
+            context: Input value for context.
+
+        Returns:
+            AuthorizationRequest: Computed result of ``from_entities``.
+        """
         if isinstance(principal, EntityRef):
             p_ref = principal
         elif isinstance(principal, (Agent, AgentRole)):
@@ -601,6 +639,11 @@ class _ExprEvaluator:
         return tok
 
     def parse_or(self) -> bool:
+        """Execute parse or for ``_ExprEvaluator``.
+
+        Returns:
+            bool: Computed result of ``parse_or``.
+        """
         left = self.parse_and()
         while self._peek() == "||":
             self._consume("||")
@@ -619,6 +662,11 @@ class _ExprEvaluator:
         return False
 
     def parse_and(self) -> bool:
+        """Execute parse and for ``_ExprEvaluator``.
+
+        Returns:
+            bool: Computed result of ``parse_and``.
+        """
         left = self.parse_not()
         while self._peek() == "&&":
             self._consume("&&")
@@ -627,6 +675,11 @@ class _ExprEvaluator:
         return left
 
     def parse_not(self) -> bool:
+        """Execute parse not for ``_ExprEvaluator``.
+
+        Returns:
+            bool: Computed result of ``parse_not``.
+        """
         if self._peek() == "!":
             self._consume("!")
             return not self.parse_not()
@@ -638,6 +691,11 @@ class _ExprEvaluator:
         return self.parse_comparison()
 
     def parse_comparison(self) -> bool:
+        """Execute parse comparison for ``_ExprEvaluator``.
+
+        Returns:
+            bool: Computed result of ``parse_comparison``.
+        """
         start_idx = self._pos
         left_val = self._parse_atom()
         op = self._peek()

@@ -568,10 +568,20 @@ class SemanticCache(BaseCache):
                 logger.warning("caching.l4.pg_clear_failed error=%s", exc)
 
     async def keys(self) -> list[str]:
+        """Return available keys for ``SemanticCache``.
+
+        Returns:
+            list[str]: Computed result of ``keys``.
+        """
         async with self._lock:
             return list(self._entries.keys())
 
     async def metrics(self) -> CacheMetrics:
+        """Execute metrics for ``SemanticCache``.
+
+        Returns:
+            CacheMetrics: Computed result of ``metrics``.
+        """
         async with self._lock:
             total = self._hits + self._misses
             hit_rate = (self._hits / total) if total > 0 else 0.0

@@ -40,10 +40,20 @@ def _dt(val: Any) -> datetime:
 
 
 def new_ledger_entry_id() -> str:
+    """Build a new ledger entry id.
+
+    Returns:
+        str: Computed result of ``new_ledger_entry_id``.
+    """
     return f"fin-{uuid4().hex[:12]}"
 
 
 def new_override_id() -> str:
+    """Build a new override id.
+
+    Returns:
+        str: Computed result of ``new_override_id``.
+    """
     return f"ovr-{uuid4().hex[:12]}"
 
 
@@ -65,6 +75,11 @@ class BudgetLedgerEntry:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BudgetLedgerEntry`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "entry_id": self.entry_id,
             "squad_id": self.squad_id,
@@ -96,6 +111,11 @@ class BudgetOverrideRecord:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``BudgetOverrideRecord`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "override_id": self.override_id,
             "squad_id": self.squad_id,
@@ -129,6 +149,11 @@ class SquadBudgetStatus:
     active_overrides: tuple[BudgetOverrideRecord, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize this ``SquadBudgetStatus`` instance to a plain dictionary.
+
+        Returns:
+            dict[str, Any]: Computed result of ``to_dict``.
+        """
         return {
             "squad_id": self.squad_id,
             "monthly_budget_usd": round(self.monthly_budget_usd, 4),
@@ -176,25 +201,78 @@ class SquadBudgetExceededError(RuntimeError):
 class FinOpsLedgerStore(Protocol):
     """Persistence contract for append-only FinOps ledger entries and admin overrides."""
 
-    async def initialize(self) -> None: ...
+    async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``FinOpsLedgerStore``."""
+        ...
 
-    async def close(self) -> None: ...
+    async def close(self) -> None:
+        """Release underlying network or storage resources held by ``FinOpsLedgerStore``."""
+        ...
 
-    async def record_entry(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry: ...
+    async def record_entry(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry:
+        """Record entry for ``FinOpsLedgerStore``.
+
+        Args:
+            entry: Input value for entry.
+
+        Returns:
+            BudgetLedgerEntry: Computed result of ``record_entry``.
+        """
+        ...
 
     async def sum_spend(
         self, squad_id: str, *, since: datetime, until: datetime | None = None
-    ) -> float: ...
+    ) -> float:
+        """Execute sum spend for ``FinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            since: Input value for since.
+            until: Input value for until.
+
+        Returns:
+            float: Computed result of ``sum_spend``.
+        """
+        ...
 
     async def list_entries(
         self, squad_id: str, *, limit: int = 50
-    ) -> list[BudgetLedgerEntry]: ...
+    ) -> list[BudgetLedgerEntry]:
+        """List entries for ``FinOpsLedgerStore``.
 
-    async def record_override(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord: ...
+        Args:
+            squad_id: Input value for squad id.
+            limit: Input value for limit.
+
+        Returns:
+            list[BudgetLedgerEntry]: Computed result of ``list_entries``.
+        """
+        ...
+
+    async def record_override(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord:
+        """Record override for ``FinOpsLedgerStore``.
+
+        Args:
+            override: Input value for override.
+
+        Returns:
+            BudgetOverrideRecord: Computed result of ``record_override``.
+        """
+        ...
 
     async def list_active_overrides(
         self, squad_id: str, *, now: datetime | None = None
-    ) -> list[BudgetOverrideRecord]: ...
+    ) -> list[BudgetOverrideRecord]:
+        """List active overrides for ``FinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            now: Input value for now.
+
+        Returns:
+            list[BudgetOverrideRecord]: Computed result of ``list_active_overrides``.
+        """
+        ...
 
 
 _SQLITE_FINOPS_SCHEMA = """
@@ -242,6 +320,7 @@ class SQLiteFinOpsLedgerStore:
         self._conn: sqlite3.Connection | None = None
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``SQLiteFinOpsLedgerStore``."""
         with self._lock:
             if self._conn is not None:
                 return
@@ -264,6 +343,7 @@ class SQLiteFinOpsLedgerStore:
         return self._conn
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``SQLiteFinOpsLedgerStore``."""
         with self._lock:
             if self._conn is not None:
                 self._conn.close()
@@ -301,6 +381,14 @@ class SQLiteFinOpsLedgerStore:
         )
 
     async def record_entry(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry:
+        """Record entry for ``SQLiteFinOpsLedgerStore``.
+
+        Args:
+            entry: Input value for entry.
+
+        Returns:
+            BudgetLedgerEntry: Computed result of ``record_entry``.
+        """
         with self._lock:
             conn = self._require_conn()
             conn.execute(
@@ -332,6 +420,16 @@ class SQLiteFinOpsLedgerStore:
     async def sum_spend(
         self, squad_id: str, *, since: datetime, until: datetime | None = None
     ) -> float:
+        """Execute sum spend for ``SQLiteFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            since: Input value for since.
+            until: Input value for until.
+
+        Returns:
+            float: Computed result of ``sum_spend``.
+        """
         with self._lock:
             conn = self._require_conn()
             if until is not None:
@@ -357,6 +455,15 @@ class SQLiteFinOpsLedgerStore:
     async def list_entries(
         self, squad_id: str, *, limit: int = 50
     ) -> list[BudgetLedgerEntry]:
+        """List entries for ``SQLiteFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            limit: Input value for limit.
+
+        Returns:
+            list[BudgetLedgerEntry]: Computed result of ``list_entries``.
+        """
         with self._lock:
             conn = self._require_conn()
             rows = conn.execute(
@@ -371,6 +478,14 @@ class SQLiteFinOpsLedgerStore:
             return [self._row_to_entry(r) for r in rows]
 
     async def record_override(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord:
+        """Record override for ``SQLiteFinOpsLedgerStore``.
+
+        Args:
+            override: Input value for override.
+
+        Returns:
+            BudgetOverrideRecord: Computed result of ``record_override``.
+        """
         with self._lock:
             conn = self._require_conn()
             conn.execute(
@@ -398,6 +513,15 @@ class SQLiteFinOpsLedgerStore:
     async def list_active_overrides(
         self, squad_id: str, *, now: datetime | None = None
     ) -> list[BudgetOverrideRecord]:
+        """List active overrides for ``SQLiteFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            now: Input value for now.
+
+        Returns:
+            list[BudgetOverrideRecord]: Computed result of ``list_active_overrides``.
+        """
         ts = (now or datetime.now(UTC)).isoformat()
         with self._lock:
             conn = self._require_conn()
@@ -419,9 +543,13 @@ class PostgresFinOpsLedgerStore:
         self._db = database
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``PostgresFinOpsLedgerStore``."""
         return None
 
     async def close(self) -> None:
+        """
+        Release underlying network or storage resources held by ``PostgresFinOpsLedgerStore``.
+        """
         return None
 
     async def _exec_tenant(self, tenant_id: str, sql: str, *args: Any) -> str:
@@ -449,6 +577,14 @@ class PostgresFinOpsLedgerStore:
         return row_fb
 
     async def record_entry(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry:
+        """Record entry for ``PostgresFinOpsLedgerStore``.
+
+        Args:
+            entry: Input value for entry.
+
+        Returns:
+            BudgetLedgerEntry: Computed result of ``record_entry``.
+        """
         await self._exec_tenant(
             entry.squad_id,
             """
@@ -476,6 +612,16 @@ class PostgresFinOpsLedgerStore:
     async def sum_spend(
         self, squad_id: str, *, since: datetime, until: datetime | None = None
     ) -> float:
+        """Execute sum spend for ``PostgresFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            since: Input value for since.
+            until: Input value for until.
+
+        Returns:
+            float: Computed result of ``sum_spend``.
+        """
         if until is not None:
             row = await self._fetchrow_tenant(
                 squad_id,
@@ -504,6 +650,15 @@ class PostgresFinOpsLedgerStore:
     async def list_entries(
         self, squad_id: str, *, limit: int = 50
     ) -> list[BudgetLedgerEntry]:
+        """List entries for ``PostgresFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            limit: Input value for limit.
+
+        Returns:
+            list[BudgetLedgerEntry]: Computed result of ``list_entries``.
+        """
         rows = await self._fetch_tenant(
             squad_id,
             """
@@ -518,6 +673,14 @@ class PostgresFinOpsLedgerStore:
         return [SQLiteFinOpsLedgerStore._row_to_entry(r) for r in rows]
 
     async def record_override(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord:
+        """Record override for ``PostgresFinOpsLedgerStore``.
+
+        Args:
+            override: Input value for override.
+
+        Returns:
+            BudgetOverrideRecord: Computed result of ``record_override``.
+        """
         await self._exec_tenant(
             override.squad_id,
             """
@@ -541,6 +704,15 @@ class PostgresFinOpsLedgerStore:
     async def list_active_overrides(
         self, squad_id: str, *, now: datetime | None = None
     ) -> list[BudgetOverrideRecord]:
+        """List active overrides for ``PostgresFinOpsLedgerStore``.
+
+        Args:
+            squad_id: Input value for squad id.
+            now: Input value for now.
+
+        Returns:
+            list[BudgetOverrideRecord]: Computed result of ``list_active_overrides``.
+        """
         ts = now or datetime.now(UTC)
         rows = await self._fetch_tenant(
             squad_id,
@@ -595,9 +767,11 @@ class DistributedFinOpsBudget:
         self._redis = redis_client
 
     async def initialize(self) -> None:
+        """Initialize backing schema and runtime connections for ``DistributedFinOpsBudget``."""
         await self.ledger_store.initialize()
 
     async def close(self) -> None:
+        """Release underlying network or storage resources held by ``DistributedFinOpsBudget``."""
         await self.ledger_store.close()
 
     @staticmethod
@@ -679,6 +853,15 @@ class DistributedFinOpsBudget:
     async def get_squad_status(
         self, squad_id: str, *, now: datetime | None = None
     ) -> SquadBudgetStatus:
+        """Retrieve squad status for ``DistributedFinOpsBudget``.
+
+        Args:
+            squad_id: Input value for squad id.
+            now: Input value for now.
+
+        Returns:
+            SquadBudgetStatus: Computed result of ``get_squad_status``.
+        """
         current = now or datetime.now(UTC)
         month_start = current.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         day_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -758,6 +941,24 @@ class DistributedFinOpsBudget:
         sandbox_seconds: float = 0.0,
         now: datetime | None = None,
     ) -> BudgetChargeResult:
+        """Record spend for ``DistributedFinOpsBudget``.
+
+        Args:
+            squad_id: Input value for squad id.
+            cost_usd: Input value for cost usd.
+            run_id: Input value for run id.
+            stage_name: Input value for stage name.
+            provider: Input value for provider.
+            model: Input value for model.
+            prompt_tokens: Input value for prompt tokens.
+            completion_tokens: Input value for completion tokens.
+            cache_read_tokens: Input value for cache read tokens.
+            sandbox_seconds: Input value for sandbox seconds.
+            now: Input value for now.
+
+        Returns:
+            BudgetChargeResult: Computed result of ``record_spend``.
+        """
         current = now or datetime.now(UTC)
         entry = BudgetLedgerEntry(
             entry_id=new_ledger_entry_id(),
@@ -813,6 +1014,19 @@ class DistributedFinOpsBudget:
         ttl_hours: float = 24.0,
         now: datetime | None = None,
     ) -> tuple[BudgetOverrideRecord, SquadBudgetStatus]:
+        """Execute grant override for ``DistributedFinOpsBudget``.
+
+        Args:
+            squad_id: Input value for squad id.
+            granted_by: Input value for granted by.
+            additional_usd: Input value for additional usd.
+            reason: Input value for reason.
+            ttl_hours: Input value for ttl hours.
+            now: Input value for now.
+
+        Returns:
+            tuple[BudgetOverrideRecord, SquadBudgetStatus]: Computed result of ``grant_override``.
+        """
         if additional_usd <= 0.0:
             raise ValueError("additional_usd must be positive")
         if ttl_hours <= 0.0:
