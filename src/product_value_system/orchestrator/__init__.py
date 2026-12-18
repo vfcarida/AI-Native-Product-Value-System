@@ -3,11 +3,26 @@ Value stream orchestrator: state machine, checkpoint persistence, DAG-based
 parallel execution, resource management, conflict resolution, and controller.
 """
 
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from product_value_system.orchestrator.workflow_dsl import WorkflowDSL as WorkflowDSL
+
 from product_value_system.orchestrator.checkpoints import CheckpointManager
 from product_value_system.orchestrator.compensation_registry import (
     CompensationEntry,
     CompensationHandler,
     CompensationRegistry,
+)
+from product_value_system.orchestrator.conditional_state_machine import (
+    ConditionalStateMachine,
+    ConditionalWorkflowContext,
+    ConditionalWorkflowResult,
+    CycleDetectedError,
+    StageConfig,
+    StageExecutionError,
+    TransitionCondition,
+    WorkflowValidationError,
 )
 from product_value_system.orchestrator.conditional_workflow import (
     BranchStage,
@@ -36,6 +51,13 @@ from product_value_system.orchestrator.controller import (
     ValueStreamOrchestrator,
     load_orchestrator_config,
 )
+from product_value_system.orchestrator.decision_gate import (
+    ConditionEvaluationError,
+    DecisionGate,
+    DecisionOutcome,
+    DecisionRule,
+    SafeConditionEvaluator,
+)
 from product_value_system.orchestrator.dependency_graph import (
     AgentDefinition,
     DependencyGraph,
@@ -61,6 +83,7 @@ from product_value_system.orchestrator.parallel_executor import (
     ParallelExecutionConfig,
     ParallelExecutionSummary,
     ParallelExecutor,
+    execute_stage_configs,
 )
 from product_value_system.orchestrator.resource_manager import (
     ResourceLimitError,
@@ -82,6 +105,13 @@ from product_value_system.orchestrator.retry_policy import (
     skip_if_stage_succeeded,
     stage_result_exists,
     unregister_backoff_strategy,
+)
+from product_value_system.orchestrator.retry_strategy import (
+    RetryAttemptRecord,
+    RetryConfig,
+    RetryExhaustedError,
+    RetryOutcome,
+    RetryStrategy,
 )
 from product_value_system.orchestrator.saga_coordinator import (
     SAGA_ENABLED_ENV_VAR,
@@ -174,11 +204,19 @@ __all__ = [
     "CompensationHandler",
     "CompensationRegistry",
     "Condition",
+    "ConditionEvaluationError",
+    "ConditionalStateMachine",
+    "ConditionalWorkflowContext",
+    "ConditionalWorkflowResult",
     "ConflictRecord",
     "ConflictResolver",
     "ConflictStrategy",
+    "CycleDetectedError",
     "DEFAULT_MAX_CACHE_SIZE",
     "DEFAULT_TTL_SECONDS",
+    "DecisionGate",
+    "DecisionOutcome",
+    "DecisionRule",
     "DependencyGraph",
     "DynamicStageManager",
     "ExecutionLayer",
@@ -202,9 +240,15 @@ __all__ = [
     "ResourceManager",
     "ResourceRequirements",
     "ResourceSnapshot",
+    "RetryAttemptRecord",
+    "RetryConfig",
+    "RetryExhaustedError",
+    "RetryOutcome",
     "RetryPolicy",
+    "RetryStrategy",
     "RunStatus",
     "SAGA_ENABLED_ENV_VAR",
+    "SafeConditionEvaluator",
     "SagaAlreadyExistsError",
     "SagaCompensationError",
     "SagaCoordinator",
@@ -230,6 +274,8 @@ __all__ = [
     "SkipConditionType",
     "SkipPolicy",
     "Stage",
+    "StageConfig",
+    "StageExecutionError",
     "StageResult",
     "StageStatus",
     "StateTransitionRecord",
@@ -241,6 +287,7 @@ __all__ = [
     "TemplateValidationError",
     "TransientError",
     "TransientSagaError",
+    "TransitionCondition",
     "ValidationResult",
     "ValueStreamOrchestrator",
     "ValueStreamRun",
@@ -250,18 +297,21 @@ __all__ = [
     "WORKFLOW_ENABLE_PARALLEL_ENV",
     "WorkflowContext",
     "WorkflowCycleError",
+    "WorkflowDSL",
     "WorkflowEngine",
     "WorkflowEngineConfig",
     "WorkflowExecutionEvent",
     "WorkflowResult",
     "WorkflowStageResult",
     "WorkflowTemplate",
+    "WorkflowValidationError",
     "already_completed",
     "always_false",
     "always_true",
     "build_dependency_graph",
     "compose_templates",
     "default_template_registry",
+    "execute_stage_configs",
     "execute_workflow_with_saga",
     "generate_idempotency_key",
     "input_equals",
@@ -284,3 +334,12 @@ __all__ = [
     "stage_was_skipped",
     "unregister_backoff_strategy",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily expose ``WorkflowDSL`` so ``python -m ...workflow_dsl`` emits zero runpy warnings."""
+    if name == "WorkflowDSL":
+        from product_value_system.orchestrator.workflow_dsl import WorkflowDSL
+
+        return WorkflowDSL
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

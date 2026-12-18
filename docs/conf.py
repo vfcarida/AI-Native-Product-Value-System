@@ -70,6 +70,7 @@ exclude_patterns = [
     "onboarding/**",
     "operations/**",
     "orchestration/**",
+    "orchestrator/**",
     "performance/**",
     "product/**",
     "reference/**",

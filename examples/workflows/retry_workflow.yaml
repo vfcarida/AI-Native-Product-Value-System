@@ -1,0 +1,41 @@
+# Retry workflow with exponential backoff, jitter, and skip-on-exhaustion fallback.
+name: "Resilient Retry Workflow"
+description: "Demonstrates exponential backoff retries and graceful skip-on-exhaustion."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+    retry:
+      max_attempts: 3
+      backoff_multiplier: 2.0
+      initial_backoff_seconds: 0.05
+      max_backoff_seconds: 0.5
+      jitter: true
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "experiment"
+    executor: "experiment"
+    retry:
+      max_attempts: 3
+      backoff_multiplier: 2.0
+      initial_backoff_seconds: 0.05
+      max_backoff_seconds: 0.5
+      jitter: true
+      skip_on_exhaustion: true
+
+  - name: "learning"
+    executor: "learning"
+    retry:
+      max_attempts: 2
+      backoff_multiplier: 2.0
+      initial_backoff_seconds: 0.05
+      max_backoff_seconds: 0.25
+      jitter: false
+
+  - name: "deployment"
+    executor: "deployment"

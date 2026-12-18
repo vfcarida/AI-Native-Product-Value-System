@@ -1,0 +1,56 @@
+# Decision-gate branching workflow routing to specialized optimization strategies.
+name: "Branching Optimization Workflow"
+description: "Route to aggressive, balanced, or conservative optimization based on experiment score."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "opportunity"
+    executor: "opportunity"
+
+  - name: "experiment"
+    executor: "experiment"
+
+  - name: "optimization_aggressive"
+    executor: "optimization_aggressive"
+
+  - name: "optimization_balanced"
+    executor: "optimization_balanced"
+
+  - name: "optimization_conservative"
+    executor: "optimization_conservative"
+
+  - name: "deployment"
+    executor: "deployment"
+
+decision_gates:
+  - name: "optimization_decision"
+    branches:
+      "result.score > 0.8": "optimization_aggressive"
+      "result.score > 0.5": "optimization_balanced"
+      "default": "optimization_conservative"
+
+transitions:
+  - from: "discovery"
+    to: "insight"
+  - from: "insight"
+    to: "concept"
+  - from: "concept"
+    to: "opportunity"
+  - from: "opportunity"
+    to: "experiment"
+  - from: "experiment"
+    to: "optimization_decision"
+  - from: "optimization_aggressive"
+    to: "deployment"
+  - from: "optimization_balanced"
+    to: "deployment"
+  - from: "optimization_conservative"
+    to: "deployment"

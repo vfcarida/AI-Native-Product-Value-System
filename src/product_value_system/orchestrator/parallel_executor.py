@@ -14,7 +14,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, overload
 
 from product_value_system.orchestrator.conflict_resolver import (
     ConflictResolver,
@@ -110,6 +110,108 @@ class ParallelExecutionConfig:
             raise ValueError("ParallelExecutionConfig.max_concurrency must be >= 1")
         if self.timeout_seconds is not None and self.timeout_seconds <= 0.0:
             raise ValueError("ParallelExecutionConfig.timeout_seconds must be > 0")
+
+
+async def execute_stage_configs(
+    stages: Sequence[Any],
+    context: Any,
+    *,
+    max_concurrency: int | None = None,
+    timeout_seconds: float | None = None,
+) -> list[Any]:
+    """Execute conditional-state-machine ``StageConfig`` objects concurrently (W8-06).
+
+    Preserves input order and isolates exceptions via ``return_exceptions=True``.
+    Supports both async and sync executors, optional per-stage ``retry_config``,
+    and bounded concurrency.
+
+    Args:
+        stages: Sequence of ``StageConfig`` instances (or objects with ``executor``).
+        context: Workflow execution context forwarded to each stage executor.
+        max_concurrency: Optional upper bound on concurrent tasks.
+        timeout_seconds: Optional per-stage timeout overriding stage defaults.
+
+    Returns:
+        list[Any]: Stage outputs (or raised ``BaseException`` instances) in order.
+    """
+    stage_list = list(stages)
+    if not stage_list:
+        return []
+
+    semaphore = (
+        asyncio.Semaphore(max_concurrency)
+        if max_concurrency and max_concurrency > 0
+        else None
+    )
+
+    async def _run_one(stage: Any) -> Any:
+        from product_value_system.orchestrator.retry_strategy import RetryStrategy
+
+        stage_timeout = timeout_seconds if timeout_seconds is not None else getattr(
+            stage, "timeout_seconds", None
+        )
+        retry_cfg = getattr(stage, "retry_config", None)
+        executor_fn = getattr(stage, "executor", None)
+
+        async def _invoke() -> Any:
+            if callable(executor_fn):
+                raw = executor_fn(context)
+            elif hasattr(stage, "execute") and callable(stage.execute):
+                raw = stage.execute(context)
+            else:
+                raise TypeError(f"Stage {stage!r} has neither callable 'executor' nor 'execute()'")
+            if inspect.isawaitable(raw):
+                if stage_timeout is not None:
+                    return await asyncio.wait_for(raw, timeout=stage_timeout)
+                return await raw
+            return raw
+
+        async def _guarded() -> Any:
+            if retry_cfg is not None:
+                outcome = await RetryStrategy(retry_cfg).execute_with_retry(
+                    _invoke,
+                    stage_name=str(getattr(stage, "name", "stage")),
+                )
+                return outcome.result
+            return await _invoke()
+
+        if semaphore is not None:
+            async with semaphore:
+                return await _guarded()
+        return await _guarded()
+
+    results = await asyncio.gather(
+        *(_run_one(stage) for stage in stage_list),
+        return_exceptions=True,
+    )
+    return list(results)
+
+
+class _ExecuteParallelDescriptor:
+    """Descriptor exposing ``ParallelExecutor.execute_parallel`` as both class and instance API."""
+
+    @overload
+    def __get__(
+        self,
+        instance: None,
+        owner: type[ParallelExecutor] | None = None,
+    ) -> Callable[..., Awaitable[list[Any]]]: ...
+
+    @overload
+    def __get__(
+        self,
+        instance: ParallelExecutor,
+        owner: type[ParallelExecutor] | None = None,
+    ) -> Callable[..., Awaitable[list[Any]]]: ...
+
+    def __get__(
+        self,
+        instance: ParallelExecutor | None,
+        owner: type[ParallelExecutor] | None = None,
+    ) -> Callable[..., Awaitable[list[Any]]]:
+        if instance is None:
+            return execute_stage_configs
+        return instance._execute_parallel_instance
 
 
 class ParallelExecutor:
@@ -465,7 +567,7 @@ class ParallelExecutor:
 
         return DynamicStageManager(list(stages)).get_execution_layers()
 
-    async def execute_parallel(
+    async def _execute_parallel_instance(
         self,
         stages: Sequence[Any],
         context: Any,
@@ -499,6 +601,8 @@ class ParallelExecutor:
             with self._stage_lock:
                 self.last_used_sequential_fallback = True
             return await self._execute_stages_sequential(stage_list, context, stage_runner)
+
+    execute_parallel = _ExecuteParallelDescriptor()
 
     async def _invoke_workflow_stage(
         self,

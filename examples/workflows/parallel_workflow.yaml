@@ -1,0 +1,49 @@
+# Parallel execution workflow synchronizing independent Insight and Opportunity stages.
+name: "Parallel Product Value Workflow"
+description: "Run Insight and Opportunity concurrently and synchronize before Concept."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+    parallel: true
+
+  - name: "opportunity"
+    executor: "opportunity"
+    parallel: true
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "experiment"
+    executor: "experiment"
+
+  - name: "learning"
+    executor: "learning"
+
+  - name: "optimization"
+    executor: "optimization"
+
+  - name: "deployment"
+    executor: "deployment"
+
+parallel_groups:
+  - name: "parallel_research"
+    stages:
+      - "insight"
+      - "opportunity"
+    synchronize_to: "concept"
+
+transitions:
+  - from: "discovery"
+    to: "parallel_research"
+  - from: "concept"
+    to: "experiment"
+  - from: "experiment"
+    to: "learning"
+  - from: "learning"
+    to: "optimization"
+  - from: "optimization"
+    to: "deployment"

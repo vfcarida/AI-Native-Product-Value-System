@@ -1,0 +1,73 @@
+# End-to-end enterprise workflow combining parallel groups, skip guards, retries, and decision gates.
+name: "Enterprise Adaptive Value Stream Workflow"
+description: "Combines parallel research, conditional experiment skip, backoff retries, and N-way optimization routing."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+    parallel: true
+
+  - name: "opportunity"
+    executor: "opportunity"
+    parallel: true
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "experiment"
+    executor: "experiment"
+    condition: "result.score >= 0.5"
+    retry:
+      max_attempts: 3
+      backoff_multiplier: 2.0
+      initial_backoff_seconds: 0.05
+      max_backoff_seconds: 0.5
+      jitter: true
+
+  - name: "learning"
+    executor: "learning"
+
+  - name: "optimization_aggressive"
+    executor: "optimization_aggressive"
+
+  - name: "optimization_balanced"
+    executor: "optimization_balanced"
+
+  - name: "optimization_conservative"
+    executor: "optimization_conservative"
+
+  - name: "deployment"
+    executor: "deployment"
+
+parallel_groups:
+  - name: "parallel_research"
+    stages:
+      - "insight"
+      - "opportunity"
+    synchronize_to: "concept"
+
+decision_gates:
+  - name: "optimization_gate"
+    branches:
+      "result.score > 0.8": "optimization_aggressive"
+      "result.score > 0.5": "optimization_balanced"
+      "default": "optimization_conservative"
+
+transitions:
+  - from: "discovery"
+    to: "parallel_research"
+  - from: "concept"
+    to: "experiment"
+  - from: "experiment"
+    to: "learning"
+  - from: "learning"
+    to: "optimization_gate"
+  - from: "optimization_aggressive"
+    to: "deployment"
+  - from: "optimization_balanced"
+    to: "deployment"
+  - from: "optimization_conservative"
+    to: "deployment"

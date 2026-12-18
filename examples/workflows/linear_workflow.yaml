@@ -1,0 +1,28 @@
+# Traditional linear 8-stage Product Value System workflow (backward-compatible baseline).
+name: "Linear Product Value Workflow"
+description: "Executes all 8 canonical Product Value System stages sequentially."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "opportunity"
+    executor: "opportunity"
+
+  - name: "experiment"
+    executor: "experiment"
+
+  - name: "learning"
+    executor: "learning"
+
+  - name: "optimization"
+    executor: "optimization"
+
+  - name: "deployment"
+    executor: "deployment"

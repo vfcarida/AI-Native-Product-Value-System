@@ -267,6 +267,7 @@ class EnhancedAgentLoop:
         check_interval_steps: int = 1,
         stop_on_early_stop: bool = False,
         telemetry_client: Any | None = None,
+        conditional_state_machine: Any | None = None,
     ) -> None:
         if max_steps < 1:
             raise ValueError("max_steps must be >= 1")
@@ -282,6 +283,7 @@ class EnhancedAgentLoop:
         self.check_interval_steps = int(check_interval_steps)
         self.stop_on_early_stop = stop_on_early_stop
         self.telemetry_client = telemetry_client
+        self.conditional_state_machine = conditional_state_machine
         self._quality_failures = 0
 
     def _record_degradation(self, events: list[str], component: str, exc: Exception) -> None:
@@ -882,6 +884,43 @@ class EnhancedAgentLoop:
             timeout_per_step=timeout_per_step,
             metadata=merged_metadata,
         )
+
+    async def execute_conditional_workflow(
+        self,
+        input_data: dict[str, Any] | None = None,
+        *,
+        state_machine: Any | None = None,
+        variables: dict[str, Any] | None = None,
+    ) -> Any:
+        """Execute a :class:`ConditionalStateMachine` workflow from this agent loop (W8-06).
+
+        Args:
+            input_data: Initial input payload passed to :class:`WorkflowContext`.
+            state_machine: Explicit :class:`ConditionalStateMachine` instance;
+                defaults to ``self.conditional_state_machine``.
+            variables: Optional initial workflow variables.
+
+        Returns:
+            WorkflowResult: Execution result including executed/skipped traces.
+
+        Raises:
+            ValueError: If neither ``state_machine`` nor
+                ``self.conditional_state_machine`` is configured.
+        """
+        from product_value_system.orchestrator.conditional_state_machine import WorkflowContext
+
+        machine = state_machine or self.conditional_state_machine
+        if machine is None:
+            raise ValueError(
+                "No ConditionalStateMachine configured; pass state_machine=... or set "
+                "conditional_state_machine on EnhancedAgentLoop."
+            )
+        ctx = WorkflowContext(
+            input_data=dict(input_data or {}),
+            variables=dict(variables or {}),
+            metadata={"agent_type": self.agent_type},
+        )
+        return await machine.execute(ctx)
 
 
 EnhancedHarness = EnhancedAgentLoop

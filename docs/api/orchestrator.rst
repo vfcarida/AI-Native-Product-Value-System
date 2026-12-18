@@ -15,6 +15,34 @@ Value Stream & Workflow Engines
    :members:
    :show-inheritance:
 
+.. autoclass:: product_value_system.orchestrator.conditional_state_machine.ConditionalStateMachine
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.conditional_state_machine.StageConfig
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.workflow_dsl.WorkflowDSL
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.decision_gate.DecisionGate
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.decision_gate.SafeConditionEvaluator
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.retry_strategy.RetryStrategy
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.orchestrator.retry_strategy.RetryConfig
+   :members:
+   :show-inheritance:
+
 .. autoclass:: product_value_system.orchestrator.workflow_engine.WorkflowEngine
    :members:
    :show-inheritance:

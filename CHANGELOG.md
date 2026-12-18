@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.33.0] - 2026-12-18
+
+### Added (W8-06 — Conditional Workflow State Machine / ARCH-001)
+
+- **Conditional State Machine, Decision Gates, Safe AST Evaluator & Backoff Retries (`src/product_value_system/orchestrator/`)**:
+  - Added `ConditionalStateMachine`, `StageConfig`, `TransitionCondition`, `WorkflowContext`, `WorkflowResult`, `WorkflowValidationError`, and `CycleDetectedError` (`conditional_state_machine.py`) supporting conditional stage skipping, N-way branching, dynamic runtime stage mutations (`add_stage`, `remove_stage`, `replace_stage`), DAG cycle validation, parallel fork/join groups, and Mermaid graph rendering.
+  - Added `DecisionGate`, `DecisionRule`, `DecisionOutcome`, and zero-`eval` `SafeConditionEvaluator` (`decision_gate.py`) blocking dunder/unsafe AST nodes while supporting comparisons, logical operators, container membership, dict/attribute lookup, and deterministic routing traces.
+  - Added `RetryConfig`, `RetryStrategy`, `RetryAttemptRecord`, `RetryOutcome`, and `RetryExhaustedError` (`retry_strategy.py`) providing bounded exponential backoff with ±25% jitter, configurable `skip_on_exhaustion`, and structured attempt telemetry.
+  - Added `WorkflowDSL` (`workflow_dsl.py`) YAML parser, fail-fast DAG validator, built-in offline stage executors, custom executor registry, and CLI (`python -m product_value_system.orchestrator.workflow_dsl`).
+- **Backward-Compatible Integrations**:
+  - Extended `ParallelExecutor` (`parallel_executor.py`) with `execute_stage_configs()` and dual class/instance `ParallelExecutor.execute_parallel()` preserving full EVO-028 and W5-02 compatibility.
+  - Extended `ValueStreamStateMachine` (`state_machine.py`) with opt-in `set_stage_condition()`, `add_decision_gate()`, `add_stage()`, `remove_stage()`, and `to_conditional_state_machine()` while keeping linear `STAGE_ORDER` progression unchanged by default.
+  - Integrated `conditional_state_machine` and `execute_conditional_workflow()` into `EnhancedAgentLoop` (`src/product_value_system/harness/enhanced_harness.py`).
+- **Example YAML Workflows, Documentation, Troubleshooting & Tests**:
+  - Added 6 executable YAML workflows (`examples/workflows/{linear,conditional,branching,parallel,retry,complex}_workflow.yaml`) + `examples/workflows/README.md`.
+  - Added 4 guides (`docs/orchestrator/{conditional_workflows,workflow_dsl_reference,decision_gates,parallel_execution}.md`), updated Sphinx API docs (`docs/api/orchestrator.rst`), and updated `docs/troubleshooting/runbooks/state_machine_failures.md`.
+  - Added 65+ unit, integration, and regression tests in `tests/orchestrator/`.
+
 ## [4.32.0] - 2026-12-18
 
 ### Added (W8-05 — Open Source Maturity & Academic Citation Package / CAP-006 / CAP-007)

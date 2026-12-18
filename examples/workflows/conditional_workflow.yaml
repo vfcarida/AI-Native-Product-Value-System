@@ -1,0 +1,52 @@
+# Conditional workflow demonstrating runtime stage skipping and bounded retries.
+name: "Conditional Product Value Workflow"
+description: "Skip Experiment and Optimization if Concept/Opportunity score <= 0.5."
+
+stages:
+  - name: "discovery"
+    executor: "discovery"
+
+  - name: "insight"
+    executor: "insight"
+
+  - name: "concept"
+    executor: "concept"
+
+  - name: "opportunity"
+    executor: "opportunity"
+
+  - name: "experiment"
+    executor: "experiment"
+    condition: "result.score > 0.5"
+    retry:
+      max_attempts: 3
+      backoff_multiplier: 2.0
+      initial_backoff_seconds: 0.05
+      max_backoff_seconds: 1.0
+      jitter: true
+
+  - name: "learning"
+    executor: "learning"
+
+  - name: "optimization"
+    executor: "optimization"
+    condition: "result.score > 0.5"
+
+  - name: "deployment"
+    executor: "deployment"
+
+transitions:
+  - from: "discovery"
+    to: "insight"
+  - from: "insight"
+    to: "concept"
+  - from: "concept"
+    to: "opportunity"
+  - from: "opportunity"
+    to: "experiment"
+  - from: "experiment"
+    to: "learning"
+  - from: "learning"
+    to: "optimization"
+  - from: "optimization"
+    to: "deployment"
