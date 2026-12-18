@@ -269,6 +269,44 @@ def register_p2_subparsers(subparsers: argparse._SubParsersAction[argparse.Argum
     )
     dora_parser.add_argument("--output", type=Path, default=None, help="Optional output file path")
 
+    # 9. pvs mcp-serve (W10-02 — Omni MCP Gateway stdio / HTTP server)
+    mcp_parser = subparsers.add_parser(
+        "mcp-serve",
+        help="Run the Cedar-governed Enterprise MCP Gateway over stdio or Streamable HTTP",
+    )
+    mcp_parser.add_argument(
+        "--transport",
+        choices=["stdio", "http"],
+        default="stdio",
+        help="MCP transport mode (default: stdio)",
+    )
+    mcp_parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Bind host for HTTP transport (default: 127.0.0.1)",
+    )
+    mcp_parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="Bind port for HTTP transport (default: 8000)",
+    )
+    mcp_parser.add_argument(
+        "--agent-name",
+        default="discovery",
+        help="Default Cedar agent principal for stdio MCP calls (default: discovery)",
+    )
+    mcp_parser.add_argument(
+        "--tenant-id",
+        default="default",
+        help="Tenant ID bound to stdio MCP calls (default: default)",
+    )
+    mcp_parser.add_argument(
+        "--progressive-only",
+        action="store_true",
+        help="Expose only Progressive Discovery meta-tools on tools/list",
+    )
+
 
 def doctor_command(args: argparse.Namespace) -> int:
     """Execute ``pvs doctor`` diagnostics."""
@@ -684,3 +722,39 @@ def ops_command(args: argparse.Namespace) -> int:
     else:
         print(rendered)
     return EXIT_OK if passed else EXIT_HEALTH_FAILURE
+
+
+def mcp_serve_command(args: argparse.Namespace) -> int:
+    """Execute ``pvs mcp-serve`` over stdio or HTTP using the Enterprise ``MCPGateway``."""
+    import sys
+
+    transport = str(getattr(args, "transport", "stdio")).strip().lower()
+    if transport == "http":
+        import uvicorn
+
+        uvicorn.run(
+            "product_value_system.api.app_factory:create_production_app",
+            host=str(getattr(args, "host", "127.0.0.1")),
+            port=int(getattr(args, "port", 8000)),
+            factory=True,
+        )
+        return EXIT_OK
+
+    from product_value_system.harness.tools import ToolRegistry
+    from product_value_system.policy.engine import PolicyEngine
+    from product_value_system.protocols.mcp_gateway import MCPGateway
+
+    registry = ToolRegistry(PolicyEngine())
+    gateway = MCPGateway(
+        registry,
+        progressive_discovery_only=bool(getattr(args, "progressive_only", False)),
+    )
+    asyncio.run(
+        gateway.serve_stdio(
+            sys.stdin,
+            sys.stdout,
+            agent_name=str(getattr(args, "agent_name", "discovery")),
+            tenant_id=str(getattr(args, "tenant_id", "default")),
+        )
+    )
+    return EXIT_OK

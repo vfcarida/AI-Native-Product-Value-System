@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   CheckSquare,
+  Cpu,
   DollarSign,
   Flag,
   FolderGit2,
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: "/approvals", label: "HITL Approvals", icon: CheckSquare },
   { href: "/finops", label: "FinOps & Budgets", icon: DollarSign },
   { href: "/flags", label: "Feature Flags", icon: Flag },
+  { href: "/fabric", label: "AI Fabric", icon: Cpu },
   { href: "/governance", label: "Governance & Audit", icon: ShieldCheck },
 ];
 
@@ -323,7 +325,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    AI-Native IDP v4.35
+                    AI-Native IDP v5.0
                   </div>
                 </div>
               </div>

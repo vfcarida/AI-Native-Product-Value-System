@@ -24,6 +24,7 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -230,6 +231,7 @@ class ContextManager:
         embedding_adapter: EmbeddingAdapter | None = None,
         input_validator: InputValidator | None = None,
         enforce_integrity: bool = True,
+        context_graph: Any | None = None,
     ) -> None:
         self.max_working_tokens = max(128, int(max_working_tokens))
         self.embedding_adapter: EmbeddingAdapter = (
@@ -237,6 +239,7 @@ class ContextManager:
         )
         self.input_validator = input_validator or InputValidator()
         self.enforce_integrity = enforce_integrity
+        self.context_graph = context_graph
 
         # Layer 1: Working Memory
         self._working_messages: list[Message] = []
@@ -486,6 +489,64 @@ class ContextManager:
     # ------------------------------------------------------------------
     # Context Assembly across all 4 layers within token budget
     # ------------------------------------------------------------------
+    async def _append_graph_context(
+        self,
+        messages: list[Message],
+        *,
+        query: str,
+        tenant_id: str,
+        used: int,
+        budget: int,
+        paths: Sequence[str] = (),
+    ) -> int:
+        """Append structured Engineering Context Graph subgraph when ``context_graph`` is wired."""
+        if self.context_graph is None or used >= budget:
+            return used
+        remaining = max(64, budget - used)
+        subgraph = await self.context_graph.query_context(
+            query, tenant_id=tenant_id, paths=paths, max_tokens=remaining
+        )
+        if not subgraph.nodes:
+            return used
+        rendered = subgraph.render_markdown()
+        g_tokens = estimate_tokens(rendered)
+        if used + g_tokens <= budget:
+            messages.append(Message(role=Role.SYSTEM, content=rendered, cache_control=True))
+            return used + g_tokens
+        return used
+
+    async def _append_semantic_context(
+        self,
+        messages: list[Message],
+        *,
+        query: str,
+        tenant_id: str,
+        semantic_top_k: int,
+        used: int,
+        budget: int,
+    ) -> tuple[list[SemanticChunk], int]:
+        """Retrieve hybrid semantic chunks within remaining token budget."""
+        sem_results = await self.search_semantic(
+            query, tenant_id=tenant_id, top_k=semantic_top_k
+        )
+        retrieved_chunks: list[SemanticChunk] = []
+        chunk_lines: list[str] = []
+        for chunk, _score in sem_results:
+            line = f"- ({chunk.source_id}) {chunk.content}"
+            line_tokens = estimate_tokens(line)
+            if used + line_tokens <= budget:
+                chunk_lines.append(line)
+                retrieved_chunks.append(chunk)
+                used += line_tokens
+        if chunk_lines:
+            messages.append(
+                Message(
+                    role=Role.SYSTEM,
+                    content="## Semantic Knowledge Context\n" + "\n".join(chunk_lines),
+                )
+            )
+        return retrieved_chunks, used
+
     async def assemble_context(
         self,
         query: str,
@@ -494,8 +555,9 @@ class ContextManager:
         token_budget: int | None = None,
         semantic_top_k: int = 3,
         episodic_limit: int = 3,
+        paths: Sequence[str] = (),
     ) -> AssembledContext:
-        """Assemble system + episodic + semantic + compacted + working messages within budget."""
+        """Assemble system + graph + episodic + semantic + working messages within budget."""
         budget = max(128, int(token_budget or self.max_working_tokens))
         messages: list[Message] = []
         used = 0
@@ -505,6 +567,11 @@ class ContextManager:
             if msg.role == Role.SYSTEM:
                 messages.append(msg)
                 used += estimate_tokens(msg.content)
+
+        # 1b. Persistent Engineering Context Graph subgraph (W10-03)
+        used = await self._append_graph_context(
+            messages, query=query, tenant_id=tenant_id, used=used, budget=budget, paths=paths
+        )
 
         # 2. Episodic memory hits
         episodes = self.get_episodes(tenant_id=tenant_id, limit=episodic_limit)
@@ -519,25 +586,14 @@ class ContextManager:
                 used += ep_tokens
 
         # 3. Hybrid semantic knowledge retrieval
-        sem_results = await self.search_semantic(
-            query, tenant_id=tenant_id, top_k=semantic_top_k
+        retrieved_chunks, used = await self._append_semantic_context(
+            messages,
+            query=query,
+            tenant_id=tenant_id,
+            semantic_top_k=semantic_top_k,
+            used=used,
+            budget=budget,
         )
-        retrieved_chunks: list[SemanticChunk] = []
-        if sem_results:
-            chunk_lines: list[str] = []
-            for chunk, _score in sem_results:
-                line = f"- ({chunk.source_id}) {chunk.content}"
-                if used + estimate_tokens(line) <= budget:
-                    chunk_lines.append(line)
-                    retrieved_chunks.append(chunk)
-                    used += estimate_tokens(line)
-            if chunk_lines:
-                messages.append(
-                    Message(
-                        role=Role.SYSTEM,
-                        content="## Semantic Knowledge Context\n" + "\n".join(chunk_lines),
-                    )
-                )
 
         # 4. Compacted working history (if any turns were compacted)
         if self._compacted_summaries:

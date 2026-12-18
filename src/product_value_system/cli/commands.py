@@ -553,10 +553,44 @@ def show_command(args: argparse.Namespace) -> int:
         db.close()
 
 
+def _run_inner_loop_validate(args: argparse.Namespace) -> int:
+    """Execute Loop 1 Inner Loop validation checks (``pvs validate --fix``)."""
+    from product_value_system.fabric.inner_loop import InnerLoopValidator
+
+    repo_root = Path(getattr(args, "repo_root", Path(".")))
+    changed = list(getattr(args, "changed_files", None) or [])
+    auto_fix = bool(getattr(args, "fix", False))
+    max_fixes = int(getattr(args, "max_fixes", 3))
+    report = asyncio.run(
+        InnerLoopValidator().validate(
+            repo_root,
+            changed_files=changed,
+            auto_fix=auto_fix,
+            max_fix_attempts=max_fixes,
+        )
+    )
+    if getattr(args, "as_json", False):
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        banner = "PASSED" if report.passed else "FAILED"
+        print(f"Inner Loop Validation: {banner} ({len(report.checks)} checks)")
+        for chk in report.checks:
+            mark = "PASS" if chk.passed else "FAIL"
+            fix_note = " [auto-fixed]" if chk.auto_fixed else ""
+            print(f"  [{mark}] {chk.name} ({chk.duration_ms:.0f}ms){fix_note}")
+    return 0 if report.passed else 1
+
+
 def validate_command(args: argparse.Namespace) -> int:
-    """Validate artifact against schema."""
+    """Validate an artifact against schema OR run Loop 1 Inner Loop validation."""
+    if getattr(args, "artifact", None) is None:
+        return _run_inner_loop_validate(args)
+
     artifact_path = Path(args.artifact)
-    artifact_type = str(args.type)
+    artifact_type = getattr(args, "type", None)
+    if not artifact_type:
+        print_error("--type is required when validating an artifact file")
+        return 1
 
     if not artifact_path.exists():
         print_error(f"Artifact not found: {artifact_path}")

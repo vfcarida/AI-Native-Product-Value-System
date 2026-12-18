@@ -31,6 +31,7 @@ from product_value_system.cli.commands_p2 import (
     devx_command,
     doctor_command,
     governance_command,
+    mcp_serve_command,
     ops_command,
     register_p2_subparsers,
     route_command,
@@ -1196,21 +1197,52 @@ def create_parser() -> argparse.ArgumentParser:
         help="Output file path (default: evidence-network.html for html)",
     )
 
-    # pvs validate
+    # pvs validate (Schema validation OR Loop 1 Inner Loop `--fix`)
     validate_parser = subparsers.add_parser(
         "validate",
-        help="Validate artifact against schema",
+        help="Validate an artifact against schema OR run Loop 1 Inner Loop checks (--fix)",
     )
     validate_parser.add_argument(
         "artifact",
+        nargs="?",
         type=Path,
-        help="Artifact file (YAML/JSON)",
+        default=None,
+        help="Optional artifact file (YAML/JSON) for schema validation",
     )
     validate_parser.add_argument(
         "--type",
-        required=True,
+        default=None,
         choices=["problem", "outcome", "specification", "evidence"],
-        help="Artifact type",
+        help="Artifact type (required when validating an artifact file)",
+    )
+    validate_parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="Run Loop 1 Inner Loop validation checks with bounded auto-fix (<= 3 retries)",
+    )
+    validate_parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=Path("."),
+        help="Repository root for Inner Loop validation (default: current directory)",
+    )
+    validate_parser.add_argument(
+        "--changed-files",
+        nargs="*",
+        default=[],
+        help="Optional changed file paths to scope conditional validation checks",
+    )
+    validate_parser.add_argument(
+        "--max-fixes",
+        type=int,
+        default=3,
+        help="Maximum auto-fix retry attempts per failing check (hard cap: 3)",
+    )
+    validate_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Emit machine-readable JSON validation report",
     )
 
     # Register modular Phase-2 & diagnostics subcommands (doctor, route, brownfield, devx)
@@ -1254,6 +1286,7 @@ def main(argv: list[str] | None = None) -> int:
         "worker": worker_command,
         "governance": governance_command,
         "ops": ops_command,
+        "mcp-serve": mcp_serve_command,
     }
 
     try:

@@ -5,6 +5,30 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-18
+
+### Added (Wave 9.3 / Wave 10 — AI Fabric & Nested Factory Loops)
+
+- **Factory Config as Code, Team Tenancy & Alembic `009` (`W10-01`)**:
+  - Added `src/product_value_system/fabric/config_as_code.py` (`FactoryConfigLoader`, `FactoryRepoConfig`, `ResolvedFactoryContext`, `ValidationCheckConfig`, `ReviewRuleConfig`, `SkillDefinition`, `SubdirectoryRule`) supporting `AGENTS.md` + `<!-- paths: ... -->` conditional rules, `.pvs/validation.yaml`, `.pvs/review-rules.yaml`, `.pvs/skills/*/SKILL.md`, and `.pvs/policy.cedar`.
+  - Added Alembic revision `009_ai_fabric_context_and_tenancy.py` (`293a4b5c6d7e`) adding `organization`, `budget_tier`, and `team_memory_json` to `squads` plus `context_graph_nodes`, `context_graph_edges`, `green_lane_decisions`, and `review_finding_feedback` tables; extended `PlatformCatalogStore` (`SquadRecord`, `get_repository_by_name`).
+  - Dogfooded repository `.pvs/validation.yaml`, `.pvs/review-rules.yaml`, and `.pvs/skills/security-guard/SKILL.md`.
+- **Enterprise MCP Gateway & Live A2A Dispatcher/Client (`W10-02`)**:
+  - Added `src/product_value_system/protocols/mcp_gateway.py` (`MCPGateway`, `MCPAutoCrawler`, `AutoDiscoveredTool`) with Progressive Tool Discovery (`mcp.search_tools`, `mcp.describe_tool`), OpenAPI/callable crawling gated by explicit owner approval (`approved=False` by default), recursive `HybridSecretDetector(use_ml=False)` input/output redaction, built-in read-only platform tools (`context_graph.query`, `factory.resolve_config`), and `pvs mcp-serve` CLI.
+  - Wired `A2ATaskDispatcher` to live `job_queue`/`event_bus`/`workflow_engine`, added `cancel_task()`, `A2AClient`, `POST /api/v1/a2a` JSON-RPC 2.0, and `POST /api/v1/a2a/tasks/{task_id}/cancel`; completed `MCPClient` methods and fixed `_audit_tool_call` event type.
+- **Engineering Context Graph & `ContextManager` Integration (`W10-03`)**:
+  - Added `src/product_value_system/context_graph/` (`EngineeringContextGraph`, `SQLiteContextGraphStore`, `RepositoryGraphIndexer`, `ContextSubgraph`, `BlastRadiusReport`) with async non-blocking SQLite storage, incremental AST/multi-language indexing (`index_changed_files`), token-budgeted `query_context()`, and transitive reverse-dependency `compute_blast_radius()`.
+  - Integrated optional `context_graph` retrieval into `ContextManager.assemble_context()` (`harness/context_manager.py`).
+- **Loop 1 Inner Loop, Autonomous Build Blueprint & GitHub Blob SHA Fix (`W10-04`)**:
+  - Added `fabric/inner_loop.py` (`InnerLoopValidator` capped at `<= 3` auto-fix attempts, `shell=False`) wired to `pvs validate --fix` and `fabric/blueprint.py` (`AutonomousBuildBlueprint` 5-stage deterministic-first DAG on `WorkflowEngine` + `ModelGateway`).
+  - Fixed `GitHubAppClient.create_branch_commit_and_open_draft_pr()` (`integrations/github_app.py`) to look up and preserve existing blob `sha` on `PUT /contents/{path}`.
+- **Loop 2 Self-Healing CI & Loop 3 Read-Only AI Review Harness (`W10-05`)**:
+  - Added `fabric/self_healing_ci.py` (`CIFailureClassifier`, `SelfHealingInvariants`, `SelfHealingCIController`) filtering infra flakes, blocking test deletion/weakening and human-commit overwrites (max 2 attempts, green-only push), and mounted HMAC-verified `POST /api/v1/webhooks/github/ci-autofix`.
+  - Added `fabric/review_harness.py` (`ReadOnlyCodeToolBox` restricted to 5 read-only tools — zero shell/writes/checkout, `ReadOnlyReviewHarness` 3-stage changed-lines-only review without fake confidence scores, and developer `up`/`down` feedback pruning).
+- **Loop 4 Green Lane, Loop 5 Merge Queue, `/api/v1/fabric` & Next.js `/fabric` Cockpit (`W10-06`)**:
+  - Added `fabric/green_lane.py` (`GreenLaneEngine` commit-SHA-bound risk-gated auto-approval) and `fabric/merge_queue.py` (`MergeQueueTrafficController` peak-hour traffic shaping and `main` → `verified-main` batch promotion with Loop 2 auto-fix).
+  - Mounted `/api/v1/fabric/*` control-plane router (`api/routes/fabric.py`) in `api/app_factory.py`, added Next.js 15 `/fabric` AI Fabric Cockpit (`web/src/app/fabric/page.tsx`) via Zero-Token BFF proxy allowlist, added Sphinx `docs/api/fabric.rst`, regenerated `web/openapi.json`, and refreshed `config/quality_baseline.json`.
+
 ## [4.35.0] - 2026-12-18
 
 ### Added, Consolidated & Refactored (Wave 9.2 — Architectural Island Consolidation, Unified ModelGateway, Harness/Workflow Convergence, Web BFF Feature Flags & Zero Grade-F Complexity)

@@ -1,9 +1,12 @@
 import type {
   AuditSearchResponse,
   AuditVerifyResponse,
+  BlastRadiusResponse,
+  ContextGraphQueryResponse,
   CreateRunPayload,
   DevXSummaryResponse,
   DurableRunRecord,
+  FabricConfigResponse,
   FeatureFlagAnalyticsResponse,
   FeatureFlagAuditResponse,
   FeatureFlagCreateInput,
@@ -12,6 +15,8 @@ import type {
   FeatureFlagUpdateInput,
   FinOpsSummaryResponse,
   GrantOverridePayload,
+  GreenLaneEvaluatePayload,
+  GreenLaneEvaluateResponse,
   HealthReadyResponse,
   RepositoryListResponse,
   RepositoryRecord,
@@ -336,6 +341,57 @@ export const pvsApi = {
   getFlagAudit(flagKey: string, limit = 50): Promise<FeatureFlagAuditResponse> {
     return requestJson<FeatureFlagAuditResponse>(
       `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}/audit?limit=${limit}`
+    );
+  },
+
+  getFabricConfig(paths?: string[]): Promise<FabricConfigResponse> {
+    const suffix =
+      paths && paths.length > 0 ? `?paths=${encodeURIComponent(paths.join(","))}` : "";
+    return requestJson<FabricConfigResponse>(`/api/proxy/api/v1/fabric/config${suffix}`);
+  },
+
+  indexContextGraph(changedFiles?: string[]): Promise<{
+    tenant_id: string;
+    index_summary: Record<string, unknown>;
+  }> {
+    return requestJson("/api/proxy/api/v1/fabric/context/index", {
+      method: "POST",
+      body: JSON.stringify({ changed_files: changedFiles ?? [] }),
+    });
+  },
+
+  queryContextGraph(
+    q: string,
+    maxTokens = 2000
+  ): Promise<ContextGraphQueryResponse> {
+    const qs = new URLSearchParams({ q, max_tokens: String(maxTokens) });
+    return requestJson<ContextGraphQueryResponse>(
+      `/api/proxy/api/v1/fabric/context/query?${qs.toString()}`
+    );
+  },
+
+  computeBlastRadius(
+    changedFiles: string[],
+    maxHops = 2
+  ): Promise<BlastRadiusResponse> {
+    return requestJson<BlastRadiusResponse>(
+      "/api/proxy/api/v1/fabric/context/blast-radius",
+      {
+        method: "POST",
+        body: JSON.stringify({ changed_files: changedFiles, max_hops: maxHops }),
+      }
+    );
+  },
+
+  evaluateGreenLane(
+    payload: GreenLaneEvaluatePayload
+  ): Promise<GreenLaneEvaluateResponse> {
+    return requestJson<GreenLaneEvaluateResponse>(
+      "/api/proxy/api/v1/fabric/green-lane/evaluate",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
     );
   },
 };

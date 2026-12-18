@@ -122,7 +122,9 @@ class ProductionSettings:
     enable_platform_catalog: bool = True
     enable_finops: bool = True
     enable_feature_flags: bool = True
+    enable_fabric: bool = True
     enable_worker: bool = True
+    repo_root: str = ""
     workflow_engine: str = "local"
     temporal_address: str = "localhost:7233"
     temporal_namespace: str = "default"
@@ -245,7 +247,9 @@ class ProductionSettings:
             ),
             enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
             enable_feature_flags=_parse_bool(environ.get("PVS_ENABLE_FEATURE_FLAGS"), True),
+            enable_fabric=_parse_bool(environ.get("PVS_ENABLE_FABRIC"), True),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
+            repo_root=environ.get("PVS_REPO_ROOT", ""),
             workflow_engine=workflow_engine_mode,
             temporal_address=environ.get("TEMPORAL_ADDRESS", "localhost:7233"),
             temporal_namespace=environ.get("TEMPORAL_NAMESPACE", "default"),
@@ -383,6 +387,81 @@ class _DefaultKnowledgeBaseTool:
         }
 
 
+class _ContextGraphQueryTool:
+    """Built-in read-only MCP tool querying the Engineering Context Graph."""
+
+    name = "context_graph.query"
+    description = "Query the Engineering Context Graph with a strict token budget."
+    parameters: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Natural language or symbol query"},
+            "tenant_id": {"type": "string", "default": "default"},
+            "max_tokens": {"type": "integer", "default": 1500},
+        },
+        "required": ["query"],
+    }
+
+    def __init__(self, graph: Any) -> None:
+        self._graph = graph
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Run a token-budgeted Context Graph lookup and return serialized subgraph."""
+        sub = await self._graph.query_context(
+            str(kwargs.get("query", "")),
+            tenant_id=str(kwargs.get("tenant_id", "default")),
+            max_tokens=int(kwargs.get("max_tokens", 1500)),
+        )
+        return dict(sub.to_dict())
+
+
+class _FactoryConfigResolveTool:
+    """Built-in read-only MCP tool resolving repository Factory Config as Code."""
+
+    name = "factory.resolve_config"
+    description = "Load AGENTS.md, .pvs/validation.yaml, skills, and review rules for paths."
+    parameters: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "paths": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Repository-relative changed file paths",
+            }
+        },
+    }
+
+    def __init__(self, repo_root: Path) -> None:
+        self._repo_root = repo_root
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Resolve Factory Config as Code for the requested paths."""
+        from product_value_system.fabric.config_as_code import FactoryConfigLoader
+
+        cfg = FactoryConfigLoader().load(self._repo_root)
+        raw_paths = kwargs.get("paths") or []
+        paths = [str(p) for p in raw_paths] if isinstance(raw_paths, list) else []
+        return dict(cfg.resolve_for_paths(paths).to_dict())
+
+
+def _build_context_graph(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate an ``EngineeringContextGraph`` sharing the active SQLite path when local."""
+    from product_value_system.context_graph.engine import EngineeringContextGraph
+    from product_value_system.context_graph.store import SQLiteContextGraphStore
+
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return EngineeringContextGraph(store=SQLiteContextGraphStore(str(store_path)))
+    if not database_url or database_url == ":memory:" or database_url.startswith(
+        ("postgresql://", "postgres://")
+    ):
+        return EngineeringContextGraph(store=SQLiteContextGraphStore(":memory:"))
+    return EngineeringContextGraph(
+        store=SQLiteContextGraphStore(database_url.removeprefix("sqlite:///"))
+    )
+
+
 async def _maybe_await(obj: Any, *method_names: str) -> None:
     """Invoke the first callable lifecycle method on ``obj``, awaiting if coroutine."""
     if obj is None:
@@ -489,6 +568,8 @@ def _mount_control_plane_routers(
     flag_repository: Any | None,
     tool_registry: ToolRegistry | None,
     mcp_server: MCPServer | None,
+    context_graph: Any | None,
+    repo_root: Path,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
     if cfg.enable_control_plane:
@@ -545,11 +626,27 @@ def _mount_control_plane_routers(
     a2a_registry = A2ARegistry()
     if cfg.enable_protocols:
         if active_mcp is None:
+            from product_value_system.protocols.mcp_gateway import MCPGateway
+
             resolved_registry = tool_registry or ToolRegistry(PolicyEngine())
             if resolved_registry.get_tool("knowledge_base") is None:
                 resolved_registry.register(_DefaultKnowledgeBaseTool())
-            active_mcp = MCPServer(resolved_registry, audit_logger=audit)
-        a2a_dispatcher = A2ATaskDispatcher(run_store=store, registry=a2a_registry)
+            gateway = MCPGateway(resolved_registry, audit_logger=audit)
+            if context_graph is not None:
+                gateway.register_platform_tool(
+                    _ContextGraphQueryTool(context_graph), tags=("context-graph", "fabric")
+                )
+            gateway.register_platform_tool(
+                _FactoryConfigResolveTool(repo_root), tags=("config", "fabric")
+            )
+            active_mcp = gateway
+        a2a_dispatcher = A2ATaskDispatcher(
+            run_store=store,
+            registry=a2a_registry,
+            job_queue=job_queue,
+            event_bus=event_bus,
+            workflow_engine=workflow_engine,
+        )
         app.include_router(
             create_protocols_router(
                 mcp_server=active_mcp,
@@ -559,6 +656,19 @@ def _mount_control_plane_routers(
                 rate_limiter=rate_limiter,
                 audit_logger=audit,
                 event_bus=event_bus,
+            )
+        )
+
+    if cfg.enable_fabric:
+        from product_value_system.api.routes.fabric import create_fabric_router
+
+        app.include_router(
+            create_fabric_router(
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                context_graph=context_graph,
+                default_repo_root=repo_root,
             )
         )
 
@@ -622,6 +732,7 @@ def _build_lifespan(
     event_bus: RunEventBus,
     worker: DurableRunWorker | None,
     github_app: Any | None,
+    context_graph: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -638,6 +749,7 @@ def _build_lifespan(
         await _maybe_await(finops, "initialize")
         await job_queue.initialize()
         await _maybe_await(managed_audit_store, "initialize")
+        await _maybe_await(context_graph, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -650,6 +762,7 @@ def _build_lifespan(
             state["started"] = False
             await _maybe_await(worker, "stop")
             await job_queue.close()
+            await _maybe_await(context_graph, "close")
             await _maybe_await(finops, "close")
             await platform_store.close()
             await _maybe_await(managed_audit_store, "close")
@@ -746,6 +859,7 @@ def create_production_app(
     stage_executor: StageExecutor | None = None,
     jwks_resolver: JWKSKeyResolver | None = None,
     flag_repository: Any | None = None,
+    context_graph: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
@@ -815,6 +929,12 @@ def create_production_app(
         redis_client=redis_client,
     )
     active_github_app = _resolve_github_app(cfg, github_app_client)
+    resolved_repo_root = Path(cfg.repo_root).resolve() if cfg.repo_root else Path.cwd()
+    active_context_graph = (
+        context_graph
+        if context_graph is not None
+        else (_build_context_graph(cfg.database_url, store) if cfg.enable_fabric else None)
+    )
     app = create_app(
         metrics=active_metrics,
         metrics_api_key=cfg.metrics_api_key,
@@ -847,6 +967,8 @@ def create_production_app(
         flag_repository=flag_repository,
         tool_registry=tool_registry,
         mcp_server=mcp_server,
+        context_graph=active_context_graph,
+        repo_root=resolved_repo_root,
     )
     app.router.lifespan_context = _build_lifespan(
         cfg=cfg,
@@ -860,6 +982,7 @@ def create_production_app(
         event_bus=active_event_bus,
         worker=active_worker,
         github_app=active_github_app,
+        context_graph=active_context_graph,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -875,6 +998,7 @@ def create_production_app(
     app.state.a2a_registry = a2a_registry
     app.state.github_app_client = active_github_app
     app.state.flag_repository = active_flag_repo
+    app.state.context_graph = active_context_graph
     return app
 
 

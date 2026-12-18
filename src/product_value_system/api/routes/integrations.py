@@ -1,7 +1,9 @@
 """
 Signed Enterprise Webhook Routes for the Production ASGI Control Plane:
 - ``POST /api/v1/webhooks/github/pr-triage`` (HMAC-SHA256 ``X-Hub-Signature-256``)
+- ``POST /api/v1/webhooks/github/ci-autofix`` (Loop 2 Self-Healing CI webhook)
 - ``POST /api/v1/webhooks/slack/interactions`` (Slack ``v0`` HMAC-SHA256 + replay check)
+- ``POST /api/v1/webhooks/jira`` (Signed Jira ``pvs-ready`` trigger)
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from product_value_system.compliance.audit_logger import (
     AuditEventType,
     AuditLogger,
 )
+from product_value_system.fabric.self_healing_ci import SelfHealingCIController
 from product_value_system.finops.distributed_budget import SquadBudgetExceededError
 from product_value_system.integrations.github_pr_triage import (
     PreHumanPRTriageEngine,
@@ -81,6 +84,69 @@ def _safe_int(val: Any, default: int = 0) -> int:
         ) from exc
 
 
+def _parse_signed_github_json(
+    raw_body: bytes, sig: str | None, secret: str
+) -> dict[str, Any]:
+    """Verify GitHub HMAC-SHA256 signature and parse JSON object payload."""
+    if not verify_github_signature(raw_body, sig, secret):
+        raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature")
+    try:
+        body = json.loads(raw_body.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Malformed JSON webhook payload") from exc
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object")
+    return body
+
+
+def _extract_pr_files(body: dict[str, Any], pr: dict[str, Any]) -> list[PRFileChange]:
+    """Extract validated ``PRFileChange`` entries from a GitHub PR webhook payload."""
+    files_raw = body.get("files") or pr.get("files") or []
+    if not isinstance(files_raw, list):
+        raise HTTPException(status_code=400, detail="Invalid 'files' list in webhook payload")
+    return [
+        PRFileChange(
+            filename=str(item.get("filename", "")),
+            status=str(item.get("status", "modified")),
+            additions=_safe_int(item.get("additions"), 0),
+            deletions=_safe_int(item.get("deletions"), 0),
+            patch=str(item.get("patch", "")),
+        )
+        for item in files_raw
+        if isinstance(item, dict) and item.get("filename")
+    ]
+
+
+async def _resolve_jira_squad_and_repo(
+    platform_store: Any | None,
+    trigger: Any,
+) -> tuple[str, dict[str, Any] | None]:
+    """Resolve squad ID and repository tier policy from the Platform Catalog."""
+    squad_id = trigger.squad_id or trigger.project_key.lower()
+    if platform_store is None:
+        return squad_id, None
+    if not trigger.squad_id:
+        for sq in await platform_store.list_squads():
+            if sq.jira_project_key.upper() == trigger.project_key.upper():
+                squad_id = sq.squad_id
+                break
+    repo_policy: dict[str, Any] | None = None
+    if trigger.repo_id:
+        repo_rec = await platform_store.get_repository(trigger.repo_id, squad_id=squad_id)
+        if repo_rec is not None:
+            repo_policy = {
+                "repo_id": repo_rec.repo_id,
+                "github_full_name": repo_rec.github_full_name,
+                "default_branch": repo_rec.default_branch,
+                "tier": repo_rec.tier,
+                "required_approvals": int(repo_rec.required_approvals or 1),
+                "required_roles": list(repo_rec.required_roles or ("approver",)),
+                "block_self_approval": repo_rec.tier == "tier-1",
+                "sandbox_image": repo_rec.sandbox_image,
+            }
+    return squad_id, repo_policy
+
+
 def create_integrations_router(
     *,
     run_store: DurableRunStore,
@@ -97,10 +163,12 @@ def create_integrations_router(
     finops_budget: Any | None = None,
     workflow_engine: Any | None = None,
     github_app_client: Any | None = None,
+    ci_autofix_controller: SelfHealingCIController | None = None,
 ) -> APIRouter:
     """Create cryptographically verified webhook router for GitHub, Slack HITL & Jira."""
     router = APIRouter(prefix="/api/v1/webhooks", tags=["integrations"])
     triage_engine = PreHumanPRTriageEngine()
+    autofix_controller = ci_autofix_controller or SelfHealingCIController()
     slack_handler = SlackHITLHandler(
         run_store=run_store,
         audit_logger=audit_logger,
@@ -114,16 +182,9 @@ def create_integrations_router(
     @router.post("/github/pr-triage")
     async def github_pr_triage_webhook(request: Request) -> dict[str, Any]:
         raw_body = await _read_bounded_webhook_body(request)
-        sig = request.headers.get("x-hub-signature-256")
-        if not verify_github_signature(raw_body, sig, github_webhook_secret):
-            raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature")
-
-        try:
-            body = json.loads(raw_body.decode("utf-8"))
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail="Malformed JSON webhook payload") from exc
-        if not isinstance(body, dict):
-            raise HTTPException(status_code=400, detail="Webhook payload must be a JSON object")
+        body = _parse_signed_github_json(
+            raw_body, request.headers.get("x-hub-signature-256"), github_webhook_secret
+        )
 
         pr = body.get("pull_request")
         if pr is not None and not isinstance(pr, dict):
@@ -133,36 +194,20 @@ def create_integrations_router(
         repo_dict = repo_obj if isinstance(repo_obj, dict) else {}
         repo = str(repo_dict.get("full_name", "unknown/repo"))
         pr_number = _safe_int(body.get("number") or pr.get("number"), 0)
-        pr_title = str(pr.get("title", ""))
-        pr_body = str(pr.get("body") or "")
         labels = [
             str(lbl.get("name", ""))
             for lbl in (pr.get("labels") or [])
             if isinstance(lbl, dict)
         ]
-
-        files_raw = body.get("files") or pr.get("files") or []
-        if not isinstance(files_raw, list):
-            raise HTTPException(status_code=400, detail="Invalid 'files' list in webhook payload")
-        files = [
-            PRFileChange(
-                filename=str(item.get("filename", "")),
-                status=str(item.get("status", "modified")),
-                additions=_safe_int(item.get("additions"), 0),
-                deletions=_safe_int(item.get("deletions"), 0),
-                patch=str(item.get("patch", "")),
-            )
-            for item in files_raw
-            if isinstance(item, dict) and item.get("filename")
-        ]
+        files = _extract_pr_files(body, pr)
 
         report = triage_engine.triage_pr(
             repo=repo,
             pr_number=pr_number,
-            pr_title=pr_title,
+            pr_title=str(pr.get("title", "")),
             files=files,
             labels=labels,
-            pr_body=pr_body,
+            pr_body=str(pr.get("body") or ""),
         )
         markdown_review = report.render_markdown_review()
 
@@ -207,6 +252,73 @@ def create_integrations_router(
             "comment_posted": comment_posted,
         }
 
+    @router.post("/github/ci-autofix")
+    async def github_ci_autofix_webhook(request: Request) -> dict[str, Any]:
+        """Signed GitHub ``check_run``/``workflow_run`` failure webhook for Loop 2."""
+        raw_body = await _read_bounded_webhook_body(request)
+        body = _parse_signed_github_json(
+            raw_body, request.headers.get("x-hub-signature-256"), github_webhook_secret
+        )
+
+        check_run = body.get("check_run") or body.get("workflow_run") or {}
+        if not isinstance(check_run, dict):
+            raise HTTPException(status_code=400, detail="Invalid 'check_run'/'workflow_run' object")
+
+        conclusion = str(check_run.get("conclusion") or body.get("conclusion") or "failure").lower()
+        if conclusion in {"success", "neutral", "skipped"}:
+            return {"accepted": False, "reason": f"Ignored non-failing conclusion '{conclusion}'"}
+
+        repo_obj = body.get("repository")
+        repo_dict = repo_obj if isinstance(repo_obj, dict) else {}
+        repo = str(repo_dict.get("full_name") or body.get("repo") or "unknown/repo")
+        prs = check_run.get("pull_requests") or []
+        first_pr = prs[0] if isinstance(prs, list) and prs and isinstance(prs[0], dict) else {}
+        pr_number = _safe_int(body.get("pr_number") or first_pr.get("number"), 0)
+        head_sha = str(check_run.get("head_sha") or body.get("head_sha") or "")
+        check_name = str(check_run.get("name") or body.get("check_name") or "")
+        raw_output = check_run.get("output")
+        output_obj: dict[str, Any] = raw_output if isinstance(raw_output, dict) else {}
+        log_text = str(
+            body.get("log_text")
+            or output_obj.get("text")
+            or output_obj.get("summary")
+            or ""
+        )
+        raw_humans = body.get("human_commit_authors") or []
+        human_authors = [str(a) for a in raw_humans] if isinstance(raw_humans, list) else []
+        latest_author = str(body.get("latest_commit_author") or "")
+
+        result = await autofix_controller.heal(
+            repo=repo,
+            pr_number=pr_number,
+            head_sha=head_sha,
+            log_text=log_text,
+            check_name=check_name,
+            human_commit_authors=human_authors,
+            latest_commit_author=latest_author,
+        )
+        if audit_logger is not None:
+            await audit_logger.log(
+                AuditEvent(
+                    event_type=AuditEventType.AGENT_COMPLETED,
+                    timestamp=datetime.now(UTC),
+                    user_id="github-ci-autofix",
+                    subject_id=None,
+                    action=f"Loop 2 CI auto-fix {repo}#{pr_number} ({result.category.value})",
+                    resource_type="github_ci",
+                    resource_id=f"{repo}@{head_sha[:12]}",
+                    result="success" if result.healed else "failure",
+                    metadata={
+                        "category": result.category.value,
+                        "healed": result.healed,
+                        "pushed": result.pushed,
+                        "escalated_to_human": result.escalated_to_human,
+                        "skipped_reason": result.skipped_reason,
+                    },
+                )
+            )
+        return {"accepted": True, "result": result.to_dict()}
+
     @router.post("/jira")
     async def jira_issue_trigger_webhook(request: Request) -> dict[str, Any]:
         """Signed Jira webhook launching a governed Value Stream run for ``pvs-ready`` issues."""
@@ -231,27 +343,7 @@ def create_integrations_router(
                 "reason": f"Issue missing required trigger label '{jira_trigger_label}'",
             }
 
-        squad_id = trigger.squad_id or trigger.project_key.lower()
-        repo_policy: dict[str, Any] | None = None
-        if platform_store is not None:
-            if not trigger.squad_id:
-                for sq in await platform_store.list_squads():
-                    if sq.jira_project_key.upper() == trigger.project_key.upper():
-                        squad_id = sq.squad_id
-                        break
-            if trigger.repo_id:
-                repo_rec = await platform_store.get_repository(trigger.repo_id, squad_id=squad_id)
-                if repo_rec is not None:
-                    repo_policy = {
-                        "repo_id": repo_rec.repo_id,
-                        "github_full_name": repo_rec.github_full_name,
-                        "default_branch": repo_rec.default_branch,
-                        "tier": repo_rec.tier,
-                        "required_approvals": int(repo_rec.required_approvals or 1),
-                        "required_roles": list(repo_rec.required_roles or ("approver",)),
-                        "block_self_approval": repo_rec.tier == "tier-1",
-                        "sandbox_image": repo_rec.sandbox_image,
-                    }
+        squad_id, repo_policy = await _resolve_jira_squad_and_repo(platform_store, trigger)
 
         if finops_budget is not None:
             try:

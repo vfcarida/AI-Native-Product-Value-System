@@ -17,6 +17,8 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
+import httpx
+
 from product_value_system.__version__ import __version__
 from product_value_system.persistence.run_store import (
     ApprovalRecord,
@@ -369,13 +371,45 @@ class A2ARegistry:
                 cards.append(card)
         return cards
 
+    def register_agent(
+        self,
+        *,
+        name: str,
+        description: str,
+        skills: tuple[AgentSkill, ...] = (),
+    ) -> None:
+        """Dynamically register or update a specialist agent card in the A2A registry."""
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Agent name must be non-empty")
+        self._specs[clean_name] = {
+            "name": clean_name,
+            "description": description.strip() or clean_name,
+            "skills": tuple(skills),
+        }
+
+    def has_agent(self, agent_name: str) -> bool:
+        """Return True when ``agent_name`` is registered in this A2A registry."""
+        return agent_name in self._specs
+
 
 class A2ATaskDispatcher:
-    """Dispatches tenant-scoped A2A tasks onto ``DurableRunStore``."""
+    """Dispatches tenant-scoped A2A tasks onto ``DurableRunStore`` and live execution planes."""
 
-    def __init__(self, run_store: DurableRunStore, registry: A2ARegistry) -> None:
+    def __init__(
+        self,
+        run_store: DurableRunStore,
+        registry: A2ARegistry,
+        *,
+        job_queue: Any | None = None,
+        event_bus: Any | None = None,
+        workflow_engine: Any | None = None,
+    ) -> None:
         self.run_store = run_store
         self.registry = registry
+        self.job_queue = job_queue
+        self.event_bus = event_bus
+        self.workflow_engine = workflow_engine
 
     @staticmethod
     def _record_to_task(record: DurableRunRecord) -> A2ATask:
@@ -421,14 +455,23 @@ class A2ATaskDispatcher:
         task_id: str | None = None,
         require_human_approval: bool = True,
         metadata: dict[str, Any] | None = None,
+        execute_async: bool | None = None,
     ) -> A2ATask:
-        """Create and persist a tenant-isolated A2A task backed by ``DurableRunStore``."""
+        """Create, persist, and optionally dispatch a tenant-isolated A2A task."""
         now = datetime.now(UTC)
         resolved_id = task_id or new_run_id()
         text_body = message.extract_text() or "A2A delegated task"
 
-        initial_status = "waiting_approval" if require_human_approval else "completed"
-        current_stage = "decision_gate" if require_human_approval else "completed"
+        has_live_plane = self.workflow_engine is not None or self.job_queue is not None
+        should_dispatch = (
+            bool(execute_async)
+            if execute_async is not None
+            else (not require_human_approval and has_live_plane)
+        )
+        initial_status, current_stage = self._resolve_initial_state(
+            require_human_approval=require_human_approval,
+            should_dispatch=should_dispatch,
+        )
         stages: dict[str, dict[str, Any]] = {
             "a2a_intake": {
                 "status": "completed",
@@ -457,7 +500,7 @@ class A2ATaskDispatcher:
             created_by=user_id,
             created_at=now,
             updated_at=now,
-            completed_at=None if require_human_approval else now,
+            completed_at=now if initial_status == "completed" else None,
             stages=stages,
         )
         await self.run_store.create_run(record)
@@ -473,7 +516,101 @@ class A2ATaskDispatcher:
             )
             await self.run_store.create_approval(approval)
             record.approvals.append(approval)
+        elif should_dispatch:
+            await self._dispatch_live_execution(record, agent_name=agent_name)
 
+        await self._publish_event(
+            run_id=resolved_id,
+            tenant_id=tenant_id,
+            event_type="a2a.task.submitted",
+            stage_name=current_stage,
+            payload={"agent": agent_name, "status": initial_status},
+        )
+        return self._record_to_task(record)
+
+    @staticmethod
+    def _resolve_initial_state(
+        *, require_human_approval: bool, should_dispatch: bool
+    ) -> tuple[str, str]:
+        """Compute initial durable run ``(status, current_stage)`` for an A2A task."""
+        if require_human_approval:
+            return "waiting_approval", "decision_gate"
+        if should_dispatch:
+            return "pending", "queued"
+        return "completed", "completed"
+
+    async def _dispatch_live_execution(
+        self, record: DurableRunRecord, *, agent_name: str
+    ) -> None:
+        """Submit an A2A task to the attached ``WorkflowEngine`` or ``RunJobQueue``."""
+        if self.workflow_engine is not None:
+            await self.workflow_engine.start_run(record, require_human_approval=False)
+            return
+        if self.job_queue is not None:
+            await self.job_queue.enqueue(
+                run_id=record.run_id,
+                tenant_id=record.tenant_id,
+                job_type="start",
+                payload={"agent": agent_name, "protocol": "a2a"},
+            )
+
+    async def _publish_event(
+        self,
+        *,
+        run_id: str,
+        tenant_id: str,
+        event_type: str,
+        stage_name: str,
+        payload: dict[str, Any],
+    ) -> None:
+        """Emit an SSE progress event when an ``event_bus`` is wired."""
+        if self.event_bus is None:
+            return
+        await self.event_bus.publish(
+            run_id=run_id,
+            tenant_id=tenant_id,
+            event_type=event_type,
+            stage_name=stage_name,
+            payload=payload,
+        )
+
+    async def cancel_task(
+        self,
+        task_id: str,
+        *,
+        tenant_id: str,
+        user_id: str = "system",
+        reason: str = "",
+    ) -> A2ATask | None:
+        """Cancel a running or waiting A2A task and propagate cancellation downstream."""
+        record = await self.run_store.get_run(task_id, tenant_id=tenant_id)
+        if record is None:
+            return None
+        now = datetime.now(UTC)
+        record.status = "cancelled"
+        record.current_stage = "cancelled"
+        record.updated_at = now
+        record.completed_at = now
+        record.stages["cancellation"] = {
+            "status": "cancelled",
+            "cancelled_by": user_id,
+            "reason": reason or "Cancelled via A2A tasks/cancel",
+            "timestamp": now.isoformat(),
+        }
+        await self.run_store.update_run(record)
+        if self.workflow_engine is not None and hasattr(self.workflow_engine, "signal_cancel"):
+            await self.workflow_engine.signal_cancel(
+                task_id,
+                tenant_id=tenant_id,
+                reason=reason or "Cancelled via A2A tasks/cancel",
+            )
+        await self._publish_event(
+            run_id=task_id,
+            tenant_id=tenant_id,
+            event_type="run.cancelled",
+            stage_name="cancelled",
+            payload={"cancelled_by": user_id, "reason": reason},
+        )
         return self._record_to_task(record)
 
     async def get_task(self, task_id: str, *, tenant_id: str) -> A2ATask | None:
@@ -490,3 +627,114 @@ class A2ATaskDispatcher:
         if record is None:
             return None
         return self._record_to_task(record)
+
+
+class A2AClient:
+    """Outbound A2A client for discovering external agents and delegating tasks."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str | None = None,
+        local_dispatcher: A2ATaskDispatcher | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = 30.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+        tenant_id: str = "default",
+        user_id: str = "a2a-client",
+    ) -> None:
+        if base_url is None and local_dispatcher is None:
+            raise ValueError("Provide either 'base_url' or 'local_dispatcher'")
+        self.base_url = base_url.rstrip("/") if base_url else None
+        self._local = local_dispatcher
+        self.tenant_id = tenant_id
+        self.user_id = user_id
+        self._client: httpx.AsyncClient | None = None
+        if self.base_url is not None:
+            kwargs: dict[str, Any] = {
+                "headers": {"Content-Type": "application/json", **(headers or {})},
+                "timeout": httpx.Timeout(timeout),
+            }
+            if transport is not None:
+                kwargs["transport"] = transport
+            self._client = httpx.AsyncClient(**kwargs)
+
+    async def fetch_platform_card(self) -> dict[str, Any]:
+        """Fetch the remote or local A2A platform Agent Card."""
+        if self._local is not None:
+            return self._local.registry.get_platform_card("http://local").to_dict()
+        assert self._client is not None and self.base_url is not None
+        resp = await self._client.get(f"{self.base_url}/.well-known/agent.json")
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
+        return data
+
+    async def send_task(
+        self,
+        text: str,
+        *,
+        agent_name: str = "discovery-agent",
+        task_id: str | None = None,
+        require_human_approval: bool = True,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Delegate a task to a remote or in-process A2A specialist agent."""
+        if self._local is not None:
+            task = await self._local.send_task(
+                tenant_id=self.tenant_id,
+                user_id=self.user_id,
+                message=A2AMessage(role="user", parts=[{"type": "text", "text": text}]),
+                agent_name=agent_name,
+                task_id=task_id,
+                require_human_approval=require_human_approval,
+                metadata=metadata,
+            )
+            return task.to_dict()
+        assert self._client is not None and self.base_url is not None
+        payload = {
+            "id": task_id,
+            "agent": agent_name,
+            "message": {"role": "user", "parts": [{"type": "text", "text": text}]},
+            "require_human_approval": require_human_approval,
+            "metadata": metadata or {},
+        }
+        resp = await self._client.post(f"{self.base_url}/api/v1/a2a/tasks/send", json=payload)
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
+        return data
+
+    async def get_task(self, task_id: str) -> dict[str, Any] | None:
+        """Poll current status and artifacts of an A2A task."""
+        if self._local is not None:
+            task = await self._local.get_task(task_id, tenant_id=self.tenant_id)
+            return task.to_dict() if task is not None else None
+        assert self._client is not None and self.base_url is not None
+        resp = await self._client.get(f"{self.base_url}/api/v1/a2a/tasks/{task_id}")
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
+        return data
+
+    async def cancel_task(self, task_id: str, *, reason: str = "") -> dict[str, Any] | None:
+        """Request cancellation of a remote or in-process A2A task."""
+        if self._local is not None:
+            task = await self._local.cancel_task(
+                task_id, tenant_id=self.tenant_id, user_id=self.user_id, reason=reason
+            )
+            return task.to_dict() if task is not None else None
+        assert self._client is not None and self.base_url is not None
+        resp = await self._client.post(
+            f"{self.base_url}/api/v1/a2a/tasks/{task_id}/cancel",
+            json={"reason": reason},
+        )
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
+        return data
+
+    async def close(self) -> None:
+        """Close the underlying HTTP transport if configured."""
+        if self._client is not None:
+            await self._client.aclose()

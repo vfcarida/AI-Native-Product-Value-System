@@ -2,6 +2,7 @@
 Observability with secret sanitization.
 """
 
+from contextvars import ContextVar
 from types import MappingProxyType
 from typing import Any
 
@@ -10,6 +11,8 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExport
 
 from product_value_system.observability.tracing import _set_global_tracer_provider
 from product_value_system.security.output_sanitization import OutputSanitizer
+
+_IN_SPAN_SANITIZATION: ContextVar[bool] = ContextVar("_IN_SPAN_SANITIZATION", default=False)
 
 
 class SanitizingSpanProcessor(SpanProcessor):
@@ -27,6 +30,8 @@ class SanitizingSpanProcessor(SpanProcessor):
         parent_context: Any | None = None,
     ) -> None:
         """Called when span starts."""
+        if _IN_SPAN_SANITIZATION.get():
+            return
         if self.next_processor:
             self.next_processor.on_start(span, parent_context)
 
@@ -34,15 +39,21 @@ class SanitizingSpanProcessor(SpanProcessor):
         """
         Called when span ends. Sanitize attributes before export.
         """
+        if _IN_SPAN_SANITIZATION.get():
+            return
         if span.attributes:
-            sanitized: dict[str, Any] = {}
-            for key, value in span.attributes.items():
-                if isinstance(value, str):
-                    sanitized[key] = self.sanitizer.sanitize_for_logging(value)
-                else:
-                    sanitized[key] = value
-            if hasattr(span, "_attributes"):
-                span._attributes = MappingProxyType(sanitized)
+            token = _IN_SPAN_SANITIZATION.set(True)
+            try:
+                sanitized: dict[str, Any] = {}
+                for key, value in span.attributes.items():
+                    if isinstance(value, str):
+                        sanitized[key] = self.sanitizer.sanitize_for_logging(value)
+                    else:
+                        sanitized[key] = value
+                if hasattr(span, "_attributes"):
+                    span._attributes = MappingProxyType(sanitized)
+            finally:
+                _IN_SPAN_SANITIZATION.reset(token)
 
         if self.next_processor:
             self.next_processor.on_end(span)

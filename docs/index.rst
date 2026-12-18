@@ -49,6 +49,11 @@ Core entry points across all 7 platform layers:
   :class:`~product_value_system.persistence.postgres.PostgresDatabase`,
   :class:`~product_value_system.integrations.jira_integration.JiraOutcomeClient`,
   :class:`~product_value_system.compliance.audit_logger.AuditLogger`
+- **AI Fabric & Nested Factory Loops**: :class:`~product_value_system.fabric.config_as_code.FactoryConfigLoader`,
+  :class:`~product_value_system.context_graph.engine.EngineeringContextGraph`,
+  :class:`~product_value_system.protocols.mcp_gateway.MCPGateway`,
+  :class:`~product_value_system.fabric.review_harness.ReadOnlyReviewHarness`,
+  :class:`~product_value_system.fabric.green_lane.GreenLaneEngine`
 
 .. toctree::
    :maxdepth: 2

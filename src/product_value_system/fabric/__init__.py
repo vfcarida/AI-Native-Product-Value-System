@@ -1,0 +1,178 @@
+"""AI Fabric & Nested Factory Loops package (Wave 9.3 / Wave 10 — v5.0.0).
+
+Provides lazy PEP 562 exports for Factory Config as Code, Inner Loop validation,
+Autonomous Build Blueprints, Self-Healing CI, Read-Only AI Review Harness,
+Risk-Gated Green Lane approval, and Merge Queue traffic shaping without adding
+eager startup overhead to slim ASGI containers.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from product_value_system._lazy import resolve_lazy_export
+
+if TYPE_CHECKING:
+    from product_value_system.fabric.blueprint import (
+        AutonomousBuildBlueprint,
+        BlueprintNodeKind,
+        BlueprintStepResult,
+        BuildBlueprintResult,
+    )
+    from product_value_system.fabric.config_as_code import (
+        FactoryConfigLoader,
+        FactoryRepoConfig,
+        ResolvedFactoryContext,
+        ReviewRuleConfig,
+        SkillDefinition,
+        SubdirectoryRule,
+        ValidationCheckConfig,
+    )
+    from product_value_system.fabric.green_lane import (
+        GreenLaneDecision,
+        GreenLaneEngine,
+        GreenLaneInput,
+        GreenLanePolicy,
+    )
+    from product_value_system.fabric.inner_loop import (
+        InnerLoopReport,
+        InnerLoopValidator,
+        ValidationCheckResult,
+    )
+    from product_value_system.fabric.merge_queue import (
+        MergeQueueDecision,
+        MergeQueueTrafficController,
+        PRSizeClass,
+        QueueAction,
+        VerifiedMainState,
+    )
+    from product_value_system.fabric.review_harness import (
+        ReadOnlyCodeToolBox,
+        ReadOnlyReviewHarness,
+        ReviewFeedbackRecord,
+        ReviewHarnessBudget,
+        ReviewHarnessFinding,
+        ReviewHarnessReport,
+    )
+    from product_value_system.fabric.self_healing_ci import (
+        CIFailureClassifier,
+        FailureCategory,
+        SelfHealingAttemptResult,
+        SelfHealingCIController,
+        SelfHealingInvariants,
+        SelfHealingResult,
+    )
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "AutonomousBuildBlueprint": (
+        "product_value_system.fabric.blueprint",
+        "AutonomousBuildBlueprint",
+    ),
+    "BlueprintNodeKind": ("product_value_system.fabric.blueprint", "BlueprintNodeKind"),
+    "BlueprintStepResult": ("product_value_system.fabric.blueprint", "BlueprintStepResult"),
+    "BuildBlueprintResult": ("product_value_system.fabric.blueprint", "BuildBlueprintResult"),
+    "CIFailureClassifier": ("product_value_system.fabric.self_healing_ci", "CIFailureClassifier"),
+    "FactoryConfigLoader": ("product_value_system.fabric.config_as_code", "FactoryConfigLoader"),
+    "FactoryRepoConfig": ("product_value_system.fabric.config_as_code", "FactoryRepoConfig"),
+    "FailureCategory": ("product_value_system.fabric.self_healing_ci", "FailureCategory"),
+    "GreenLaneDecision": ("product_value_system.fabric.green_lane", "GreenLaneDecision"),
+    "GreenLaneEngine": ("product_value_system.fabric.green_lane", "GreenLaneEngine"),
+    "GreenLaneInput": ("product_value_system.fabric.green_lane", "GreenLaneInput"),
+    "GreenLanePolicy": ("product_value_system.fabric.green_lane", "GreenLanePolicy"),
+    "InnerLoopReport": ("product_value_system.fabric.inner_loop", "InnerLoopReport"),
+    "InnerLoopValidator": ("product_value_system.fabric.inner_loop", "InnerLoopValidator"),
+    "MergeQueueDecision": ("product_value_system.fabric.merge_queue", "MergeQueueDecision"),
+    "MergeQueueTrafficController": (
+        "product_value_system.fabric.merge_queue",
+        "MergeQueueTrafficController",
+    ),
+    "PRSizeClass": ("product_value_system.fabric.merge_queue", "PRSizeClass"),
+    "QueueAction": ("product_value_system.fabric.merge_queue", "QueueAction"),
+    "ReadOnlyCodeToolBox": ("product_value_system.fabric.review_harness", "ReadOnlyCodeToolBox"),
+    "ReadOnlyReviewHarness": (
+        "product_value_system.fabric.review_harness",
+        "ReadOnlyReviewHarness",
+    ),
+    "ResolvedFactoryContext": (
+        "product_value_system.fabric.config_as_code",
+        "ResolvedFactoryContext",
+    ),
+    "ReviewFeedbackRecord": (
+        "product_value_system.fabric.review_harness",
+        "ReviewFeedbackRecord",
+    ),
+    "ReviewHarnessBudget": ("product_value_system.fabric.review_harness", "ReviewHarnessBudget"),
+    "ReviewHarnessFinding": ("product_value_system.fabric.review_harness", "ReviewHarnessFinding"),
+    "ReviewHarnessReport": ("product_value_system.fabric.review_harness", "ReviewHarnessReport"),
+    "ReviewRuleConfig": ("product_value_system.fabric.config_as_code", "ReviewRuleConfig"),
+    "SelfHealingAttemptResult": (
+        "product_value_system.fabric.self_healing_ci",
+        "SelfHealingAttemptResult",
+    ),
+    "SelfHealingCIController": (
+        "product_value_system.fabric.self_healing_ci",
+        "SelfHealingCIController",
+    ),
+    "SelfHealingInvariants": (
+        "product_value_system.fabric.self_healing_ci",
+        "SelfHealingInvariants",
+    ),
+    "SelfHealingResult": ("product_value_system.fabric.self_healing_ci", "SelfHealingResult"),
+    "SkillDefinition": ("product_value_system.fabric.config_as_code", "SkillDefinition"),
+    "SubdirectoryRule": ("product_value_system.fabric.config_as_code", "SubdirectoryRule"),
+    "ValidationCheckConfig": (
+        "product_value_system.fabric.config_as_code",
+        "ValidationCheckConfig",
+    ),
+    "ValidationCheckResult": ("product_value_system.fabric.inner_loop", "ValidationCheckResult"),
+    "VerifiedMainState": ("product_value_system.fabric.merge_queue", "VerifiedMainState"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve exported AI Fabric symbols lazily on first attribute access."""
+    return resolve_lazy_export(__name__, name, _LAZY_EXPORTS, globals())
+
+
+def __dir__() -> list[str]:
+    """Return sorted public AI Fabric exports for introspection and autocomplete."""
+    return sorted(_LAZY_EXPORTS)
+
+
+__all__ = [
+    "AutonomousBuildBlueprint",
+    "BlueprintNodeKind",
+    "BlueprintStepResult",
+    "BuildBlueprintResult",
+    "CIFailureClassifier",
+    "FactoryConfigLoader",
+    "FactoryRepoConfig",
+    "FailureCategory",
+    "GreenLaneDecision",
+    "GreenLaneEngine",
+    "GreenLaneInput",
+    "GreenLanePolicy",
+    "InnerLoopReport",
+    "InnerLoopValidator",
+    "MergeQueueDecision",
+    "MergeQueueTrafficController",
+    "PRSizeClass",
+    "QueueAction",
+    "ReadOnlyCodeToolBox",
+    "ReadOnlyReviewHarness",
+    "ResolvedFactoryContext",
+    "ReviewFeedbackRecord",
+    "ReviewHarnessBudget",
+    "ReviewHarnessFinding",
+    "ReviewHarnessReport",
+    "ReviewRuleConfig",
+    "SelfHealingAttemptResult",
+    "SelfHealingCIController",
+    "SelfHealingInvariants",
+    "SelfHealingResult",
+    "SkillDefinition",
+    "SubdirectoryRule",
+    "ValidationCheckConfig",
+    "ValidationCheckResult",
+    "VerifiedMainState",
+]

@@ -5,6 +5,7 @@ Open agent interoperability protocols (EVO-P3-07):
 """
 
 from product_value_system.protocols.a2a import (
+    A2AClient,
     A2AMessage,
     A2ARegistry,
     A2ATask,
@@ -22,8 +23,14 @@ from product_value_system.protocols.mcp import (
     MCPServer,
     MCPToolProxy,
 )
+from product_value_system.protocols.mcp_gateway import (
+    AutoDiscoveredTool,
+    MCPAutoCrawler,
+    MCPGateway,
+)
 
 __all__ = [
+    "A2AClient",
     "A2AMessage",
     "A2ARegistry",
     "A2ATask",
@@ -33,7 +40,10 @@ __all__ = [
     "AgentCapabilities",
     "AgentCard",
     "AgentSkill",
+    "AutoDiscoveredTool",
+    "MCPAutoCrawler",
     "MCPClient",
+    "MCPGateway",
     "MCPPrompt",
     "MCPResource",
     "MCPServer",

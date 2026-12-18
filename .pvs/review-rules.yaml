@@ -1,0 +1,23 @@
+# Repository Team Review Rules — Loop 3 Read-Only AI Review Harness (W10-01 / W10-05)
+rules:
+  - rule_id: pvs.no-shell-true
+    title: "Forbid shell=True in subprocess invocations"
+    severity: critical
+    paths: ["src/**/*.py", "scripts/**/*.py"]
+    pattern: "subprocess\\.[a-z_]+\\([^)]*shell\\s*=\\s*True"
+    guidance: "Pass an explicit argv list with shell=False to eliminate shell injection."
+    enabled: true
+  - rule_id: pvs.no-eager-heavy-ml-imports
+    title: "Preserve Slim ASGI Boot Invariant in API routes"
+    severity: high
+    paths: ["src/product_value_system/api/**/*.py"]
+    pattern: "^\\s*(?:import|from)\\s+(?:numpy|scipy|pandas|sklearn|temporalio|presidio_analyzer)\\b"
+    guidance: "Keep heavy ML/Temporal dependencies lazy-imported so slim ASGI containers start cleanly."
+    enabled: true
+  - rule_id: pvs.no-legacy-router
+    title: "Route LLM calls through unified ModelGateway"
+    severity: medium
+    paths: ["src/product_value_system/fabric/**/*.py", "src/product_value_system/workflows/**/*.py"]
+    pattern: "from\\s+product_value_system\\.routing\\.model_router\\s+import"
+    guidance: "Use product_value_system.gateway.ModelGateway instead of deprecated ModelRouter."
+    enabled: true

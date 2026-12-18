@@ -150,4 +150,9 @@ describe("BFF Route Handlers & CSRF Hardening", () => {
     expect(forwardedHeaders.get("authorization")).toBe(`Bearer ${sampleToken}`);
     expect(forwardedHeaders.get("x-tenant-id")).toBe("payments-core");
   });
+
+  it("permits /api/v1/fabric routes through the BFF proxy allowlist", () => {
+    const url = buildTargetUrl(["api", "v1", "fabric", "config"], "?paths=src/app.py");
+    expect(url).toContain("/api/v1/fabric/config?paths=src/app.py");
+  });
 });

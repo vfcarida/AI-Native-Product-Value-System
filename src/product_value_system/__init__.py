@@ -31,9 +31,13 @@ if TYPE_CHECKING:
         QuarterlyAccessReviewer,
         RetentionPolicy,
     )
+    from product_value_system.context_graph.engine import EngineeringContextGraph
     from product_value_system.contracts.config_schemas import validate_all_configs
     from product_value_system.evaluation.batch_runner import BatchEvalRunner
     from product_value_system.evaluation.eval_runner import EvalRunner
+    from product_value_system.fabric.config_as_code import FactoryConfigLoader
+    from product_value_system.fabric.green_lane import GreenLaneEngine
+    from product_value_system.fabric.review_harness import ReadOnlyReviewHarness
     from product_value_system.gateway.model_gateway import BudgetTier, ModelGateway
     from product_value_system.harness.harness import Harness
     from product_value_system.harness.resilience import CircuitBreaker
@@ -51,6 +55,7 @@ if TYPE_CHECKING:
     from product_value_system.outcomes.unified import UnifiedOutcomeHub
     from product_value_system.persistence.postgres import PostgresDatabase, create_database
     from product_value_system.policy.engine import PolicyEngine
+    from product_value_system.protocols.mcp_gateway import MCPGateway
     from product_value_system.routing.model_router import ModelRouter
     from product_value_system.sandbox.network_filter import NetworkFilter
     from product_value_system.secrets.vault_client import VaultClient, get_vault_client
@@ -69,18 +74,25 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "BudgetTier": ("product_value_system.gateway.model_gateway", "BudgetTier"),
     "CircuitBreaker": ("product_value_system.harness.resilience", "CircuitBreaker"),
     "DevXTracker": ("product_value_system.metrics.devx_tracker", "DevXTracker"),
+    "EngineeringContextGraph": (
+        "product_value_system.context_graph.engine",
+        "EngineeringContextGraph",
+    ),
     "EvalRunner": ("product_value_system.evaluation.eval_runner", "EvalRunner"),
+    "FactoryConfigLoader": ("product_value_system.fabric.config_as_code", "FactoryConfigLoader"),
     "GDPRHandler": ("product_value_system.compliance.gdpr_handler", "GDPRHandler"),
     "GeminiModelAdapter": (
         "product_value_system.adapters.gemini_adapter",
         "GeminiModelAdapter",
     ),
     "GitAnalyzer": ("product_value_system.brownfield.git_analyzer", "GitAnalyzer"),
+    "GreenLaneEngine": ("product_value_system.fabric.green_lane", "GreenLaneEngine"),
     "Harness": ("product_value_system.harness.harness", "Harness"),
     "HybridSecretDetector": (
         "product_value_system.security.hybrid_detector",
         "HybridSecretDetector",
     ),
+    "MCPGateway": ("product_value_system.protocols.mcp_gateway", "MCPGateway"),
     "ModelGateway": ("product_value_system.gateway.model_gateway", "ModelGateway"),
     "ModelRouter": ("product_value_system.routing.model_router", "ModelRouter"),
     "NetworkFilter": ("product_value_system.sandbox.network_filter", "NetworkFilter"),
@@ -98,6 +110,10 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "QuarterlyAccessReviewer": (
         "product_value_system.compliance.retention_policy",
         "QuarterlyAccessReviewer",
+    ),
+    "ReadOnlyReviewHarness": (
+        "product_value_system.fabric.review_harness",
+        "ReadOnlyReviewHarness",
     ),
     "RetentionPolicy": (
         "product_value_system.compliance.retention_policy",
@@ -156,12 +172,16 @@ __all__ = [
     "BudgetTier",
     "CircuitBreaker",
     "DevXTracker",
+    "EngineeringContextGraph",
     "EvalRunner",
+    "FactoryConfigLoader",
     "GDPRHandler",
     "GeminiModelAdapter",
     "GitAnalyzer",
+    "GreenLaneEngine",
     "Harness",
     "HybridSecretDetector",
+    "MCPGateway",
     "ModelGateway",
     "ModelRouter",
     "NetworkFilter",
@@ -171,6 +191,7 @@ __all__ = [
     "PostgresDatabase",
     "PromptCache",
     "QuarterlyAccessReviewer",
+    "ReadOnlyReviewHarness",
     "RetentionPolicy",
     "SPACECalculator",
     "StranglerPlanner",

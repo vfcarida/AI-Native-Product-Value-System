@@ -1,3 +1,28 @@
+# Release Notes: v5.0.0 (Wave 9.3 / Wave 10 — AI Fabric & Nested Software Factory Loops)
+
+**Date**: 2026-12-18  
+**Status**: v5.0.0 AI Fabric Platform (Nested Factory Loops 1–5, Enterprise MCP Gateway, Engineering Context Graph & Next.js `/fabric` Cockpit)
+
+## Highlights Since v4.35.0 (Wave 9.3 / Wave 10)
+
+1. **Factory Config as Code & Multi-Tenant Governance (`W10-01`)**:
+   - Introduced `FactoryConfigLoader` (`src/product_value_system/fabric/config_as_code.py`) supporting `AGENTS.md` (including conditional `<!-- paths: ... -->` sections), `.pvs/validation.yaml`, `.pvs/review-rules.yaml`, `.pvs/skills/*/SKILL.md`, and `.pvs/policy.cedar`.
+   - Added Alembic revision `009_ai_fabric_context_and_tenancy.py` (`293a4b5c6d7e`) extending `squads` with `organization`, `budget_tier`, and `team_memory_json`, plus persistent Context Graph, Green Lane, and Review Feedback tables.
+2. **Enterprise MCP Gateway & Live A2A Protocol (`W10-02`)**:
+   - Built `MCPGateway` with Progressive Tool Discovery (`mcp.search_tools`, `mcp.describe_tool`), OpenAPI/callable `MCPAutoCrawler` with mandatory owner approval (`approved=False` default), recursive gateway secret redaction, built-in `context_graph.query` / `factory.resolve_config` platform tools, and `pvs mcp-serve`.
+   - Wired `A2ATaskDispatcher` to live `job_queue`/`event_bus`/`workflow_engine` with `tasks/cancel`, `POST /api/v1/a2a` JSON-RPC 2.0, and outbound `A2AClient`.
+3. **Engineering Context Graph (`W10-03`)**:
+   - Implemented `EngineeringContextGraph` (`src/product_value_system/context_graph/`) with async non-blocking SQLite persistence, incremental Python AST + TS/Go + ADR/Spec/SLO indexing, token-budgeted `query_context()`, reverse-dependency `compute_blast_radius()`, and integration into `ContextManager.assemble_context()`.
+4. **Nested Factory Loops 1–5 (`W10-04`, `W10-05`, `W10-06`)**:
+   - **Loop 1 (Inner Loop & Build Blueprint)**: `pvs validate --fix` (`InnerLoopValidator`, `<= 3` auto-fix attempts) and deterministic-first 5-stage `AutonomousBuildBlueprint` + `GitHubAppClient` existing-blob SHA preservation.
+   - **Loop 2 (Self-Healing CI)**: `CIFailureClassifier`, `SelfHealingInvariants` (blocking test deletion/weakening & human-commit overwrites, max 2 attempts, green-only push), `SelfHealingCIController`, and HMAC-verified `POST /api/v1/webhooks/github/ci-autofix`.
+   - **Loop 3 (Lightweight Read-Only AI Review Harness)**: Strictly 5-tool `ReadOnlyCodeToolBox` (zero shell/writes/checkout), 3-stage review (`general` → `global_skills` → `team_skills`), changed-lines-only diff filtering, no fake confidence scores, and developer `up`/`down` feedback pruning.
+   - **Loop 4 (Risk-Gated Green Lane) & Loop 5 (Merge Queue Traffic Rules)**: Commit-SHA-bound `GreenLaneEngine` and peak-hour traffic-shaping `MergeQueueTrafficController` (`main` → `verified-main`).
+5. **Control Plane `/api/v1/fabric` & Next.js `/fabric` Cockpit**:
+   - Mounted `/api/v1/fabric/*` in `create_production_app()`, shipped `web/src/app/fabric/page.tsx` via the Zero-Token `HttpOnly` OIDC BFF, dogfooded `.pvs/` configs at repo root, added Sphinx `docs/api/fabric.rst`, regenerated `web/openapi.json`, and refreshed `config/quality_baseline.json`.
+
+---
+
 # Release Notes: v4.35.0 (Wave 9.2 — Architectural Consolidation: ModelGateway, Unified Harness/Workflows, Web BFF Feature Flags & Zero Grade-F Complexity)
 
 **Date**: 2026-12-18  

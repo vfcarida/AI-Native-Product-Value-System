@@ -47,6 +47,12 @@ _ROLE_ALLOWED_MCP_AGENTS: dict[str, frozenset[str] | None] = {
 }
 
 
+class A2ACancelTaskRequest(BaseModel):
+    """Payload for cancelling an active or waiting A2A task."""
+
+    reason: str = Field(default="", max_length=500)
+
+
 class A2ASendTaskRequest(BaseModel):
     """Accepts direct A2A task send payloads or JSON-RPC 2.0 envelopes."""
 
@@ -199,6 +205,79 @@ def create_protocols_router(
         if is_jsonrpc:
             return {"jsonrpc": "2.0", "id": payload.id, "result": task.to_dict()}
         return task.to_dict()
+
+    @router.post("/api/v1/a2a/tasks/{task_id}/cancel")
+    async def cancel_a2a_task(
+        task_id: str,
+        payload: A2ACancelTaskRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Cancel a running or waiting A2A task and emit cancellation telemetry."""
+        ctx = await _require(request, response, "runs:write")
+        task = await a2a_dispatcher.cancel_task(
+            task_id,
+            tenant_id=ctx.tenant_id,
+            user_id=ctx.user_id,
+            reason=payload.reason,
+        )
+        if task is None:
+            raise HTTPException(status_code=404, detail=f"A2A task '{task_id}' not found")
+        if audit_logger is not None:
+            await audit_logger.log(
+                AuditEvent(
+                    event_type=AuditEventType.AGENT_FAILED,
+                    timestamp=datetime.now(UTC),
+                    user_id=ctx.user_id,
+                    subject_id=None,
+                    action=f"Cancelled A2A task {task.id}",
+                    resource_type="a2a_task",
+                    resource_id=task.id,
+                    result="cancelled",
+                    metadata={"tenant_id": ctx.tenant_id, "reason": payload.reason},
+                )
+            )
+        return task.to_dict()
+
+    @router.post("/api/v1/a2a")
+    async def a2a_jsonrpc_endpoint(
+        payload: dict[str, Any],
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Unified JSON-RPC 2.0 A2A endpoint (``tasks/send``, ``tasks/get``, ``tasks/cancel``)."""
+        req_id = payload.get("id")
+        method = str(payload.get("method") or "")
+        raw_params = payload.get("params")
+        params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+        if method == "tasks/get":
+            ctx = await _require(request, response, "runs:read")
+            task = await a2a_dispatcher.get_task(
+                str(params.get("id") or ""), tenant_id=ctx.tenant_id
+            )
+            if task is None:
+                raise HTTPException(status_code=404, detail="A2A task not found")
+            return {"jsonrpc": "2.0", "id": req_id, "result": task.to_dict()}
+        if method == "tasks/cancel":
+            ctx = await _require(request, response, "runs:write")
+            task = await a2a_dispatcher.cancel_task(
+                str(params.get("id") or ""),
+                tenant_id=ctx.tenant_id,
+                user_id=ctx.user_id,
+                reason=str(params.get("reason") or ""),
+            )
+            if task is None:
+                raise HTTPException(status_code=404, detail="A2A task not found")
+            return {"jsonrpc": "2.0", "id": req_id, "result": task.to_dict()}
+        if method == "tasks/send":
+            send_req = A2ASendTaskRequest(
+                id=str(req_id) if req_id is not None else None,
+                jsonrpc="2.0",
+                method="tasks/send",
+                params=params,
+            )
+            return await send_a2a_task(send_req, request, response)
+        raise HTTPException(status_code=400, detail=f"Unsupported A2A method '{method}'")
 
     @router.get("/api/v1/a2a/tasks/{task_id}")
     async def get_a2a_task(

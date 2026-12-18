@@ -64,11 +64,14 @@ def new_decision_id() -> str:
 
 @dataclass
 class SquadRecord:
-    """Internal engineering squad configuration and budget guardrails."""
+    """Internal engineering squad configuration, team tenancy, and budget guardrails."""
 
     squad_id: str
     name: str
     tribe: str = ""
+    organization: str = "default"
+    budget_tier: str = "$$"
+    team_memory: dict[str, Any] = field(default_factory=dict)
     oidc_group_dn: str = ""
     slack_channel_id: str = ""
     jira_project_key: str = ""
@@ -89,6 +92,9 @@ class SquadRecord:
             "squad_id": self.squad_id,
             "name": self.name,
             "tribe": self.tribe,
+            "organization": self.organization,
+            "budget_tier": self.budget_tier,
+            "team_memory": dict(self.team_memory),
             "oidc_group_dn": self.oidc_group_dn,
             "slack_channel_id": self.slack_channel_id,
             "jira_project_key": self.jira_project_key,
@@ -491,7 +497,23 @@ class SQLitePlatformCatalogStore:
             self._conn.execute("PRAGMA journal_mode = WAL")
             self._conn.execute("PRAGMA synchronous = NORMAL")
         self._conn.executescript(_SQLITE_PLATFORM_SCHEMA)
+        self._ensure_squad_tenancy_columns_sync(self._conn)
         self._conn.commit()
+
+    @staticmethod
+    def _ensure_squad_tenancy_columns_sync(conn: sqlite3.Connection) -> None:
+        """Add Wave 10 AI Fabric tenancy columns to existing ``squads`` tables idempotently."""
+        existing = {
+            str(row["name"]) for row in conn.execute("PRAGMA table_info(squads)").fetchall()
+        }
+        additions = (
+            ("organization", "TEXT NOT NULL DEFAULT 'default'"),
+            ("budget_tier", "TEXT NOT NULL DEFAULT '$$'"),
+            ("team_memory_json", "TEXT NOT NULL DEFAULT '{}'"),
+        )
+        for col_name, col_ddl in additions:
+            if col_name not in existing:
+                conn.execute(f"ALTER TABLE squads ADD COLUMN {col_name} {col_ddl}")
 
     async def initialize(self) -> None:
         """Initialize backing schema and runtime connections for ``SQLitePlatformCatalogStore``."""
@@ -513,10 +535,25 @@ class SQLitePlatformCatalogStore:
 
     @staticmethod
     def _row_to_squad(row: Any) -> SquadRecord:
+        keys = set(row.keys()) if hasattr(row, "keys") else set()
+        raw_mem = row["team_memory_json"] if "team_memory_json" in keys else "{}"
+        if isinstance(raw_mem, dict):
+            team_memory = dict(raw_mem)
+        else:
+            try:
+                parsed = json.loads(str(raw_mem or "{}"))
+                team_memory = parsed if isinstance(parsed, dict) else {}
+            except Exception:
+                team_memory = {}
+        org = str(row["organization"] or "default") if "organization" in keys else "default"
+        tier = str(row["budget_tier"] or "$$") if "budget_tier" in keys else "$$"
         return SquadRecord(
             squad_id=str(row["squad_id"]),
             name=str(row["name"]),
             tribe=str(row["tribe"] or ""),
+            organization=org,
+            budget_tier=tier,
+            team_memory=team_memory,
             oidc_group_dn=str(row["oidc_group_dn"] or ""),
             slack_channel_id=str(row["slack_channel_id"] or ""),
             jira_project_key=str(row["jira_project_key"] or ""),
@@ -565,13 +602,16 @@ class SQLitePlatformCatalogStore:
         conn.execute(
             """
             INSERT INTO squads (
-                squad_id, name, tribe, oidc_group_dn, slack_channel_id,
-                jira_project_key, monthly_budget_usd, daily_budget_usd,
-                per_run_budget_usd, soft_alert_pct, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                squad_id, name, tribe, organization, budget_tier, team_memory_json,
+                oidc_group_dn, slack_channel_id, jira_project_key, monthly_budget_usd,
+                daily_budget_usd, per_run_budget_usd, soft_alert_pct, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(squad_id) DO UPDATE SET
                 name = excluded.name,
                 tribe = excluded.tribe,
+                organization = excluded.organization,
+                budget_tier = excluded.budget_tier,
+                team_memory_json = excluded.team_memory_json,
                 oidc_group_dn = excluded.oidc_group_dn,
                 slack_channel_id = excluded.slack_channel_id,
                 jira_project_key = excluded.jira_project_key,
@@ -585,6 +625,9 @@ class SQLitePlatformCatalogStore:
                 squad.squad_id,
                 squad.name,
                 squad.tribe,
+                squad.organization,
+                squad.budget_tier,
+                json.dumps(squad.team_memory, sort_keys=True),
                 squad.oidc_group_dn,
                 squad.slack_channel_id,
                 squad.jira_project_key,
@@ -625,6 +668,28 @@ class SQLitePlatformCatalogStore:
     async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
         """List squads for ``SQLitePlatformCatalogStore``."""
         return await self._run_db(self._list_squads_sync, squad_id)
+
+    def _get_repository_by_name_sync(
+        self, github_full_name: str, squad_id: str | None
+    ) -> RepositoryRecord | None:
+        conn = self._require_conn()
+        if squad_id:
+            row = conn.execute(
+                "SELECT * FROM repositories WHERE github_full_name = ? AND squad_id = ?",
+                (github_full_name, squad_id),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM repositories WHERE github_full_name = ?",
+                (github_full_name,),
+            ).fetchone()
+        return self._row_to_repo(row) if row is not None else None
+
+    async def get_repository_by_name(
+        self, github_full_name: str, *, squad_id: str | None = None
+    ) -> RepositoryRecord | None:
+        """Look up a registered repository by its ``org/repo`` name."""
+        return await self._run_db(self._get_repository_by_name_sync, github_full_name, squad_id)
 
     def _upsert_repository_sync(self, repo: RepositoryRecord) -> RepositoryRecord:
         conn = self._require_conn()

@@ -149,6 +149,82 @@ class MCPServer:
         """
         self._prompts[prompt.name] = prompt
 
+    def _handle_initialize(self, req_id: Any) -> dict[str, Any]:
+        """Return MCP initialization capabilities and server info."""
+        return _jsonrpc_ok(
+            req_id,
+            {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": {
+                    "tools": {"listChanged": False},
+                    "resources": {"subscribe": False, "listChanged": False},
+                    "prompts": {"listChanged": False},
+                },
+                "serverInfo": {"name": self.name, "version": self.version},
+            },
+        )
+
+    def _handle_tools_list(self, req_id: Any) -> dict[str, Any]:
+        """Return JSON-RPC ``tools/list`` payload from ``tool_registry``."""
+        tools_out = []
+        for tool_name in self.tool_registry.list_tools():
+            tool = self.tool_registry.get_tool(tool_name)
+            if tool is not None:
+                tools_out.append(
+                    {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "inputSchema": tool.parameters,
+                    }
+                )
+        return _jsonrpc_ok(req_id, {"tools": tools_out})
+
+    async def _handle_resources_read(
+        self, req_id: Any, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Return JSON-RPC ``resources/read`` contents for a registered URI."""
+        uri = str(params.get("uri") or "")
+        resource = self._resources.get(uri)
+        if resource is None:
+            return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, f"Unknown resource URI: {uri}")
+        raw_content = resource.reader()
+        content = await raw_content if inspect.isawaitable(raw_content) else str(raw_content)
+        return _jsonrpc_ok(
+            req_id,
+            {
+                "contents": [
+                    {
+                        "uri": resource.uri,
+                        "mimeType": resource.mime_type,
+                        "text": str(content),
+                    }
+                ]
+            },
+        )
+
+    def _handle_prompts_get(self, req_id: Any, params: dict[str, Any]) -> dict[str, Any]:
+        """Render a registered MCP prompt template for ``prompts/get``."""
+        prompt_name = str(params.get("name") or "")
+        prompt = self._prompts.get(prompt_name)
+        if prompt is None:
+            return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, f"Unknown prompt: {prompt_name}")
+        arguments = params.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, "Prompt arguments must be an object")
+        rendered = prompt.renderer(arguments)
+        return _jsonrpc_ok(
+            req_id,
+            {
+                "description": prompt.description,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": {"type": "text", "text": rendered},
+                    }
+                ],
+            },
+        )
+
     async def handle_jsonrpc(
         self,
         request_payload: dict[str, Any],
@@ -168,37 +244,6 @@ class MCPServer:
         if not isinstance(method, str) or not isinstance(params, dict):
             return _jsonrpc_err(req_id, ERR_INVALID_REQUEST, "Missing method or invalid params")
 
-        if method == "initialize":
-            return _jsonrpc_ok(
-                req_id,
-                {
-                    "protocolVersion": MCP_PROTOCOL_VERSION,
-                    "capabilities": {
-                        "tools": {"listChanged": False},
-                        "resources": {"subscribe": False, "listChanged": False},
-                        "prompts": {"listChanged": False},
-                    },
-                    "serverInfo": {"name": self.name, "version": self.version},
-                },
-            )
-
-        if method == "ping":
-            return _jsonrpc_ok(req_id, {})
-
-        if method == "tools/list":
-            tools_out = []
-            for tool_name in self.tool_registry.list_tools():
-                tool = self.tool_registry.get_tool(tool_name)
-                if tool is not None:
-                    tools_out.append(
-                        {
-                            "name": tool.name,
-                            "description": tool.description,
-                            "inputSchema": tool.parameters,
-                        }
-                    )
-            return _jsonrpc_ok(req_id, {"tools": tools_out})
-
         if method == "tools/call":
             return await self._handle_tool_call(
                 req_id=req_id,
@@ -208,65 +253,24 @@ class MCPServer:
                 user_id=user_id,
                 extra_context=extra_context,
             )
-
-        if method == "resources/list":
-            return _jsonrpc_ok(
-                req_id,
-                {"resources": [res.to_metadata() for res in self._resources.values()]},
-            )
-
         if method == "resources/read":
-            uri = str(params.get("uri") or "")
-            resource = self._resources.get(uri)
-            if resource is None:
-                return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, f"Unknown resource URI: {uri}")
-            raw_content = resource.reader()
-            content = await raw_content if inspect.isawaitable(raw_content) else str(raw_content)
-            return _jsonrpc_ok(
-                req_id,
-                {
-                    "contents": [
-                        {
-                            "uri": resource.uri,
-                            "mimeType": resource.mime_type,
-                            "text": str(content),
-                        }
-                    ]
-                },
-            )
+            return await self._handle_resources_read(req_id, params)
 
-        if method == "prompts/list":
-            return _jsonrpc_ok(
-                req_id,
-                {"prompts": [p.to_metadata() for p in self._prompts.values()]},
-            )
-
-        if method == "prompts/get":
-            prompt_name = str(params.get("name") or "")
-            prompt = self._prompts.get(prompt_name)
-            if prompt is None:
-                return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, f"Unknown prompt: {prompt_name}")
-            arguments = params.get("arguments") or {}
-            if not isinstance(arguments, dict):
-                return _jsonrpc_err(
-                    req_id,
-                    ERR_INVALID_PARAMS,
-                    "Prompt arguments must be an object",
-                )
-            rendered = prompt.renderer(arguments)
-            return _jsonrpc_ok(
-                req_id,
-                {
-                    "description": prompt.description,
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": {"type": "text", "text": rendered},
-                        }
-                    ],
-                },
-            )
-
+        sync_handlers: dict[str, Callable[[], dict[str, Any]]] = {
+            "initialize": lambda: self._handle_initialize(req_id),
+            "ping": lambda: _jsonrpc_ok(req_id, {}),
+            "tools/list": lambda: self._handle_tools_list(req_id),
+            "resources/list": lambda: _jsonrpc_ok(
+                req_id, {"resources": [res.to_metadata() for res in self._resources.values()]}
+            ),
+            "prompts/list": lambda: _jsonrpc_ok(
+                req_id, {"prompts": [p.to_metadata() for p in self._prompts.values()]}
+            ),
+            "prompts/get": lambda: self._handle_prompts_get(req_id, params),
+        }
+        handler = sync_handlers.get(method)
+        if handler is not None:
+            return handler()
         return _jsonrpc_err(req_id, ERR_METHOD_NOT_FOUND, f"Method not found: {method}")
 
     async def _handle_tool_call(
@@ -372,11 +376,7 @@ class MCPServer:
         result_label = "success" if (authorized and error is None) else "denied"
         await self.audit_logger.log(
             AuditEvent(
-                event_type=(
-                    AuditEventType.CODE_EXECUTED
-                    if authorized and error is None
-                    else AuditEventType.USER_LOGIN_FAILED
-                ),
+                event_type=AuditEventType.CODE_EXECUTED,
                 timestamp=datetime.now(UTC),
                 user_id=user_id,
                 subject_id=None,
@@ -613,6 +613,57 @@ class MCPClient:
             registry.register(proxy)
             names.append(proxy.name)
         return names
+
+    async def ping(self) -> dict[str, Any]:
+        """Send an MCP JSON-RPC ``ping`` liveness check."""
+        return await self._rpc("ping")
+
+    async def list_resources(self) -> list[dict[str, Any]]:
+        """List available read-only MCP resources exposed by the server."""
+        res = await self._rpc("resources/list")
+        resources = res.get("resources", [])
+        return list(resources) if isinstance(resources, list) else []
+
+    async def read_resource(self, uri: str) -> str:
+        """Read text content of an MCP resource by URI."""
+        res = await self._rpc("resources/read", {"uri": uri})
+        contents = res.get("contents", [])
+        return "\n".join(
+            str(item.get("text", "")) for item in contents if isinstance(item, dict)
+        )
+
+    async def list_prompts(self) -> list[dict[str, Any]]:
+        """List reusable MCP prompt templates advertised by the server."""
+        res = await self._rpc("prompts/list")
+        prompts = res.get("prompts", [])
+        return list(prompts) if isinstance(prompts, list) else []
+
+    async def get_prompt(
+        self, name: str, arguments: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Render an MCP prompt template with optional arguments."""
+        return await self._rpc("prompts/get", {"name": name, "arguments": arguments or {}})
+
+    async def search_tools(
+        self,
+        query: str = "",
+        *,
+        namespace: str | None = None,
+        top_k: int = 10,
+    ) -> dict[str, Any]:
+        """Invoke the Progressive Discovery ``mcp.search_tools`` meta-tool."""
+        args: dict[str, Any] = {"query": query, "top_k": top_k}
+        if namespace:
+            args["namespace"] = namespace
+        raw = await self.call_tool("mcp.search_tools", args)
+        loaded: dict[str, Any] = json.loads(raw)
+        return loaded
+
+    async def describe_tool(self, tool_name: str) -> dict[str, Any]:
+        """Invoke the Progressive Discovery ``mcp.describe_tool`` meta-tool."""
+        raw = await self.call_tool("mcp.describe_tool", {"tool_name": tool_name})
+        loaded: dict[str, Any] = json.loads(raw)
+        return loaded
 
     async def close(self) -> None:
         """Release underlying network or storage resources held by ``MCPClient``."""

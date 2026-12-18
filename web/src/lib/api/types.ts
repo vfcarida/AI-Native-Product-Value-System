@@ -429,3 +429,103 @@ export interface FeatureFlagAuditResponse {
   flag_key: string;
   audit_log: FeatureFlagAuditEntry[];
 }
+
+export interface FabricValidationCheck {
+  name: string;
+  command: string;
+  fix_command?: string | null;
+  paths: string[];
+  timeout_seconds: number;
+  required: boolean;
+}
+
+export interface FabricReviewRule {
+  rule_id: string;
+  title: string;
+  severity: string;
+  guidance: string;
+  paths: string[];
+  pattern?: string | null;
+  enabled: boolean;
+}
+
+export interface FabricSkillDefinition {
+  name: string;
+  description: string;
+  paths: string[];
+  source_path: string;
+}
+
+export interface FabricConfigResponse {
+  repo_root: string;
+  budget_tier: string;
+  max_auto_fixes: number;
+  has_agents_md: boolean;
+  has_cedar_policy: boolean;
+  sources_loaded: string[];
+  validation_checks: FabricValidationCheck[];
+  review_rules: FabricReviewRule[];
+  skills: FabricSkillDefinition[];
+}
+
+export interface ContextGraphNodeItem {
+  node_id: string;
+  node_type: string;
+  name: string;
+  path: string;
+  summary: string;
+}
+
+export interface ContextGraphQueryResponse {
+  query: string;
+  tenant_id: string;
+  node_count: number;
+  edge_count: number;
+  estimated_tokens: number;
+  raw_dump_tokens: number;
+  token_savings_pct: number;
+  nodes: ContextGraphNodeItem[];
+  markdown: string;
+}
+
+export interface BlastRadiusResponse {
+  changed_files: string[];
+  directly_affected_count: number;
+  transitively_affected_count: number;
+  directly_affected_nodes: string[];
+  transitively_affected_nodes: string[];
+  affected_services: string[];
+  protected_paths_touched: string[];
+  blast_radius_score: number;
+  risk_tier: "low" | "medium" | "high" | "critical";
+}
+
+export interface GreenLaneEvaluatePayload {
+  repo: string;
+  pr_number: number;
+  commit_sha: string;
+  ci_passed: boolean;
+  changed_lines: number;
+  repo_tier: string;
+  changed_files?: string[];
+  security_clean?: boolean;
+  secrets_found?: number;
+}
+
+export interface GreenLaneDecisionRecord {
+  decision_id: string;
+  repo: string;
+  pr_number: number;
+  commit_sha: string;
+  approved: boolean;
+  route_to_human: boolean;
+  risk_tier: string;
+  blocking_reasons: string[];
+  checks_evaluated: Record<string, boolean>;
+  evaluated_at: string;
+}
+
+export interface GreenLaneEvaluateResponse {
+  decision: GreenLaneDecisionRecord;
+  blast_radius: BlastRadiusResponse | null;
+}

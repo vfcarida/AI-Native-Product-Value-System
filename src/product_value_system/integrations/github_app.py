@@ -223,6 +223,36 @@ class GitHubAppClient:
         resp.raise_for_status()
         return dict(resp.json())
 
+    async def _lookup_existing_file_sha(
+        self,
+        safe_repo: str,
+        rel_path: str,
+        branch_name: str,
+        headers: dict[str, str],
+    ) -> str | None:
+        """Return existing blob SHA for ``rel_path`` on ``branch_name`` if present.
+
+        Returns ``None`` on HTTP 404, non-200 responses, or transport errors so
+        creating new files works seamlessly alongside updating existing files.
+        """
+        try:
+            resp = await self._client.get(
+                f"/repos/{safe_repo}/contents/{rel_path}",
+                headers=headers,
+                params={"ref": branch_name},
+            )
+        except Exception:
+            return None
+        if resp.status_code != 200:
+            return None
+        try:
+            payload = resp.json()
+        except Exception:
+            return None
+        if isinstance(payload, dict) and payload.get("sha"):
+            return str(payload["sha"])
+        return None
+
     async def create_branch_commit_and_open_draft_pr(
         self,
         *,
@@ -263,19 +293,25 @@ class GitHubAppClient:
         )
         create_ref_resp.raise_for_status()
 
-        # 3. Commit each file onto the feature branch
+        # 3. Commit each file onto the feature branch (preserving existing blob SHA if present)
         head_sha = base_sha
         committed_paths: list[str] = []
         for rel_path, content in validated_files.items():
             encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
+            put_body: dict[str, Any] = {
+                "message": f"feat({issue_key}): apply governed PVS patch to {rel_path}",
+                "content": encoded,
+                "branch": branch_name,
+            }
+            existing_sha = await self._lookup_existing_file_sha(
+                safe_repo, rel_path, branch_name, headers
+            )
+            if existing_sha:
+                put_body["sha"] = existing_sha
             put_resp = await self._client.put(
                 f"/repos/{safe_repo}/contents/{rel_path}",
                 headers=headers,
-                json={
-                    "message": f"feat({issue_key}): apply governed PVS patch to {rel_path}",
-                    "content": encoded,
-                    "branch": branch_name,
-                },
+                json=put_body,
             )
             put_resp.raise_for_status()
             commit_obj = put_resp.json().get("commit") or {}

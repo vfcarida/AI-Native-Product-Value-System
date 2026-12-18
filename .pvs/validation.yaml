@@ -1,0 +1,25 @@
+# Repository Factory Config as Code — Loop 1 Inner Loop Validation (W10-01)
+max_auto_fixes: 3
+budget_tier: "$$"
+checks:
+  - name: ruff-lint
+    command: "python -m ruff check --line-length 100 src/ tests/ scripts/"
+    fix_command: "python -m ruff check --fix --line-length 100 src/ tests/ scripts/"
+    paths: ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
+    timeout_seconds: 120
+    required: true
+  - name: mypy-typecheck
+    command: "python -m mypy src/product_value_system/"
+    paths: ["src/**/*.py"]
+    timeout_seconds: 180
+    required: true
+  - name: cedar-policy-sync
+    command: "python scripts/validate-policy-sync.py"
+    paths: ["policies/**", "src/product_value_system/policy/**"]
+    timeout_seconds: 60
+    required: true
+  - name: complexity-gate
+    command: "python scripts/check_quality_gates.py --baseline config/quality_baseline.json --threshold 15 --mi-threshold 65"
+    paths: ["src/**/*.py"]
+    timeout_seconds: 120
+    required: true
