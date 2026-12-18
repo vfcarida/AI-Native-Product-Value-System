@@ -76,9 +76,12 @@ class OutcomeTracker:
         self,
         analytics_adapter: AnalyticsAdapter,
         cost_attributor: CostAttributor | None = None,
+        *,
+        outcome_service: Any | None = None,
     ) -> None:
         self.analytics = analytics_adapter
         self.cost_attributor = cost_attributor or CostAttributor()
+        self.outcome_service: Any | None = outcome_service
         self.deployments: dict[str, dict[str, Any]] = {}
         self.measurements: dict[str, OutcomeMeasurement] = {}
 

@@ -1,3 +1,23 @@
+# Release Notes: v4.35.0 (Wave 9.2 — Architectural Consolidation: ModelGateway, Unified Harness/Workflows, Web BFF Feature Flags & Zero Grade-F Complexity)
+
+**Date**: 2026-12-18  
+**Status**: v4.35.0 Consolidated Platform (Post-Wave 9.1 Stabilization & Wave 9.2 Architectural Consolidation)
+
+## Highlights Since v4.34.0 (Wave 9.2)
+
+1. **Unified `ModelGateway` & `OrchestratedStageRunner` Convergence**:
+   - Introduced `ModelGateway` (`src/product_value_system/gateway/model_gateway.py`) with `BudgetTier` (`$` / `$$` / `$$$`) fusing intelligent routing, multi-tier caching, hybrid secret redaction, OWASP controls, distributed FinOps accounting, and runaway-spend circuit breaking behind one `ModelAdapter`-compatible gateway.
+   - Fixed `OrchestratedStageRunner` to honor routed models and canonical `SandboxProvider.create/execute/destroy` lifecycles, shared provider detection in `adapters/provider_resolution.py`, and added deprecation shims to legacy duplicate facades.
+2. **Unified Harness, Layered Workflows & Non-Blocking Async SQLite**:
+   - Wired mandatory Cedar `PolicyEngine` tool authorization and `EnhancedAgentLoop.from_harness()` into the unified harness, converged `ConditionalStateMachine → WorkflowEngine → SagaCoordinator`, fixed `ValueStreamOrchestrator.resume_run()` + `pvs run --provider auto`, and offloaded synchronous `sqlite3` calls inside `async def` across all 7 platform stores to `asyncio.to_thread` with `threading.RLock()`.
+3. **Mounted `/api/v1/flags` + Next.js `web/` Feature Flags Console & Unified Catalogs**:
+   - Mounted `/api/v1/flags` directly into `create_production_app()` under `ControlPlaneAuthenticator` (`flags:read`/`flags:write`) and HMAC `AuditLogger`, migrated the admin console to `web/src/app/flags/page.tsx` via Zero-Token `HttpOnly` OIDC BFF (retiring legacy `web_ui/feature_flags/`), unified `devx` and `diagnostics` onto canonical `PVS-*` error codes, and bridged `learning/` ↔ `outcomes/` via `UnifiedOutcomeHub`.
+4. **Zero Grade-F Hotspots (`CC <= 40` Repo-Wide) & Stricter Quality/Mutation Gates**:
+   - Refactored all 6 Grade-F (`CC > 40`) complexity hotspots and all companion `CC > 15` functions across modified modules to `CC <= 15` while maintaining `25/25 (100%)` Cedar/Python policy sync.
+   - Updated `TrendTracker.compare()` to block Maintainability Index drops and technical debt increases, expanded `.github/workflows/quality_metrics.yml` mutation testing to `metrics/`, `policy/`, and `security/`, refreshed `config/quality_baseline.json`, reconciled Sphinx docs, and regenerated `web/openapi.json`.
+
+---
+
 # Release Notes: v4.34.0 (Wave 9.1 — P0 Production Stabilization, Slim ASGI Boot, OpenAPI/Version Parity, Metric Alignment, EKS/gVisor & Alembic Hardening)
 
 **Date**: 2026-12-18  

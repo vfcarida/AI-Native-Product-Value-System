@@ -64,6 +64,12 @@ if TYPE_CHECKING:
         OpenAIAdapter,
         OpenAIModelAdapter,
     )
+    from product_value_system.adapters.provider_resolution import (
+        auto_detect_provider,
+        infer_provider_from_model,
+        is_provider_configured,
+        resolve_provider_adapter,
+    )
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "AnthropicAdapter": ("product_value_system.adapters.anthropic_adapter", "AnthropicAdapter"),
@@ -135,6 +141,10 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "Tool": ("product_value_system.adapters.model_adapter", "Tool"),
     "ToolCall": ("product_value_system.adapters.model_adapter", "ToolCall"),
     "Usage": ("product_value_system.adapters.model_adapter", "Usage"),
+    "auto_detect_provider": (
+        "product_value_system.adapters.provider_resolution",
+        "auto_detect_provider",
+    ),
     "create_embedding_adapter": (
         "product_value_system.adapters.embedding_adapter",
         "create_embedding_adapter",
@@ -143,9 +153,21 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.adapters.model_adapter",
         "extract_json_payload",
     ),
+    "infer_provider_from_model": (
+        "product_value_system.adapters.provider_resolution",
+        "infer_provider_from_model",
+    ),
+    "is_provider_configured": (
+        "product_value_system.adapters.provider_resolution",
+        "is_provider_configured",
+    ),
     "parse_structured_output": (
         "product_value_system.adapters.model_adapter",
         "parse_structured_output",
+    ),
+    "resolve_provider_adapter": (
+        "product_value_system.adapters.provider_resolution",
+        "resolve_provider_adapter",
     ),
     "schema_to_json_schema": (
         "product_value_system.adapters.model_adapter",
@@ -239,10 +261,14 @@ __all__ = [
     "Tool",
     "ToolCall",
     "Usage",
+    "auto_detect_provider",
     "create_adapter",
     "create_embedding_adapter",
     "extract_json_payload",
+    "infer_provider_from_model",
+    "is_provider_configured",
     "parse_structured_output",
+    "resolve_provider_adapter",
     "schema_to_json_schema",
 ]
 

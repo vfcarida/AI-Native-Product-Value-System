@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from product_value_system.contracts.config_schemas import validate_all_configs
     from product_value_system.evaluation.batch_runner import BatchEvalRunner
     from product_value_system.evaluation.eval_runner import EvalRunner
+    from product_value_system.gateway.model_gateway import BudgetTier, ModelGateway
     from product_value_system.harness.harness import Harness
     from product_value_system.harness.resilience import CircuitBreaker
     from product_value_system.metrics.devx_tracker import DevXTracker
@@ -47,6 +48,7 @@ if TYPE_CHECKING:
     from product_value_system.observability.tracing import init_tracing
     from product_value_system.orchestrator.controller import ValueStreamOrchestrator
     from product_value_system.orchestrator.parallel_executor import ParallelExecutor
+    from product_value_system.outcomes.unified import UnifiedOutcomeHub
     from product_value_system.persistence.postgres import PostgresDatabase, create_database
     from product_value_system.policy.engine import PolicyEngine
     from product_value_system.routing.model_router import ModelRouter
@@ -64,6 +66,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     ),
     "BatchEvalRunner": ("product_value_system.evaluation.batch_runner", "BatchEvalRunner"),
     "BrownfieldAgent": ("product_value_system.agents.brownfield_agent", "BrownfieldAgent"),
+    "BudgetTier": ("product_value_system.gateway.model_gateway", "BudgetTier"),
     "CircuitBreaker": ("product_value_system.harness.resilience", "CircuitBreaker"),
     "DevXTracker": ("product_value_system.metrics.devx_tracker", "DevXTracker"),
     "EvalRunner": ("product_value_system.evaluation.eval_runner", "EvalRunner"),
@@ -78,6 +81,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.security.hybrid_detector",
         "HybridSecretDetector",
     ),
+    "ModelGateway": ("product_value_system.gateway.model_gateway", "ModelGateway"),
     "ModelRouter": ("product_value_system.routing.model_router", "ModelRouter"),
     "NetworkFilter": ("product_value_system.sandbox.network_filter", "NetworkFilter"),
     "OllamaModelAdapter": (
@@ -105,6 +109,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "StranglerPlanner",
     ),
     "TracingConfig": ("product_value_system.observability.trace_config", "TracingConfig"),
+    "UnifiedOutcomeHub": ("product_value_system.outcomes.unified", "UnifiedOutcomeHub"),
     "ValueStreamOrchestrator": (
         "product_value_system.orchestrator.controller",
         "ValueStreamOrchestrator",
@@ -148,6 +153,7 @@ __all__ = [
     "AzureOpenAIModelAdapter",
     "BatchEvalRunner",
     "BrownfieldAgent",
+    "BudgetTier",
     "CircuitBreaker",
     "DevXTracker",
     "EvalRunner",
@@ -156,6 +162,7 @@ __all__ = [
     "GitAnalyzer",
     "Harness",
     "HybridSecretDetector",
+    "ModelGateway",
     "ModelRouter",
     "NetworkFilter",
     "OllamaModelAdapter",
@@ -168,6 +175,7 @@ __all__ = [
     "SPACECalculator",
     "StranglerPlanner",
     "TracingConfig",
+    "UnifiedOutcomeHub",
     "ValueStreamOrchestrator",
     "VaultClient",
     "__version__",

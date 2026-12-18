@@ -4,6 +4,12 @@ import type {
   CreateRunPayload,
   DevXSummaryResponse,
   DurableRunRecord,
+  FeatureFlagAnalyticsResponse,
+  FeatureFlagAuditResponse,
+  FeatureFlagCreateInput,
+  FeatureFlagEvaluationResult,
+  FeatureFlagRecord,
+  FeatureFlagUpdateInput,
   FinOpsSummaryResponse,
   GrantOverridePayload,
   HealthReadyResponse,
@@ -243,6 +249,94 @@ export const pvsApi = {
 
   getDevXSummary(): Promise<DevXSummaryResponse> {
     return requestJson<DevXSummaryResponse>("/api/proxy/devx");
+  },
+
+  listFlags(params?: {
+    tag?: string;
+    enabled?: boolean;
+    search?: string;
+  }): Promise<FeatureFlagRecord[]> {
+    const qs = new URLSearchParams();
+    if (params?.tag) qs.set("tag", params.tag);
+    if (typeof params?.enabled === "boolean") qs.set("enabled", String(params.enabled));
+    if (params?.search) qs.set("search", params.search);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<FeatureFlagRecord[]>(`/api/proxy/api/v1/flags${suffix}`);
+  },
+
+  getFlag(flagKey: string): Promise<FeatureFlagRecord> {
+    return requestJson<FeatureFlagRecord>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}`
+    );
+  },
+
+  createFlag(payload: FeatureFlagCreateInput): Promise<FeatureFlagRecord> {
+    return requestJson<FeatureFlagRecord>("/api/proxy/api/v1/flags", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateFlag(
+    flagKey: string,
+    payload: FeatureFlagUpdateInput
+  ): Promise<{ status: string; flag: FeatureFlagRecord }> {
+    return requestJson<{ status: string; flag: FeatureFlagRecord }>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deleteFlag(flagKey: string, reason?: string): Promise<Record<string, unknown>> {
+    const suffix = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+    return requestJson<Record<string, unknown>>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}${suffix}`,
+      { method: "DELETE" }
+    );
+  },
+
+  toggleFlag(
+    flagKey: string,
+    enabled?: boolean,
+    reason?: string
+  ): Promise<{ status: string; flag_key: string; enabled: boolean; flag: FeatureFlagRecord }> {
+    return requestJson(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}/toggle`,
+      {
+        method: "POST",
+        body: JSON.stringify({ enabled, reason }),
+      }
+    );
+  },
+
+  evaluateFlag(
+    flagKey: string,
+    userId: string,
+    attributes?: Record<string, unknown>,
+    record = true
+  ): Promise<FeatureFlagEvaluationResult> {
+    const qs = new URLSearchParams({ user_id: userId, record: String(record) });
+    if (attributes && Object.keys(attributes).length > 0) {
+      qs.set("attributes", JSON.stringify(attributes));
+    }
+    return requestJson<FeatureFlagEvaluationResult>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}/evaluate?${qs.toString()}`
+    );
+  },
+
+  getFlagAnalytics(flagKey: string): Promise<FeatureFlagAnalyticsResponse> {
+    return requestJson<FeatureFlagAnalyticsResponse>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}/analytics`
+    );
+  },
+
+  getFlagAudit(flagKey: string, limit = 50): Promise<FeatureFlagAuditResponse> {
+    return requestJson<FeatureFlagAuditResponse>(
+      `/api/proxy/api/v1/flags/${encodeURIComponent(flagKey)}/audit?limit=${limit}`
+    );
   },
 };
 

@@ -17,7 +17,11 @@ on:
     branches: [main]
     paths:
       - "src/product_value_system/metrics/**"
+      - "src/product_value_system/policy/**"
+      - "src/product_value_system/security/**"
       - "tests/metrics/**"
+      - "tests/unit/test_policy_engine.py"
+      - "tests/security/**"
       - "config/quality_baseline.json"
       - ".github/workflows/quality_metrics.yml"
   workflow_dispatch:
@@ -86,9 +90,25 @@ jobs:
           retention-days: 14
 
   mutation-testing:
-    name: Mutation Testing Gate (>= 75% Score)
+    name: Mutation Testing Gate (${{ matrix.name }} >= 75%)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: metrics
+            path: src/product_value_system/metrics/technical_debt.py
+            tests: tests/metrics/test_technical_debt.py
+            min_score: "75.0"
+          - name: policy
+            path: src/product_value_system/policy/engine.py
+            tests: tests/unit/test_policy_engine.py
+            min_score: "75.0"
+          - name: security
+            path: src/product_value_system/security/hybrid_detector.py
+            tests: tests/security/test_secret_detection.py
+            min_score: "75.0"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -104,29 +124,29 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,quality]"
 
-      - name: Restore mutmut cache
+      - name: Restore mutmut cache (${{ matrix.name }})
         uses: actions/cache@v4
         with:
           path: .mutmut-cache
-          key: mutmut-${{ runner.os }}-${{ hashFiles('src/product_value_system/metrics/*.py', 'tests/metrics/*.py') }}
+          key: mutmut-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles(matrix.path, matrix.tests) }}
           restore-keys: |
-            mutmut-${{ runner.os }}-
+            mutmut-${{ runner.os }}-${{ matrix.name }}-
 
-      - name: Run mutation testing on critical metrics & quality gate core (>= 75%)
+      - name: Run mutation testing on ${{ matrix.name }} (>= ${{ matrix.min_score }}%)
         run: |
           python scripts/generate_mutation_report.py \
-            --paths-to-mutate src/product_value_system/metrics/technical_debt.py \
-            --tests-dir tests/metrics/test_technical_debt.py \
-            --min-score 75.0 \
-            --html-output docs/metrics/_reports/mutation_report.html \
-            --json-output docs/metrics/_reports/mutation_report.json
+            --paths-to-mutate ${{ matrix.path }} \
+            --tests-dir ${{ matrix.tests }} \
+            --min-score ${{ matrix.min_score }} \
+            --html-output docs/metrics/_reports/mutation_report_${{ matrix.name }}.html \
+            --json-output docs/metrics/_reports/mutation_report_${{ matrix.name }}.json
 
-      - name: Upload mutation testing artifact
+      - name: Upload mutation testing artifact (${{ matrix.name }})
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.name }}
           path: |
-            docs/metrics/_reports/mutation_report.html
-            docs/metrics/_reports/mutation_report.json
+            docs/metrics/_reports/mutation_report_${{ matrix.name }}.html
+            docs/metrics/_reports/mutation_report_${{ matrix.name }}.json
           retention-days: 14

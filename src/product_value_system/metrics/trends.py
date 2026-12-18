@@ -165,8 +165,16 @@ class TrendTracker:
         *,
         avg_tolerance_pct: float = 5.0,
         allow_complex_increase: int = 0,
+        mi_drop_tolerance: float = 2.0,
+        debt_increase_tolerance_days: float = 0.25,
     ) -> TrendComparison:
-        """Evaluate whether ``current`` regressed compared to ``baseline``."""
+        """Evaluate whether ``current`` regressed compared to ``baseline``.
+
+        Blocks regressions on average complexity, complex function count,
+        maximum complexity (> 15), Maintainability Index drops exceeding
+        ``mi_drop_tolerance`` points, and SQALE technical debt increases
+        exceeding ``debt_increase_tolerance_days`` person-days.
+        """
         delta_avg = current.average_complexity - baseline.average_complexity
         delta_max = current.max_complexity - baseline.max_complexity
         delta_complex = current.complex_functions - baseline.complex_functions
@@ -189,6 +197,18 @@ class TrendTracker:
             reasons.append(
                 f"Maximum function complexity increased from {baseline.max_complexity} "
                 f"to {current.max_complexity}"
+            )
+        if baseline.average_mi > 0 and delta_mi < -mi_drop_tolerance:
+            reasons.append(
+                f"Average Maintainability Index dropped from {baseline.average_mi:.2f} "
+                f"to {current.average_mi:.2f} (delta={delta_mi:.2f}, "
+                f"tolerance=-{mi_drop_tolerance:.2f})"
+            )
+        if delta_debt > debt_increase_tolerance_days:
+            reasons.append(
+                f"Technical debt increased from {baseline.debt_person_days:.2f}d "
+                f"to {current.debt_person_days:.2f}d (+{delta_debt:.2f}d > "
+                f"{debt_increase_tolerance_days:.2f}d tolerance)"
             )
 
         return TrendComparison(

@@ -121,6 +121,7 @@ class ProductionSettings:
     enable_integrations: bool = True
     enable_platform_catalog: bool = True
     enable_finops: bool = True
+    enable_feature_flags: bool = True
     enable_worker: bool = True
     workflow_engine: str = "local"
     temporal_address: str = "localhost:7233"
@@ -138,68 +139,75 @@ class ProductionSettings:
         default_factory=lambda: Path(tempfile.gettempdir()) / "pvs-gdpr-exports"
     )
 
+    @staticmethod
+    def _parse_api_keys(
+        raw_keys: str,
+    ) -> tuple[dict[str, TenantContext], dict[str, AuditPrincipal]]:
+        """Parse ``PVS_API_KEYS_JSON`` into control-plane and audit principal maps."""
+        api_keys: dict[str, TenantContext] = {}
+        audit_principals: dict[str, AuditPrincipal] = {}
+        if not raw_keys:
+            return api_keys, audit_principals
+        try:
+            parsed = json.loads(raw_keys)
+        except json.JSONDecodeError as exc:
+            logger.warning("Ignoring malformed PVS_API_KEYS_JSON: %s", exc)
+            return api_keys, audit_principals
+        if not isinstance(parsed, dict):
+            return api_keys, audit_principals
+        for key_val, meta in parsed.items():
+            if not isinstance(meta, dict):
+                continue
+            role = str(meta.get("role", "developer")).lower()
+            perms_raw = meta.get("permissions")
+            perms = (
+                frozenset(str(p) for p in perms_raw)
+                if isinstance(perms_raw, list)
+                else DEFAULT_ROLE_PERMISSIONS.get(role, DEFAULT_ROLE_PERMISSIONS["viewer"])
+            )
+            user_id = str(meta.get("user_id", "api-user"))
+            api_keys[str(key_val)] = TenantContext(
+                tenant_id=str(meta.get("tenant_id", "default")),
+                user_id=user_id,
+                role=role,
+                permissions=perms,
+                auth_method="api_key",
+            )
+            audit_principals[str(key_val)] = AuditPrincipal(
+                user_id=user_id, role=role, permissions=perms
+            )
+        return api_keys, audit_principals
+
+    @staticmethod
+    def _parse_oidc_group_map(raw_groups: str) -> dict[str, dict[str, str]]:
+        """Parse ``PVS_OIDC_GROUP_MAP_JSON`` into squad/role mapping entries."""
+        oidc_group_map: dict[str, dict[str, str]] = {}
+        if not raw_groups:
+            return oidc_group_map
+        try:
+            parsed_groups = json.loads(raw_groups)
+        except json.JSONDecodeError as exc:
+            logger.warning("Ignoring malformed PVS_OIDC_GROUP_MAP_JSON: %s", exc)
+            return oidc_group_map
+        if not isinstance(parsed_groups, dict):
+            return oidc_group_map
+        for grp_name, mapping in parsed_groups.items():
+            if isinstance(mapping, dict):
+                oidc_group_map[str(grp_name)] = {str(k): str(v) for k, v in mapping.items()}
+        return oidc_group_map
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> ProductionSettings:
-        """Execute from env for ``ProductionSettings``.
-
-        Args:
-            env: Input value for env.
-
-        Returns:
-            ProductionSettings: Computed result of ``from_env``.
-        """
+        """Build ``ProductionSettings`` from environment variables."""
         environ = os.environ if env is None else env
         default_sqlite = str(Path(tempfile.gettempdir()) / "pvs-control-plane.db")
         db_url = environ.get("DATABASE_URL") or f"sqlite:///{default_sqlite}"
-
-        api_keys: dict[str, TenantContext] = {}
-        audit_principals: dict[str, AuditPrincipal] = {}
-        raw_keys = environ.get("PVS_API_KEYS_JSON", "").strip()
-        if raw_keys:
-            try:
-                parsed = json.loads(raw_keys)
-                if isinstance(parsed, dict):
-                    for key_val, meta in parsed.items():
-                        if not isinstance(meta, dict):
-                            continue
-                        role = str(meta.get("role", "developer")).lower()
-                        perms_raw = meta.get("permissions")
-                        perms = (
-                            frozenset(str(p) for p in perms_raw)
-                            if isinstance(perms_raw, list)
-                            else DEFAULT_ROLE_PERMISSIONS.get(
-                                role, DEFAULT_ROLE_PERMISSIONS["viewer"]
-                            )
-                        )
-                        api_keys[str(key_val)] = TenantContext(
-                            tenant_id=str(meta.get("tenant_id", "default")),
-                            user_id=str(meta.get("user_id", "api-user")),
-                            role=role,
-                            permissions=perms,
-                            auth_method="api_key",
-                        )
-                        audit_principals[str(key_val)] = AuditPrincipal(
-                            user_id=str(meta.get("user_id", "api-user")),
-                            role=role,
-                            permissions=perms,
-                        )
-            except json.JSONDecodeError as exc:
-                logger.warning("Ignoring malformed PVS_API_KEYS_JSON: %s", exc)
-
-        oidc_group_map: dict[str, dict[str, str]] = {}
-        raw_groups = environ.get("PVS_OIDC_GROUP_MAP_JSON", "").strip()
-        if raw_groups:
-            try:
-                parsed_groups = json.loads(raw_groups)
-                if isinstance(parsed_groups, dict):
-                    for grp_name, mapping in parsed_groups.items():
-                        if isinstance(mapping, dict):
-                            oidc_group_map[str(grp_name)] = {
-                                str(k): str(v) for k, v in mapping.items()
-                            }
-            except json.JSONDecodeError as exc:
-                logger.warning("Ignoring malformed PVS_OIDC_GROUP_MAP_JSON: %s", exc)
-
+        api_keys, audit_principals = cls._parse_api_keys(
+            environ.get("PVS_API_KEYS_JSON", "").strip()
+        )
+        oidc_group_map = cls._parse_oidc_group_map(
+            environ.get("PVS_OIDC_GROUP_MAP_JSON", "").strip()
+        )
         raw_wf = environ.get("PVS_WORKFLOW_ENGINE", "local").strip().lower()
         workflow_engine_mode = raw_wf if raw_wf in {"local", "temporal"} else "local"
         raw_executor = environ.get("PVS_WORKER_EXECUTOR", "mock").strip().lower()
@@ -236,6 +244,7 @@ class ProductionSettings:
                 environ.get("PVS_ENABLE_PLATFORM_CATALOG"), True
             ),
             enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
+            enable_feature_flags=_parse_bool(environ.get("PVS_ENABLE_FEATURE_FLAGS"), True),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
             workflow_engine=workflow_engine_mode,
             temporal_address=environ.get("TEMPORAL_ADDRESS", "localhost:7233"),
@@ -374,6 +383,348 @@ class _DefaultKnowledgeBaseTool:
         }
 
 
+async def _maybe_await(obj: Any, *method_names: str) -> None:
+    """Invoke the first callable lifecycle method on ``obj``, awaiting if coroutine."""
+    if obj is None:
+        return
+    for name in method_names:
+        fn = getattr(obj, name, None)
+        if not callable(fn):
+            continue
+        res = fn()
+        if hasattr(res, "__await__"):
+            await res
+        return
+
+
+def _resolve_audit_logger(
+    cfg: ProductionSettings, store: DurableRunStore, audit_logger: AuditLogger | None
+) -> tuple[AuditLogger | None, AuditStore | None]:
+    """Build or return the active ``AuditLogger`` and its optional managed store."""
+    if audit_logger is not None or not cfg.enable_audit:
+        return audit_logger, None
+    if not cfg.audit_signing_key and not cfg.allow_anonymous_dev:
+        logger.warning(
+            "PVS_AUDIT_SIGNING_KEY is unset; generating an ephemeral per-pod key. "
+            "Set PVS_AUDIT_SIGNING_KEY via Vault/ESO for cross-pod HMAC verification."
+        )
+    signing_key: bytes | str = (
+        cfg.audit_signing_key if cfg.audit_signing_key else generate_signing_key()
+    )
+    managed_store = _build_audit_store(cfg.database_url, store)
+    audit = AuditLogger(store=managed_store, signing_key=signing_key, enable_async=False)
+    return audit, managed_store
+
+
+def _resolve_stage_executor(
+    cfg: ProductionSettings, stage_executor: StageExecutor | None
+) -> StageExecutor | None:
+    """Resolve the background worker stage executor from explicit override or config."""
+    if stage_executor is not None:
+        return stage_executor
+    exec_mode = cfg.worker_executor.strip().lower()
+    if exec_mode == "live":
+        return LiveAgentStageExecutor(provider=cfg.model_provider)
+    if exec_mode == "orchestrated":
+        from product_value_system.workflows.stage_runner import OrchestratedStageRunner
+
+        return OrchestratedStageRunner(provider=cfg.model_provider)
+    return None
+
+
+def _resolve_workflow_engine(
+    cfg: ProductionSettings,
+    workflow_engine: Any | None,
+    job_queue: RunJobQueue,
+    worker: DurableRunWorker | None,
+) -> Any:
+    """Select Temporal or local durable workflow engine."""
+    if workflow_engine is not None:
+        return workflow_engine
+    from product_value_system.workflows.engine import LocalWorkflowEngine, TemporalWorkflowEngine
+
+    if cfg.workflow_engine == "temporal":
+        return TemporalWorkflowEngine(
+            target_host=cfg.temporal_address,
+            namespace=cfg.temporal_namespace,
+            task_queue=cfg.temporal_task_queue,
+            api_key=cfg.temporal_api_key or None,
+        )
+    return LocalWorkflowEngine(job_queue=job_queue, worker=worker)
+
+
+def _resolve_github_app(cfg: ProductionSettings, github_app_client: Any | None) -> Any | None:
+    """Instantiate ``GitHubAppClient`` when App credentials are configured."""
+    if github_app_client is not None:
+        return github_app_client
+    if not (cfg.github_app_id and cfg.github_installation_id and cfg.github_private_key_pem):
+        return None
+    from product_value_system.integrations.github_app import GitHubAppClient, GitHubAppConfig
+
+    return GitHubAppClient(
+        GitHubAppConfig(
+            app_id=cfg.github_app_id,
+            installation_id=cfg.github_installation_id,
+            private_key_pem=cfg.github_private_key_pem,
+        )
+    )
+
+
+def _mount_control_plane_routers(
+    app: FastAPI,
+    *,
+    cfg: ProductionSettings,
+    store: DurableRunStore,
+    platform_store: PlatformCatalogStore,
+    finops: DistributedFinOpsBudget | None,
+    workflow_engine: Any,
+    job_queue: RunJobQueue,
+    event_bus: RunEventBus,
+    worker: DurableRunWorker | None,
+    devx: DevXTracker | None,
+    audit: AuditLogger | None,
+    authenticator: ControlPlaneAuthenticator,
+    rate_limiter: DistributedRateLimiter,
+    github_app: Any | None,
+    flag_repository: Any | None,
+    tool_registry: ToolRegistry | None,
+    mcp_server: MCPServer | None,
+) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
+    """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
+    if cfg.enable_control_plane:
+        app.include_router(
+            create_control_plane_router(
+                run_store=store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                job_queue=job_queue,
+                event_bus=event_bus,
+                worker=worker,
+                platform_store=platform_store,
+                finops_budget=finops,
+                workflow_engine=workflow_engine,
+            )
+        )
+    if cfg.enable_platform_catalog:
+        app.include_router(
+            create_platform_catalog_router(
+                platform_store=platform_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+            )
+        )
+    if cfg.enable_finops and finops is not None:
+        app.include_router(
+            create_finops_router(
+                finops_budget=finops,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                workflow_engine=workflow_engine,
+            )
+        )
+
+    active_flag_repo = flag_repository
+    if cfg.enable_feature_flags:
+        from product_value_system.api.routes.feature_flags import create_feature_flags_router
+        from product_value_system.feature_flags.store import InMemoryFlagRepository
+
+        if active_flag_repo is None:
+            active_flag_repo = InMemoryFlagRepository()
+        app.include_router(
+            create_feature_flags_router(
+                repository=active_flag_repo,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+            )
+        )
+
+    active_mcp: MCPServer | None = mcp_server
+    a2a_registry = A2ARegistry()
+    if cfg.enable_protocols:
+        if active_mcp is None:
+            resolved_registry = tool_registry or ToolRegistry(PolicyEngine())
+            if resolved_registry.get_tool("knowledge_base") is None:
+                resolved_registry.register(_DefaultKnowledgeBaseTool())
+            active_mcp = MCPServer(resolved_registry, audit_logger=audit)
+        a2a_dispatcher = A2ATaskDispatcher(run_store=store, registry=a2a_registry)
+        app.include_router(
+            create_protocols_router(
+                mcp_server=active_mcp,
+                a2a_registry=a2a_registry,
+                a2a_dispatcher=a2a_dispatcher,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                event_bus=event_bus,
+            )
+        )
+
+    if cfg.enable_integrations:
+        from product_value_system.api.routes.integrations import create_integrations_router
+
+        app.include_router(
+            create_integrations_router(
+                run_store=store,
+                devx_tracker=devx,
+                audit_logger=audit,
+                github_webhook_secret=cfg.github_webhook_secret,
+                slack_signing_secret=cfg.slack_signing_secret,
+                jira_webhook_secret=cfg.jira_webhook_secret,
+                jira_trigger_label=cfg.jira_trigger_label,
+                job_queue=job_queue,
+                event_bus=event_bus,
+                worker=worker,
+                platform_store=platform_store,
+                finops_budget=finops,
+                workflow_engine=workflow_engine,
+                github_app_client=github_app,
+            )
+        )
+    return active_mcp, a2a_registry, active_flag_repo
+
+
+def _configure_redis_clients(
+    cfg: ProductionSettings,
+    state: dict[str, Any],
+    rate_limiter: DistributedRateLimiter,
+    event_bus: RunEventBus,
+    finops: DistributedFinOpsBudget | None,
+) -> None:
+    """Attach an existing or URL-initialized async Redis client to runtime services."""
+    if state["redis"] is None and cfg.redis_url:
+        try:
+            import redis.asyncio as aioredis
+
+            state["redis"] = aioredis.from_url(cfg.redis_url)
+            rate_limiter.set_redis_client(state["redis"])
+        except Exception as exc:
+            logger.warning("Redis connection skipped (%s); using local fallback", exc)
+            return
+    if state["redis"] is not None:
+        event_bus.set_redis_client(state["redis"])
+        if finops is not None:
+            finops.set_redis_client(state["redis"])
+
+
+def _build_lifespan(
+    *,
+    cfg: ProductionSettings,
+    state: dict[str, Any],
+    store: DurableRunStore,
+    platform_store: PlatformCatalogStore,
+    finops: DistributedFinOpsBudget | None,
+    job_queue: RunJobQueue,
+    managed_audit_store: AuditStore | None,
+    rate_limiter: DistributedRateLimiter,
+    event_bus: RunEventBus,
+    worker: DurableRunWorker | None,
+    github_app: Any | None,
+) -> Any:
+    """Create the managed ASGI lifespan context for startup and graceful shutdown."""
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if cfg.enable_tracing:
+            try:
+                init_tracing()
+            except Exception as exc:
+                logger.warning("Tracing initialization degraded (%s)", exc)
+
+        await store.initialize()
+        await platform_store.initialize()
+        await _maybe_await(finops, "initialize")
+        await job_queue.initialize()
+        await _maybe_await(managed_audit_store, "initialize")
+        _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
+        if worker is not None:
+            worker.start()
+
+        state["started"] = True
+        logger.info("PVS production control plane started (%s)", store.get_pool_stats())
+        try:
+            yield
+        finally:
+            state["started"] = False
+            await _maybe_await(worker, "stop")
+            await job_queue.close()
+            await _maybe_await(finops, "close")
+            await platform_store.close()
+            await _maybe_await(managed_audit_store, "close")
+            await store.close()
+            await _maybe_await(github_app, "close")
+            await _maybe_await(state["redis"], "aclose", "close")
+            logger.info("PVS production control plane shut down cleanly")
+
+    return _lifespan
+
+
+def _resolve_runtime_services(
+    cfg: ProductionSettings,
+    *,
+    store: DurableRunStore,
+    platform_store: PlatformCatalogStore,
+    job_queue: RunJobQueue,
+    event_bus: RunEventBus,
+    devx_tracker: DevXTracker | None,
+    audit_logger: AuditLogger | None,
+    finops_budget: DistributedFinOpsBudget | None,
+    worker: DurableRunWorker | None,
+    stage_executor: StageExecutor | None,
+    gdpr_handler: GDPRHandler | None,
+    redis_client: Any | None,
+) -> tuple[
+    DevXTracker | None,
+    AuditLogger | None,
+    AuditStore | None,
+    DistributedFinOpsBudget | None,
+    DurableRunWorker | None,
+    GDPRHandler | None,
+]:
+    """Assemble optional DevX, Audit, FinOps, Worker, and GDPR runtime services."""
+    active_devx = devx_tracker or (
+        DevXTracker({"enabled": True, "privacy": {"aggregate_only": True, "anonymize": True}})
+        if cfg.enable_devx
+        else None
+    )
+    active_audit, managed_audit_store = _resolve_audit_logger(cfg, store, audit_logger)
+    active_finops = finops_budget or (
+        DistributedFinOpsBudget(
+            ledger_store=_build_finops_ledger_store(cfg.database_url, store),
+            platform_store=platform_store,
+            redis_client=redis_client,
+            audit_logger=active_audit,
+        )
+        if cfg.enable_finops
+        else None
+    )
+    resolved_stage_executor = _resolve_stage_executor(cfg, stage_executor)
+    active_worker = worker or (
+        DurableRunWorker(
+            run_store=store,
+            job_queue=job_queue,
+            event_bus=event_bus,
+            stage_executor=resolved_stage_executor,
+            finops_budget=active_finops,
+        )
+        if cfg.enable_worker and cfg.workflow_engine != "temporal"
+        else None
+    )
+    active_gdpr = gdpr_handler or (
+        GDPRHandler(audit_logger=active_audit) if active_audit is not None else None
+    )
+    return (
+        active_devx,
+        active_audit,
+        managed_audit_store,
+        active_finops,
+        active_worker,
+        active_gdpr,
+    )
+
+
 def create_production_app(
     settings: ProductionSettings | None = None,
     *,
@@ -394,10 +745,9 @@ def create_production_app(
     worker: DurableRunWorker | None = None,
     stage_executor: StageExecutor | None = None,
     jwks_resolver: JWKSKeyResolver | None = None,
+    flag_repository: Any | None = None,
 ) -> FastAPI:
-    """
-    Build the fully wired production FastAPI application with managed ASGI lifespan.
-    """
+    """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
     store: DurableRunStore = run_store or _build_run_store(cfg.database_url)
     active_platform_store: PlatformCatalogStore = platform_store or _build_platform_store(
@@ -407,106 +757,45 @@ def create_production_app(
     active_event_bus: RunEventBus = event_bus or RunEventBus(
         active_job_queue, redis_client=redis_client
     )
-
     active_metrics = metrics or PVSMetrics(register_global_prometheus=False)
-
-    active_devx: DevXTracker | None = devx_tracker
-    if active_devx is None and cfg.enable_devx:
-        active_devx = DevXTracker(
-            {"enabled": True, "privacy": {"aggregate_only": True, "anonymize": True}}
-        )
-
-    active_audit: AuditLogger | None = audit_logger
-    managed_audit_store: AuditStore | None = None
-    if active_audit is None and cfg.enable_audit:
-        if not cfg.audit_signing_key and not cfg.allow_anonymous_dev:
-            logger.warning(
-                "PVS_AUDIT_SIGNING_KEY is unset; generating an ephemeral per-pod key. "
-                "Set PVS_AUDIT_SIGNING_KEY via Vault/ESO for cross-pod HMAC verification."
-            )
-        signing_key: bytes | str = (
-            cfg.audit_signing_key if cfg.audit_signing_key else generate_signing_key()
-        )
-        managed_audit_store = _build_audit_store(cfg.database_url, store)
-        active_audit = AuditLogger(
-            store=managed_audit_store,
-            signing_key=signing_key,
-            enable_async=False,
-        )
-
-    active_finops: DistributedFinOpsBudget | None = finops_budget
-    if active_finops is None and cfg.enable_finops:
-        active_finops = DistributedFinOpsBudget(
-            ledger_store=_build_finops_ledger_store(cfg.database_url, store),
-            platform_store=active_platform_store,
-            redis_client=redis_client,
-            audit_logger=active_audit,
-        )
-
-    resolved_stage_executor: StageExecutor | None = stage_executor
-    if resolved_stage_executor is None:
-        exec_mode = cfg.worker_executor.strip().lower()
-        if exec_mode == "live":
-            resolved_stage_executor = LiveAgentStageExecutor(provider=cfg.model_provider)
-        elif exec_mode == "orchestrated":
-            from product_value_system.workflows.stage_runner import OrchestratedStageRunner
-
-            resolved_stage_executor = OrchestratedStageRunner(provider=cfg.model_provider)
-
-    active_worker: DurableRunWorker | None = worker
-    if active_worker is None and cfg.enable_worker and cfg.workflow_engine != "temporal":
-        active_worker = DurableRunWorker(
-            run_store=store,
-            job_queue=active_job_queue,
-            event_bus=active_event_bus,
-            stage_executor=resolved_stage_executor,
-            finops_budget=active_finops,
-        )
-
-    from product_value_system.workflows.engine import (
-        LocalWorkflowEngine,
-        TemporalWorkflowEngine,
-        WorkflowEngine,
+    (
+        active_devx,
+        active_audit,
+        managed_audit_store,
+        active_finops,
+        active_worker,
+        active_gdpr,
+    ) = _resolve_runtime_services(
+        cfg,
+        store=store,
+        platform_store=active_platform_store,
+        job_queue=active_job_queue,
+        event_bus=active_event_bus,
+        devx_tracker=devx_tracker,
+        audit_logger=audit_logger,
+        finops_budget=finops_budget,
+        worker=worker,
+        stage_executor=stage_executor,
+        gdpr_handler=gdpr_handler,
+        redis_client=redis_client,
     )
-
-    active_workflow_engine: WorkflowEngine
-    if workflow_engine is not None:
-        active_workflow_engine = workflow_engine
-    elif cfg.workflow_engine == "temporal":
-        active_workflow_engine = TemporalWorkflowEngine(
-            target_host=cfg.temporal_address,
-            namespace=cfg.temporal_namespace,
-            task_queue=cfg.temporal_task_queue,
-            api_key=cfg.temporal_api_key or None,
-        )
-    else:
-        active_workflow_engine = LocalWorkflowEngine(
-            job_queue=active_job_queue,
-            worker=active_worker,
-        )
-
-    active_gdpr: GDPRHandler | None = gdpr_handler
-    if active_gdpr is None and active_audit is not None:
-        active_gdpr = GDPRHandler(audit_logger=active_audit)
-
-    state: dict[str, Any] = {
-        "started": False,
-        "redis": redis_client,
-    }
+    active_workflow_engine = _resolve_workflow_engine(
+        cfg, workflow_engine, active_job_queue, active_worker
+    )
+    state: dict[str, Any] = {"started": False, "redis": redis_client}
 
     async def _db_health_check() -> dict[str, Any]:
         healthy = await store.health_check()
-        if healthy:
-            return {"status": "ok", "pool": store.get_pool_stats()}
-        return {"status": "error", "message": "Database connectivity check failed"}
+        return (
+            {"status": "ok", "pool": store.get_pool_stats()}
+            if healthy
+            else {"status": "error", "message": "Database connectivity check failed"}
+        )
 
     async def _startup_check() -> dict[str, Any]:
         if state["started"] and await store.health_check():
             return {"status": "ok", "detail": "lifespan_initialized"}
         return {"status": "error", "message": "Application lifespan not initialized"}
-
-    def _pool_stats() -> dict[str, Any]:
-        return store.get_pool_stats()
 
     authenticator = ControlPlaneAuthenticator(
         api_keys=cfg.api_keys,
@@ -525,33 +814,13 @@ def create_production_app(
         window_seconds=60.0,
         redis_client=redis_client,
     )
-
-    active_github_app: Any | None = github_app_client
-    if (
-        active_github_app is None
-        and cfg.github_app_id
-        and cfg.github_installation_id
-        and cfg.github_private_key_pem
-    ):
-        from product_value_system.integrations.github_app import (
-            GitHubAppClient,
-            GitHubAppConfig,
-        )
-
-        active_github_app = GitHubAppClient(
-            GitHubAppConfig(
-                app_id=cfg.github_app_id,
-                installation_id=cfg.github_installation_id,
-                private_key_pem=cfg.github_private_key_pem,
-            )
-        )
-
+    active_github_app = _resolve_github_app(cfg, github_app_client)
     app = create_app(
         metrics=active_metrics,
         metrics_api_key=cfg.metrics_api_key,
         db_check=_db_health_check,
         startup_check=_startup_check,
-        pool_stats_provider=_pool_stats,
+        pool_stats_provider=store.get_pool_stats,
         devx_tracker=active_devx,
         audit_logger=active_audit,
         gdpr_handler=active_gdpr,
@@ -560,164 +829,38 @@ def create_production_app(
         gdpr_export_dir=cfg.gdpr_export_dir,
         enable_tracing=cfg.enable_tracing,
     )
-
-    if cfg.enable_control_plane:
-        app.include_router(
-            create_control_plane_router(
-                run_store=store,
-                authenticator=authenticator,
-                rate_limiter=rate_limiter,
-                audit_logger=active_audit,
-                job_queue=active_job_queue,
-                event_bus=active_event_bus,
-                worker=active_worker,
-                platform_store=active_platform_store,
-                finops_budget=active_finops,
-                workflow_engine=active_workflow_engine,
-            )
-        )
-
-    if cfg.enable_platform_catalog:
-        app.include_router(
-            create_platform_catalog_router(
-                platform_store=active_platform_store,
-                authenticator=authenticator,
-                rate_limiter=rate_limiter,
-                audit_logger=active_audit,
-            )
-        )
-
-    if cfg.enable_finops and active_finops is not None:
-        app.include_router(
-            create_finops_router(
-                finops_budget=active_finops,
-                authenticator=authenticator,
-                rate_limiter=rate_limiter,
-                workflow_engine=active_workflow_engine,
-            )
-        )
-
-    active_mcp: MCPServer | None = mcp_server
-    a2a_registry = A2ARegistry()
-    if cfg.enable_protocols:
-        if active_mcp is None:
-            resolved_registry = tool_registry or ToolRegistry(PolicyEngine())
-            if resolved_registry.get_tool("knowledge_base") is None:
-                resolved_registry.register(_DefaultKnowledgeBaseTool())
-            active_mcp = MCPServer(
-                resolved_registry,
-                audit_logger=active_audit,
-            )
-        a2a_dispatcher = A2ATaskDispatcher(run_store=store, registry=a2a_registry)
-        app.include_router(
-            create_protocols_router(
-                mcp_server=active_mcp,
-                a2a_registry=a2a_registry,
-                a2a_dispatcher=a2a_dispatcher,
-                authenticator=authenticator,
-                rate_limiter=rate_limiter,
-                audit_logger=active_audit,
-                event_bus=active_event_bus,
-            )
-        )
-
-    if cfg.enable_integrations:
-        from product_value_system.api.routes.integrations import create_integrations_router
-
-        app.include_router(
-            create_integrations_router(
-                run_store=store,
-                devx_tracker=active_devx,
-                audit_logger=active_audit,
-                github_webhook_secret=cfg.github_webhook_secret,
-                slack_signing_secret=cfg.slack_signing_secret,
-                jira_webhook_secret=cfg.jira_webhook_secret,
-                jira_trigger_label=cfg.jira_trigger_label,
-                job_queue=active_job_queue,
-                event_bus=active_event_bus,
-                worker=active_worker,
-                platform_store=active_platform_store,
-                finops_budget=active_finops,
-                workflow_engine=active_workflow_engine,
-                github_app_client=active_github_app,
-            )
-        )
-
-    @asynccontextmanager
-    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        if cfg.enable_tracing:
-            try:
-                init_tracing()
-            except Exception as exc:
-                logger.warning("Tracing initialization degraded (%s)", exc)
-
-        await store.initialize()
-        await active_platform_store.initialize()
-        if active_finops is not None:
-            await active_finops.initialize()
-        await active_job_queue.initialize()
-        if managed_audit_store is not None:
-            init_fn = getattr(managed_audit_store, "initialize", None)
-            if callable(init_fn):
-                res = init_fn()
-                if hasattr(res, "__await__"):
-                    await res
-
-        if state["redis"] is None and cfg.redis_url:
-            try:
-                import redis.asyncio as aioredis
-
-                state["redis"] = aioredis.from_url(cfg.redis_url)
-                rate_limiter.set_redis_client(state["redis"])
-                active_event_bus.set_redis_client(state["redis"])
-                if active_finops is not None:
-                    active_finops.set_redis_client(state["redis"])
-            except Exception as exc:
-                logger.warning("Redis connection skipped (%s); using local fallback", exc)
-        elif state["redis"] is not None:
-            active_event_bus.set_redis_client(state["redis"])
-            if active_finops is not None:
-                active_finops.set_redis_client(state["redis"])
-
-        if active_worker is not None:
-            active_worker.start()
-
-        state["started"] = True
-        logger.info("PVS production control plane started (%s)", store.get_pool_stats())
-        try:
-            yield
-        finally:
-            state["started"] = False
-            if active_worker is not None:
-                await active_worker.stop()
-            await active_job_queue.close()
-            if active_finops is not None:
-                await active_finops.close()
-            await active_platform_store.close()
-            if managed_audit_store is not None:
-                close_audit = getattr(managed_audit_store, "close", None)
-                if callable(close_audit):
-                    res = close_audit()
-                    if hasattr(res, "__await__"):
-                        await res
-            await store.close()
-            if active_github_app is not None:
-                close_gh = getattr(active_github_app, "close", None)
-                if callable(close_gh):
-                    res = close_gh()
-                    if hasattr(res, "__await__"):
-                        await res
-            if state["redis"] is not None:
-                close_fn = getattr(state["redis"], "aclose", None) or getattr(
-                    state["redis"], "close", None
-                )
-                if callable(close_fn):
-                    res = close_fn()
-                    if hasattr(res, "__await__"):
-                        await res
-            logger.info("PVS production control plane shut down cleanly")
-
-    app.router.lifespan_context = _lifespan
+    active_mcp, a2a_registry, active_flag_repo = _mount_control_plane_routers(
+        app,
+        cfg=cfg,
+        store=store,
+        platform_store=active_platform_store,
+        finops=active_finops,
+        workflow_engine=active_workflow_engine,
+        job_queue=active_job_queue,
+        event_bus=active_event_bus,
+        worker=active_worker,
+        devx=active_devx,
+        audit=active_audit,
+        authenticator=authenticator,
+        rate_limiter=rate_limiter,
+        github_app=active_github_app,
+        flag_repository=flag_repository,
+        tool_registry=tool_registry,
+        mcp_server=mcp_server,
+    )
+    app.router.lifespan_context = _build_lifespan(
+        cfg=cfg,
+        state=state,
+        store=store,
+        platform_store=active_platform_store,
+        finops=active_finops,
+        job_queue=active_job_queue,
+        managed_audit_store=managed_audit_store,
+        rate_limiter=rate_limiter,
+        event_bus=active_event_bus,
+        worker=active_worker,
+        github_app=active_github_app,
+    )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
     app.state.finops_budget = active_finops
@@ -731,6 +874,7 @@ def create_production_app(
     app.state.mcp_server = active_mcp
     app.state.a2a_registry = a2a_registry
     app.state.github_app_client = active_github_app
+    app.state.flag_repository = active_flag_repo
     return app
 
 

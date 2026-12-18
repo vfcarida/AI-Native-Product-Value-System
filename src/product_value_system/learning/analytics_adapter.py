@@ -8,6 +8,7 @@ Supports:
 - ``MockAnalyticsAdapter``: Deterministic mock adapter for tests and local demos
 """
 
+import asyncio
 import math
 import random
 import re
@@ -141,7 +142,9 @@ class SQLAnalyticsAdapter:
     ) -> MetricResult:
         """Query aggregate mean, sample size, stddev, and 95% CI."""
         if self._is_sqlite:
-            return self._query_metric_sqlite(metric_name, start_date, end_date, filters)
+            return await asyncio.to_thread(
+                self._query_metric_sqlite, metric_name, start_date, end_date, filters
+            )
         return await self._query_metric_sqlalchemy(metric_name, start_date, end_date, filters)
 
     def _validate_filter_key(self, key: str) -> str:
@@ -252,8 +255,13 @@ class SQLAnalyticsAdapter:
     ) -> TimeseriesResult:
         """Query bucketed timeseries values."""
         if self._is_sqlite:
-            return self._query_timeseries_sqlite(
-                metric_name, start_date, end_date, granularity, filters
+            return await asyncio.to_thread(
+                self._query_timeseries_sqlite,
+                metric_name,
+                start_date,
+                end_date,
+                granularity,
+                filters,
             )
         return await self._query_timeseries_sqlalchemy(
             metric_name, start_date, end_date, granularity, filters

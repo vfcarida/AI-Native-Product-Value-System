@@ -363,16 +363,16 @@ async def test_orchestrated_stage_runner_unifies_core_engines_and_sandbox() -> N
             self.created = 0
             self.destroyed = 0
 
-        async def create_sandbox(self, _cfg: Any) -> str:
+        async def create(self, _cfg: Any) -> str:
             self.created += 1
             return f"sbx-{self.created}"
 
-        async def execute_command(
-            self, _sandbox_id: str, _cmd: list[str], **_kwargs: Any
+        async def execute(
+            self, _sandbox: Any, _cmd: str, **_kwargs: Any
         ) -> _ExecResult:
             return _ExecResult(exit_code=0, stdout="sandbox_verified\n")
 
-        async def destroy_sandbox(self, _sandbox_id: str) -> None:
+        async def destroy(self, _sandbox: Any) -> None:
             self.destroyed += 1
 
     adapter = MockModelAdapter(

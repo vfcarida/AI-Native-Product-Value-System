@@ -11,15 +11,17 @@ Implements:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import sqlite3
+import threading
 import time
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from product_value_system.compliance.audit_logger import (
     AuditEvent,
@@ -27,6 +29,8 @@ from product_value_system.compliance.audit_logger import (
     AuditLogger,
     redact_sensitive_metadata,
 )
+
+_T = TypeVar("_T")
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -269,6 +273,7 @@ class SQLiteGDPRDataStore:
 
     def __init__(self, db_path: Path | str) -> None:
         self.db_path = str(db_path)
+        self._lock = threading.RLock()
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
@@ -276,9 +281,19 @@ class SQLiteGDPRDataStore:
         self._conn.executescript(_SQLITE_GDPR_DDL)
         self._conn.commit()
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
     def close(self) -> None:
         """Release underlying network or storage resources held by ``SQLiteGDPRDataStore``."""
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     def upsert_user_profile(
         self,
@@ -402,15 +417,7 @@ class SQLiteGDPRDataStore:
         )
         self._conn.commit()
 
-    async def get_user_profile(self, user_id: str) -> dict[str, Any] | None:
-        """Retrieve user profile for ``SQLiteGDPRDataStore``.
-
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            dict[str, Any] | None: Computed result of ``get_user_profile``.
-        """
+    def _get_user_profile_sync(self, user_id: str) -> dict[str, Any] | None:
         row = self._conn.execute(
             "SELECT * FROM user_profiles WHERE user_id = ?", (user_id,)
         ).fetchone()
@@ -420,15 +427,11 @@ class SQLiteGDPRDataStore:
         data["metadata"] = json.loads(data["metadata"]) if data.get("metadata") else {}
         return data
 
-    async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]:
-        """Retrieve agent executions for ``SQLiteGDPRDataStore``.
+    async def get_user_profile(self, user_id: str) -> dict[str, Any] | None:
+        """Retrieve user profile for ``SQLiteGDPRDataStore`` without blocking the event loop."""
+        return await self._run_db(self._get_user_profile_sync, user_id)
 
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            list[dict[str, Any]]: Computed result of ``get_agent_executions``.
-        """
+    def _get_agent_executions_sync(self, user_id: str) -> list[dict[str, Any]]:
         rows = self._conn.execute(
             "SELECT * FROM user_agent_executions WHERE user_id = ? ORDER BY created_at DESC",
             (user_id,),
@@ -440,30 +443,22 @@ class SQLiteGDPRDataStore:
             results.append(item)
         return results
 
-    async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]:
-        """Retrieve model calls for ``SQLiteGDPRDataStore``.
+    async def get_agent_executions(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve agent executions for ``SQLiteGDPRDataStore`` off the event loop."""
+        return await self._run_db(self._get_agent_executions_sync, user_id)
 
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            list[dict[str, Any]]: Computed result of ``get_model_calls``.
-        """
+    def _get_model_calls_sync(self, user_id: str) -> list[dict[str, Any]]:
         rows = self._conn.execute(
             "SELECT * FROM user_model_calls WHERE user_id = ? ORDER BY created_at DESC",
             (user_id,),
         ).fetchall()
         return [dict(row) for row in rows]
 
-    async def anonymize_user_profile(self, user_id: str) -> int:
-        """Execute anonymize user profile for ``SQLiteGDPRDataStore``.
+    async def get_model_calls(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve model calls for ``SQLiteGDPRDataStore`` off the event loop."""
+        return await self._run_db(self._get_model_calls_sync, user_id)
 
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            int: Computed result of ``anonymize_user_profile``.
-        """
+    def _anonymize_user_profile_sync(self, user_id: str) -> int:
         cursor = self._conn.execute(
             """
             UPDATE user_profiles
@@ -478,35 +473,31 @@ class SQLiteGDPRDataStore:
         self._conn.commit()
         return cursor.rowcount
 
-    async def delete_agent_executions(self, user_id: str) -> int:
-        """Delete agent executions for ``SQLiteGDPRDataStore``.
+    async def anonymize_user_profile(self, user_id: str) -> int:
+        """Execute anonymize user profile for ``SQLiteGDPRDataStore`` off the event loop."""
+        return await self._run_db(self._anonymize_user_profile_sync, user_id)
 
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            int: Computed result of ``delete_agent_executions``.
-        """
+    def _delete_agent_executions_sync(self, user_id: str) -> int:
         cursor = self._conn.execute(
             "DELETE FROM user_agent_executions WHERE user_id = ?", (user_id,)
         )
         self._conn.commit()
         return cursor.rowcount
 
-    async def delete_model_calls(self, user_id: str) -> int:
-        """Delete model calls for ``SQLiteGDPRDataStore``.
+    async def delete_agent_executions(self, user_id: str) -> int:
+        """Delete agent executions for ``SQLiteGDPRDataStore`` off the event loop."""
+        return await self._run_db(self._delete_agent_executions_sync, user_id)
 
-        Args:
-            user_id: Input value for user id.
-
-        Returns:
-            int: Computed result of ``delete_model_calls``.
-        """
+    def _delete_model_calls_sync(self, user_id: str) -> int:
         cursor = self._conn.execute(
             "DELETE FROM user_model_calls WHERE user_id = ?", (user_id,)
         )
         self._conn.commit()
         return cursor.rowcount
+
+    async def delete_model_calls(self, user_id: str) -> int:
+        """Delete model calls for ``SQLiteGDPRDataStore`` off the event loop."""
+        return await self._run_db(self._delete_model_calls_sync, user_id)
 
 
 class GDPRHandler:

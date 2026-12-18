@@ -903,8 +903,65 @@ ACTIONABLE_ERROR_CATALOG: dict[str, ErrorCatalogEntry] = {
             documentation_link="docs/troubleshooting/runbooks/outcome_attribution_warnings.md",
             keywords=("power analysis", "underpowered", "mde", "experiment"),
         ),
+        ErrorCatalogEntry(
+            code="PVS-ADPT-011",
+            category="adapters",
+            title="Upstream Provider 5xx Server Error",
+            message_template=(
+                "Upstream LLM provider returned HTTP 500/503 server error."
+            ),
+            remediation_hint=(
+                "1. Retry with exponential backoff or route through `ModelGateway` fallback.\n"
+                "2. Check provider status page and circuit-breaker metrics.\n"
+                "3. See `docs/troubleshooting/runbooks/network_failures.md`."
+            ),
+            documentation_link="docs/troubleshooting/runbooks/network_failures.md",
+            keywords=("500", "503", "internal server error", "service unavailable", "upstream"),
+        ),
+        ErrorCatalogEntry(
+            code="PVS-DEVX-001",
+            category="devx",
+            title="Unsupported Python Runtime Version",
+            message_template=(
+                "Unsupported Python version detected; PVS requires Python 3.12 or newer."
+            ),
+            remediation_hint=(
+                "1. Install Python 3.12+ via pyenv, uv, or python.org.\n"
+                "2. Recreate the virtual environment and run `pip install -e '.[dev]'`.\n"
+                "3. See `docs/onboarding/dev_environment_setup.md`."
+            ),
+            documentation_link="docs/onboarding/dev_environment_setup.md",
+            keywords=("python 3.12", "unsupported python", "python version", "venv"),
+        ),
+        ErrorCatalogEntry(
+            code="PVS-DEVX-002",
+            category="devx",
+            title="Missing Optional Dependency Group",
+            message_template=(
+                "An optional PVS feature dependency group is not installed "
+                "in the active environment."
+            ),
+            remediation_hint=(
+                "1. Install the required extra, e.g. `pip install -e '.[dev,quality,eval]'`.\n"
+                "2. Run `pvs-diagnose --category=config --verbose` to inspect installed extras.\n"
+                "3. See `docs/onboarding/dev_environment_setup.md`."
+            ),
+            documentation_link="docs/onboarding/dev_environment_setup.md",
+            keywords=("modulenotfounderror", "optional dependency", "extra", "pip install"),
+        ),
     )
 }
+
+
+def resolve_canonical_error_code(code: str) -> str:
+    """Normalize legacy underscore codes (e.g. ``AUTH_001``) to canonical ``PVS-AUTH-001``."""
+    raw = code.strip().upper()
+    if raw in ACTIONABLE_ERROR_CATALOG:
+        return raw
+    candidate = f"PVS-{raw.replace('_', '-')}"
+    if candidate in ACTIONABLE_ERROR_CATALOG:
+        return candidate
+    return raw
 
 
 def build_actionable_error(
@@ -916,14 +973,15 @@ def build_actionable_error(
     """Instantiate an ``ActionableError`` from a catalog error code.
 
     Args:
-        code: Catalog code such as ``"PVS-AUTH-001"``.
+        code: Catalog code such as ``"PVS-AUTH-001"`` (or legacy alias ``"AUTH_001"``).
         detail: Optional extra runtime context appended to the base message.
         original_exception: Optional underlying exception cause.
 
     Returns:
         Configured ``ActionableError`` with remediation hint and runbook link.
     """
-    entry = ACTIONABLE_ERROR_CATALOG.get(code)
+    canonical = resolve_canonical_error_code(code)
+    entry = ACTIONABLE_ERROR_CATALOG.get(canonical)
     if entry is None:
         return ActionableError(
             detail or f"Unknown diagnostic error code: {code}",
@@ -972,4 +1030,5 @@ __all__ = [
     "build_actionable_error",
     "list_error_catalog",
     "lookup_error_guidance",
+    "resolve_canonical_error_code",
 ]

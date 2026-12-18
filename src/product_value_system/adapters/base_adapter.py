@@ -1,9 +1,14 @@
 """
 Base adapter protocol export and transparent complexity-routed adapter wrapper (EVO-026).
+
+.. deprecated:: 4.35.0
+    Prefer :class:`product_value_system.gateway.ModelGateway` for unified routing,
+    caching, OWASP/secret guardrails, and FinOps enforcement.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -31,6 +36,12 @@ class RoutedModelAdapter:
         default_adapter: ModelAdapter | None = None,
         max_fallback_attempts: int = 3,
     ) -> None:
+        warnings.warn(
+            "RoutedModelAdapter is deprecated in favor of "
+            "product_value_system.gateway.ModelGateway.",
+            PendingDeprecationWarning,
+            stacklevel=2,
+        )
         self.router = router
         self.adapter_factory = adapter_factory
         self.quality_validator = quality_validator

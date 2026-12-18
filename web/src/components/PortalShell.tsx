@@ -7,6 +7,7 @@ import {
   Activity,
   CheckSquare,
   DollarSign,
+  Flag,
   FolderGit2,
   KeyRound,
   LayoutDashboard,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/runs/new", label: "Run Launcher", icon: PlayCircle },
   { href: "/approvals", label: "HITL Approvals", icon: CheckSquare },
   { href: "/finops", label: "FinOps & Budgets", icon: DollarSign },
+  { href: "/flags", label: "Feature Flags", icon: Flag },
   { href: "/governance", label: "Governance & Audit", icon: ShieldCheck },
 ];
 
@@ -321,7 +323,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    AI-Native IDP v4.1
+                    AI-Native IDP v4.35
                   </div>
                 </div>
               </div>

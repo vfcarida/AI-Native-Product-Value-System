@@ -92,6 +92,11 @@ class Harness:
         quality_validator: QualityValidator | None = None,
         advanced_router: AdvancedRouter | None = None,
         enable_advanced_routing: bool | None = None,
+        model_gateway: Any | None = None,
+        context_manager: Any | None = None,
+        memory_manager: Any | None = None,
+        quality_tracker: Any | None = None,
+        enhanced_checkpoint_manager: Any | None = None,
     ) -> None:
         """
         Initialize harness.
@@ -105,11 +110,21 @@ class Harness:
             model_adapter: Model adapter for LLM invocations (optional)
             input_validator: Prompt injection input validator (optional)
             trajectory_capture: Optional trajectory capture collector (disabled by default)
+            model_gateway: Optional unified :class:`ModelGateway` replacing raw adapters
+            context_manager: Optional 4-layer OWASP ASI06 :class:`ContextManager`
+            memory_manager: Optional token-budgeted :class:`MemoryManager`
+            quality_tracker: Optional real-time :class:`QualityTracker`
+            enhanced_checkpoint_manager: Optional async :class:`EnhancedCheckpointManager`
         """
         self.context = context or ExecutionContext(run_id="default-run")
         self.budget = budget or Budget()
         self.guardrails = guardrails or Guardrails()
-        self.model_adapter: ModelAdapter = model_adapter or MockModelAdapter()
+        self.model_gateway: Any | None = model_gateway
+        self.model_adapter: ModelAdapter = model_adapter or model_gateway or MockModelAdapter()
+        self.context_manager: Any | None = context_manager
+        self.memory_manager: Any | None = memory_manager
+        self.quality_tracker: Any | None = quality_tracker
+        self.enhanced_checkpoint_manager: Any | None = enhanced_checkpoint_manager
         self.model_router: ModelRouter | None = model_router
         self.adapter_factory: AdapterFactory | None = adapter_factory
         self.quality_validator: QualityValidator | None = quality_validator
@@ -150,6 +165,37 @@ class Harness:
     def set_trajectory_capture(self, capture: TrajectoryCapture) -> None:
         """Attach or replace the active ``TrajectoryCapture`` collector."""
         self.trajectory_capture = capture
+
+    async def save_async_checkpoint(
+        self,
+        step_number: int,
+        state: dict[str, Any],
+        *,
+        metadata: dict[str, Any] | None = None,
+    ) -> str | None:
+        """Persist checkpoint via ``enhanced_checkpoint_manager`` or sync fallback."""
+        if self.enhanced_checkpoint_manager is not None:
+            cp_id: str = await self.enhanced_checkpoint_manager.save_checkpoint(
+                agent_id=self.context.agent_name or self.context.run_id,
+                state=state,
+                step_number=step_number,
+                metadata=metadata or {"run_id": self.context.run_id},
+            )
+            return cp_id
+        saved = self.save_checkpoint(step_number, state)
+        return str(saved) if saved is not None else None
+
+    async def load_async_checkpoint(
+        self, checkpoint_id: str | None = None
+    ) -> dict[str, Any] | None:
+        """Restore checkpoint via ``enhanced_checkpoint_manager`` or sync fallback."""
+        if self.enhanced_checkpoint_manager is not None and checkpoint_id is not None:
+            loaded: dict[str, Any] | None = await self.enhanced_checkpoint_manager.load_checkpoint(
+                checkpoint_id
+            )
+            return loaded
+        cp = self.load_checkpoint()
+        return cp.state if cp is not None else None
 
     def kill(self) -> None:
         """Kill switch: stop execution immediately."""

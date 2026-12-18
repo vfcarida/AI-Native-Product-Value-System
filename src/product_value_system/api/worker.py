@@ -25,7 +25,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import uuid4
 
 from product_value_system.persistence.run_store import (
@@ -34,6 +34,8 @@ from product_value_system.persistence.run_store import (
     DurableRunStore,
     new_approval_id,
 )
+
+_T = TypeVar("_T")
 
 logger = logging.getLogger(__name__)
 
@@ -274,59 +276,70 @@ class SQLiteRunJobQueue:
         self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
     def _require_conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise RuntimeError("SQLiteRunJobQueue is not initialized; call initialize() first")
         return self._conn
 
+    def _initialize_sync(self) -> None:
+        if self._conn is not None:
+            return
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS run_jobs (
+                job_id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL,
+                tenant_id TEXT NOT NULL,
+                job_type TEXT NOT NULL CHECK (job_type IN ('start', 'resume')),
+                status TEXT NOT NULL CHECK (
+                    status IN ('queued', 'leased', 'completed', 'failed', 'dead_letter')
+                ),
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                max_attempts INTEGER NOT NULL DEFAULT 3,
+                worker_id TEXT,
+                lease_expires_at TEXT,
+                last_error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_run_jobs_claim
+                ON run_jobs(status, lease_expires_at, created_at);
+            CREATE TABLE IF NOT EXISTS run_events (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL,
+                tenant_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                stage_name TEXT NOT NULL DEFAULT '',
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_run_events_run_tenant_seq
+                ON run_events(run_id, tenant_id, seq);
+            """
+        )
+        conn.commit()
+        self._conn = conn
+
     async def initialize(self) -> None:
         """Initialize backing schema and runtime connections for ``SQLiteRunJobQueue``."""
-        with self._lock:
-            if self._conn is not None:
-                return
-            if self.db_path != ":memory:":
-                Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA busy_timeout = 5000")
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS run_jobs (
-                    job_id TEXT PRIMARY KEY,
-                    run_id TEXT NOT NULL,
-                    tenant_id TEXT NOT NULL,
-                    job_type TEXT NOT NULL CHECK (job_type IN ('start', 'resume')),
-                    status TEXT NOT NULL CHECK (
-                        status IN ('queued', 'leased', 'completed', 'failed', 'dead_letter')
-                    ),
-                    payload_json TEXT NOT NULL DEFAULT '{}',
-                    attempts INTEGER NOT NULL DEFAULT 0,
-                    max_attempts INTEGER NOT NULL DEFAULT 3,
-                    worker_id TEXT,
-                    lease_expires_at TEXT,
-                    last_error TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    completed_at TEXT
-                );
-                CREATE INDEX IF NOT EXISTS idx_run_jobs_claim
-                    ON run_jobs(status, lease_expires_at, created_at);
-                CREATE TABLE IF NOT EXISTS run_events (
-                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                    run_id TEXT NOT NULL,
-                    tenant_id TEXT NOT NULL,
-                    event_type TEXT NOT NULL,
-                    stage_name TEXT NOT NULL DEFAULT '',
-                    payload_json TEXT NOT NULL DEFAULT '{}',
-                    created_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_run_events_run_tenant_seq
-                    ON run_events(run_id, tenant_id, seq);
-                """
-            )
-            conn.commit()
-            self._conn = conn
+        await self._run_db(self._initialize_sync)
 
     @staticmethod
     def _row_to_job(row: Any) -> RunJob:
@@ -351,6 +364,36 @@ class SQLiteRunJobQueue:
             completed_at=_dt(row["completed_at"]),
         )
 
+    def _enqueue_sync(self, job: RunJob) -> RunJob:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO run_jobs (
+                job_id, run_id, tenant_id, job_type, status, payload_json,
+                attempts, max_attempts, worker_id, lease_expires_at,
+                last_error, created_at, updated_at, completed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                job.job_id,
+                job.run_id,
+                job.tenant_id,
+                job.job_type,
+                job.status,
+                json.dumps(job.payload),
+                job.attempts,
+                job.max_attempts,
+                None,
+                None,
+                "",
+                job.created_at.isoformat(timespec="microseconds"),
+                job.updated_at.isoformat(timespec="microseconds"),
+                None,
+            ),
+        )
+        conn.commit()
+        return job
+
     async def enqueue(
         self,
         *,
@@ -360,18 +403,7 @@ class SQLiteRunJobQueue:
         payload: dict[str, Any] | None = None,
         max_attempts: int = 3,
     ) -> RunJob:
-        """Execute enqueue for ``SQLiteRunJobQueue``.
-
-        Args:
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-            job_type: Input value for job type.
-            payload: Input value for payload.
-            max_attempts: Input value for max attempts.
-
-        Returns:
-            RunJob: Computed result of ``enqueue``.
-        """
+        """Execute enqueue for ``SQLiteRunJobQueue`` off the event loop."""
         if job_type not in {"start", "resume"}:
             raise ValueError(f"Unsupported job_type: {job_type!r}")
         now = datetime.now(UTC)
@@ -387,35 +419,51 @@ class SQLiteRunJobQueue:
             created_at=now,
             updated_at=now,
         )
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
-                """
-                INSERT INTO run_jobs (
-                    job_id, run_id, tenant_id, job_type, status, payload_json,
-                    attempts, max_attempts, worker_id, lease_expires_at,
-                    last_error, created_at, updated_at, completed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    job.job_id,
-                    job.run_id,
-                    job.tenant_id,
-                    job.job_type,
-                    job.status,
-                    json.dumps(job.payload),
-                    job.attempts,
-                    job.max_attempts,
-                    None,
-                    None,
-                    "",
-                    job.created_at.isoformat(timespec="microseconds"),
-                    job.updated_at.isoformat(timespec="microseconds"),
-                    None,
-                ),
+        return await self._run_db(self._enqueue_sync, job)
+
+    def _claim_next_sync(self, worker_id: str, now_iso: str, lease_iso: str) -> RunJob | None:
+        conn = self._require_conn()
+        row = conn.execute(
+            """
+            SELECT * FROM run_jobs
+            WHERE (
+                status = 'queued'
+                OR (
+                    status = 'leased'
+                    AND lease_expires_at IS NOT NULL
+                    AND lease_expires_at <= ?
+                )
+            ) AND attempts < max_attempts
+            ORDER BY created_at ASC
+            LIMIT 1
+            """,
+            (now_iso,),
+        ).fetchone()
+        if row is None:
+            return None
+        cur = conn.execute(
+            """
+            UPDATE run_jobs
+            SET status = 'leased', worker_id = ?, lease_expires_at = ?,
+                attempts = attempts + 1, updated_at = ?
+            WHERE job_id = ? AND (
+                status = 'queued'
+                OR (
+                    status = 'leased'
+                    AND lease_expires_at IS NOT NULL
+                    AND lease_expires_at <= ?
+                )
             )
-            conn.commit()
-        return job
+            """,
+            (worker_id, lease_iso, now_iso, row["job_id"], now_iso),
+        )
+        conn.commit()
+        if cur.rowcount != 1:
+            return None
+        claimed = conn.execute(
+            "SELECT * FROM run_jobs WHERE job_id = ?", (row["job_id"],)
+        ).fetchone()
+        return self._row_to_job(claimed) if claimed is not None else None
 
     async def claim_next(
         self,
@@ -423,157 +471,84 @@ class SQLiteRunJobQueue:
         *,
         lease_seconds: float = 60.0,
     ) -> RunJob | None:
-        """Execute claim next for ``SQLiteRunJobQueue``.
-
-        Args:
-            worker_id: Input value for worker id.
-            lease_seconds: Input value for lease seconds.
-
-        Returns:
-            RunJob | None: Computed result of ``claim_next``.
-        """
+        """Execute claim next for ``SQLiteRunJobQueue`` off the event loop."""
         now = datetime.now(UTC)
         now_iso = now.isoformat(timespec="microseconds")
         lease_iso = (now + timedelta(seconds=max(1.0, lease_seconds))).isoformat(
             timespec="microseconds"
         )
-        with self._lock:
-            conn = self._require_conn()
-            row = conn.execute(
-                """
-                SELECT * FROM run_jobs
-                WHERE (
-                    status = 'queued'
-                    OR (
-                        status = 'leased'
-                        AND lease_expires_at IS NOT NULL
-                        AND lease_expires_at <= ?
-                    )
-                ) AND attempts < max_attempts
-                ORDER BY created_at ASC
-                LIMIT 1
-                """,
-                (now_iso,),
-            ).fetchone()
-            if row is None:
-                return None
-            cur = conn.execute(
-                """
-                UPDATE run_jobs
-                SET status = 'leased', worker_id = ?, lease_expires_at = ?,
-                    attempts = attempts + 1, updated_at = ?
-                WHERE job_id = ? AND (
-                    status = 'queued'
-                    OR (
-                        status = 'leased'
-                        AND lease_expires_at IS NOT NULL
-                        AND lease_expires_at <= ?
-                    )
-                )
-                """,
-                (worker_id, lease_iso, now_iso, row["job_id"], now_iso),
-            )
-            conn.commit()
-            if cur.rowcount != 1:
-                return None
-            claimed = conn.execute(
-                "SELECT * FROM run_jobs WHERE job_id = ?", (row["job_id"],)
-            ).fetchone()
-            return self._row_to_job(claimed) if claimed is not None else None
+        return await self._run_db(self._claim_next_sync, worker_id, now_iso, lease_iso)
+
+    def _complete_sync(self, job_id: str, now_iso: str) -> None:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            UPDATE run_jobs
+            SET status = 'completed', lease_expires_at = NULL,
+                updated_at = ?, completed_at = ?
+            WHERE job_id = ?
+            """,
+            (now_iso, now_iso, job_id),
+        )
+        conn.commit()
 
     async def complete(self, job_id: str) -> None:
-        """Execute complete for ``SQLiteRunJobQueue``.
-
-        Args:
-            job_id: Input value for job id.
-        """
+        """Execute complete for ``SQLiteRunJobQueue`` off the event loop."""
         now_iso = datetime.now(UTC).isoformat(timespec="microseconds")
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
-                """
-                UPDATE run_jobs
-                SET status = 'completed', lease_expires_at = NULL,
-                    updated_at = ?, completed_at = ?
-                WHERE job_id = ?
-                """,
-                (now_iso, now_iso, job_id),
-            )
-            conn.commit()
+        await self._run_db(self._complete_sync, job_id, now_iso)
+
+    def _fail_sync(self, job_id: str, error: str, now_iso: str) -> RunJob | None:
+        conn = self._require_conn()
+        row = conn.execute("SELECT * FROM run_jobs WHERE job_id = ?", (job_id,)).fetchone()
+        if row is None:
+            return None
+        attempts = int(row["attempts"])
+        max_attempts = int(row["max_attempts"])
+        next_status = "dead_letter" if attempts >= max_attempts else "queued"
+        conn.execute(
+            """
+            UPDATE run_jobs
+            SET status = ?, lease_expires_at = NULL, last_error = ?, updated_at = ?
+            WHERE job_id = ?
+            """,
+            (next_status, error[:2000], now_iso, job_id),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM run_jobs WHERE job_id = ?", (job_id,)).fetchone()
+        return self._row_to_job(updated) if updated is not None else None
 
     async def fail(self, job_id: str, error: str) -> RunJob | None:
-        """Execute fail for ``SQLiteRunJobQueue``.
-
-        Args:
-            job_id: Input value for job id.
-            error: Input value for error.
-
-        Returns:
-            RunJob | None: Computed result of ``fail``.
-        """
+        """Execute fail for ``SQLiteRunJobQueue`` off the event loop."""
         now_iso = datetime.now(UTC).isoformat(timespec="microseconds")
-        with self._lock:
-            conn = self._require_conn()
-            row = conn.execute("SELECT * FROM run_jobs WHERE job_id = ?", (job_id,)).fetchone()
-            if row is None:
-                return None
-            attempts = int(row["attempts"])
-            max_attempts = int(row["max_attempts"])
-            next_status = "dead_letter" if attempts >= max_attempts else "queued"
-            conn.execute(
-                """
-                UPDATE run_jobs
-                SET status = ?, lease_expires_at = NULL, last_error = ?, updated_at = ?
-                WHERE job_id = ?
-                """,
-                (next_status, error[:2000], now_iso, job_id),
-            )
-            conn.commit()
-            updated = conn.execute("SELECT * FROM run_jobs WHERE job_id = ?", (job_id,)).fetchone()
-            return self._row_to_job(updated) if updated is not None else None
+        return await self._run_db(self._fail_sync, job_id, error, now_iso)
 
-    async def append_event(
+    def _append_event_sync(
         self,
-        *,
         run_id: str,
         tenant_id: str,
         event_type: str,
-        stage_name: str = "",
-        payload: dict[str, Any] | None = None,
+        stage_name: str,
+        payload_dict: dict[str, Any],
+        now: datetime,
     ) -> RunEvent:
-        """Execute append event for ``SQLiteRunJobQueue``.
-
-        Args:
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-            event_type: Input value for event type.
-            stage_name: Input value for stage name.
-            payload: Input value for payload.
-
-        Returns:
-            RunEvent: Computed result of ``append_event``.
-        """
-        now = datetime.now(UTC)
-        payload_dict = dict(payload or {})
-        with self._lock:
-            conn = self._require_conn()
-            cur = conn.execute(
-                """
-                INSERT INTO run_events (
-                    run_id, tenant_id, event_type, stage_name, payload_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    run_id,
-                    tenant_id,
-                    event_type,
-                    stage_name,
-                    json.dumps(payload_dict),
-                    now.isoformat(timespec="microseconds"),
-                ),
-            )
-            conn.commit()
-            seq = int(cur.lastrowid or 0)
+        conn = self._require_conn()
+        cur = conn.execute(
+            """
+            INSERT INTO run_events (
+                run_id, tenant_id, event_type, stage_name, payload_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                tenant_id,
+                event_type,
+                stage_name,
+                json.dumps(payload_dict),
+                now.isoformat(timespec="microseconds"),
+            ),
+        )
+        conn.commit()
+        seq = int(cur.lastrowid or 0)
         return RunEvent(
             seq=seq,
             run_id=run_id,
@@ -584,38 +559,36 @@ class SQLiteRunJobQueue:
             created_at=now,
         )
 
-    async def fetch_events(
+    async def append_event(
         self,
-        run_id: str,
         *,
+        run_id: str,
         tenant_id: str,
-        after_seq: int = 0,
-        limit: int = 500,
+        event_type: str,
+        stage_name: str = "",
+        payload: dict[str, Any] | None = None,
+    ) -> RunEvent:
+        """Execute append event for ``SQLiteRunJobQueue`` off the event loop."""
+        now = datetime.now(UTC)
+        payload_dict = dict(payload or {})
+        return await self._run_db(
+            self._append_event_sync, run_id, tenant_id, event_type, stage_name, payload_dict, now
+        )
+
+    def _fetch_events_sync(
+        self, run_id: str, tenant_id: str, after_seq: int, capped: int
     ) -> list[RunEvent]:
-        """Fetch events for ``SQLiteRunJobQueue``.
-
-        Args:
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-            after_seq: Input value for after seq.
-            limit: Input value for limit.
-
-        Returns:
-            list[RunEvent]: Computed result of ``fetch_events``.
-        """
-        capped = max(1, min(limit, 2000))
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                """
-                SELECT seq, run_id, tenant_id, event_type, stage_name, payload_json, created_at
-                FROM run_events
-                WHERE run_id = ? AND tenant_id = ? AND seq > ?
-                ORDER BY seq ASC
-                LIMIT ?
-                """,
-                (run_id, tenant_id, max(0, int(after_seq)), capped),
-            ).fetchall()
+        conn = self._require_conn()
+        rows = conn.execute(
+            """
+            SELECT seq, run_id, tenant_id, event_type, stage_name, payload_json, created_at
+            FROM run_events
+            WHERE run_id = ? AND tenant_id = ? AND seq > ?
+            ORDER BY seq ASC
+            LIMIT ?
+            """,
+            (run_id, tenant_id, max(0, int(after_seq)), capped),
+        ).fetchall()
         return [
             RunEvent(
                 seq=int(r["seq"]),
@@ -629,28 +602,40 @@ class SQLiteRunJobQueue:
             for r in rows
         ]
 
-    async def queue_stats(self) -> dict[str, int]:
-        """Execute queue stats for ``SQLiteRunJobQueue``.
+    async def fetch_events(
+        self,
+        run_id: str,
+        *,
+        tenant_id: str,
+        after_seq: int = 0,
+        limit: int = 500,
+    ) -> list[RunEvent]:
+        """Fetch events for ``SQLiteRunJobQueue`` off the event loop."""
+        capped = max(1, min(limit, 2000))
+        return await self._run_db(self._fetch_events_sync, run_id, tenant_id, after_seq, capped)
 
-        Returns:
-            dict[str, int]: Computed result of ``queue_stats``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                "SELECT status, COUNT(*) AS cnt FROM run_jobs GROUP BY status"
-            ).fetchall()
+    def _queue_stats_sync(self) -> dict[str, int]:
+        conn = self._require_conn()
+        rows = conn.execute(
+            "SELECT status, COUNT(*) AS cnt FROM run_jobs GROUP BY status"
+        ).fetchall()
         stats = {"queued": 0, "leased": 0, "completed": 0, "failed": 0, "dead_letter": 0}
         for r in rows:
             stats[str(r["status"])] = int(r["cnt"])
         return stats
 
+    async def queue_stats(self) -> dict[str, int]:
+        """Execute queue stats for ``SQLiteRunJobQueue`` off the event loop."""
+        return await self._run_db(self._queue_stats_sync)
+
+    def _close_sync(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
     async def close(self) -> None:
-        """Release underlying network or storage resources held by ``SQLiteRunJobQueue``."""
-        with self._lock:
-            if self._conn is not None:
-                self._conn.close()
-                self._conn = None
+        """Release underlying storage resources held by ``SQLiteRunJobQueue``."""
+        await self._run_db(self._close_sync)
 
 
 class PostgresRunJobQueue:
@@ -1109,6 +1094,105 @@ class RunEventBus:
         items = self._memory_events.get((tenant_id, run_id), [])
         return [e for e in items if e.seq > after_seq][:limit]
 
+    async def _attach_redis_relay(
+        self,
+        *,
+        run_id: str,
+        tenant_id: str,
+        channel: str,
+        sub_q: asyncio.Queue[RunEvent],
+    ) -> tuple[Any | None, asyncio.Task[None] | None]:
+        """Subscribe to Redis Pub/Sub and spawn an async relay task when Redis is configured."""
+        if self._redis is None or not callable(getattr(self._redis, "pubsub", None)):
+            return None, None
+        try:
+            pubsub = self._redis.pubsub()
+            await pubsub.subscribe(channel)
+            task = asyncio.create_task(
+                self._relay_redis_messages(pubsub, run_id, tenant_id, sub_q),
+                name=f"pvs-sse-redis-{run_id[:12]}",
+            )
+            return pubsub, task
+        except Exception as exc:
+            logger.warning(
+                "Redis Pub/Sub subscribe failed for run %s (%s); using DB tail fallback",
+                run_id,
+                exc,
+            )
+            return None, None
+
+    async def _relay_redis_messages(
+        self,
+        pubsub: Any,
+        run_id: str,
+        tenant_id: str,
+        sub_q: asyncio.Queue[RunEvent],
+    ) -> None:
+        """Forward matching Redis Pub/Sub events into the subscriber's in-memory queue."""
+        try:
+            async for msg in pubsub.listen():
+                if not isinstance(msg, dict) or msg.get("type") != "message":
+                    continue
+                evt = self._event_from_payload(msg.get("data"))
+                if evt is None or evt.run_id != run_id or evt.tenant_id != tenant_id:
+                    continue
+                try:
+                    sub_q.put_nowait(evt)
+                except asyncio.QueueFull:
+                    logger.warning("Dropping Redis SSE event for slow subscriber %s", run_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Redis Pub/Sub listener degraded for %s (%s); DB tail active", run_id, exc
+            )
+
+    async def _cleanup_sse_subscription(
+        self,
+        *,
+        key: tuple[str, str],
+        channel: str,
+        sub_q: asyncio.Queue[RunEvent],
+        follow: bool,
+        pubsub: Any | None,
+        redis_task: asyncio.Task[None] | None,
+    ) -> None:
+        """Cancel Redis relay task, close pubsub handle, and unregister subscriber queue."""
+        if redis_task is not None:
+            redis_task.cancel()
+            try:
+                await redis_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        if pubsub is not None:
+            for attr, args in (("unsubscribe", (channel,)), ("aclose", ()), ("close", ())):
+                fn = getattr(pubsub, attr, None)
+                if not callable(fn):
+                    continue
+                try:
+                    res = fn(*args)
+                    if hasattr(res, "__await__"):
+                        await res
+                except Exception:
+                    pass
+                if attr == "aclose":
+                    break
+        if follow:
+            subs = self._subscribers.get(key)
+            if subs and sub_q in subs:
+                subs.remove(sub_q)
+                if not subs:
+                    self._subscribers.pop(key, None)
+
+    async def _poll_tail_events(
+        self, run_id: str, tenant_id: str, last_seq: int
+    ) -> list[RunEvent]:
+        """Fetch newly persisted DB events beyond ``last_seq`` when a backing queue exists."""
+        if self._queue is None:
+            return []
+        tail = await self.list_events(run_id, tenant_id=tenant_id, after_seq=last_seq)
+        return [evt for evt in tail if evt.seq > last_seq]
+
     async def stream_sse(
         self,
         run_id: str,
@@ -1128,52 +1212,9 @@ class RunEventBus:
 
         if follow:
             self._subscribers.setdefault(key, []).append(sub_q)
-            if self._redis is not None and callable(getattr(self._redis, "pubsub", None)):
-                try:
-                    pubsub = self._redis.pubsub()
-                    await pubsub.subscribe(channel)
-
-                    async def _relay_redis_messages(ps: Any) -> None:
-                        try:
-                            async for msg in ps.listen():
-                                if not isinstance(msg, dict):
-                                    continue
-                                if msg.get("type") != "message":
-                                    continue
-                                evt = self._event_from_payload(msg.get("data"))
-                                if (
-                                    evt is not None
-                                    and evt.run_id == run_id
-                                    and evt.tenant_id == tenant_id
-                                ):
-                                    try:
-                                        sub_q.put_nowait(evt)
-                                    except asyncio.QueueFull:
-                                        logger.warning(
-                                            "Dropping Redis SSE event for slow subscriber %s",
-                                            run_id,
-                                        )
-                        except asyncio.CancelledError:
-                            raise
-                        except Exception as exc:
-                            logger.warning(
-                                "Redis Pub/Sub listener degraded for %s (%s); DB tail active",
-                                run_id,
-                                exc,
-                            )
-
-                    redis_task = asyncio.create_task(
-                        _relay_redis_messages(pubsub),
-                        name=f"pvs-sse-redis-{run_id[:12]}",
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "Redis Pub/Sub subscribe failed for run %s (%s); using DB tail fallback",
-                        run_id,
-                        exc,
-                    )
-                    pubsub = None
-                    redis_task = None
+            pubsub, redis_task = await self._attach_redis_relay(
+                run_id=run_id, tenant_id=tenant_id, channel=channel, sub_q=sub_q
+            )
 
         last_seq = max(0, int(after_seq))
         try:
@@ -1183,7 +1224,6 @@ class RunEventBus:
                 yield evt.format_sse()
                 if evt.event_type in TERMINAL_EVENT_TYPES:
                     return
-
             if not follow:
                 return
 
@@ -1193,38 +1233,25 @@ class RunEventBus:
             deadline = loop.time() + idle_window
             next_heartbeat = loop.time() + hb_interval
 
-            while True:
-                now = loop.time()
-                remaining = deadline - now
-                if remaining <= 0:
-                    return
-                hb_wait = max(0.01, next_heartbeat - now)
-                if self._queue is not None:
-                    wait_for = min(self._poll_interval_seconds, hb_wait, remaining)
-                else:
-                    wait_for = min(hb_wait, remaining)
-
+            while (remaining := deadline - loop.time()) > 0:
+                hb_wait = max(0.01, next_heartbeat - loop.time())
+                wait_for = (
+                    min(self._poll_interval_seconds, hb_wait, remaining)
+                    if self._queue is not None
+                    else min(hb_wait, remaining)
+                )
                 try:
                     evt = await asyncio.wait_for(sub_q.get(), timeout=wait_for)
                 except TimeoutError:
-                    if self._queue is not None:
-                        tail = await self.list_events(
-                            run_id, tenant_id=tenant_id, after_seq=last_seq
-                        )
-                        emitted = False
-                        for tail_evt in tail:
-                            if tail_evt.seq <= last_seq:
-                                continue
-                            last_seq = tail_evt.seq
-                            emitted = True
-                            yield tail_evt.format_sse()
-                            deadline = loop.time() + idle_window
-                            next_heartbeat = loop.time() + hb_interval
-                            if tail_evt.event_type in TERMINAL_EVENT_TYPES:
-                                return
-                        if emitted:
-                            continue
-                    if loop.time() >= next_heartbeat:
+                    tail = await self._poll_tail_events(run_id, tenant_id, last_seq)
+                    for tail_evt in tail:
+                        last_seq = tail_evt.seq
+                        yield tail_evt.format_sse()
+                        deadline = loop.time() + idle_window
+                        next_heartbeat = loop.time() + hb_interval
+                        if tail_evt.event_type in TERMINAL_EVENT_TYPES:
+                            return
+                    if not tail and loop.time() >= next_heartbeat:
                         yield ": heartbeat\n\n"
                         next_heartbeat = loop.time() + hb_interval
                     continue
@@ -1238,35 +1265,14 @@ class RunEventBus:
                 if evt.event_type in TERMINAL_EVENT_TYPES:
                     return
         finally:
-            if redis_task is not None:
-                redis_task.cancel()
-                try:
-                    await redis_task
-                except (asyncio.CancelledError, Exception):
-                    pass
-            if pubsub is not None:
-                try:
-                    unsub = getattr(pubsub, "unsubscribe", None)
-                    if callable(unsub):
-                        res = unsub(channel)
-                        if hasattr(res, "__await__"):
-                            await res
-                except Exception:
-                    pass
-                try:
-                    close_ps = getattr(pubsub, "aclose", None) or getattr(pubsub, "close", None)
-                    if callable(close_ps):
-                        res = close_ps()
-                        if hasattr(res, "__await__"):
-                            await res
-                except Exception:
-                    pass
-            if follow:
-                subs = self._subscribers.get(key)
-                if subs and sub_q in subs:
-                    subs.remove(sub_q)
-                    if not subs:
-                        self._subscribers.pop(key, None)
+            await self._cleanup_sse_subscription(
+                key=key,
+                channel=channel,
+                sub_q=sub_q,
+                follow=follow,
+                pubsub=pubsub,
+                redis_task=redis_task,
+            )
 
 
 class DurableRunWorker:
@@ -1753,31 +1759,20 @@ class LiveAgentStageExecutor:
         if self._cached_adapter is not None:
             return self._cached_adapter
 
-        import os
-
         from product_value_system.adapters import create_adapter
+        from product_value_system.adapters.provider_resolution import auto_detect_provider
 
         provider = self.provider
         if provider == "auto":
-            if (
-                os.environ.get("AWS_BEDROCK_ENABLED", "").strip().lower() in {"1", "true", "yes"}
-                or os.environ.get("BEDROCK_ENDPOINT_URL")
-            ):
-                provider = "bedrock"
-            elif os.environ.get("ANTHROPIC_API_KEY"):
-                provider = "anthropic"
-            elif os.environ.get("OPENAI_API_KEY"):
-                provider = "openai"
-            elif os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-                provider = "gemini"
-            elif os.environ.get("AZURE_OPENAI_API_KEY"):
-                provider = "azure_openai"
-            else:
+            detected = auto_detect_provider(include_ollama=True)
+            if detected is None:
                 logger.warning(
                     "PVS_WORKER_EXECUTOR=live with provider=auto found no LLM API keys; "
                     "falling back to MockModelAdapter"
                 )
                 provider = "mock"
+            else:
+                provider = detected
 
         self._cached_adapter = create_adapter(provider, model=self.model)
         return self._cached_adapter

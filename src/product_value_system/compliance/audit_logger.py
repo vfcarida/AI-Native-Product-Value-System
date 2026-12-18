@@ -22,16 +22,19 @@ import json
 import logging
 import sqlite3
 import sys
+import threading
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from product_value_system.compliance.signing import AuditSigner
+
+_T = TypeVar("_T")
 
 logger = logging.getLogger(__name__)
 
@@ -376,6 +379,22 @@ class InMemoryAuditStore:
         """
         raise PermissionError("audit_logs is append-only: DELETE is prohibited")
 
+    @staticmethod
+    def _matches_event(
+        ev: AuditEvent,
+        *,
+        eq_filters: tuple[tuple[str, Any], ...],
+        start_utc: datetime | None,
+        end_utc: datetime | None,
+    ) -> bool:
+        """Return True if an audit event satisfies all active equality and time bounds."""
+        for attr, expected in eq_filters:
+            if expected is not None and getattr(ev, attr) != expected:
+                return False
+        if start_utc is not None and ev.timestamp < start_utc:
+            return False
+        return not (end_utc is not None and ev.timestamp > end_utc)
+
     async def query(
         self,
         *,
@@ -389,41 +408,23 @@ class InMemoryAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
-        """Execute query for ``InMemoryAuditStore``.
-
-        Args:
-            user_id: Input value for user id.
-            subject_id: Input value for subject id.
-            event_type: Input value for event type.
-            resource_type: Input value for resource type.
-            session_id: Input value for session id.
-            start_time: Input value for start time.
-            end_time: Input value for end time.
-            limit: Input value for limit.
-            offset: Input value for offset.
-
-        Returns:
-            list[AuditEvent]: Computed result of ``query``.
-        """
+        """Execute query for ``InMemoryAuditStore``."""
         start_utc = _ensure_utc(start_time) if start_time else None
         end_utc = _ensure_utc(end_time) if end_time else None
-        matched: list[AuditEvent] = []
-        for ev in self._events:
-            if user_id is not None and ev.user_id != user_id:
-                continue
-            if subject_id is not None and ev.subject_id != subject_id:
-                continue
-            if event_type is not None and ev.event_type != event_type:
-                continue
-            if resource_type is not None and ev.resource_type != resource_type:
-                continue
-            if session_id is not None and ev.session_id != session_id:
-                continue
-            if start_utc is not None and ev.timestamp < start_utc:
-                continue
-            if end_utc is not None and ev.timestamp > end_utc:
-                continue
-            matched.append(AuditEvent.from_dict(ev.to_dict()))
+        eq_filters: tuple[tuple[str, Any], ...] = (
+            ("user_id", user_id),
+            ("subject_id", subject_id),
+            ("event_type", event_type),
+            ("resource_type", resource_type),
+            ("session_id", session_id),
+        )
+        matched = [
+            AuditEvent.from_dict(ev.to_dict())
+            for ev in self._events
+            if self._matches_event(
+                ev, eq_filters=eq_filters, start_utc=start_utc, end_utc=end_utc
+            )
+        ]
         matched.sort(key=lambda e: e.timestamp, reverse=True)
         return matched[offset : offset + limit]
 
@@ -499,6 +500,7 @@ class SQLiteAuditStore:
 
     def __init__(self, db_path: Path | str) -> None:
         self.db_path = str(db_path)
+        self._lock = threading.RLock()
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
@@ -511,6 +513,15 @@ class SQLiteAuditStore:
         self._conn.executescript(_SQLITE_AUDIT_DDL)
         self._conn.commit()
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
     @property
     def connection(self) -> sqlite3.Connection:
         """Expose underlying SQLite connection for inspection and immutability tests."""
@@ -518,14 +529,10 @@ class SQLiteAuditStore:
 
     def close(self) -> None:
         """Close the SQLite connection."""
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
-    async def insert(self, event: AuditEvent) -> None:
-        """Execute insert for ``SQLiteAuditStore``.
-
-        Args:
-            event: Input value for event.
-        """
+    def _insert_sync(self, event: AuditEvent) -> None:
         self._conn.execute(
             """
             INSERT INTO audit_logs (
@@ -553,6 +560,14 @@ class SQLiteAuditStore:
         )
         self._conn.commit()
 
+    async def insert(self, event: AuditEvent) -> None:
+        """Execute insert for ``SQLiteAuditStore`` without blocking the event loop."""
+        await self._run_db(self._insert_sync, event)
+
+    def _query_sync(self, sql: str, params: list[Any]) -> list[AuditEvent]:
+        rows = self._conn.execute(sql, params).fetchall()
+        return [AuditEvent.from_dict(dict(row)) for row in rows]
+
     async def query(
         self,
         *,
@@ -566,45 +581,22 @@ class SQLiteAuditStore:
         limit: int = 100,
         offset: int = 0,
     ) -> list[AuditEvent]:
-        """Execute query for ``SQLiteAuditStore``.
-
-        Args:
-            user_id: Input value for user id.
-            subject_id: Input value for subject id.
-            event_type: Input value for event type.
-            resource_type: Input value for resource type.
-            session_id: Input value for session id.
-            start_time: Input value for start time.
-            end_time: Input value for end time.
-            limit: Input value for limit.
-            offset: Input value for offset.
-
-        Returns:
-            list[AuditEvent]: Computed result of ``query``.
-        """
+        """Execute query for ``SQLiteAuditStore`` without blocking the event loop."""
         clauses: list[str] = []
         params: list[Any] = []
-        if user_id is not None:
-            clauses.append("user_id = ?")
-            params.append(user_id)
-        if subject_id is not None:
-            clauses.append("subject_id = ?")
-            params.append(subject_id)
-        if event_type is not None:
-            clauses.append("event_type = ?")
-            params.append(event_type.value)
-        if resource_type is not None:
-            clauses.append("resource_type = ?")
-            params.append(resource_type)
-        if session_id is not None:
-            clauses.append("session_id = ?")
-            params.append(session_id)
-        if start_time is not None:
-            clauses.append("timestamp >= ?")
-            params.append(_ensure_utc(start_time).isoformat())
-        if end_time is not None:
-            clauses.append("timestamp <= ?")
-            params.append(_ensure_utc(end_time).isoformat())
+        filter_specs: tuple[tuple[str, Any], ...] = (
+            ("user_id = ?", user_id),
+            ("subject_id = ?", subject_id),
+            ("event_type = ?", event_type.value if event_type is not None else None),
+            ("resource_type = ?", resource_type),
+            ("session_id = ?", session_id),
+            ("timestamp >= ?", _ensure_utc(start_time).isoformat() if start_time else None),
+            ("timestamp <= ?", _ensure_utc(end_time).isoformat() if end_time else None),
+        )
+        for clause, val in filter_specs:
+            if val is not None:
+                clauses.append(clause)
+                params.append(val)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = (
@@ -614,19 +606,9 @@ class SQLiteAuditStore:
             f"ORDER BY timestamp DESC, id DESC LIMIT ? OFFSET ?"
         )
         params.extend([limit, offset])
-        rows = self._conn.execute(sql, params).fetchall()
-        return [AuditEvent.from_dict(dict(row)) for row in rows]
+        return await self._run_db(self._query_sync, sql, params)
 
-    async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
-        """Query older than for ``SQLiteAuditStore``.
-
-        Args:
-            cutoff: Input value for cutoff.
-            limit: Input value for limit.
-
-        Returns:
-            list[AuditEvent]: Computed result of ``query_older_than``.
-        """
+    def _query_older_than_sync(self, cutoff: datetime, limit: int) -> list[AuditEvent]:
         rows = self._conn.execute(
             """
             SELECT event_id, event_type, timestamp, user_id, subject_id, action,
@@ -641,10 +623,11 @@ class SQLiteAuditStore:
         ).fetchall()
         return [AuditEvent.from_dict(dict(row)) for row in rows]
 
-    async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
-        """Privileged lifecycle archival prune (called only after confirmed cold upload)."""
-        if not event_ids:
-            return 0
+    async def query_older_than(self, cutoff: datetime, *, limit: int = 10000) -> list[AuditEvent]:
+        """Query older than for ``SQLiteAuditStore`` without blocking the event loop."""
+        return await self._run_db(self._query_older_than_sync, cutoff, limit)
+
+    def _archive_and_prune_sync(self, event_ids: Sequence[str]) -> int:
         placeholders = ",".join("?" for _ in event_ids)
         try:
             self._conn.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_delete")
@@ -667,8 +650,13 @@ class SQLiteAuditStore:
             self._conn.commit()
         return deleted
 
-    async def anonymize_subject(self, subject_id: str) -> int:
-        """Privileged GDPR Art. 17 anonymization path when ``retain_audit_logs=False``."""
+    async def archive_and_prune(self, event_ids: Sequence[str]) -> int:
+        """Privileged lifecycle archival prune (called only after confirmed cold upload)."""
+        if not event_ids:
+            return 0
+        return await self._run_db(self._archive_and_prune_sync, event_ids)
+
+    def _anonymize_subject_sync(self, subject_id: str) -> int:
         try:
             self._conn.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_update")
             cursor = self._conn.execute(
@@ -697,14 +685,17 @@ class SQLiteAuditStore:
             self._conn.commit()
         return updated
 
-    async def count(self) -> int:
-        """Execute count for ``SQLiteAuditStore``.
+    async def anonymize_subject(self, subject_id: str) -> int:
+        """Privileged GDPR Art. 17 anonymization path when ``retain_audit_logs=False``."""
+        return await self._run_db(self._anonymize_subject_sync, subject_id)
 
-        Returns:
-            int: Computed result of ``count``.
-        """
+    def _count_sync(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) AS cnt FROM audit_logs").fetchone()
         return int(row["cnt"]) if row else 0
+
+    async def count(self) -> int:
+        """Execute count for ``SQLiteAuditStore`` without blocking the event loop."""
+        return await self._run_db(self._count_sync)
 
 
 class PostgresAuditStore:
@@ -913,14 +904,15 @@ class DeferredSQLiteAuditStore:
         return self._ensure_store().connection
 
     async def initialize(self) -> None:
-        """Eagerly open and migrate the append-only SQLite audit database."""
-        self._ensure_store()
+        """Eagerly open and migrate the append-only SQLite audit database off-loop."""
+        await asyncio.to_thread(self._ensure_store)
 
     async def close(self) -> None:
-        """Close the underlying SQLite connection if open."""
-        if self._store is not None:
-            self._store.close()
-            self._store = None
+        """Close the underlying SQLite connection off-loop if open."""
+        store = self._store
+        self._store = None
+        if store is not None:
+            await asyncio.to_thread(store.close)
 
     async def insert(self, event: AuditEvent) -> None:
         """Execute insert for ``DeferredSQLiteAuditStore``.

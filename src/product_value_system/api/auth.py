@@ -61,6 +61,8 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "squads:write",
             "finops:read",
             "finops:override",
+            "flags:read",
+            "flags:write",
         }
     ),
     "admin": frozenset(
@@ -75,6 +77,8 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "squads:write",
             "finops:read",
             "finops:override",
+            "flags:read",
+            "flags:write",
         }
     ),
     "appsec": frozenset(
@@ -86,6 +90,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "audit:read",
             "squads:read",
             "finops:read",
+            "flags:read",
         }
     ),
     "approver": frozenset(
@@ -96,6 +101,8 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "agents:read",
             "squads:read",
             "finops:read",
+            "flags:read",
+            "flags:write",
         }
     ),
     "developer": frozenset(
@@ -105,9 +112,11 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "agents:read",
             "squads:read",
             "finops:read",
+            "flags:read",
+            "flags:write",
         }
     ),
-    "viewer": frozenset({"runs:read", "agents:read", "squads:read"}),
+    "viewer": frozenset({"runs:read", "agents:read", "squads:read", "flags:read"}),
 }
 
 _ROLE_PRECEDENCE: dict[str, int] = {
@@ -141,33 +150,44 @@ class OIDCGroupMappingConfig:
     groups_claim: str = "groups"
     default_squad: str = ""
 
-    def resolve(self, claims: Mapping[str, Any]) -> tuple[str | None, str | None, frozenset[str]]:
-        """Execute resolve for ``OIDCGroupMappingConfig``.
-
-        Args:
-            claims: Input value for claims.
-
-        Returns:
-            tuple[str | None, str | None, frozenset[str]]: Computed result of ``resolve``.
-        """
-        raw_groups = claims.get(self.groups_claim) or claims.get("roles") or []
+    @staticmethod
+    def _extract_groups(raw_groups: Any) -> list[str]:
         if isinstance(raw_groups, str):
-            groups_list = [g.strip() for g in raw_groups.split(",") if g.strip()]
-        elif isinstance(raw_groups, list):
-            groups_list = [str(g).strip() for g in raw_groups if str(g).strip()]
-        else:
-            groups_list = []
+            return [g.strip() for g in raw_groups.split(",") if g.strip()]
+        if isinstance(raw_groups, list):
+            return [str(g).strip() for g in raw_groups if str(g).strip()]
+        return []
 
+    @staticmethod
+    def _higher_role(current: str | None, candidate: str) -> str | None:
+        norm = candidate.strip().lower()
+        if norm not in _ROLE_PRECEDENCE:
+            return current
+        if current is None or _ROLE_PRECEDENCE[norm] > _ROLE_PRECEDENCE[current]:
+            return norm
+        return current
+
+    @staticmethod
+    def _parse_squad_group(rest: str) -> tuple[str | None, str | None]:
+        suffix_roles = {
+            "viewer": "viewer",
+            "dev": "developer",
+            "developer": "developer",
+            "lead": "approver",
+            "approver": "approver",
+            "appsec": "appsec",
+            "admin": "admin",
+        }
+        parts = rest.rsplit("-", 1)
+        if len(parts) == 2 and parts[1] in suffix_roles:
+            return parts[0] or None, suffix_roles[parts[1]]
+        return (rest or None), None
+
+    def resolve(self, claims: Mapping[str, Any]) -> tuple[str | None, str | None, frozenset[str]]:
+        """Resolve squad, highest role, and raw group set from OIDC token claims."""
+        groups_list = self._extract_groups(claims.get(self.groups_claim) or claims.get("roles"))
         resolved_squad: str | None = None
         resolved_role: str | None = None
-
-        def _promote_role(candidate: str) -> None:
-            nonlocal resolved_role
-            norm = candidate.strip().lower()
-            if norm not in _ROLE_PRECEDENCE:
-                return
-            if resolved_role is None or _ROLE_PRECEDENCE[norm] > _ROLE_PRECEDENCE[resolved_role]:
-                resolved_role = norm
 
         for grp in groups_list:
             explicit = self.group_map.get(grp)
@@ -175,39 +195,22 @@ class OIDCGroupMappingConfig:
                 if explicit.get("squad_id") and not resolved_squad:
                     resolved_squad = str(explicit["squad_id"]).strip()
                 if explicit.get("role"):
-                    _promote_role(str(explicit["role"]))
+                    resolved_role = self._higher_role(resolved_role, str(explicit["role"]))
                 continue
 
             lower = grp.lower()
             if lower.startswith("pvs-role-"):
-                role_part = lower.removeprefix("pvs-role-").replace("-", "_")
-                _promote_role(role_part)
+                resolved_role = self._higher_role(
+                    resolved_role, lower.removeprefix("pvs-role-").replace("-", "_")
+                )
             elif lower.startswith("pvs-squad-"):
-                rest = lower.removeprefix("pvs-squad-")
-                parts = rest.rsplit("-", 1)
-                if len(parts) == 2 and parts[1] in {
-                    "viewer",
-                    "dev",
-                    "developer",
-                    "lead",
-                    "approver",
-                    "appsec",
-                    "admin",
-                }:
-                    squad_part, role_suffix = parts
-                    role_alias = {
-                        "dev": "developer",
-                        "lead": "approver",
-                    }.get(role_suffix, role_suffix)
-                    if squad_part and not resolved_squad:
-                        resolved_squad = squad_part
-                    _promote_role(role_alias)
-                elif rest and not resolved_squad:
-                    resolved_squad = rest
+                squad_part, role_part = self._parse_squad_group(lower.removeprefix("pvs-squad-"))
+                if squad_part and not resolved_squad:
+                    resolved_squad = squad_part
+                if role_part:
+                    resolved_role = self._higher_role(resolved_role, role_part)
 
-        if not resolved_squad and self.default_squad:
-            resolved_squad = self.default_squad
-        return resolved_squad, resolved_role, frozenset(groups_list)
+        return (resolved_squad or self.default_squad or None), resolved_role, frozenset(groups_list)
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -242,6 +245,36 @@ def create_hs256_jwt(
     return f"{header_b64}.{payload_b64}.{_b64url_encode(sig)}"
 
 
+def _validate_jwt_claims(
+    payload: Mapping[str, Any],
+    *,
+    issuer: str | None,
+    audience: str | None,
+    leeway_seconds: int,
+) -> None:
+    """Validate JWT ``exp``, ``nbf``, ``iss``, and ``aud`` claims."""
+    now = time.time()
+    exp = payload.get("exp")
+    if exp is None or not isinstance(exp, (int, float)):
+        raise ValueError("JWT missing numeric exp claim")
+    if now > float(exp) + leeway_seconds:
+        raise ValueError("JWT token expired")
+
+    nbf = payload.get("nbf")
+    if nbf is not None and isinstance(nbf, (int, float)) and now < float(nbf) - leeway_seconds:
+        raise ValueError("JWT token not yet valid")
+    if issuer and payload.get("iss") != issuer:
+        raise ValueError("JWT issuer mismatch")
+    if not audience:
+        return
+    aud_claim = payload.get("aud")
+    if isinstance(aud_claim, list):
+        if audience not in aud_claim:
+            raise ValueError("JWT audience mismatch")
+    elif aud_claim != audience:
+        raise ValueError("JWT audience mismatch")
+
+
 def verify_hs256_jwt(
     token: str,
     secret: str,
@@ -273,28 +306,9 @@ def verify_hs256_jwt(
     if not hmac.compare_digest(provided_sig, expected_sig):
         raise ValueError("Invalid JWT signature")
 
-    now = time.time()
-    exp = payload.get("exp")
-    if exp is None or not isinstance(exp, (int, float)):
-        raise ValueError("JWT missing numeric exp claim")
-    if now > float(exp) + leeway_seconds:
-        raise ValueError("JWT token expired")
-
-    nbf = payload.get("nbf")
-    if nbf is not None and isinstance(nbf, (int, float)) and now < float(nbf) - leeway_seconds:
-        raise ValueError("JWT token not yet valid")
-
-    if issuer and payload.get("iss") != issuer:
-        raise ValueError("JWT issuer mismatch")
-
-    if audience:
-        aud_claim = payload.get("aud")
-        if isinstance(aud_claim, list):
-            if audience not in aud_claim:
-                raise ValueError("JWT audience mismatch")
-        elif aud_claim != audience:
-            raise ValueError("JWT audience mismatch")
-
+    _validate_jwt_claims(
+        payload, issuer=issuer, audience=audience, leeway_seconds=leeway_seconds
+    )
     return payload
 
 
@@ -470,6 +484,26 @@ class ControlPlaneAuthenticator:
             return auth_hdr[7:].strip(), True
         return "", False
 
+    @staticmethod
+    def _resolve_claim_permissions(
+        claims: Mapping[str, Any], default_role_perms: frozenset[str]
+    ) -> frozenset[str]:
+        """Extract explicit PVS permissions or scope-filtered permissions from JWT claims."""
+        explicit_perms = claims.get("permissions")
+        if isinstance(explicit_perms, list) and explicit_perms:
+            return frozenset(str(p) for p in explicit_perms)
+        if isinstance(explicit_perms, str) and explicit_perms.strip():
+            return frozenset(explicit_perms.split())
+
+        raw_scopes = claims.get("scope") or claims.get("scp")
+        tokens: list[str] = []
+        if isinstance(raw_scopes, list):
+            tokens = [str(p) for p in raw_scopes]
+        elif isinstance(raw_scopes, str) and raw_scopes.strip():
+            tokens = raw_scopes.split()
+        pvs_scopes = frozenset(tok for tok in tokens if tok in _KNOWN_PVS_PERMISSIONS or ":" in tok)
+        return pvs_scopes if pvs_scopes else default_role_perms
+
     def _claims_to_context(self, claims: Mapping[str, Any]) -> TenantContext:
         user_id = str(
             claims.get("sub") or claims.get("preferred_username") or claims.get("user_id") or ""
@@ -487,26 +521,7 @@ class ControlPlaneAuthenticator:
         raw_role = str(claims.get("role") or "").strip().lower()
         role = raw_role or mapped_role or "developer"
         default_role_perms = DEFAULT_ROLE_PERMISSIONS.get(role, DEFAULT_ROLE_PERMISSIONS["viewer"])
-        explicit_perms = claims.get("permissions")
-        raw_scopes = claims.get("scope") or claims.get("scp")
-        if isinstance(explicit_perms, list) and explicit_perms:
-            perms = frozenset(str(p) for p in explicit_perms)
-        elif isinstance(explicit_perms, str) and explicit_perms.strip():
-            perms = frozenset(explicit_perms.split())
-        elif isinstance(raw_scopes, list) and raw_scopes:
-            pvs_scopes = frozenset(
-                str(p) for p in raw_scopes if str(p) in _KNOWN_PVS_PERMISSIONS or ":" in str(p)
-            )
-            perms = pvs_scopes if pvs_scopes else default_role_perms
-        elif isinstance(raw_scopes, str) and raw_scopes.strip():
-            # Preserve standard OIDC scopes (openid, profile, email, User.Read) without
-            # wiping out role-derived PVS permissions from Entra ID / Okta tokens.
-            pvs_scopes = frozenset(
-                tok for tok in raw_scopes.split() if tok in _KNOWN_PVS_PERMISSIONS or ":" in tok
-            )
-            perms = pvs_scopes if pvs_scopes else default_role_perms
-        else:
-            perms = default_role_perms
+        perms = self._resolve_claim_permissions(claims, default_role_perms)
         return TenantContext(
             tenant_id=tenant_id,
             user_id=user_id,

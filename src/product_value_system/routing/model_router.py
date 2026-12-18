@@ -1,12 +1,17 @@
 """
 Complexity-aware ModelRouter selecting cost-effective models with fallback chains,
 user overrides, YAML hot-reload, and cost-savings telemetry (EVO-026).
+
+.. deprecated:: 4.35.0
+    Prefer :class:`product_value_system.gateway.ModelGateway` (backed by
+    :class:`product_value_system.routing.AdvancedRouter`) for new integrations.
 """
 
 from __future__ import annotations
 
 import logging
 import threading
+import warnings
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -76,6 +81,12 @@ class ModelRouter:
         config_path: Path | str | None = None,
         bandit: ContextualBanditRouter | None = None,
     ) -> None:
+        warnings.warn(
+            "ModelRouter is deprecated in favor of product_value_system.gateway.ModelGateway "
+            "(backed by AdvancedRouter).",
+            PendingDeprecationWarning,
+            stacklevel=2,
+        )
         self._config_path: Path | None = Path(config_path) if config_path else None
         if policy is not None:
             self.policy = policy

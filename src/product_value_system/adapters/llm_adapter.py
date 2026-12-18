@@ -1,9 +1,16 @@
-"""Transparent multi-tier caching and optional W6-04 routed LLM adapter wrapper."""
+"""Transparent multi-tier caching and optional W6-04 routed LLM adapter wrapper.
+
+.. deprecated:: 4.35.0
+    Prefer :class:`product_value_system.gateway.ModelGateway`, which unifies
+    ``AdvancedRouter``, ``OptimizedCache``, OWASP/secret guardrails, and FinOps
+    under the canonical ``ModelAdapter`` protocol.
+"""
 
 from __future__ import annotations
 
 import inspect
 import logging
+import warnings
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +45,11 @@ class CachedLLMAdapter:
         provider_clients: Mapping[str, Any] | None = None,
         default_model: str = "gpt-4-turbo",
     ) -> None:
+        warnings.warn(
+            "CachedLLMAdapter is deprecated in favor of product_value_system.gateway.ModelGateway.",
+            PendingDeprecationWarning,
+            stacklevel=2,
+        )
         self.client = client
         self.provider_clients: dict[str, Any] = dict(provider_clients or {})
         self.default_model = default_model
@@ -62,36 +74,42 @@ class CachedLLMAdapter:
                 return self.provider_clients[meta.provider]
         return self.client
 
-    async def _call_llm_direct(self, prompt: str, **kwargs: Any) -> str:
-        """Invoke the wrapped LLM client directly without consulting the cache."""
-        selected_model = kwargs.get("model")
-        active_client = self._resolve_client(str(selected_model) if selected_model else None)
-        if active_client is None:
-            raise RuntimeError("CachedLLMAdapter requires a 'client' to execute uncached LLM calls")
-
+    async def _dispatch_client_call(
+        self, active_client: Any, prompt: str, kwargs: dict[str, Any]
+    ) -> Any:
+        """Dispatch a prompt call to ``invoke``, ``generate``, ``chat``, or a callable."""
         if hasattr(active_client, "invoke") and callable(active_client.invoke):
             msgs = [Message(role=Role.USER, content=prompt)]
             invoke_kwargs = {k: v for k, v in kwargs.items() if k != "model"}
             raw = active_client.invoke(msgs, **invoke_kwargs)
-            res = await raw if inspect.isawaitable(raw) else raw
         elif hasattr(active_client, "generate") and callable(active_client.generate):
             raw = active_client.generate(prompt, **kwargs)
-            res = await raw if inspect.isawaitable(raw) else raw
         elif hasattr(active_client, "chat") and callable(active_client.chat):
             raw = active_client.chat([{"role": "user", "content": prompt}], **kwargs)
-            res = await raw if inspect.isawaitable(raw) else raw
         elif callable(active_client):
             raw = active_client(prompt, **kwargs) if kwargs else active_client(prompt)
-            res = await raw if inspect.isawaitable(raw) else raw
         else:
             raise TypeError(f"Unsupported LLM client type: {type(active_client).__name__}")
+        return await raw if inspect.isawaitable(raw) else raw
 
+    @staticmethod
+    def _extract_response_text(res: Any) -> str:
+        """Extract plain text content from heterogeneous adapter responses."""
         if isinstance(res, str):
             return res
         if isinstance(res, Mapping):
             return str(res.get("content") or res.get("text") or res)
         content = getattr(res, "content", None) or getattr(res, "text", None)
         return str(content if content is not None else res)
+
+    async def _call_llm_direct(self, prompt: str, **kwargs: Any) -> str:
+        """Invoke the wrapped LLM client directly without consulting the cache."""
+        selected_model = kwargs.get("model")
+        active_client = self._resolve_client(str(selected_model) if selected_model else None)
+        if active_client is None:
+            raise RuntimeError("CachedLLMAdapter requires a 'client' to execute uncached LLM calls")
+        res = await self._dispatch_client_call(active_client, prompt, kwargs)
+        return self._extract_response_text(res)
 
     async def call_llm(
         self,

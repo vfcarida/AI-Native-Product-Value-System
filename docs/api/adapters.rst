@@ -5,6 +5,21 @@ Unified multi-provider LLM adapters with contract-verified parity, 4-tier prompt
 (L1 memory, L2 compressed disk, L3 Redis, L4 semantic vector cache), and Pareto/Thompson
 model routing.
 
+Unified Model Gateway
+---------------------
+
+.. autoclass:: product_value_system.gateway.model_gateway.ModelGateway
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.gateway.model_gateway.GatewayConfig
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.gateway.model_gateway.BudgetTier
+   :members:
+   :show-inheritance:
+
 LLM Provider Adapters
 ---------------------
 

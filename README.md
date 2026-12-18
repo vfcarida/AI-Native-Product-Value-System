@@ -5,7 +5,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Next.js 15 + TypeScript](https://img.shields.io/badge/portal-Next.js%2015%20%2B%20TS%20Strict-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](web/package.json)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2F855A?style=for-the-badge)](LICENSE)
-[![Status: v4.34.0 Frontier Platform](https://img.shields.io/badge/status-v4.34.0%20Frontier%20Platform-2F855A?style=for-the-badge)](#roadmap)
+[![Status: v4.35.0 Frontier Platform](https://img.shields.io/badge/status-v4.35.0%20Frontier%20Platform-2F855A?style=for-the-badge)](#roadmap)
 [![Cedar Policy Sync](https://img.shields.io/badge/Cedar%20Policy%20Sync-100%25%20(25%2F25)-6B46C1?style=for-the-badge)](docs/POLICY_SYNC.md)
 [![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20LLM%2010%2F10%20%2B%20gVisor%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/owasp-llm-top-10-complete.md)
 [![Test Suite](https://img.shields.io/badge/tests-5%2C190%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
@@ -28,7 +28,7 @@ Most AI coding tools accelerate *code generation* while leaving architecture, go
 
 > `Jira / Portal Intake → Discovery & Evidence → Executable Specification → 4-Perspective Review → Tiered HITL Quorum Gate → Sandboxed ReAct Build & Draft PR → Progressive Release → Post-Launch Outcome Learning`
 
-### Platform Capabilities (v4.34.0)
+### Platform Capabilities (v4.35.0)
 - **Internal Engineering Portal (`web/`) & Zero-Token BFF**: Monorepo **Next.js 15 App Router + TypeScript strict + Tailwind CSS v4** cockpit with **OIDC/PKCE `HttpOnly` cookie BFF** (zero browser token exposure, Same-Origin CSRF guard, runtime CSP middleware), **SSE pass-through live timeline**, **Squads & Repositories Governance Catalog (`/catalog`)**, **Tier-1 HITL Approval Inbox**, **FinOps Chargeback & Admin Overrides**, **HMAC Audit Explorer**, Dark/Light theme, and **Backstage `?embed=true`** compatibility.
 - **Multi-Tenant Control Plane, PostgreSQL RLS & Tier-1 Dual-Approval Quorum**: Runnable via `pvs serve` (`FastAPI` + `uvicorn`), enforcing **PostgreSQL Row-Level Security (`app.current_tenant`)**, **Entra ID / Okta OIDC JWKS & group-to-squad mapping**, **Tier-1 dual-approval HITL quorum** (`approver` + `appsec`, self-approval blocked, human-only merge via Draft PR), **Cedar-governed MCP JSON-RPC 2.0**, and **A2A Agent Cards & Tasks** (`/.well-known/agent.json`, `/.well-known/oauth-protected-resource`).
 - **Temporal.io Durable Engine, Decoupled Workers & Kernel Sandboxes**: Pluggable `WorkflowEngine` (`TemporalWorkflowEngine` + zero-infra `LocalWorkflowEngine`), dedicated `pvs worker` CLI with per-iteration ReAct build checkpoints, and isolated **gVisor / Kata / E2B microVM sandboxes** with Kubernetes `NetworkPolicy` explicitly blocking AWS IMDS (`169.254.169.254/32`) and RFC1918 egress.
@@ -99,6 +99,7 @@ The monorepo includes a production Next.js 15 portal (`web/`) ready for standalo
 | `/runs/[id]` | **Live SSE Timeline & Artifact Inspector**: Real-time stage progression, 4-perspective review summary, sandboxed build diffs, HITL vote ledger, and Draft PR link |
 | `/approvals` | **HITL Approval Inbox**: Tier-1 dual-approval quorum queue (`approver` + `appsec`), spec/review preview, and audited Approve/Reject actions |
 | `/finops` | **FinOps & Chargeback**: 80%/100% budget bars, multi-squad selector, active temporary overrides table, `platform_admin` override form, and spend ledger |
+| `/flags` | **Feature Flags & Progressive Delivery**: Mounted `/api/v1/flags` control plane CRUD, instant kill switches, targeting rules, gradual rollouts, and audit trail via Zero-Token BFF |
 | `/governance` | **Governance & Audit**: HMAC-SHA256 integrity verification sweep, SOC2 CSV/JSON audit exports, and non-punitive SPACE/DORA team metrics |
 
 ---
@@ -210,7 +211,7 @@ print(f"Routed -> {decision.provider}/{decision.model} (tier={decision.complexit
 
 Sample output from `pvs doctor`:
 ```text
-PVS Doctor v4.1.0 — HEALTHY
+PVS Doctor v4.35.0 — HEALTHY
   [OK] python_runtime: Python 3.12.10
   [OK] yaml_config_contracts: 16 configs valid
   [OK] cedar_policy_engine: Loaded agent_authorization.cedar (cached=False)
@@ -262,7 +263,7 @@ python scripts/run_benchmarks.py --markdown-out docs/BENCHMARKS.md
 
 ```text
 AI-Native-Product-Value-System/
-├── src/product_value_system/   # 37 public Python packages (api, agents, workflows, finops,
+├── src/product_value_system/   # 38 public Python packages (gateway, api, agents, workflows, finops,
 │                               #   orchestrator, harness, policy, protocols, integrations,
 │                               #   compliance, persistence, caching, routing, evaluation,
 │                               #   sandbox, security, brownfield, metrics, operations, cli...)
@@ -334,6 +335,7 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - ✅ **v4.1.0 (Deep Audit Hardening, Portal UX Elevation & EKS Packaging Polish)**: Unified OIDC JWT / anonymous-dev auth on `/api/v1/audit/*` & GDPR, Entra ID/Okta standard OIDC `scope` preservation, PostgreSQL Alembic RLS `CREATE POLICY` parity, strict cross-tenant isolation & Tier-1 floor, HITL bypass guard on FinOps overrides, BFF Same-Origin CSRF + runtime CSP middleware + HTTP/2-safe SSE proxy, new `/catalog` Squads & Repos UI + Dashboard search/filters/onboarding + Dark/Light Backstage theme + Rich Artifact/Diff Inspector, Helm API/Worker/Web selector isolation & EKS `NetworkPolicy`/`ConfigMap`/`Secret` parity, one-command `docker-compose.yml`, and expanded CI gates.
 
 - ✅ **v4.2.0 – v4.27.1 (Waves 1–7 — Frontier Security, Testing, Progressive Delivery, Distributed Orchestration, Optimization & Causal Outcomes)**: Adversarial prompt injection & hybrid ML secret detection (W1), golden datasets, VCR real integration, Pact v3 contracts & AWS deployment runbooks (W2), 15-SLO Prometheus/Grafana monitoring, Istio/Flagger canary & Feature Flag Service (W3), trajectory/behavioral eval, ReAct/Reflexion/ToT patterns & checkpointed harness (W4), Saga compensation, DAG workflow engine & 100%-coverage Cedar policy testing (W5), TinyTroupe 50-persona simulation, Experiment Design framework, L1–L4 prompt caching & Pareto/Thompson model routing (W6), complete 10/10 OWASP LLM Top 10 coverage, gVisor/Seccomp/AppArmor/Falco zero-trust sandbox & causal post-launch outcome measurement + `<7d` learning loops (W7).
+- ✅ **v4.28.0 – v4.35.0 (Wave 8 Polish & Wave 9 Architectural Consolidation)**: Sphinx API portal + 52 examples, `pvs-diagnose` (54 checks + 20 runbooks), Radon/SQALE + `mutmut` quality gates, `pvs-repl` DevX suite, CFF 1.2.0 OSS maturity, `ConditionalStateMachine` + YAML `WorkflowDSL` (W8); Slim ASGI/Docker lazy boot, Prometheus latency histograms, EKS/gVisor parity & Alembic `006`–`008` (W9.1); unified `ModelGateway` (`$`/`$$`/`$$$` budget tiers), Cedar-enforced `EnhancedAgentLoop`, layered `ConditionalStateMachine → WorkflowEngine → SagaCoordinator`, non-blocking async SQLite stores, mounted `/api/v1/flags` + Next.js `/flags` BFF console (legacy `web_ui/` retired), unified `PVS-*` error catalog & `UnifiedOutcomeHub`, zero Grade-F complexity hotspots (`CC <= 40` repo-wide), and MI/debt trend blocking + multi-module mutation matrix (W9.2).
 
 ---
 
@@ -349,7 +351,7 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - **AWS Deployment Guide, Runbooks & ECS Fargate IaC (W2-04)**: [Comprehensive Deployment Guide](docs/DEPLOYMENT.md) · [Initial Deploy](docs/runbooks/deployment/01-initial-deployment.md) · [Upgrade](docs/runbooks/deployment/02-upgrade-deployment.md) · [Rollback](docs/runbooks/deployment/03-rollback-deployment.md) · [Disaster Recovery](docs/runbooks/deployment/04-disaster-recovery.md) · [Scaling](docs/runbooks/deployment/05-scaling.md) · [CIS Security Hardening](docs/runbooks/deployment/06-security-hardening.md) · [Monitoring](docs/runbooks/deployment/monitoring-setup.md) · [Troubleshooting (24 issues)](docs/runbooks/deployment/troubleshooting.md) — complete AWS ECS Fargate Terraform stack (`infrastructure/terraform/`), complementary to the enterprise AWS EKS stack (`deploy/terraform/`), plus OIDC GitHub Actions workflows (`.github/workflows/{infrastructure,deploy,rollback,backup}.yml`) and bootstrap/CIS audit helpers (`scripts/{setup-terraform-backend,validate-cis-benchmark}.sh`).
 - **SLO/SLI Monitoring System with Prometheus, Grafana & AlertManager (W3-01)**: [SLO Guide](docs/monitoring/slo-guide.md) · [Error Budget Policy](docs/monitoring/error-budget.md) · [Alerting & Routing](docs/monitoring/alerting.md) · [Grafana Dashboards](docs/monitoring/grafana-dashboards.md) — 15 SHA-256-locked production SLOs (`config/slo/slo_definitions.yaml` across availability, latency, quality including inverted hallucination SLO, and business outcomes), async `SLOEngine` / `ErrorBudgetTracker` / `SLOAlertManager` (AlertManager v2 `/api/v2/alerts` with offline buffering), Prometheus recording/alerting rules (`config/prometheus/`), AlertManager routing (`config/alertmanager/alertmanager.yml`), 7 Grafana v39 dashboards (`dashboards/`, `111` panels), 15 per-SLO runbooks (`docs/runbooks/slo-*.md`), and CLI tools (`scripts/monitoring/`).
 - **Progressive Delivery with Istio & Flagger Canary Deployments (W3-02)**: [Progressive Delivery Guide](docs/deployment/progressive-delivery-guide.md) · [Rollback Playbook](docs/deployment/rollback-playbook.md) · [Canary Configuration](docs/deployment/canary-configuration.md) — opt-in Flagger `Canary` (`5% → 25% → 50% → 100%`), W3-01-aligned Prometheus `MetricTemplate`s & `PrometheusRule` alerts, Istio `VirtualService` (with `x-canary-test: "true"` header override), `DestinationRule` (`LEAST_REQUEST`, mTLS, outlier detection), TLS `Gateway`, Grafana canary dashboard (`deploy/monitoring/grafana-canary-dashboard.json`), override scripts (`scripts/canary/`), and CI/CD workflows (`.github/workflows/{progressive-deploy,test-canary-e2e}.yml`).
-- **Self-Hosted Feature Flag Service & Admin UI (W3-03)**: [Quickstart](docs/feature_flags/quickstart.md) · [Admin UI Guide](docs/feature_flags/admin-ui-guide.md) · [Gradual Rollout Guide](docs/feature_flags/gradual-rollout-guide.md) · [Targeting Rules](docs/feature_flags/targeting-rules.md) · [API Reference](docs/feature_flags/api-reference.md) — LaunchDarkly-compatible `FeatureFlagClient` SDK with TTL/LRU local caching and stale-read fallback (`src/product_value_system/feature_flags/{cache,evaluator,analytics,store,client}.py`), RBAC-protected & rate-limited FastAPI REST + `/ws/flags` WebSocket service (`src/product_value_system/api/feature_flags_api.py`), PostgreSQL 14+ schema (`migrations/postgres/007_feature_flags.sql`), strict config (`config/feature_flags.yaml`), optional Bedrock/Gemini/OpenAI adapter hooks, React TypeScript console (`web_ui/feature_flags/`), and SLO-gated CLI runner (`scripts/gradual_rollout.py`).
+- **Self-Hosted Feature Flag Service & Control Plane UI (W3-03 / Wave 9.2)**: [Quickstart](docs/feature_flags/quickstart.md) · [Admin UI Guide](docs/feature_flags/admin-ui-guide.md) · [Gradual Rollout Guide](docs/feature_flags/gradual-rollout-guide.md) · [Targeting Rules](docs/feature_flags/targeting-rules.md) · [API Reference](docs/feature_flags/api-reference.md) — LaunchDarkly-compatible `FeatureFlagClient` SDK with TTL/LRU local caching and stale-read fallback (`src/product_value_system/feature_flags/{cache,evaluator,analytics,store,client}.py`), mounted directly into the production FastAPI control plane at `/api/v1/flags` (`src/product_value_system/api/routes/feature_flags.py`, with standalone app `feature_flags_api.py` retained for backwards compatibility), PostgreSQL 14+ & Alembic migration `006_feature_flags.py`, strict config (`config/feature_flags.yaml`), Next.js 15 BFF console (`/flags` in `web/` using HttpOnly session cookies), and SLO-gated CLI runner (`scripts/gradual_rollout.py`).
 - **Trajectory Evaluation Framework (W4-01)**: [Trajectory Evaluation Guide](docs/evaluation/trajectory-evaluation.md) — ReAct `Trajectory` / `TrajectoryStep` data model with compact JSON/JSONL roundtrip and EVO-012 `AgentTrajectory` bridge (`src/product_value_system/evaluation/trajectory.py`), opt-in `ContextVar`-isolated `TrajectoryRecorder` middleware (`ENABLE_TRAJECTORY_CAPTURE`, default `false`, hooked into `Harness.invoke_model()`), 4 pluggable rubric judges (`ReasoningQualityJudge`, `EfficiencyJudge`, `ErrorRecoveryJudge`, `CoherenceJudge`), weighted fault-tolerant `TrajectoryEvaluator` with 5 anti-pattern detectors (`Infinite loop`, `Excessive retries`, `Circular reasoning`, `Context loss`, `Irrelevant actions`), strict config (`config/trajectory_evaluation.yaml`), optional `expected_trajectory` schema field, and 50 synthetic reference trajectories plus 20 sample trajectories.
 - **Cognitive Reasoning Pattern Library (W4-02 / ADR-007)**: [Pattern Library Guide](docs/agents/pattern-library.md) — pluggable `ContextVar`-isolated `ReActPattern`, `ReflexionPattern` (episodic self-reflection + sync/async verifier + `compute_trajectory_diff`), and `TreeOfThoughtsPattern` (`bfs` / `best_first` search with pruning) under `src/product_value_system/agents/patterns/`, sub-millisecond `PatternSelector` (100-task zero-PII fixture), unified `PatternOrchestrator` (`from_config()`, `"tot"` alias, timeout protection, W4-01 `TrajectoryRecorder` integration, safe fallback to `react`), strict `config/patterns.yaml` schema (`PatternsConfigFile`), optional `BaseAgent.select_reasoning_pattern()` hook, and reproducible `--mode simulated` / `--mode live` benchmark harness (`tests/benchmarks/pattern_comparison.py`).
 - **Enhanced Agent Harness — Checkpoint/Restore, Memory & Quality Tracking (W4-03 / ADR-008)**: [Enhanced Harness Guide](docs/orchestration/enhanced-harness.md) — backward-compatible `EnhancedAgentLoop` (`src/product_value_system/harness/enhanced_harness.py`) preserving legacy `Harness` / `checkpoint.py` / `memory.py`, versioned SHA-256-verified `CheckpointManager` (`Time` / `Step` / `Event` / `Hybrid` strategies, `KeepRecent` / `TTL` / `Quota` / `Composite` cleanup, incremental diffs), framed `PVS1` `StateSerializer` (MessagePack default + JSON + auto gzip), pluggable `InMemoryStorage` / WAL-mode `SQLiteStorage` / lazy-imported `RedisStorage` backends, budget-enforced 3-tier `MemoryManager` (system + `OrderedDict` LRU working + cosine/lexical semantic memory with 4 pruning strategies and extractive summarizer fallback), sub-millisecond `QualityTracker` with W3-01 `PVSMetricsTelemetryAdapter` and early-stop/auto-disable guards, graceful degradation, and strict `config/enhanced_harness.yaml` schema (`EnhancedHarnessConfigFile`).
@@ -386,7 +388,7 @@ If you use the **AI-Native Product Value System** in academic research, architec
   author  = {{AI-Native Product Value System Contributors}},
   title   = {AI-Native Product Value System},
   year    = {2026},
-  version = {4.32.0},
+  version = {4.35.0},
   license = {Apache-2.0},
   url     = {https://github.com/vfcarida/AI-Native-Product-Value-System}
 }
@@ -394,11 +396,11 @@ If you use the **AI-Native Product Value System** in academic research, architec
 
 **APA**:
 
-> AI-Native Product Value System Contributors. (2026). *AI-Native Product Value System* (Version 4.32.0) [Computer software]. https://github.com/vfcarida/AI-Native-Product-Value-System
+> AI-Native Product Value System Contributors. (2026). *AI-Native Product Value System* (Version 4.35.0) [Computer software]. https://github.com/vfcarida/AI-Native-Product-Value-System
 
 **MLA**:
 
-> AI-Native Product Value System Contributors. *AI-Native Product Value System*. Version 4.32.0, 2026, https://github.com/vfcarida/AI-Native-Product-Value-System.
+> AI-Native Product Value System Contributors. *AI-Native Product Value System*. Version 4.35.0, 2026, https://github.com/vfcarida/AI-Native-Product-Value-System.
 
 For versioned Zenodo DOIs once published on GitHub Releases, see [Release Process & Zenodo DOI](docs/maintainers/release_process.md).
 

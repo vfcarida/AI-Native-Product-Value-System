@@ -517,3 +517,8 @@ class TemporalWorkflowEngine:
             "task_queue": self.task_queue,
             "state": state,
         }
+
+
+# Unambiguous alias distinguishing Control-Plane durable orchestration from
+# ``product_value_system.orchestrator.WorkflowEngine`` (DAG stage scheduler).
+DurableWorkflowEngine = WorkflowEngine

@@ -1,52 +1,34 @@
-# Feature Flags Admin UI Guide (W3-03)
+# Feature Flags Admin UI Guide (W3-03 / Wave 9.2)
 
-The React + TypeScript administration console lives in `web_ui/feature_flags/` and talks directly
-to the W3-03 FastAPI service and `/ws/flags` WebSocket stream.
+The Feature Flags administration console is integrated directly into the unified **Next.js 15 Control Plane Portal** (`web/src/app/flags/page.tsx`) at `/flags`. All browser requests flow through the server-side BFF proxy (`/api/proxy/api/v1/flags`) backed by HMAC-signed `HttpOnly` session cookies—eliminating `sessionStorage` credential exposure and `?token=` WebSocket query strings.
 
 ## Running Locally
 
 ```bash
-cd web_ui/feature_flags
+# 1. Start the Control Plane API (mounts /api/v1/flags automatically)
+uvicorn product_value_system.api.app_factory:create_production_app --factory --port 8000
+
+# 2. Start the unified Next.js 15 BFF Portal
+cd web
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. To target a non-default backend, define `VITE_FLAG_API_URL` (and
-optionally `VITE_FLAG_WS_URL`) before starting Vite.
+Open `http://localhost:3000/flags`. Set `PVS_API_BASE_URL` on the Next.js server if the FastAPI backend runs on a different host/port.
 
-## Authenticating a Session
+## Authentication & RBAC
 
-1. Paste your `FEATURE_FLAG_API_KEY` (admin) or `FEATURE_FLAG_VIEWER_API_KEY` (read-only) into the
-   header password input and click **Connect**.
-2. The key is held strictly in browser `sessionStorage` for the open tab—never written to source
-   files or `localStorage`.
-3. Once accepted, the header badge transitions from `WS: disconnected` to `WS: connected`.
+- **Production**: Sign in via OIDC PKCE (`/api/auth/login`). The BFF stores the access token in an `HttpOnly`, HMAC-signed `pvs_session` cookie and injects `Authorization: Bearer` server-side.
+- **Local Development**: Enable `PVS_ALLOW_DEV_LOGIN=true` on the portal and `PVS_ALLOW_ANONYMOUS_DEV=true` (or configure `PVS_API_KEYS_JSON`) on the backend.
+- **Permissions**:
+  - `flags:read` (`viewer`, `appsec`, `developer`, `approver`, `admin`, `platform_admin`): list, inspect, evaluate, analytics, and audit log.
+  - `flags:write` (`developer`, `approver`, `admin`, `platform_admin`): create, update rollout, toggle kill switch, replace targeting rules, delete, and ingest evaluations. Every mutation writes an HMAC-signed audit log entry.
 
-## Console Views
+## Console Capabilities (`/flags`)
 
-- **Flag List (`/flags`)**: Live KPI summary (total flags, enabled flags, active gradual rollouts),
-  full-text search across key/name/description/tags, status filter, rollout progress bar, inline
-  kill-switch toggle (`FlagToggle`), and soft-delete confirmation.
-- **Create Flag (`/flags/new`)**: Generates a compliant lowercase slug
-  (`^[a-z][a-z0-9_-]{1,63}$`), keeps new flags **OFF** by default (fail-safe), accepts tags,
-  initial rollout percentage, canary whitelist IDs, and an optional 50/50 `control` / `treatment_a`
-  A/B variant seed.
-- **Flag Details (`/flags/:flagKey`)**:
-  - **Overview & Kill Switch**: Instant master ON/OFF switch writing an audit trail row.
-  - **Gradual Rollout (`RolloutSlider`)**: Continuous 0–100% slider plus preset chips (`0%`, `5%`,
-    `10%`, `25%`, `50%`, `100%`) and optional audit reason; changes commit only on **Apply rollout**.
-  - **Targeting Rules (`TargetingRules`)**: Edit user whitelist, user blacklist, cohort AND/OR
-    combiner, and attribute conditions (`equals`, `in`, `contains`, numeric comparisons, `exists`,
-    `regex`).
-  - **A/B Test Variants (`VariantEditor`)**: Manage multivariate allocations with live weight-sum
-    validation (`100%`).
-  - **Evaluate User Context**: Live simulator invoking `GET /api/flags/{flag_key}/evaluate`.
-  - **Analytics & Audit Trail**: Displays total evaluations, enabled rate, variant distribution,
-    and newest-first change history (timestamp, action, actor, reason).
-
-## Real-Time Updates
-
-Any create, update, toggle, targeting change, or soft delete made by another user or CI rollout
-script publishes a JSON notification over `/ws/flags`. Connected views reload automatically without
-manual refreshes. If the server closes with code `4401` (unauthorized), reconnect stops until a new
-API key is entered.
+- **Flag Catalog & Filters**: Full-text search across key/name/description, status filter (`All` / `Enabled` / `Disabled`), optional 10-second auto-refresh over the BFF, inline kill-switch toggle, quick rollout buttons (`0%`, `10%`, `25%`, `50%`, `100%`), and delete control.
+- **Create Flag Form**: Creates a flag with lowercase slug key, display name, initial rollout percentage, tags, and immediate enablement toggle.
+- **Live Inspector Panel**:
+  - **Live Evaluator**: Test any `user_id` + JSON attributes payload directly against `GET /api/v1/flags/{key}/evaluate`.
+  - **Analytics**: View live evaluation counts and variant distributions.
+  - **Audit Trail**: Inspect recent mutation history (`created`, `updated`, `toggled`, `deleted`) with actor attribution.

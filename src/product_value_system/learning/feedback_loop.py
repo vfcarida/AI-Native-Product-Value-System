@@ -105,9 +105,11 @@ class FeedbackLoop:
         alert_callback: Callable[[FeedbackAlert], Any] | None = None,
         feedback_store_path: Path | str | None = None,
         include_info_alerts: bool = False,
+        learning_loop: Any | None = None,
     ) -> None:
         self.outcome_tracker = outcome_tracker
         self.alert_callback = alert_callback
+        self.learning_loop: Any | None = learning_loop
         self.feedback_store_path = (
             Path(feedback_store_path) if feedback_store_path is not None else None
         )

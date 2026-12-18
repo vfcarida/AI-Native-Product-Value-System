@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import threading
@@ -116,6 +117,7 @@ class WorkflowEngine:
         parallel_executor: ParallelExecutor | None = None,
         template_registry: TemplateRegistry | None = None,
         trajectory_recorder: Any | None = None,
+        saga_coordinator: Any | None = None,
     ) -> None:
         self.config = config or WorkflowEngineConfig()
         self.parallel_executor = parallel_executor or ParallelExecutor(
@@ -124,6 +126,8 @@ class WorkflowEngine:
         )
         self.template_registry = template_registry or default_template_registry()
         self.trajectory_recorder = trajectory_recorder
+        self.saga_coordinator = saga_coordinator
+        self.last_compensated_stages: list[str] = []
         self.circuit_breaker: CircuitBreaker | None = (
             CircuitBreaker(
                 failure_threshold=self.config.circuit_breaker_threshold,
@@ -227,12 +231,201 @@ class WorkflowEngine:
         self._record_trajectory_stage(stage, result)
         return result
 
+    async def _execute_wave(
+        self, wave: list[Stage], ctx: WorkflowContext
+    ) -> tuple[list[WorkflowStageResult], int, bool]:
+        """Execute one frontier wave either in parallel or sequentially."""
+        if self.config.enable_parallel_execution and len(wave) > 1:
+            results = await self.parallel_executor.execute_parallel(
+                wave,
+                ctx,
+                stage_runner=self._run_single_stage,
+            )
+            return (
+                results,
+                self.parallel_executor.last_peak_concurrency,
+                self.parallel_executor.last_used_sequential_fallback,
+            )
+
+        wave_results: list[WorkflowStageResult] = []
+        for stage in wave:
+            res = await self._run_single_stage(stage, ctx)
+            wave_results.append(res)
+            if res.failed and self.config.parallel_config.fail_fast:
+                break
+        return wave_results, 1, False
+
+    @staticmethod
+    def _next_ready_stages(
+        manager: DynamicStageManager, handled: set[str]
+    ) -> list[Stage] | None:
+        """Compute next ready DAG frontier; returns ``None`` when all stages are handled."""
+        remaining = [s for s in manager.list_stages() if s.name not in handled]
+        if not remaining:
+            return None
+        remaining_names = {s.name for s in remaining}
+        ready = [s for s in remaining if all(dep not in remaining_names for dep in s.depends_on)]
+        if not ready:
+            report = manager.validate_workflow()
+            raise WorkflowCycleError(
+                report.error_message or "Workflow execution deadlocked on cyclic edges",
+                cycle=report.cycle,
+                graph_state=report.graph_state,
+            )
+        return ready
+
+    async def _run_frontier_loop(
+        self, manager: DynamicStageManager, ctx: WorkflowContext
+    ) -> tuple[list[WorkflowStageResult], list[list[str]], int, bool]:
+        """Run the topological DAG frontier loop until completion or fail-fast."""
+        top_results: list[WorkflowStageResult] = []
+        handled: set[str] = set()
+        parallel_layers: list[list[str]] = []
+        peak_concurrency = 0
+        used_fallback = False
+
+        while (ready := self._next_ready_stages(manager, handled)) is not None:
+            wave = _select_next_wave(ready)
+            parallel_layers.append([s.name for s in wave])
+            wave_results, wave_peak, wave_fallback = await self._execute_wave(wave, ctx)
+            peak_concurrency = max(peak_concurrency, wave_peak)
+            used_fallback = used_fallback or wave_fallback
+            top_results.extend(wave_results)
+            handled.update(res.stage_name for res in wave_results)
+            if self.config.parallel_config.fail_fast and any(r.failed for r in wave_results):
+                break
+
+        for removal in manager.get_removed_stages():
+            ctx.record_event(
+                "stage_removed",
+                removal.stage_name,
+                reason=removal.reason,
+                removed_at=removal.timestamp,
+            )
+        return top_results, parallel_layers, peak_concurrency, used_fallback
+
+    @staticmethod
+    def _partition_stage_results(
+        flat_results: Sequence[WorkflowStageResult],
+    ) -> tuple[dict[str, WorkflowStageResult], list[str], list[str], list[str]]:
+        """Partition flattened stage results into executed, skipped, and failed lists."""
+        stages_map: dict[str, WorkflowStageResult] = {}
+        executed: list[str] = []
+        skipped: list[str] = []
+        failed: list[str] = []
+        for item in flat_results:
+            stages_map[item.stage_name] = item
+            if item.skipped:
+                skipped.append(item.stage_name)
+                continue
+            executed.append(item.stage_name)
+            if item.failed:
+                failed.append(item.stage_name)
+        return stages_map, executed, skipped, failed
+
+    def _build_dot_graph(
+        self,
+        manager: DynamicStageManager,
+        ctx: WorkflowContext,
+        stages_map: dict[str, WorkflowStageResult],
+    ) -> str | None:
+        """Render optional Graphviz DOT execution graph when enabled."""
+        if not self.config.export_execution_graph:
+            return None
+        status_labels = {
+            name: ("skipped" if res.skipped else ("succeeded" if res.succeeded else "failed"))
+            for name, res in stages_map.items()
+        }
+        return manager.to_dot(
+            workflow_id=ctx.workflow_id,
+            statuses=status_labels,
+            branches_taken=ctx.branches_taken,
+        )
+
+    async def _compensate_succeeded_stages(
+        self,
+        stages_by_name: dict[str, Stage],
+        executed_stages: Sequence[str],
+        failed_stages: set[str],
+        ctx: WorkflowContext,
+    ) -> list[str]:
+        """Run LIFO compensation handlers for succeeded stages when a workflow fails."""
+        compensated: list[str] = []
+        for stage_name in reversed(executed_stages):
+            if stage_name in failed_stages:
+                continue
+            stage = stages_by_name.get(stage_name)
+            if stage is None:
+                continue
+            comp_fn = stage.metadata.get("compensation_action")
+            if callable(comp_fn):
+                res = comp_fn(ctx)
+                if inspect.isawaitable(res):
+                    await res
+                compensated.append(stage_name)
+                ctx.record_event("stage_compensated", stage_name)
+        return compensated
+
+    def _assemble_workflow_result(
+        self,
+        *,
+        ctx: WorkflowContext,
+        manager: DynamicStageManager,
+        top_results: list[WorkflowStageResult],
+        stages_map: dict[str, WorkflowStageResult],
+        executed_stages: list[str],
+        skipped_stages: list[str],
+        failed_stages: list[str],
+        parallel_layers: list[list[str]],
+        peak_concurrency: int,
+        used_fallback: bool,
+        total_duration: float,
+    ) -> WorkflowResult:
+        """Assemble the final ``WorkflowResult`` with speedup, DOT graph, and audit log."""
+        succeeded = len(failed_stages) == 0
+        seq_estimate = sum(item.duration_seconds for item in top_results if not item.skipped)
+        speedup = (
+            (seq_estimate / total_duration) if total_duration > 0 and seq_estimate > 0 else 1.0
+        )
+        first_error = next(
+            (stages_map[n].error for n in failed_stages if stages_map[n].error), None
+        )
+        dot_graph = self._build_dot_graph(manager, ctx, stages_map)
+        self._finalize_workflow_telemetry(
+            ctx, succeeded, total_duration, executed_stages, skipped_stages, failed_stages, speedup
+        )
+        merged_stage_results = dict(ctx.stage_results)
+        merged_stage_results.update(
+            {k: v for k, v in stages_map.items() if not v.skipped or k not in merged_stage_results}
+        )
+        return WorkflowResult(
+            workflow_id=ctx.workflow_id,
+            succeeded=succeeded,
+            results=top_results,
+            stages=stages_map,
+            stage_results=merged_stage_results,
+            executed_stages=executed_stages,
+            skipped_stages=skipped_stages,
+            failed_stages=failed_stages,
+            branches_taken=dict(ctx.branches_taken),
+            audit_trail=list(ctx.audit_trail),
+            parallel_layers=parallel_layers,
+            peak_concurrency=peak_concurrency,
+            duration=total_duration,
+            estimated_sequential_duration=seq_estimate,
+            speedup=speedup,
+            used_sequential_fallback=used_fallback,
+            dot_graph=dot_graph,
+            error=first_error,
+        )
+
     async def execute_workflow(
         self,
         stages: Sequence[Stage],
         context: WorkflowContext | None = None,
         *,
         workflow_id: str | None = None,
+        transactional: bool = False,
     ) -> WorkflowResult:
         """Validate and execute ``stages`` with dynamic frontier scheduling and audit capture."""
         ctx = context if context is not None else WorkflowContext()
@@ -251,12 +444,7 @@ class WorkflowEngine:
         previous_manager = ctx.stage_manager
         ctx.stage_manager = manager if self.config.enable_dynamic_stages else None
         started_mono = time.perf_counter()
-        top_results: list[WorkflowStageResult] = []
-        handled: set[str] = set()
-        parallel_layers: list[list[str]] = []
-        peak_concurrency = 0
-        used_fallback = False
-
+        self.last_compensated_stages = []
         logger.info(
             "workflow.started workflow_id=%s stage_count=%d parallel=%s branching=%s dynamic=%s",
             ctx.workflow_id,
@@ -268,101 +456,53 @@ class WorkflowEngine:
         ctx.record_event("workflow_started", ctx.workflow_id, stage_count=len(stages))
 
         try:
-            while True:
-                current_stages = manager.list_stages()
-                remaining = [s for s in current_stages if s.name not in handled]
-                if not remaining:
-                    break
-                remaining_names = {s.name for s in remaining}
-                ready = [
-                    s for s in remaining if all(dep not in remaining_names for dep in s.depends_on)
-                ]
-                if not ready:
-                    report = manager.validate_workflow()
-                    raise WorkflowCycleError(
-                        report.error_message or "Workflow execution deadlocked on cyclic edges",
-                        cycle=report.cycle,
-                        graph_state=report.graph_state,
-                    )
-
-                wave = _select_next_wave(ready)
-                parallel_layers.append([s.name for s in wave])
-
-                if self.config.enable_parallel_execution and len(wave) > 1:
-                    wave_results = await self.parallel_executor.execute_parallel(
-                        wave,
-                        ctx,
-                        stage_runner=self._run_single_stage,
-                    )
-                    peak_concurrency = max(
-                        peak_concurrency, self.parallel_executor.last_peak_concurrency
-                    )
-                    used_fallback = (
-                        used_fallback or self.parallel_executor.last_used_sequential_fallback
-                    )
-                else:
-                    wave_results = []
-                    for stage in wave:
-                        peak_concurrency = max(peak_concurrency, 1)
-                        res = await self._run_single_stage(stage, ctx)
-                        wave_results.append(res)
-                        if res.failed and self.config.parallel_config.fail_fast:
-                            break
-
-                top_results.extend(wave_results)
-                for res in wave_results:
-                    handled.add(res.stage_name)
-                if any(r.failed for r in wave_results) and self.config.parallel_config.fail_fast:
-                    break
-
-            for removal in manager.get_removed_stages():
-                ctx.record_event(
-                    "stage_removed",
-                    removal.stage_name,
-                    reason=removal.reason,
-                    removed_at=removal.timestamp,
-                )
+            (
+                top_results,
+                parallel_layers,
+                peak_concurrency,
+                used_fallback,
+            ) = await self._run_frontier_loop(manager, ctx)
         finally:
             ctx.stage_manager = previous_manager
 
         total_duration = time.perf_counter() - started_mono
-        flat_results = _flatten_results(top_results)
-        stages_map: dict[str, WorkflowStageResult] = {}
-        executed_stages: list[str] = []
-        skipped_stages: list[str] = []
-        failed_stages: list[str] = []
-
-        for item in flat_results:
-            stages_map[item.stage_name] = item
-            if item.skipped:
-                skipped_stages.append(item.stage_name)
-            elif item.failed:
-                failed_stages.append(item.stage_name)
-                executed_stages.append(item.stage_name)
-            else:
-                executed_stages.append(item.stage_name)
-
-        seq_estimate = sum(item.duration_seconds for item in top_results if not item.skipped)
-        speedup = (
-            (seq_estimate / total_duration) if total_duration > 0 and seq_estimate > 0 else 1.0
+        stages_map, executed_stages, skipped_stages, failed_stages = self._partition_stage_results(
+            _flatten_results(top_results)
         )
-        succeeded = len(failed_stages) == 0
-        first_error = next(
-            (stages_map[n].error for n in failed_stages if stages_map[n].error), None
-        )
-
-        dot_graph: str | None = None
-        if self.config.export_execution_graph:
-            status_labels = {
-                name: ("skipped" if res.skipped else ("succeeded" if res.succeeded else "failed"))
-                for name, res in stages_map.items()
-            }
-            dot_graph = manager.to_dot(
-                workflow_id=ctx.workflow_id,
-                statuses=status_labels,
-                branches_taken=ctx.branches_taken,
+        if failed_stages and (transactional or self.saga_coordinator is not None):
+            stages_by_name = {s.name: s for s in manager.list_stages()}
+            self.last_compensated_stages = await self._compensate_succeeded_stages(
+                stages_by_name, executed_stages, set(failed_stages), ctx
             )
 
+        summary = self._assemble_workflow_result(
+            ctx=ctx,
+            manager=manager,
+            top_results=top_results,
+            stages_map=stages_map,
+            executed_stages=executed_stages,
+            skipped_stages=skipped_stages,
+            failed_stages=failed_stages,
+            parallel_layers=parallel_layers,
+            peak_concurrency=peak_concurrency,
+            used_fallback=used_fallback,
+            total_duration=total_duration,
+        )
+        with self._history_lock:
+            self._execution_history.append(summary)
+        return summary
+
+    def _finalize_workflow_telemetry(
+        self,
+        ctx: WorkflowContext,
+        succeeded: bool,
+        total_duration: float,
+        executed_stages: Sequence[str],
+        skipped_stages: Sequence[str],
+        failed_stages: Sequence[str],
+        speedup: float,
+    ) -> None:
+        """Record completion audit event and structured log summary."""
         ctx.record_event(
             "workflow_completed" if succeeded else "workflow_failed",
             ctx.workflow_id,
@@ -384,35 +524,22 @@ class WorkflowEngine:
             speedup,
         )
 
-        # Preserve prior idempotent results alongside current run outcomes.
-        merged_stage_results = dict(ctx.stage_results)
-        merged_stage_results.update(
-            {k: v for k, v in stages_map.items() if not v.skipped or k not in merged_stage_results}
+    async def execute_state_machine(
+        self,
+        state_machine: Any,
+        context: WorkflowContext | None = None,
+        *,
+        workflow_id: str | None = None,
+        transactional: bool = False,
+    ) -> WorkflowResult:
+        """Compile a :class:`ConditionalStateMachine` and run it on this ``WorkflowEngine``."""
+        stages = state_machine.to_workflow_stages()
+        return await self.execute_workflow(
+            stages,
+            context=context,
+            workflow_id=workflow_id,
+            transactional=transactional,
         )
-
-        summary = WorkflowResult(
-            workflow_id=ctx.workflow_id,
-            succeeded=succeeded,
-            results=top_results,
-            stages=stages_map,
-            stage_results=merged_stage_results,
-            executed_stages=executed_stages,
-            skipped_stages=skipped_stages,
-            failed_stages=failed_stages,
-            branches_taken=dict(ctx.branches_taken),
-            audit_trail=list(ctx.audit_trail),
-            parallel_layers=parallel_layers,
-            peak_concurrency=peak_concurrency,
-            duration=total_duration,
-            estimated_sequential_duration=seq_estimate,
-            speedup=speedup,
-            used_sequential_fallback=used_fallback,
-            dot_graph=dot_graph,
-            error=first_error,
-        )
-        with self._history_lock:
-            self._execution_history.append(summary)
-        return summary
 
     async def execute_template(
         self,

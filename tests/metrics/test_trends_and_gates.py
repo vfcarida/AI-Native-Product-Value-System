@@ -55,7 +55,7 @@ def test_trend_snapshot_persistence_history_and_regression_detection(tmp_path: P
     assert same.reasons == []
     assert same.to_dict()["regressed"] is False
 
-    # Regression when avg CC jumps, complex function added, and max CC > 15 increases
+    # Regression when avg CC, complex count, max CC, MI, and debt all regress
     worse = TrendSnapshot(
         timestamp=snap1.timestamp,
         commit_sha="def456",
@@ -69,7 +69,39 @@ def test_trend_snapshot_persistence_history_and_regression_detection(tmp_path: P
     )
     comp = tracker.compare(loaded, worse)
     assert comp.regressed is True
-    assert len(comp.reasons) == 3
+    assert len(comp.reasons) == 5
+
+    # Standalone Maintainability Index drop > 2.0 points blocks regression gate
+    mi_drop = TrendSnapshot(
+        timestamp=snap1.timestamp,
+        commit_sha="mi-drop",
+        total_modules=loaded.total_modules,
+        total_functions=loaded.total_functions,
+        average_complexity=loaded.average_complexity,
+        max_complexity=loaded.max_complexity,
+        complex_functions=loaded.complex_functions,
+        average_mi=loaded.average_mi - 3.5,
+        debt_person_days=loaded.debt_person_days,
+    )
+    mi_comp = tracker.compare(loaded, mi_drop)
+    assert mi_comp.regressed is True
+    assert any("Maintainability Index" in r for r in mi_comp.reasons)
+
+    # Standalone technical debt increase > 0.25 person-days blocks regression gate
+    debt_jump = TrendSnapshot(
+        timestamp=snap1.timestamp,
+        commit_sha="debt-jump",
+        total_modules=loaded.total_modules,
+        total_functions=loaded.total_functions,
+        average_complexity=loaded.average_complexity,
+        max_complexity=loaded.max_complexity,
+        complex_functions=loaded.complex_functions,
+        average_mi=loaded.average_mi,
+        debt_person_days=loaded.debt_person_days + 0.5,
+    )
+    debt_comp = tracker.compare(loaded, debt_jump)
+    assert debt_comp.regressed is True
+    assert any("Technical debt" in r for r in debt_comp.reasons)
 
 
 def test_dashboard_builder_generates_html_and_png_charts(tmp_path: Path) -> None:
@@ -171,7 +203,7 @@ def test_new_w8_03_metrics_modules_all_under_cc_threshold() -> None:
 
 
 def test_refactored_top_5_hotspots_remain_at_or_below_cc_15() -> None:
-    """Top 5 refactored Grade-F functions remain <= 15 (regression lock)."""
+    """Top 5 W8-03 hotspots and all 6 Wave 9.2 Grade-F hotspots remain <= 15 (regression lock)."""
     targets = [
         (REPO_ROOT / "src/product_value_system/harness/harness.py", "invoke_model"),
         (
@@ -181,6 +213,22 @@ def test_refactored_top_5_hotspots_remain_at_or_below_cc_15() -> None:
         (REPO_ROOT / "src/product_value_system/integrations/slack_hitl.py", "handle_interaction"),
         (REPO_ROOT / "src/product_value_system/routing/advanced_router.py", "_route_sync"),
         (REPO_ROOT / "src/product_value_system/harness/enhanced_harness.py", "run"),
+        # Wave 9.2 refactored Grade-F (CC > 40) hotspots
+        (REPO_ROOT / "src/product_value_system/policy/engine.py", "_fallback_evaluate"),
+        (REPO_ROOT / "src/product_value_system/feature_flags/evaluator.py", "normalize_targeting"),
+        (
+            REPO_ROOT / "src/product_value_system/orchestrator/workflow_engine.py",
+            "execute_workflow",
+        ),
+        (
+            REPO_ROOT / "src/product_value_system/evaluation/trajectory_evaluator.py",
+            "detect_anti_patterns",
+        ),
+        (REPO_ROOT / "src/product_value_system/routing/complexity_analyzer.py", "analyze"),
+        (
+            REPO_ROOT / "src/product_value_system/evaluation/batch_runner.py",
+            "_parse_single_result_line",
+        ),
     ]
     tracker = ComplexityTracker(threshold=15)
     for fp, fn_name in targets:
@@ -211,4 +259,4 @@ def test_radon_mutmut_configs_and_docs_exist() -> None:
 
     baseline = json.loads((REPO_ROOT / "config" / "quality_baseline.json").read_text("utf-8"))
     assert baseline["total_functions"] > 0
-    assert baseline["max_complexity"] <= 47
+    assert baseline["max_complexity"] <= 40

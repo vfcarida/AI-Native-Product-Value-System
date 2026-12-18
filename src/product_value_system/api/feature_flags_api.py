@@ -33,7 +33,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.exceptions import RequestValidationError
@@ -744,7 +744,29 @@ def create_feature_flags_app(
     return app
 
 
-app = create_feature_flags_app()
+if TYPE_CHECKING:
+    from product_value_system.api.routes.feature_flags import (
+        create_feature_flags_router as create_feature_flags_router,
+    )
+
+    app: FastAPI
+
+_DEFAULT_FLAGS_APP: FastAPI | None = None
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily instantiate the standalone feature-flags FastAPI ``app`` on first access."""
+    global _DEFAULT_FLAGS_APP
+    if name == "app":
+        if _DEFAULT_FLAGS_APP is None:
+            _DEFAULT_FLAGS_APP = create_feature_flags_app()
+        return _DEFAULT_FLAGS_APP
+    if name == "create_feature_flags_router":
+        from product_value_system.api.routes.feature_flags import create_feature_flags_router
+
+        return create_feature_flags_router
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "ApiPrincipal",
@@ -759,4 +781,5 @@ __all__ = [
     "VariantInput",
     "app",
     "create_feature_flags_app",
+    "create_feature_flags_router",
 ]

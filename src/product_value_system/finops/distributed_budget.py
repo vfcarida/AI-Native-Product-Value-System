@@ -11,6 +11,7 @@ Combines:
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import sqlite3
@@ -19,7 +20,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import uuid4
 
 from product_value_system.compliance.audit_logger import (
@@ -28,6 +29,8 @@ from product_value_system.compliance.audit_logger import (
     AuditLogger,
 )
 from product_value_system.persistence.platform_store import PlatformCatalogStore
+
+_T = TypeVar("_T")
 
 logger = logging.getLogger(__name__)
 
@@ -319,35 +322,48 @@ class SQLiteFinOpsLedgerStore:
         self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
+    def _initialize_sync(self) -> None:
+        if self._conn is not None:
+            return
+        is_mem = self.db_path == ":memory:"
+        if not is_mem:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        if not is_mem:
+            self._conn.execute("PRAGMA journal_mode = WAL")
+            self._conn.execute("PRAGMA synchronous = NORMAL")
+        self._conn.executescript(_SQLITE_FINOPS_SCHEMA)
+        self._conn.commit()
+
     async def initialize(self) -> None:
         """Initialize backing schema and runtime connections for ``SQLiteFinOpsLedgerStore``."""
-        with self._lock:
-            if self._conn is not None:
-                return
-            is_mem = self.db_path == ":memory:"
-            if not is_mem:
-                Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-            self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA foreign_keys = ON")
-            self._conn.execute("PRAGMA busy_timeout = 5000")
-            if not is_mem:
-                self._conn.execute("PRAGMA journal_mode = WAL")
-                self._conn.execute("PRAGMA synchronous = NORMAL")
-            self._conn.executescript(_SQLITE_FINOPS_SCHEMA)
-            self._conn.commit()
+        await self._run_db(self._initialize_sync)
 
     def _require_conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise RuntimeError("SQLiteFinOpsLedgerStore not initialized")
         return self._conn
 
+    def _close_sync(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
     async def close(self) -> None:
-        """Release underlying network or storage resources held by ``SQLiteFinOpsLedgerStore``."""
-        with self._lock:
-            if self._conn is not None:
-                self._conn.close()
-                self._conn = None
+        """Release underlying storage resources held by ``SQLiteFinOpsLedgerStore``."""
+        await self._run_db(self._close_sync)
 
     @staticmethod
     def _row_to_entry(row: Any) -> BudgetLedgerEntry:
@@ -380,160 +396,131 @@ class SQLiteFinOpsLedgerStore:
             created_at=_dt(row["created_at"]),
         )
 
+    def _record_entry_sync(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO budget_ledger (
+                entry_id, squad_id, run_id, stage_name, provider, model,
+                prompt_tokens, completion_tokens, cache_read_tokens,
+                sandbox_seconds, cost_usd, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                entry.entry_id,
+                entry.squad_id,
+                entry.run_id,
+                entry.stage_name,
+                entry.provider,
+                entry.model,
+                int(entry.prompt_tokens),
+                int(entry.completion_tokens),
+                int(entry.cache_read_tokens),
+                float(entry.sandbox_seconds),
+                float(entry.cost_usd),
+                entry.created_at.isoformat(),
+            ),
+        )
+        conn.commit()
+        return entry
+
     async def record_entry(self, entry: BudgetLedgerEntry) -> BudgetLedgerEntry:
-        """Record entry for ``SQLiteFinOpsLedgerStore``.
+        """Record entry for ``SQLiteFinOpsLedgerStore``."""
+        return await self._run_db(self._record_entry_sync, entry)
 
-        Args:
-            entry: Input value for entry.
-
-        Returns:
-            BudgetLedgerEntry: Computed result of ``record_entry``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
+    def _sum_spend_sync(self, squad_id: str, since: datetime, until: datetime | None) -> float:
+        conn = self._require_conn()
+        if until is not None:
+            row = conn.execute(
                 """
-                INSERT INTO budget_ledger (
-                    entry_id, squad_id, run_id, stage_name, provider, model,
-                    prompt_tokens, completion_tokens, cache_read_tokens,
-                    sandbox_seconds, cost_usd, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                SELECT COALESCE(SUM(cost_usd), 0.0) AS total
+                FROM budget_ledger
+                WHERE squad_id = ? AND created_at >= ? AND created_at <= ?
                 """,
-                (
-                    entry.entry_id,
-                    entry.squad_id,
-                    entry.run_id,
-                    entry.stage_name,
-                    entry.provider,
-                    entry.model,
-                    int(entry.prompt_tokens),
-                    int(entry.completion_tokens),
-                    int(entry.cache_read_tokens),
-                    float(entry.sandbox_seconds),
-                    float(entry.cost_usd),
-                    entry.created_at.isoformat(),
-                ),
-            )
-            conn.commit()
-            return entry
+                (squad_id, since.isoformat(), until.isoformat()),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT COALESCE(SUM(cost_usd), 0.0) AS total
+                FROM budget_ledger
+                WHERE squad_id = ? AND created_at >= ?
+                """,
+                (squad_id, since.isoformat()),
+            ).fetchone()
+        return float(row["total"]) if row else 0.0
 
     async def sum_spend(
         self, squad_id: str, *, since: datetime, until: datetime | None = None
     ) -> float:
-        """Execute sum spend for ``SQLiteFinOpsLedgerStore``.
+        """Execute sum spend for ``SQLiteFinOpsLedgerStore``."""
+        return await self._run_db(self._sum_spend_sync, squad_id, since, until)
 
-        Args:
-            squad_id: Input value for squad id.
-            since: Input value for since.
-            until: Input value for until.
+    def _list_entries_sync(self, squad_id: str, limit: int) -> list[BudgetLedgerEntry]:
+        conn = self._require_conn()
+        rows = conn.execute(
+            """
+            SELECT * FROM budget_ledger
+            WHERE squad_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (squad_id, max(1, min(limit, 500))),
+        ).fetchall()
+        return [self._row_to_entry(r) for r in rows]
 
-        Returns:
-            float: Computed result of ``sum_spend``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            if until is not None:
-                row = conn.execute(
-                    """
-                    SELECT COALESCE(SUM(cost_usd), 0.0) AS total
-                    FROM budget_ledger
-                    WHERE squad_id = ? AND created_at >= ? AND created_at <= ?
-                    """,
-                    (squad_id, since.isoformat(), until.isoformat()),
-                ).fetchone()
-            else:
-                row = conn.execute(
-                    """
-                    SELECT COALESCE(SUM(cost_usd), 0.0) AS total
-                    FROM budget_ledger
-                    WHERE squad_id = ? AND created_at >= ?
-                    """,
-                    (squad_id, since.isoformat()),
-                ).fetchone()
-            return float(row["total"]) if row else 0.0
+    async def list_entries(self, squad_id: str, *, limit: int = 50) -> list[BudgetLedgerEntry]:
+        """List entries for ``SQLiteFinOpsLedgerStore``."""
+        return await self._run_db(self._list_entries_sync, squad_id, limit)
 
-    async def list_entries(
-        self, squad_id: str, *, limit: int = 50
-    ) -> list[BudgetLedgerEntry]:
-        """List entries for ``SQLiteFinOpsLedgerStore``.
-
-        Args:
-            squad_id: Input value for squad id.
-            limit: Input value for limit.
-
-        Returns:
-            list[BudgetLedgerEntry]: Computed result of ``list_entries``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                """
-                SELECT * FROM budget_ledger
-                WHERE squad_id = ?
-                ORDER BY created_at DESC
-                LIMIT ?
-                """,
-                (squad_id, max(1, min(limit, 500))),
-            ).fetchall()
-            return [self._row_to_entry(r) for r in rows]
+    def _record_override_sync(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO budget_overrides (
+                override_id, squad_id, granted_by, additional_usd, reason,
+                expires_at, revoked_at, audit_event_id, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                override.override_id,
+                override.squad_id,
+                override.granted_by,
+                float(override.additional_usd),
+                override.reason,
+                override.expires_at.isoformat(),
+                override.revoked_at.isoformat() if override.revoked_at else None,
+                override.audit_event_id,
+                override.created_at.isoformat(),
+            ),
+        )
+        conn.commit()
+        return override
 
     async def record_override(self, override: BudgetOverrideRecord) -> BudgetOverrideRecord:
-        """Record override for ``SQLiteFinOpsLedgerStore``.
+        """Record override for ``SQLiteFinOpsLedgerStore``."""
+        return await self._run_db(self._record_override_sync, override)
 
-        Args:
-            override: Input value for override.
-
-        Returns:
-            BudgetOverrideRecord: Computed result of ``record_override``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
-                """
-                INSERT INTO budget_overrides (
-                    override_id, squad_id, granted_by, additional_usd, reason,
-                    expires_at, revoked_at, audit_event_id, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    override.override_id,
-                    override.squad_id,
-                    override.granted_by,
-                    float(override.additional_usd),
-                    override.reason,
-                    override.expires_at.isoformat(),
-                    override.revoked_at.isoformat() if override.revoked_at else None,
-                    override.audit_event_id,
-                    override.created_at.isoformat(),
-                ),
-            )
-            conn.commit()
-            return override
+    def _list_active_overrides_sync(
+        self, squad_id: str, ts: str
+    ) -> list[BudgetOverrideRecord]:
+        conn = self._require_conn()
+        rows = conn.execute(
+            """
+            SELECT * FROM budget_overrides
+            WHERE squad_id = ? AND revoked_at IS NULL AND expires_at > ?
+            ORDER BY created_at DESC
+            """,
+            (squad_id, ts),
+        ).fetchall()
+        return [self._row_to_override(r) for r in rows]
 
     async def list_active_overrides(
         self, squad_id: str, *, now: datetime | None = None
     ) -> list[BudgetOverrideRecord]:
-        """List active overrides for ``SQLiteFinOpsLedgerStore``.
-
-        Args:
-            squad_id: Input value for squad id.
-            now: Input value for now.
-
-        Returns:
-            list[BudgetOverrideRecord]: Computed result of ``list_active_overrides``.
-        """
+        """List active overrides for ``SQLiteFinOpsLedgerStore``."""
         ts = (now or datetime.now(UTC)).isoformat()
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                """
-                SELECT * FROM budget_overrides
-                WHERE squad_id = ? AND revoked_at IS NULL AND expires_at > ?
-                ORDER BY created_at DESC
-                """,
-                (squad_id, ts),
-            ).fetchall()
-            return [self._row_to_override(r) for r in rows]
+        return await self._run_db(self._list_active_overrides_sync, squad_id, ts)
 
 
 class PostgresFinOpsLedgerStore:

@@ -348,3 +348,84 @@ export interface SessionInfoResponse {
     authMode: "oidc" | "dev";
   } | null;
 }
+
+export interface FeatureFlagVariant {
+  name: string;
+  weight: number;
+  payload?: Record<string, unknown>;
+}
+
+export interface FeatureFlagTargetingRule {
+  rule_type: "user_whitelist" | "user_blacklist" | "user_id" | "cohort" | "custom";
+  priority?: number;
+  condition: Record<string, unknown>;
+}
+
+export interface FeatureFlagRecord {
+  key: string;
+  name: string;
+  description?: string;
+  flag_type?: "boolean" | "percentage" | "multivariate" | "experiment";
+  enabled: boolean;
+  rollout_percentage: number;
+  variants?: FeatureFlagVariant[];
+  targeting?: Record<string, unknown>;
+  targeting_rules?: FeatureFlagTargetingRule[];
+  tags?: string[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FeatureFlagCreateInput {
+  key: string;
+  name: string;
+  description?: string;
+  flag_type?: "boolean" | "percentage" | "multivariate" | "experiment";
+  enabled?: boolean;
+  rollout_percentage?: number;
+  variants?: FeatureFlagVariant[];
+  tags?: string[];
+  reason?: string;
+}
+
+export interface FeatureFlagUpdateInput {
+  name?: string;
+  description?: string;
+  enabled?: boolean;
+  rollout_percentage?: number;
+  variants?: FeatureFlagVariant[];
+  tags?: string[];
+  reason?: string;
+}
+
+export interface FeatureFlagEvaluationResult {
+  flag_key: string;
+  enabled: boolean;
+  variant: string | null;
+  reason: string;
+  timestamp: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface FeatureFlagAnalyticsResponse {
+  flag_key: string;
+  total_evaluations: number;
+  enabled_count?: number;
+  disabled_count?: number;
+  variant_distribution?: Record<string, number>;
+  variant_outcomes?: Record<string, unknown>;
+}
+
+export interface FeatureFlagAuditEntry {
+  action: string;
+  changed_by?: string;
+  reason?: string | null;
+  timestamp?: string;
+  created_at?: string;
+  changes?: Record<string, unknown>;
+}
+
+export interface FeatureFlagAuditResponse {
+  flag_key: string;
+  audit_log: FeatureFlagAuditEntry[];
+}

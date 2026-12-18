@@ -494,6 +494,207 @@ class PolicyEngine:
 
         return self._fallback_evaluate(request)
 
+    @staticmethod
+    def _make_decision(
+        decision: Decision, reason: str, policies: list[str]
+    ) -> AuthorizationDecision:
+        """Build a timestamped ``AuthorizationDecision``."""
+        return AuthorizationDecision(
+            decision=decision,
+            reason=reason,
+            policies_matched=policies,
+            timestamp=datetime.now(UTC),
+        )
+
+    @staticmethod
+    def _is_valid_non_negative_number(value: Any) -> bool:
+        """Return True when ``value`` is a finite, non-boolean number >= 0."""
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value >= 0
+        )
+
+    @staticmethod
+    def _is_valid_positive_budget(value: Any) -> bool:
+        """Return True when ``value`` is a finite, non-boolean positive budget."""
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value > 0
+        )
+
+    def _validate_fallback_numeric_context(
+        self, cost_so_far: Any, iteration_count: Any
+    ) -> AuthorizationDecision | None:
+        """Fail closed against NaN/Inf/negative numerical context attacks."""
+        if not self._is_valid_non_negative_number(cost_so_far):
+            return self._make_decision(
+                Decision.DENY,
+                "Invalid or non-finite cost_so_far in authorization context",
+                ["policy_forbid_invalid_context"],
+            )
+        if (
+            not isinstance(iteration_count, int)
+            or isinstance(iteration_count, bool)
+            or iteration_count < 0
+        ):
+            return self._make_decision(
+                Decision.DENY,
+                "Invalid negative iteration_count in authorization context",
+                ["policy_forbid_invalid_context"],
+            )
+        return None
+
+    def _evaluate_fallback_forbids(
+        self,
+        *,
+        role_name: Any,
+        action: Any,
+        resource_id: str,
+        env: Any,
+        has_approval: Any,
+        cost_so_far: float,
+        cost_budget: Any,
+    ) -> AuthorizationDecision | None:
+        """Evaluate Cedar forbid rules first (forbid overrides permit)."""
+        if cost_budget is not None and (
+            not self._is_valid_positive_budget(cost_budget) or cost_so_far >= cost_budget
+        ):
+            return self._make_decision(
+                Decision.DENY,
+                "Cost budget exceeded for principal",
+                ["policy_forbid_cost_budget"],
+            )
+
+        is_prod = env == "production" or "production" in resource_id
+        if action == "deploy" and is_prod and not has_approval:
+            return self._make_decision(
+                Decision.DENY,
+                "Production deployment requires human approval",
+                ["policy_forbid_prod_deploy"],
+            )
+
+        if role_name in {"architecture_review", "security_review"} and action in {
+            "write",
+            "execute",
+            "deploy",
+        }:
+            return self._make_decision(
+                Decision.DENY,
+                "Review agents are restricted to read-only operations",
+                ["policy_forbid_review_write"],
+            )
+        return None
+
+    @staticmethod
+    def _match_discovery_permit(role_name: Any, action: Any, resource_id: str, env: Any) -> bool:
+        return (
+            role_name == "discovery"
+            and action in {"query", "call"}
+            and resource_id == "knowledge_base"
+            and env == "sandbox"
+        )
+
+    @staticmethod
+    def _match_spec_permit(
+        role_name: Any, action: Any, resource_id: str, env: Any, stage: Any
+    ) -> bool:
+        return (
+            role_name == "specification"
+            and action in {"read", "write"}
+            and resource_id == "spec_editor"
+            and env == "sandbox"
+            and stage == "specification"
+        )
+
+    @staticmethod
+    def _match_build_deploy_permit(
+        role_name: Any, action: Any, resource_id: str, env: Any, has_approval: Any
+    ) -> bool:
+        is_prod = env == "production" or "production" in resource_id
+        return role_name == "build" and action == "deploy" and is_prod and bool(has_approval)
+
+    @staticmethod
+    def _match_build_exec_permit(
+        role_name: Any, action: Any, resource_id: str, env: Any, iteration_count: int
+    ) -> bool:
+        return (
+            role_name == "build"
+            and action == "execute"
+            and resource_id == "sandbox"
+            and env == "sandbox"
+            and iteration_count < 10
+        )
+
+    @staticmethod
+    def _match_review_read_permit(role_name: Any, action: Any, stage: Any) -> bool:
+        return (
+            role_name in {"architecture_review", "security_review"}
+            and action == "read"
+            and stage == "review"
+        )
+
+    def _evaluate_fallback_permits(
+        self,
+        *,
+        role_name: Any,
+        action: Any,
+        resource_id: str,
+        env: Any,
+        stage: Any,
+        trust_level: Any,
+        has_approval: Any,
+        iteration_count: int,
+    ) -> AuthorizationDecision | None:
+        """Evaluate Cedar permit rules mirroring ``policies/agent_authorization.cedar``."""
+        permit_table: tuple[tuple[bool, str, str], ...] = (
+            (
+                self._match_discovery_permit(role_name, action, resource_id, env),
+                "Discovery agent permitted to access knowledge_base in sandbox",
+                "policy_permit_discovery_query",
+            ),
+            (
+                self._match_spec_permit(role_name, action, resource_id, env, stage),
+                "Specification agent permitted to access spec_editor in sandbox",
+                "policy_permit_specification_rw",
+            ),
+            (
+                self._match_build_deploy_permit(role_name, action, resource_id, env, has_approval),
+                "Build agent permitted to deploy to production with human approval",
+                "policy_permit_build_prod_deploy",
+            ),
+            (
+                self._match_build_exec_permit(role_name, action, resource_id, env, iteration_count),
+                "Build agent permitted to execute in sandbox (under iteration limit)",
+                "policy_permit_build_execute",
+            ),
+            (
+                self._match_review_read_permit(role_name, action, stage),
+                "Review agent permitted read-only access during review stage",
+                "policy_permit_review_read",
+            ),
+        )
+        for matched, reason, policy_id in permit_table:
+            if matched:
+                return self._make_decision(Decision.ALLOW, reason, [policy_id])
+
+        if action == "call" and resource_id == "external_api":
+            if has_approval and trust_level == "high":
+                return self._make_decision(
+                    Decision.ALLOW,
+                    "High-trust principal permitted to call external_api with human approval",
+                    ["policy_permit_external_api"],
+                )
+            return self._make_decision(
+                Decision.DENY,
+                "External API call requires human approval and high trust level",
+                ["policy_permit_external_api"],
+            )
+        return None
+
     def _fallback_evaluate(self, request: dict[str, Any]) -> AuthorizationDecision:
         """
         Deterministic evaluation matching all rules in policies/agent_authorization.cedar.
@@ -506,168 +707,40 @@ class PolicyEngine:
         role_name = (
             role_info.get("id") if isinstance(role_info, dict) else principal_attrs.get("name", "")
         )
-        trust_level = principal_attrs.get("trustLevel", "low")
-        cost_budget = principal_attrs.get("costBudget")
         resource_id = request["resource"].get("id", "")
-
-        env = context.get("environment")
-        stage = context.get("stage")
-        has_approval = context.get("has_human_approval", False)
         cost_so_far = context.get("cost_so_far", 0.0)
         iteration_count = context.get("iteration_count", 0)
 
-        # Fail-closed validation against NaN/Inf/negative numerical context attacks
-        if (
-            not isinstance(cost_so_far, (int, float))
-            or isinstance(cost_so_far, bool)
-            or not math.isfinite(cost_so_far)
-            or cost_so_far < 0
-        ):
-            return AuthorizationDecision(
-                decision=Decision.DENY,
-                reason="Invalid or non-finite cost_so_far in authorization context",
-                policies_matched=["policy_forbid_invalid_context"],
-                timestamp=datetime.now(UTC),
-            )
+        invalid = self._validate_fallback_numeric_context(cost_so_far, iteration_count)
+        if invalid is not None:
+            return invalid
 
-        if (
-            not isinstance(iteration_count, int)
-            or isinstance(iteration_count, bool)
-            or iteration_count < 0
-        ):
-            return AuthorizationDecision(
-                decision=Decision.DENY,
-                reason="Invalid negative iteration_count in authorization context",
-                policies_matched=["policy_forbid_invalid_context"],
-                timestamp=datetime.now(UTC),
-            )
-
-        # Forbid checks first (Cedar forbid-overrides-permit semantics)
-        if cost_budget is not None and (
-            not isinstance(cost_budget, (int, float))
-            or isinstance(cost_budget, bool)
-            or not math.isfinite(cost_budget)
-            or cost_budget <= 0
-            or cost_so_far >= cost_budget
-        ):
-            return AuthorizationDecision(
-                decision=Decision.DENY,
-                reason="Cost budget exceeded for principal",
-                policies_matched=["policy_forbid_cost_budget"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if action == "deploy" and (env == "production" or "production" in resource_id):
-            if not has_approval:
-                return AuthorizationDecision(
-                    decision=Decision.DENY,
-                    reason="Production deployment requires human approval",
-                    policies_matched=["policy_forbid_prod_deploy"],
-                    timestamp=datetime.now(UTC),
-                )
-
-        if role_name in {"architecture_review", "security_review"} and action in {
-            "write",
-            "execute",
-            "deploy",
-        }:
-            return AuthorizationDecision(
-                decision=Decision.DENY,
-                reason="Review agents are restricted to read-only operations",
-                policies_matched=["policy_forbid_review_write"],
-                timestamp=datetime.now(UTC),
-            )
-
-        # Permit checks (1-to-1 mirror of policies/agent_authorization.cedar)
-        if (
-            role_name == "discovery"
-            and action in {"query", "call"}
-            and resource_id == "knowledge_base"
-            and env == "sandbox"
-        ):
-            return AuthorizationDecision(
-                decision=Decision.ALLOW,
-                reason="Discovery agent permitted to access knowledge_base in sandbox",
-                policies_matched=["policy_permit_discovery_query"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if (
-            role_name == "specification"
-            and action in {"read", "write"}
-            and resource_id == "spec_editor"
-            and env == "sandbox"
-            and stage == "specification"
-        ):
-            return AuthorizationDecision(
-                decision=Decision.ALLOW,
-                reason="Specification agent permitted to access spec_editor in sandbox",
-                policies_matched=["policy_permit_specification_rw"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if (
-            role_name == "build"
-            and action == "deploy"
-            and (env == "production" or "production" in resource_id)
-            and has_approval
-        ):
-            return AuthorizationDecision(
-                decision=Decision.ALLOW,
-                reason="Build agent permitted to deploy to production with human approval",
-                policies_matched=["policy_permit_build_prod_deploy"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if (
-            role_name == "build"
-            and action == "execute"
-            and resource_id == "sandbox"
-            and env == "sandbox"
-            and iteration_count < 10
-        ):
-            return AuthorizationDecision(
-                decision=Decision.ALLOW,
-                reason="Build agent permitted to execute in sandbox (under iteration limit)",
-                policies_matched=["policy_permit_build_execute"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if action == "call" and resource_id == "external_api":
-            if has_approval and trust_level == "high":
-                return AuthorizationDecision(
-                    decision=Decision.ALLOW,
-                    reason=(
-                        "High-trust principal permitted to call external_api with human approval"
-                    ),
-                    policies_matched=["policy_permit_external_api"],
-                    timestamp=datetime.now(UTC),
-                )
-            return AuthorizationDecision(
-                decision=Decision.DENY,
-                reason="External API call requires human approval and high trust level",
-                policies_matched=["policy_permit_external_api"],
-                timestamp=datetime.now(UTC),
-            )
-
-        if (
-            role_name in {"architecture_review", "security_review"}
-            and action == "read"
-            and stage == "review"
-        ):
-            return AuthorizationDecision(
-                decision=Decision.ALLOW,
-                reason="Review agent permitted read-only access during review stage",
-                policies_matched=["policy_permit_review_read"],
-                timestamp=datetime.now(UTC),
-            )
-
-        return AuthorizationDecision(
-            decision=Decision.DENY,
-            reason="No policy matched (deny by default)",
-            policies_matched=[],
-            timestamp=datetime.now(UTC),
+        forbidden = self._evaluate_fallback_forbids(
+            role_name=role_name,
+            action=action,
+            resource_id=resource_id,
+            env=context.get("environment"),
+            has_approval=context.get("has_human_approval", False),
+            cost_so_far=cost_so_far,
+            cost_budget=principal_attrs.get("costBudget"),
         )
+        if forbidden is not None:
+            return forbidden
+
+        permitted = self._evaluate_fallback_permits(
+            role_name=role_name,
+            action=action,
+            resource_id=resource_id,
+            env=context.get("environment"),
+            stage=context.get("stage"),
+            trust_level=principal_attrs.get("trustLevel", "low"),
+            has_approval=context.get("has_human_approval", False),
+            iteration_count=iteration_count,
+        )
+        if permitted is not None:
+            return permitted
+
+        return self._make_decision(Decision.DENY, "No policy matched (deny by default)", [])
 
     def _log_decision(
         self,

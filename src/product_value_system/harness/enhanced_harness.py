@@ -268,6 +268,11 @@ class EnhancedAgentLoop:
         stop_on_early_stop: bool = False,
         telemetry_client: Any | None = None,
         conditional_state_machine: Any | None = None,
+        policy_engine: Any | None = None,
+        tool_registry: Any | None = None,
+        context_manager: Any | None = None,
+        model_gateway: Any | None = None,
+        require_policy_authorization: bool = True,
     ) -> None:
         if max_steps < 1:
             raise ValueError("max_steps must be >= 1")
@@ -284,7 +289,72 @@ class EnhancedAgentLoop:
         self.stop_on_early_stop = stop_on_early_stop
         self.telemetry_client = telemetry_client
         self.conditional_state_machine = conditional_state_machine
+        self._policy_engine = policy_engine
+        self._tool_registry = tool_registry
+        self.context_manager = context_manager
+        self.model_gateway = model_gateway
+        self.require_policy_authorization = require_policy_authorization
         self._quality_failures = 0
+
+    def _ensure_tool_registry(self) -> Any:
+        """Lazily initialize Cedar-governed ``ToolRegistry`` for mandatory tool authorization."""
+        if self._tool_registry is None:
+            from product_value_system.harness.tools import ToolRegistry
+            from product_value_system.policy.engine import PolicyEngine
+
+            engine = self._policy_engine or PolicyEngine()
+            self._policy_engine = engine
+            self._tool_registry = ToolRegistry(engine)
+        return self._tool_registry
+
+    def register_tool(self, tool: Any) -> None:
+        """Register a tool on the Cedar-governed tool registry."""
+        self._ensure_tool_registry().register(tool)
+
+    def authorize_tool(
+        self,
+        tool_name: str,
+        parameters: dict[str, Any],
+        context: dict[str, Any] | None = None,
+    ) -> Any:
+        """Evaluate Cedar policy authorization for a tool invocation."""
+        registry = self._ensure_tool_registry()
+        return registry.authorize_call(
+            agent_name=self.agent_type,
+            tool_name=tool_name,
+            parameters=parameters,
+            context=context or {},
+        )
+
+    async def execute_tool(
+        self,
+        tool_name: str,
+        parameters: dict[str, Any],
+        context: dict[str, Any] | None = None,
+    ) -> Any:
+        """Execute a registered tool with mandatory Cedar ``PolicyEngine`` enforcement."""
+        registry = self._ensure_tool_registry()
+        return await registry.execute(
+            agent_name=self.agent_type,
+            tool_name=tool_name,
+            parameters=parameters,
+            context=context or {},
+        )
+
+    @classmethod
+    def from_harness(cls, harness: Any, **kwargs: Any) -> EnhancedAgentLoop:
+        """Construct an ``EnhancedAgentLoop`` sharing policy, tools, gateway, and memory."""
+        return cls(
+            agent_type=getattr(harness.context, "agent_name", "agent") or "agent",
+            checkpoint_manager=getattr(harness, "enhanced_checkpoint_manager", None),
+            memory_manager=getattr(harness, "memory_manager", None),
+            quality_tracker=getattr(harness, "quality_tracker", None),
+            policy_engine=getattr(harness.tools, "policy_engine", None),
+            tool_registry=getattr(harness, "tools", None),
+            context_manager=getattr(harness, "context_manager", None),
+            model_gateway=getattr(harness, "model_gateway", None),
+            **kwargs,
+        )
 
     def _record_degradation(self, events: list[str], component: str, exc: Exception) -> None:
         msg = f"{component} degraded ({type(exc).__name__}): {exc}"

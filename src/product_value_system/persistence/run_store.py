@@ -9,14 +9,18 @@ async PostgreSQL.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import uuid4
+
+_T = TypeVar("_T")
 
 VALID_RUN_STATUSES = frozenset(
     {
@@ -282,30 +286,48 @@ class SQLiteDurableRunStore:
         self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
+    def _initialize_sync(self) -> None:
+        if self._conn is not None:
+            return
+        is_mem = self.db_path == ":memory:"
+        if not is_mem:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        if not is_mem:
+            self._conn.execute("PRAGMA journal_mode = WAL")
+            self._conn.execute("PRAGMA synchronous = NORMAL")
+        self._conn.executescript(_SQLITE_SCHEMA)
+        self._conn.commit()
+
     async def initialize(self) -> None:
         """Initialize backing schema and runtime connections for ``SQLiteDurableRunStore``."""
-        with self._lock:
-            if self._conn is not None:
-                return
-            is_mem = self.db_path == ":memory:"
-            if not is_mem:
-                Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-            self._conn = sqlite3.connect(
-                self.db_path, timeout=30.0, check_same_thread=False
-            )
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA foreign_keys = ON")
-            self._conn.execute("PRAGMA busy_timeout = 5000")
-            if not is_mem:
-                self._conn.execute("PRAGMA journal_mode = WAL")
-                self._conn.execute("PRAGMA synchronous = NORMAL")
-            self._conn.executescript(_SQLITE_SCHEMA)
-            self._conn.commit()
+        await self._run_db(self._initialize_sync)
 
     def _require_conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise RuntimeError("SQLiteDurableRunStore not initialized")
         return self._conn
+
+    def _health_check_sync(self) -> bool:
+        if self._conn is None:
+            return False
+        try:
+            row = self._conn.execute("SELECT 1").fetchone()
+            return bool(row and row[0] == 1)
+        except sqlite3.Error:
+            return False
 
     async def health_check(self) -> bool:
         """
@@ -315,14 +337,7 @@ class SQLiteDurableRunStore:
         Returns:
             bool: Computed result of ``health_check``.
         """
-        with self._lock:
-            if self._conn is None:
-                return False
-            try:
-                row = self._conn.execute("SELECT 1").fetchone()
-                return bool(row and row[0] == 1)
-            except sqlite3.Error:
-                return False
+        return await self._run_db(self._health_check_sync)
 
     def get_pool_stats(self) -> dict[str, Any]:
         """Retrieve pool stats for ``SQLiteDurableRunStore``.
@@ -387,63 +402,69 @@ class SQLiteDurableRunStore:
             approvals=self._load_approvals(conn, str(row["run_id"]), str(row["tenant_id"])),
         )
 
+    def _create_run_sync(self, run: DurableRunRecord) -> DurableRunRecord:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO durable_runs (
+                run_id, tenant_id, problem_id, problem_payload, status,
+                current_stage, created_by, created_at, updated_at,
+                completed_at, total_cost_usd, stages_json, artifacts_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run.run_id,
+                run.tenant_id,
+                run.problem_id,
+                json.dumps(run.problem_payload),
+                run.status,
+                run.current_stage,
+                run.created_by,
+                run.created_at.isoformat(),
+                run.updated_at.isoformat(),
+                run.completed_at.isoformat() if run.completed_at else None,
+                float(run.total_cost_usd),
+                json.dumps(run.stages),
+                json.dumps(run.artifacts),
+            ),
+        )
+        conn.commit()
+        return run
+
     async def create_run(self, run: DurableRunRecord) -> DurableRunRecord:
-        """Create run for ``SQLiteDurableRunStore``.
+        """Create run for ``SQLiteDurableRunStore``."""
+        return await self._run_db(self._create_run_sync, run)
 
-        Args:
-            run: Input value for run.
-
-        Returns:
-            DurableRunRecord: Computed result of ``create_run``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
-                """
-                INSERT INTO durable_runs (
-                    run_id, tenant_id, problem_id, problem_payload, status,
-                    current_stage, created_by, created_at, updated_at,
-                    completed_at, total_cost_usd, stages_json, artifacts_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    run.run_id,
-                    run.tenant_id,
-                    run.problem_id,
-                    json.dumps(run.problem_payload),
-                    run.status,
-                    run.current_stage,
-                    run.created_by,
-                    run.created_at.isoformat(),
-                    run.updated_at.isoformat(),
-                    run.completed_at.isoformat() if run.completed_at else None,
-                    float(run.total_cost_usd),
-                    json.dumps(run.stages),
-                    json.dumps(run.artifacts),
-                ),
-            )
-            conn.commit()
-            return run
+    def _get_run_sync(self, run_id: str, tenant_id: str) -> DurableRunRecord | None:
+        conn = self._require_conn()
+        row = conn.execute(
+            "SELECT * FROM durable_runs WHERE run_id = ? AND tenant_id = ?",
+            (run_id, tenant_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return self._row_to_run(conn, row)
 
     async def get_run(self, run_id: str, *, tenant_id: str) -> DurableRunRecord | None:
-        """Retrieve run for ``SQLiteDurableRunStore``.
+        """Retrieve run for ``SQLiteDurableRunStore``."""
+        return await self._run_db(self._get_run_sync, run_id, tenant_id)
 
-        Args:
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-
-        Returns:
-            DurableRunRecord | None: Computed result of ``get_run``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            row = conn.execute(
-                "SELECT * FROM durable_runs WHERE run_id = ? AND tenant_id = ?",
-                (run_id, tenant_id),
-            ).fetchone()
-            if row is None:
-                return None
-            return self._row_to_run(conn, row)
+    def _list_runs_sync(
+        self, tenant_id: str, status: str | None, limit: int, offset: int
+    ) -> list[DurableRunRecord]:
+        conn = self._require_conn()
+        clauses = ["tenant_id = ?"]
+        params: list[Any] = [tenant_id]
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        params.extend([max(1, min(limit, 200)), max(0, offset)])
+        rows = conn.execute(
+            f"SELECT * FROM durable_runs WHERE {' AND '.join(clauses)} "
+            "ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            tuple(params),
+        ).fetchall()
+        return [self._row_to_run(conn, r) for r in rows]
 
     async def list_runs(
         self,
@@ -453,98 +474,110 @@ class SQLiteDurableRunStore:
         limit: int = 50,
         offset: int = 0,
     ) -> list[DurableRunRecord]:
-        """List runs for ``SQLiteDurableRunStore``.
+        """List runs for ``SQLiteDurableRunStore``."""
+        return await self._run_db(self._list_runs_sync, tenant_id, status, limit, offset)
 
-        Args:
-            tenant_id: Input value for tenant id.
-            status: Input value for status.
-            limit: Input value for limit.
-            offset: Input value for offset.
-
-        Returns:
-            list[DurableRunRecord]: Computed result of ``list_runs``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            clauses = ["tenant_id = ?"]
-            params: list[Any] = [tenant_id]
-            if status:
-                clauses.append("status = ?")
-                params.append(status)
-            params.extend([max(1, min(limit, 200)), max(0, offset)])
-            rows = conn.execute(
-                f"SELECT * FROM durable_runs WHERE {' AND '.join(clauses)} "
-                "ORDER BY created_at DESC LIMIT ? OFFSET ?",
-                tuple(params),
-            ).fetchall()
-            return [self._row_to_run(conn, r) for r in rows]
+    def _update_run_sync(self, run: DurableRunRecord) -> DurableRunRecord:
+        conn = self._require_conn()
+        run.updated_at = datetime.now(UTC)
+        conn.execute(
+            """
+            UPDATE durable_runs
+            SET status = ?, current_stage = ?, updated_at = ?, completed_at = ?,
+                total_cost_usd = ?, stages_json = ?, artifacts_json = ?
+            WHERE run_id = ? AND tenant_id = ?
+            """,
+            (
+                run.status,
+                run.current_stage,
+                run.updated_at.isoformat(),
+                run.completed_at.isoformat() if run.completed_at else None,
+                float(run.total_cost_usd),
+                json.dumps(run.stages),
+                json.dumps(run.artifacts),
+                run.run_id,
+                run.tenant_id,
+            ),
+        )
+        conn.commit()
+        return run
 
     async def update_run(self, run: DurableRunRecord) -> DurableRunRecord:
-        """Update run for ``SQLiteDurableRunStore``.
+        """Update run for ``SQLiteDurableRunStore``."""
+        return await self._run_db(self._update_run_sync, run)
 
-        Args:
-            run: Input value for run.
-
-        Returns:
-            DurableRunRecord: Computed result of ``update_run``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            run.updated_at = datetime.now(UTC)
-            conn.execute(
-                """
-                UPDATE durable_runs
-                SET status = ?, current_stage = ?, updated_at = ?, completed_at = ?,
-                    total_cost_usd = ?, stages_json = ?, artifacts_json = ?
-                WHERE run_id = ? AND tenant_id = ?
-                """,
-                (
-                    run.status,
-                    run.current_stage,
-                    run.updated_at.isoformat(),
-                    run.completed_at.isoformat() if run.completed_at else None,
-                    float(run.total_cost_usd),
-                    json.dumps(run.stages),
-                    json.dumps(run.artifacts),
-                    run.run_id,
-                    run.tenant_id,
-                ),
-            )
-            conn.commit()
-            return run
+    def _create_approval_sync(self, approval: ApprovalRecord) -> ApprovalRecord:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO run_approvals (
+                approval_id, run_id, tenant_id, stage_name, status,
+                requested_at, decided_by, decided_at, comment
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                approval.approval_id,
+                approval.run_id,
+                approval.tenant_id,
+                approval.stage_name,
+                approval.status,
+                approval.requested_at.isoformat(),
+                approval.decided_by,
+                approval.decided_at.isoformat() if approval.decided_at else None,
+                approval.comment,
+            ),
+        )
+        conn.commit()
+        return approval
 
     async def create_approval(self, approval: ApprovalRecord) -> ApprovalRecord:
-        """Create approval for ``SQLiteDurableRunStore``.
+        """Create approval for ``SQLiteDurableRunStore``."""
+        return await self._run_db(self._create_approval_sync, approval)
 
-        Args:
-            approval: Input value for approval.
-
-        Returns:
-            ApprovalRecord: Computed result of ``create_approval``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            conn.execute(
-                """
-                INSERT INTO run_approvals (
-                    approval_id, run_id, tenant_id, stage_name, status,
-                    requested_at, decided_by, decided_at, comment
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    approval.approval_id,
-                    approval.run_id,
-                    approval.tenant_id,
-                    approval.stage_name,
-                    approval.status,
-                    approval.requested_at.isoformat(),
-                    approval.decided_by,
-                    approval.decided_at.isoformat() if approval.decided_at else None,
-                    approval.comment,
-                ),
-            )
-            conn.commit()
-            return approval
+    def _resolve_approval_sync(
+        self,
+        run_id: str,
+        tenant_id: str,
+        decision: str,
+        decided_by: str,
+        comment: str,
+    ) -> ApprovalRecord | None:
+        conn = self._require_conn()
+        row = conn.execute(
+            """
+            SELECT * FROM run_approvals
+            WHERE run_id = ? AND tenant_id = ? AND status = 'pending'
+            ORDER BY requested_at ASC LIMIT 1
+            """,
+            (run_id, tenant_id),
+        ).fetchone()
+        if row is None:
+            return None
+        now = datetime.now(UTC)
+        cur = conn.execute(
+            """
+            UPDATE run_approvals
+            SET status = ?, decided_by = ?, decided_at = ?, comment = ?
+            WHERE approval_id = ? AND tenant_id = ? AND status = 'pending'
+            """,
+            (decision, decided_by, now.isoformat(), comment, row["approval_id"], tenant_id),
+        )
+        conn.commit()
+        if cur.rowcount != 1:
+            return None
+        req_at = _dt(row["requested_at"])
+        assert req_at is not None
+        return ApprovalRecord(
+            approval_id=str(row["approval_id"]),
+            run_id=str(row["run_id"]),
+            tenant_id=str(row["tenant_id"]),
+            stage_name=str(row["stage_name"]),
+            status=decision,
+            requested_at=req_at,
+            decided_by=decided_by,
+            decided_at=now,
+            comment=comment,
+        )
 
     async def resolve_approval(
         self,
@@ -555,64 +588,21 @@ class SQLiteDurableRunStore:
         decided_by: str,
         comment: str = "",
     ) -> ApprovalRecord | None:
-        """Execute resolve approval for ``SQLiteDurableRunStore``.
-
-        Args:
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-            decision: Input value for decision.
-            decided_by: Input value for decided by.
-            comment: Input value for comment.
-
-        Returns:
-            ApprovalRecord | None: Computed result of ``resolve_approval``.
-        """
+        """Resolve the oldest pending approval for a run without blocking the event loop."""
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
-        with self._lock:
-            conn = self._require_conn()
-            row = conn.execute(
-                """
-                SELECT * FROM run_approvals
-                WHERE run_id = ? AND tenant_id = ? AND status = 'pending'
-                ORDER BY requested_at ASC LIMIT 1
-                """,
-                (run_id, tenant_id),
-            ).fetchone()
-            if row is None:
-                return None
-            now = datetime.now(UTC)
-            cur = conn.execute(
-                """
-                UPDATE run_approvals
-                SET status = ?, decided_by = ?, decided_at = ?, comment = ?
-                WHERE approval_id = ? AND tenant_id = ? AND status = 'pending'
-                """,
-                (decision, decided_by, now.isoformat(), comment, row["approval_id"], tenant_id),
-            )
-            conn.commit()
-            if cur.rowcount != 1:
-                return None
-            req_at = _dt(row["requested_at"])
-            assert req_at is not None
-            return ApprovalRecord(
-                approval_id=str(row["approval_id"]),
-                run_id=str(row["run_id"]),
-                tenant_id=str(row["tenant_id"]),
-                stage_name=str(row["stage_name"]),
-                status=decision,
-                requested_at=req_at,
-                decided_by=decided_by,
-                decided_at=now,
-                comment=comment,
-            )
+        return await self._run_db(
+            self._resolve_approval_sync, run_id, tenant_id, decision, decided_by, comment
+        )
+
+    def _close_sync(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
 
     async def close(self) -> None:
         """Release underlying network or storage resources held by ``SQLiteDurableRunStore``."""
-        with self._lock:
-            if self._conn is not None:
-                self._conn.close()
-                self._conn = None
+        await self._run_db(self._close_sync)
 
 
 class PostgresDurableRunStore:

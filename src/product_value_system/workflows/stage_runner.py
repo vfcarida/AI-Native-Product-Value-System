@@ -16,14 +16,20 @@ without ``boto3``, ``numpy``, or ``scipy``.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
-import os
 import time
+import warnings
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from product_value_system.adapters.provider_resolution import (
+    auto_detect_provider,
+    is_provider_configured,
+)
 from product_value_system.persistence.run_store import DurableRunRecord
 
 logger = logging.getLogger(__name__)
@@ -102,6 +108,9 @@ class OrchestratedStageRunner:
         context_manager: Any | None = None,
         sandbox_provider: Any | None = None,
         policy_engine: Any | None = None,
+        model_gateway: Any | None = None,
+        adapter_factory: Callable[[str, str], Any] | None = None,
+        finops_budget: Any | None = None,
         prompts_dir: Path | str = "prompts",
         routing_config_path: Path | str = "config/routing.yaml",
         max_cost_usd_per_stage: float = 1.0,
@@ -112,6 +121,10 @@ class OrchestratedStageRunner:
         self.model = model
         self._explicit_adapter = model_adapter
         self._cached_adapter: Any | None = None
+        self._routed_adapters: dict[tuple[str, str], Any] = {}
+        self._adapter_factory = adapter_factory
+        self._model_gateway = model_gateway
+        self._finops_budget = finops_budget
         self._router = model_router
         self._cache = prompt_cache
         self._registry = prompt_registry
@@ -134,23 +147,32 @@ class OrchestratedStageRunner:
 
         provider = self.provider
         if provider == "auto":
-            if (
-                os.environ.get("AWS_BEDROCK_ENABLED", "").strip().lower() in {"1", "true", "yes"}
-                or os.environ.get("BEDROCK_ENDPOINT_URL")
-            ):
-                provider = "bedrock"
-            elif os.environ.get("ANTHROPIC_API_KEY"):
-                provider = "anthropic"
-            elif os.environ.get("OPENAI_API_KEY"):
-                provider = "openai"
-            elif os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-                provider = "gemini"
-            elif os.environ.get("AZURE_OPENAI_API_KEY"):
-                provider = "azure_openai"
-            else:
-                provider = "mock"
+            provider = auto_detect_provider() or "mock"
         self._cached_adapter = create_adapter(provider, model=self.model)
         return self._cached_adapter
+
+    def _resolve_adapter_for_route(self, routed_provider: str, routed_model: str) -> Any:
+        """Resolve an adapter honoring the routed ``(provider, model)`` selection."""
+        cache_key = (routed_provider, routed_model)
+        if cache_key in self._routed_adapters:
+            return self._routed_adapters[cache_key]
+
+        if self._adapter_factory is not None:
+            adapter = self._adapter_factory(routed_provider, routed_model)
+            self._routed_adapters[cache_key] = adapter
+            return adapter
+
+        if self._explicit_adapter is not None:
+            return self._explicit_adapter
+
+        if is_provider_configured(routed_provider):
+            from product_value_system.adapters import create_adapter
+
+            adapter = create_adapter(routed_provider, model=routed_model)
+            self._routed_adapters[cache_key] = adapter
+            return adapter
+
+        return self._get_adapter()
 
     def _get_router(self) -> Any:
         if self._router is None:
@@ -235,6 +257,57 @@ class OrchestratedStageRunner:
         )
         return sys_prompt, user_prompt, f"{prompt_id}@builtin:v1"
 
+    async def _invoke_via_gateway(
+        self,
+        *,
+        rec: DurableRunRecord,
+        messages: list[Any],
+        task_type: str,
+        prompt_version: str,
+    ) -> dict[str, Any]:
+        """Execute a stage invocation through the configured unified ``ModelGateway``."""
+        from product_value_system.gateway.model_gateway import GatewayRequest
+
+        gw_req = GatewayRequest(
+            messages=messages,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens_per_stage,
+            task_type=task_type,
+            tenant_id=rec.tenant_id,
+            user_id=rec.created_by,
+            run_id=rec.run_id,
+            stage_name=task_type,
+            prompt_version=prompt_version,
+            model_override=self.model,
+        )
+        gateway = self._model_gateway
+        assert gateway is not None
+        gw_resp = await gateway.execute(gw_req)
+        return dict(gw_resp.to_stage_dict(prompt_version=prompt_version))
+
+    @staticmethod
+    def _build_invoke_kwargs(
+        adapter: Any,
+        *,
+        temperature: float,
+        max_tokens: int,
+        task_type: str,
+        routed_model: str,
+    ) -> dict[str, Any]:
+        """Build ``Harness.invoke_model`` kwargs, passing ``model`` only when accepted."""
+        kwargs: dict[str, Any] = {
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "task_type": task_type,
+        }
+        adapter_sig = inspect.signature(adapter.invoke)
+        accepts_model = "model" in adapter_sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in adapter_sig.parameters.values()
+        )
+        if accepts_model:
+            kwargs["model"] = routed_model
+        return kwargs
+
     async def _invoke_governed_cached(
         self,
         *,
@@ -267,9 +340,15 @@ class OrchestratedStageRunner:
             Message(role=Role.USER, content=user_prompt),
         ]
 
+        if self._model_gateway is not None:
+            return await self._invoke_via_gateway(
+                rec=rec, messages=messages, task_type=task_type, prompt_version=prompt_version
+            )
+
         router = self._get_router()
         routing_decision = router.route(messages, task_type=task_type)
         routed_model = self.model or routing_decision.model
+        routed_provider = routing_decision.provider
 
         cache = self._get_cache()
         cached_raw = await cache.get(
@@ -285,7 +364,7 @@ class OrchestratedStageRunner:
             return {
                 "content": cached_resp.content,
                 "model": cached_resp.model or routed_model,
-                "provider": routing_decision.provider,
+                "provider": routed_provider,
                 "routed_tier": routing_decision.complexity_level.value,
                 "cache_hit": True,
                 "prompt_version": prompt_version,
@@ -297,19 +376,23 @@ class OrchestratedStageRunner:
                 ),
             }
 
-        adapter = self._get_adapter()
+        adapter = self._resolve_adapter_for_route(routed_provider, routed_model)
         harness = Harness(
             context=ExecutionContext(run_id=rec.run_id, agent_name=agent_name),
             budget=Budget(max_cost_usd=Decimal(str(self.max_cost_usd_per_stage))),
             model_adapter=adapter,
             policy_engine=self._policy_engine,
         )
-        response = await harness.invoke_model(
-            messages,
+        invoke_kwargs = self._build_invoke_kwargs(
+            adapter,
             temperature=self.temperature,
             max_tokens=self.max_tokens_per_stage,
             task_type=task_type,
+            routed_model=routed_model,
         )
+        response = await harness.invoke_model(messages, **invoke_kwargs)
+        if not response.model:
+            response.model = routed_model
 
         await cache.set(
             messages,
@@ -320,12 +403,11 @@ class OrchestratedStageRunner:
             prompt_version=prompt_version,
             tenant_id=rec.tenant_id,
         )
-
         usage = response.usage
         return {
             "content": str(response.content or "").strip(),
             "model": response.model or routed_model,
-            "provider": str(getattr(adapter, "provider", routing_decision.provider)),
+            "provider": str(getattr(adapter, "provider", routed_provider)),
             "routed_tier": routing_decision.complexity_level.value,
             "cache_hit": False,
             "prompt_version": prompt_version,
@@ -408,7 +490,7 @@ class OrchestratedStageRunner:
         }
 
     async def _run_sandbox_verification(self, rec: DurableRunRecord) -> tuple[bool, float, str]:
-        """Run isolated sandbox verification if a SandboxProvider is configured."""
+        """Run isolated sandbox verification using the canonical ``SandboxProvider`` protocol."""
         if self._sandbox_provider is None:
             return True, 0.0, "sandbox_not_configured"
         t0 = time.perf_counter()
@@ -417,19 +499,40 @@ class OrchestratedStageRunner:
         repo_policy = rec.problem_payload.get("repository_policy") or {}
         image = str(repo_policy.get("sandbox_image") or "python:3.12-slim")
         cfg = SandboxConfig(image=image, network_mode="none")
-        sandbox_id = await self._sandbox_provider.create_sandbox(cfg)
-        try:
-            exec_res = await self._sandbox_provider.execute_command(
-                sandbox_id,
-                ["python", "-c", "print('sandbox_verified')"],
-                timeout_seconds=30,
+        use_canonical = callable(getattr(self._sandbox_provider, "create", None)) and callable(
+            getattr(self._sandbox_provider, "execute", None)
+        )
+        if not use_canonical:
+            warnings.warn(
+                "SandboxProvider.create_sandbox/execute_command/destroy_sandbox is deprecated; "
+                "implement canonical SandboxProvider.create/execute/destroy instead.",
+                DeprecationWarning,
+                stacklevel=2,
             )
-            elapsed = max(0.001, time.perf_counter() - t0)
-            ok = int(getattr(exec_res, "exit_code", 1)) == 0
-            out_txt = str(getattr(exec_res, "stdout", "") or "").strip()[:240]
-            return ok, round(elapsed, 4), out_txt
-        finally:
-            await self._sandbox_provider.destroy_sandbox(sandbox_id)
+            sandbox_handle = await self._sandbox_provider.create_sandbox(cfg)
+            try:
+                exec_res = await self._sandbox_provider.execute_command(
+                    sandbox_handle,
+                    ["python", "-c", "print('sandbox_verified')"],
+                    timeout_seconds=30,
+                )
+            finally:
+                await self._sandbox_provider.destroy_sandbox(sandbox_handle)
+        else:
+            sandbox_handle = await self._sandbox_provider.create(cfg)
+            try:
+                exec_res = await self._sandbox_provider.execute(
+                    sandbox_handle,
+                    "python -c \"print('sandbox_verified')\"",
+                    timeout_seconds=30,
+                )
+            finally:
+                await self._sandbox_provider.destroy(sandbox_handle)
+
+        elapsed = max(0.001, time.perf_counter() - t0)
+        ok = int(getattr(exec_res, "exit_code", 1)) == 0
+        out_txt = str(getattr(exec_res, "stdout", "") or "").strip()[:240]
+        return ok, round(elapsed, 4), out_txt
 
     async def __call__(
         self,

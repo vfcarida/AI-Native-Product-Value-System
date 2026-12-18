@@ -24,6 +24,7 @@ from product_value_system.learning.outcome_tracker import (
     OutcomeMeasurement,
     OutcomeTracker,
 )
+from product_value_system.outcomes.unified import UnifiedOutcomeHub
 
 __all__ = [
     "AnalyticsAdapter",
@@ -40,4 +41,5 @@ __all__ = [
     "PrometheusAnalyticsAdapter",
     "SQLAnalyticsAdapter",
     "TimeseriesResult",
+    "UnifiedOutcomeHub",
 ]

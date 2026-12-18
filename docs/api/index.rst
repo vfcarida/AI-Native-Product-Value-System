@@ -31,7 +31,7 @@ Layer Map
    * - :doc:`orchestrator`
      - ``orchestrator``, ``harness``, ``agents.patterns`` (ReAct, Reflexion, ToT, Saga, DAG)
    * - :doc:`adapters`
-     - ``adapters`` (6 LLM providers), ``caching`` (L1–L4), ``routing`` (Pareto + Thompson)
+     - ``gateway`` (``ModelGateway``), ``adapters`` (7 LLM providers), ``caching`` (L1–L4), ``routing`` (Pareto + Thompson)
    * - :doc:`security`
      - ``security`` (OWASP LLM 10/10, Presidio ML), ``policy`` (Cedar), ``sandbox`` (gVisor/Falco)
    * - :doc:`evaluation`
@@ -41,4 +41,4 @@ Layer Map
    * - :doc:`deployment`
      - ``feature_flags``, ``persistence``, ``integrations`` (Jira/Mixpanel/GitHub), ``compliance``
    * - :doc:`diagnostics`
-     - ``diagnostics`` (``pvs-diagnose`` CLI, 54 health checks, RCA engine, remediation, 55 error codes)
+     - ``diagnostics`` & ``devx`` (``pvs-diagnose``, ``pvs-repl``, 54 health checks, RCA engine, unified 58 ``PVS-*`` error codes)

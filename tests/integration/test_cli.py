@@ -30,10 +30,21 @@ def _run_pvs(
 
 @pytest.fixture
 def cli_env(tmp_path: Path) -> dict[str, str]:
-    """CLI environment."""
+    """CLI environment isolated from host live LLM provider keys for deterministic tests."""
     return {
         "PVS_DB_PATH": str(tmp_path / "test.db"),
         "PVS_ARTIFACT_ROOT": str(tmp_path / "artifacts"),
+        "OPENAI_API_KEY": "",
+        "ANTHROPIC_API_KEY": "",
+        "GEMINI_API_KEY": "",
+        "GOOGLE_API_KEY": "",
+        "AZURE_OPENAI_API_KEY": "",
+        "AZURE_OPENAI_AD_TOKEN": "",
+        "AZURE_OPENAI_ENDPOINT": "",
+        "AWS_BEDROCK_ENABLED": "",
+        "BEDROCK_ENDPOINT_URL": "",
+        "OLLAMA_BASE_URL": "",
+        "OLLAMA_HOST": "",
     }
 
 

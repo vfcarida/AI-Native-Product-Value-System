@@ -84,7 +84,10 @@ class ValueStreamRun:
     artifact_dir: str | None = None
 
     def add_stage_result(self, result: StageResult) -> None:
-        """Add stage result."""
+        """Add or replace stage result without double-counting retried stage costs."""
+        previous = self.stages.get(result.stage_name)
+        if previous is not None:
+            self.total_cost_usd = max(0.0, self.total_cost_usd - previous.cost_usd)
         self.stages[result.stage_name] = result
         self.total_cost_usd += result.cost_usd
 

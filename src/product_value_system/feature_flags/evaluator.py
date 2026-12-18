@@ -13,7 +13,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, TypeGuard
 
 BUCKET_SPACE = 10_000
 MAX_REGEX_LENGTH = 200
@@ -58,6 +58,74 @@ class ClientFlagEvaluation:
 FlagEvaluation = ClientFlagEvaluation
 
 
+def _is_non_str_sequence(value: Any) -> TypeGuard[Sequence[Any]]:
+    """Return True when ``value`` is a ``Sequence`` other than ``str`` or ``bytes``."""
+    return isinstance(value, Sequence) and not isinstance(value, (str, bytes))
+
+
+def _extract_embedded_custom_rules(raw_custom: Any) -> list[dict[str, Any]]:
+    """Normalize embedded ``custom_rules`` mapping or sequence into a list of dicts."""
+    if isinstance(raw_custom, Mapping):
+        return [dict(raw_custom)]
+    if _is_non_str_sequence(raw_custom):
+        return [dict(r) for r in raw_custom if isinstance(r, Mapping)]
+    return []
+
+
+def _extract_user_ids(payload: Mapping[str, Any]) -> list[str]:
+    """Extract user ID strings from ``user_ids``, ``values``, or single ``value`` fields."""
+    ids = payload.get("user_ids") or payload.get("values")
+    if ids:
+        return [str(u) for u in ids]
+    if "value" in payload:
+        return [str(payload["value"])]
+    return []
+
+
+def _apply_cohort_row(
+    payload: Mapping[str, Any],
+    cohort_rules: list[dict[str, Any]],
+    custom_rules: list[dict[str, Any]],
+) -> None:
+    """Apply a relational ``cohort`` row to either ``custom_rules`` or ``cohort_rules``."""
+    nested = payload.get("rules")
+    if _is_non_str_sequence(nested):
+        custom_rules.append(
+            {
+                "logic": str(payload.get("logic", "and")).lower(),
+                "rules": [dict(c) for c in nested if isinstance(c, Mapping)],
+            }
+        )
+    elif "attribute" in payload:
+        cohort_rules.append(dict(payload))
+
+
+def _apply_relational_targeting_row(
+    row: Mapping[str, Any],
+    *,
+    whitelist: list[str],
+    blacklist: list[str],
+    cohort_rules: list[dict[str, Any]],
+    custom_rules: list[dict[str, Any]],
+) -> None:
+    """Merge a single relational ``targeting_rules`` row into normalized buckets."""
+    rule_type = str(row.get("rule_type") or row.get("type") or "").strip().lower()
+    data = row.get("rule_data")
+    payload = data if isinstance(data, Mapping) else row
+
+    if rule_type == "user_whitelist":
+        whitelist.extend(_extract_user_ids(payload))
+    elif rule_type == "user_blacklist":
+        blacklist.extend(_extract_user_ids(payload))
+    elif rule_type == "user_id":
+        target = blacklist if str(payload.get("operator", "in")).lower() == "not_in" else whitelist
+        target.extend(_extract_user_ids(payload))
+    elif rule_type == "cohort":
+        _apply_cohort_row(payload, cohort_rules, custom_rules)
+    elif rule_type == "custom":
+        custom_rules.append(dict(payload))
+
+
 def normalize_targeting(flag: Mapping[str, Any]) -> dict[str, Any]:
     """
     Merge embedded ``targeting`` config and relational ``targeting_rules`` rows
@@ -73,52 +141,23 @@ def normalize_targeting(flag: Mapping[str, Any]) -> dict[str, Any]:
         dict(r) for r in (base.get("cohort_rules") or ()) if isinstance(r, Mapping)
     ]
     cohort_logic = str(base.get("cohort_logic", "and")).lower()
-    custom_rules: list[dict[str, Any]] = []
-    raw_custom = base.get("custom_rules")
-    if isinstance(raw_custom, Mapping):
-        custom_rules.append(dict(raw_custom))
-    elif isinstance(raw_custom, Sequence) and not isinstance(raw_custom, (str, bytes)):
-        custom_rules.extend(dict(r) for r in raw_custom if isinstance(r, Mapping))
+    custom_rules = _extract_embedded_custom_rules(base.get("custom_rules"))
 
     raw_rows = flag.get("targeting_rules")
-    if isinstance(raw_rows, Sequence) and not isinstance(raw_rows, (str, bytes)):
+    if _is_non_str_sequence(raw_rows):
         ordered = sorted(
             (r for r in raw_rows if isinstance(r, Mapping)),
             key=lambda item: int(item.get("priority", 0)),
             reverse=True,
         )
         for row in ordered:
-            rule_type = str(row.get("rule_type") or row.get("type") or "").strip().lower()
-            data = row.get("rule_data")
-            payload = data if isinstance(data, Mapping) else row
-            if rule_type == "user_whitelist":
-                ids = payload.get("user_ids") or payload.get("values") or ()
-                whitelist.extend(str(u) for u in ids)
-            elif rule_type == "user_blacklist":
-                ids = payload.get("user_ids") or payload.get("values") or ()
-                blacklist.extend(str(u) for u in ids)
-            elif rule_type == "user_id":
-                operator = str(payload.get("operator", "in")).lower()
-                ids = payload.get("values") or ([payload["value"]] if "value" in payload else ())
-                if operator == "not_in":
-                    blacklist.extend(str(u) for u in ids)
-                else:
-                    whitelist.extend(str(u) for u in ids)
-            elif rule_type == "cohort":
-                if isinstance(payload.get("rules"), Sequence) and not isinstance(
-                    payload.get("rules"), (str, bytes)
-                ):
-                    group_logic = str(payload.get("logic", "and")).lower()
-                    custom_rules.append(
-                        {
-                            "logic": group_logic,
-                            "rules": [dict(c) for c in payload["rules"] if isinstance(c, Mapping)],
-                        }
-                    )
-                elif "attribute" in payload:
-                    cohort_rules.append(dict(payload))
-            elif rule_type == "custom":
-                custom_rules.append(dict(payload))
+            _apply_relational_targeting_row(
+                row,
+                whitelist=whitelist,
+                blacklist=blacklist,
+                cohort_rules=cohort_rules,
+                custom_rules=custom_rules,
+            )
 
     return {
         "user_whitelist": whitelist,
@@ -299,6 +338,46 @@ class FlagEvaluator:
             return self._matches_rule_group(item, context)
         return self._evaluate_condition(item, context)
 
+    @staticmethod
+    def _eval_numeric_operator(operator: str, actual: Any, expected: Any) -> bool:
+        """Evaluate ``gt``, ``gte``, ``lt``, or ``lte`` numeric comparisons."""
+        left = _to_float(actual)
+        right = _to_float(expected)
+        if left is None or right is None:
+            return False
+        comparisons = {
+            "gt": left > right,
+            "gte": left >= right,
+            "lt": left < right,
+            "lte": left <= right,
+        }
+        return comparisons.get(operator, False)
+
+    @staticmethod
+    def _eval_string_operator(operator: str, actual: Any, expected: Any) -> bool:
+        """Evaluate string containment and prefix/suffix operators."""
+        if expected is None:
+            return False
+        actual_str, expected_str = str(actual), str(expected)
+        checks = {
+            "contains": expected_str in actual_str,
+            "not_contains": expected_str not in actual_str,
+            "starts_with": actual_str.startswith(expected_str),
+            "ends_with": actual_str.endswith(expected_str),
+        }
+        return checks.get(operator, False)
+
+    @staticmethod
+    def _eval_regex_operator(actual: Any, expected: Any) -> bool:
+        """Evaluate bounded regex match safely without raising on invalid syntax."""
+        pattern = str(expected) if expected is not None else ""
+        if not pattern or len(pattern) > MAX_REGEX_LENGTH:
+            return False
+        try:
+            return re.search(pattern, str(actual)) is not None
+        except re.error:
+            return False
+
     def _evaluate_condition(
         self,
         rule: Mapping[str, Any],
@@ -316,47 +395,20 @@ class FlagEvaluator:
             return present is bool(True if expected is None else expected)
         if not present:
             return False
-
         if operator in {"equals", "eq"}:
             return bool(actual == expected)
         if operator in {"not_equals", "neq"}:
             return bool(actual != expected)
-        if operator == "in":
-            if isinstance(expected, Sequence) and not isinstance(expected, (str, bytes)):
-                return actual in expected
-            return False
-        if operator == "not_in":
-            if isinstance(expected, Sequence) and not isinstance(expected, (str, bytes)):
-                return actual not in expected
-            return False
-        if operator == "contains":
-            return expected is not None and str(expected) in str(actual)
-        if operator == "not_contains":
-            return expected is not None and str(expected) not in str(actual)
-        if operator == "starts_with":
-            return expected is not None and str(actual).startswith(str(expected))
-        if operator == "ends_with":
-            return expected is not None and str(actual).endswith(str(expected))
+        if operator in {"in", "not_in"}:
+            if not _is_non_str_sequence(expected):
+                return False
+            return (actual in expected) if operator == "in" else (actual not in expected)
+        if operator in {"contains", "not_contains", "starts_with", "ends_with"}:
+            return self._eval_string_operator(operator, actual, expected)
         if operator in {"gt", "gte", "lt", "lte"}:
-            left = _to_float(actual)
-            right = _to_float(expected)
-            if left is None or right is None:
-                return False
-            if operator == "gt":
-                return left > right
-            if operator == "gte":
-                return left >= right
-            if operator == "lt":
-                return left < right
-            return left <= right
+            return self._eval_numeric_operator(operator, actual, expected)
         if operator == "regex":
-            pattern = str(expected) if expected is not None else ""
-            if not pattern or len(pattern) > MAX_REGEX_LENGTH:
-                return False
-            try:
-                return re.search(pattern, str(actual)) is not None
-            except re.error:
-                return False
+            return self._eval_regex_operator(actual, expected)
         return False
 
     def _in_rollout_percentage(
@@ -380,31 +432,35 @@ class FlagEvaluator:
         variant, _ = self._assign_variant_with_metadata(flag, context)
         return variant
 
+    @staticmethod
+    def _parse_flag_variants(raw_variants: Any) -> list[tuple[str, int, dict[str, Any]]]:
+        """Normalize raw flag variant definitions into ``(key, weight, metadata)`` tuples."""
+        if not _is_non_str_sequence(raw_variants):
+            return []
+        parsed: list[tuple[str, int, dict[str, Any]]] = []
+        for item in raw_variants:
+            if not isinstance(item, Mapping):
+                continue
+            v_key = str(item.get("key") or item.get("variant_key") or "").strip()
+            if not v_key:
+                continue
+            weight = max(0, int(item.get("weight", 0)))
+            meta = item.get("metadata")
+            parsed.append((v_key, weight, dict(meta) if isinstance(meta, Mapping) else {}))
+        return parsed
+
     def _assign_variant_with_metadata(
         self,
         flag: Mapping[str, Any],
         context: FlagContext,
     ) -> tuple[str, dict[str, Any]]:
-        raw_variants = flag.get("variants")
-        parsed: list[tuple[str, int, dict[str, Any]]] = []
-        if isinstance(raw_variants, Sequence) and not isinstance(raw_variants, (str, bytes)):
-            for item in raw_variants:
-                if not isinstance(item, Mapping):
-                    continue
-                v_key = str(item.get("key") or item.get("variant_key") or "").strip()
-                weight = max(0, int(item.get("weight", 0)))
-                meta = item.get("metadata")
-                v_meta = dict(meta) if isinstance(meta, Mapping) else {}
-                if v_key:
-                    parsed.append((v_key, weight, v_meta))
-
+        parsed = self._parse_flag_variants(flag.get("variants"))
         if not parsed:
             return "default", {}
 
         total_weight = sum(weight for _, weight, _ in parsed)
         if total_weight <= 0:
-            first_key, _, first_meta = parsed[0]
-            return first_key, first_meta
+            return parsed[0][0], parsed[0][2]
 
         flag_key = str(flag.get("key") or flag.get("name") or "")
         digest = hashlib.sha256(f"{flag_key}:{context.user_id}:variant".encode()).digest()
@@ -415,9 +471,7 @@ class FlagEvaluator:
             cumulative += weight
             if bucket < cumulative:
                 return v_key, v_meta
-
-        first_key, _, first_meta = parsed[0]
-        return first_key, first_meta
+        return parsed[0][0], parsed[0][2]
 
 
 __all__ = [

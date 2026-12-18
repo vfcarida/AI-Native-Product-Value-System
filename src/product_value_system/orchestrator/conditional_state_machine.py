@@ -1136,6 +1136,77 @@ class ConditionalStateMachine:
                     lines.append(f'    {name} -->|"default"| {cfg.decision_gate.default_stage}')
         return "\n".join(lines)
 
+    def to_workflow_stages(self) -> list[Any]:
+        """Compile this state machine into layered :class:`WorkflowEngine` ``Stage`` objects.
+
+        Preserves DAG edges, conditional guards (mapped to ``SkipPolicy``), and
+        retry configurations (mapped to ``RetryPolicy``) so declarative state
+        machines execute on the unified ``WorkflowEngine`` + ``SagaCoordinator`` spine.
+        """
+        from product_value_system.orchestrator.retry_policy import (
+            RetryPolicy,
+            SkipConditionType,
+            SkipPolicy,
+        )
+        from product_value_system.orchestrator.stage import Stage
+
+        deps_by_stage: dict[str, list[str]] = {name: [] for name in self.stages}
+        for src, targets in self.execution_graph.items():
+            for dst in targets:
+                if dst in deps_by_stage and src not in deps_by_stage[dst]:
+                    deps_by_stage[dst].append(src)
+
+        compiled: list[Stage] = []
+        for name, cfg in self.stages.items():
+            skip_policy: SkipPolicy | None = None
+            if cfg.condition is not None:
+                cond = cfg.condition
+
+                def _skip_when_false(ctx: Any, _c: ConditionSpec = cond) -> bool:
+                    csm_ctx = WorkflowContext.from_engine_context(ctx)
+                    if isinstance(_c, str):
+                        return not SafeConditionEvaluator.evaluate(_c, csm_ctx)
+                    return not bool(_c(csm_ctx))
+
+                skip_policy = SkipPolicy(
+                    skip_predicate=_skip_when_false,
+                    skip_reason=f"ConditionalStateMachine guard false for '{name}'",
+                    condition_type=SkipConditionType.CUSTOM,
+                )
+
+            retry_policy: RetryPolicy | None = None
+            if cfg.retry_config is not None:
+                retry_policy = RetryPolicy(
+                    max_attempts=max(1, cfg.retry_config.max_attempts),
+                    base_delay_seconds=cfg.retry_config.initial_backoff_seconds,
+                    max_delay_seconds=cfg.retry_config.max_backoff_seconds,
+                    jitter=cfg.retry_config.jitter,
+                )
+
+            exec_fn = cfg.executor
+
+            async def _wrapped_executor(
+                engine_ctx: Any, _fn: StageExecutorFn = exec_fn
+            ) -> Any:
+                csm_ctx = WorkflowContext.from_engine_context(engine_ctx)
+                res = _fn(csm_ctx)
+                if inspect.isawaitable(res):
+                    res = await res
+                return res
+
+            compiled.append(
+                Stage(
+                    name=name,
+                    executor=_wrapped_executor,
+                    depends_on=deps_by_stage[name],
+                    skip_policy=skip_policy,
+                    retry_policy=retry_policy,
+                    metadata=dict(cfg.metadata),
+                    description=f"Compiled from ConditionalStateMachine stage '{name}'",
+                )
+            )
+        return compiled
+
 
 ConditionalWorkflowContext = WorkflowContext
 ConditionalWorkflowResult = WorkflowResult

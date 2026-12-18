@@ -16,8 +16,8 @@ def _read_project_version() -> str:
     pyproject = ROOT_DIR / "pyproject.toml"
     if pyproject.exists():
         data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-        return str(data.get("project", {}).get("version", "4.28.0"))
-    return "4.28.0"
+        return str(data.get("project", {}).get("version", "4.35.0"))
+    return "4.35.0"
 
 
 # -- Project information -----------------------------------------------------
@@ -102,7 +102,6 @@ autodoc_mock_imports = [
     "git",
     "hvac",
     "inquirer",
-    "matplotlib",
     "mlflow",
     "openai",
     "presidio_analyzer",

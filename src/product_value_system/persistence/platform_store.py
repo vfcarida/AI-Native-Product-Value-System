@@ -14,14 +14,18 @@ Manages:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import uuid4
+
+_T = TypeVar("_T")
 
 VALID_REPO_TIERS: frozenset[str] = frozenset({"tier-1", "tier-2", "tier-3"})
 
@@ -464,39 +468,48 @@ class SQLitePlatformCatalogStore:
         self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
 
+    async def _run_db(self, fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
+        """Execute a blocking SQLite operation on a worker thread under ``self._lock``."""
+
+        def _locked() -> _T:
+            with self._lock:
+                return fn(*args, **kwargs)
+
+        return await asyncio.to_thread(_locked)
+
+    def _initialize_sync(self) -> None:
+        if self._conn is not None:
+            return
+        is_mem = self.db_path == ":memory:"
+        if not is_mem:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        if not is_mem:
+            self._conn.execute("PRAGMA journal_mode = WAL")
+            self._conn.execute("PRAGMA synchronous = NORMAL")
+        self._conn.executescript(_SQLITE_PLATFORM_SCHEMA)
+        self._conn.commit()
+
     async def initialize(self) -> None:
-        """
-        Initialize backing schema and runtime connections for ``SQLitePlatformCatalogStore``.
-        """
-        with self._lock:
-            if self._conn is not None:
-                return
-            is_mem = self.db_path == ":memory:"
-            if not is_mem:
-                Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-            self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA foreign_keys = ON")
-            self._conn.execute("PRAGMA busy_timeout = 5000")
-            if not is_mem:
-                self._conn.execute("PRAGMA journal_mode = WAL")
-                self._conn.execute("PRAGMA synchronous = NORMAL")
-            self._conn.executescript(_SQLITE_PLATFORM_SCHEMA)
-            self._conn.commit()
+        """Initialize backing schema and runtime connections for ``SQLitePlatformCatalogStore``."""
+        await self._run_db(self._initialize_sync)
 
     def _require_conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise RuntimeError("SQLitePlatformCatalogStore not initialized")
         return self._conn
 
+    def _close_sync(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
     async def close(self) -> None:
-        """
-        Release underlying network or storage resources held by ``SQLitePlatformCatalogStore``.
-        """
-        with self._lock:
-            if self._conn is not None:
-                self._conn.close()
-                self._conn = None
+        """Release underlying storage resources held by ``SQLitePlatformCatalogStore``."""
+        await self._run_db(self._close_sync)
 
     @staticmethod
     def _row_to_squad(row: Any) -> SquadRecord:
@@ -545,194 +558,214 @@ class SQLitePlatformCatalogStore:
             decided_at=_dt(row["decided_at"]),
         )
 
+    def _upsert_squad_sync(self, squad: SquadRecord) -> SquadRecord:
+        conn = self._require_conn()
+        now = datetime.now(UTC)
+        squad.updated_at = now
+        conn.execute(
+            """
+            INSERT INTO squads (
+                squad_id, name, tribe, oidc_group_dn, slack_channel_id,
+                jira_project_key, monthly_budget_usd, daily_budget_usd,
+                per_run_budget_usd, soft_alert_pct, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(squad_id) DO UPDATE SET
+                name = excluded.name,
+                tribe = excluded.tribe,
+                oidc_group_dn = excluded.oidc_group_dn,
+                slack_channel_id = excluded.slack_channel_id,
+                jira_project_key = excluded.jira_project_key,
+                monthly_budget_usd = excluded.monthly_budget_usd,
+                daily_budget_usd = excluded.daily_budget_usd,
+                per_run_budget_usd = excluded.per_run_budget_usd,
+                soft_alert_pct = excluded.soft_alert_pct,
+                updated_at = excluded.updated_at
+            """,
+            (
+                squad.squad_id,
+                squad.name,
+                squad.tribe,
+                squad.oidc_group_dn,
+                squad.slack_channel_id,
+                squad.jira_project_key,
+                float(squad.monthly_budget_usd),
+                float(squad.daily_budget_usd),
+                float(squad.per_run_budget_usd),
+                float(squad.soft_alert_pct),
+                squad.created_at.isoformat(),
+                squad.updated_at.isoformat(),
+            ),
+        )
+        conn.commit()
+        return squad
+
     async def upsert_squad(self, squad: SquadRecord) -> SquadRecord:
-        """Execute upsert squad for ``SQLitePlatformCatalogStore``.
+        """Execute upsert squad for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._upsert_squad_sync, squad)
 
-        Args:
-            squad: Input value for squad.
+    def _get_squad_sync(self, squad_id: str) -> SquadRecord | None:
+        conn = self._require_conn()
+        row = conn.execute("SELECT * FROM squads WHERE squad_id = ?", (squad_id,)).fetchone()
+        return None if row is None else self._row_to_squad(row)
 
-        Returns:
-            SquadRecord: Computed result of ``upsert_squad``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            now = datetime.now(UTC)
-            squad.updated_at = now
+    async def get_squad(self, squad_id: str) -> SquadRecord | None:
+        """Retrieve squad for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._get_squad_sync, squad_id)
+
+    def _list_squads_sync(self, squad_id: str | None) -> list[SquadRecord]:
+        conn = self._require_conn()
+        if squad_id:
+            rows = conn.execute(
+                "SELECT * FROM squads WHERE squad_id = ? ORDER BY squad_id ASC", (squad_id,)
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM squads ORDER BY squad_id ASC").fetchall()
+        return [self._row_to_squad(r) for r in rows]
+
+    async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
+        """List squads for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._list_squads_sync, squad_id)
+
+    def _upsert_repository_sync(self, repo: RepositoryRecord) -> RepositoryRecord:
+        conn = self._require_conn()
+        now = datetime.now(UTC)
+        repo.updated_at = now
+        try:
             conn.execute(
                 """
-                INSERT INTO squads (
-                    squad_id, name, tribe, oidc_group_dn, slack_channel_id,
-                    jira_project_key, monthly_budget_usd, daily_budget_usd,
-                    per_run_budget_usd, soft_alert_pct, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(squad_id) DO UPDATE SET
-                    name = excluded.name,
-                    tribe = excluded.tribe,
-                    oidc_group_dn = excluded.oidc_group_dn,
-                    slack_channel_id = excluded.slack_channel_id,
-                    jira_project_key = excluded.jira_project_key,
-                    monthly_budget_usd = excluded.monthly_budget_usd,
-                    daily_budget_usd = excluded.daily_budget_usd,
-                    per_run_budget_usd = excluded.per_run_budget_usd,
-                    soft_alert_pct = excluded.soft_alert_pct,
+                INSERT OR IGNORE INTO squads (squad_id, name, created_at, updated_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (repo.squad_id, repo.squad_id, now.isoformat(), now.isoformat()),
+            )
+            conn.execute(
+                """
+                INSERT INTO repositories (
+                    repo_id, squad_id, github_full_name, default_branch, tier,
+                    required_approvals, required_roles_json, sandbox_image,
+                    allowed_egress_domains_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(repo_id) DO UPDATE SET
+                    github_full_name = excluded.github_full_name,
+                    default_branch = excluded.default_branch,
+                    tier = excluded.tier,
+                    required_approvals = excluded.required_approvals,
+                    required_roles_json = excluded.required_roles_json,
+                    sandbox_image = excluded.sandbox_image,
+                    allowed_egress_domains_json = excluded.allowed_egress_domains_json,
                     updated_at = excluded.updated_at
                 """,
                 (
-                    squad.squad_id,
-                    squad.name,
-                    squad.tribe,
-                    squad.oidc_group_dn,
-                    squad.slack_channel_id,
-                    squad.jira_project_key,
-                    float(squad.monthly_budget_usd),
-                    float(squad.daily_budget_usd),
-                    float(squad.per_run_budget_usd),
-                    float(squad.soft_alert_pct),
-                    squad.created_at.isoformat(),
-                    squad.updated_at.isoformat(),
+                    repo.repo_id,
+                    repo.squad_id,
+                    repo.github_full_name,
+                    repo.default_branch,
+                    repo.tier,
+                    int(repo.required_approvals or 1),
+                    json.dumps(list(repo.required_roles or ("approver",))),
+                    repo.sandbox_image,
+                    json.dumps(list(repo.allowed_egress_domains)),
+                    repo.created_at.isoformat(),
+                    repo.updated_at.isoformat(),
                 ),
             )
             conn.commit()
-            return squad
-
-    async def get_squad(self, squad_id: str) -> SquadRecord | None:
-        """Retrieve squad for ``SQLitePlatformCatalogStore``.
-
-        Args:
-            squad_id: Input value for squad id.
-
-        Returns:
-            SquadRecord | None: Computed result of ``get_squad``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            row = conn.execute(
-                "SELECT * FROM squads WHERE squad_id = ?",
-                (squad_id,),
-            ).fetchone()
-            return None if row is None else self._row_to_squad(row)
-
-    async def list_squads(self, *, squad_id: str | None = None) -> list[SquadRecord]:
-        """List squads for ``SQLitePlatformCatalogStore``.
-
-        Args:
-            squad_id: Input value for squad id.
-
-        Returns:
-            list[SquadRecord]: Computed result of ``list_squads``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            if squad_id:
-                rows = conn.execute(
-                    "SELECT * FROM squads WHERE squad_id = ? ORDER BY squad_id ASC",
-                    (squad_id,),
-                ).fetchall()
-            else:
-                rows = conn.execute("SELECT * FROM squads ORDER BY squad_id ASC").fetchall()
-            return [self._row_to_squad(r) for r in rows]
+        except Exception:
+            conn.rollback()
+            raise
+        return repo
 
     async def upsert_repository(self, repo: RepositoryRecord) -> RepositoryRecord:
-        """Execute upsert repository for ``SQLitePlatformCatalogStore``.
+        """Execute upsert repository for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._upsert_repository_sync, repo)
 
-        Args:
-            repo: Input value for repo.
-
-        Returns:
-            RepositoryRecord: Computed result of ``upsert_repository``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            now = datetime.now(UTC)
-            repo.updated_at = now
-            try:
-                # Auto-provision minimal squad row if foreign key parent doesn't exist yet
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO squads (squad_id, name, created_at, updated_at)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (repo.squad_id, repo.squad_id, now.isoformat(), now.isoformat()),
-                )
-                conn.execute(
-                    """
-                    INSERT INTO repositories (
-                        repo_id, squad_id, github_full_name, default_branch, tier,
-                        required_approvals, required_roles_json, sandbox_image,
-                        allowed_egress_domains_json, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(repo_id) DO UPDATE SET
-                        github_full_name = excluded.github_full_name,
-                        default_branch = excluded.default_branch,
-                        tier = excluded.tier,
-                        required_approvals = excluded.required_approvals,
-                        required_roles_json = excluded.required_roles_json,
-                        sandbox_image = excluded.sandbox_image,
-                        allowed_egress_domains_json = excluded.allowed_egress_domains_json,
-                        updated_at = excluded.updated_at
-                    """,
-                    (
-                        repo.repo_id,
-                        repo.squad_id,
-                        repo.github_full_name,
-                        repo.default_branch,
-                        repo.tier,
-                        int(repo.required_approvals or 1),
-                        json.dumps(list(repo.required_roles or ("approver",))),
-                        repo.sandbox_image,
-                        json.dumps(list(repo.allowed_egress_domains)),
-                        repo.created_at.isoformat(),
-                        repo.updated_at.isoformat(),
-                    ),
-                )
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            return repo
+    def _get_repository_sync(
+        self, repo_id: str, squad_id: str | None
+    ) -> RepositoryRecord | None:
+        conn = self._require_conn()
+        if squad_id is None:
+            row = conn.execute(
+                "SELECT * FROM repositories WHERE repo_id = ?", (repo_id,)
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM repositories WHERE repo_id = ? AND squad_id = ?",
+                (repo_id, squad_id),
+            ).fetchone()
+        return None if row is None else self._row_to_repo(row)
 
     async def get_repository(
         self, repo_id: str, *, squad_id: str | None = None
     ) -> RepositoryRecord | None:
-        """Retrieve repository for ``SQLitePlatformCatalogStore``.
+        """Retrieve repository for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._get_repository_sync, repo_id, squad_id)
 
-        Args:
-            repo_id: Input value for repo id.
-            squad_id: Input value for squad id.
-
-        Returns:
-            RepositoryRecord | None: Computed result of ``get_repository``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            if squad_id is None:
-                row = conn.execute(
-                    "SELECT * FROM repositories WHERE repo_id = ?",
-                    (repo_id,),
-                ).fetchone()
-            else:
-                row = conn.execute(
-                    "SELECT * FROM repositories WHERE repo_id = ? AND squad_id = ?",
-                    (repo_id, squad_id),
-                ).fetchone()
-            return None if row is None else self._row_to_repo(row)
+    def _list_repositories_sync(self, squad_id: str) -> list[RepositoryRecord]:
+        conn = self._require_conn()
+        rows = conn.execute(
+            "SELECT * FROM repositories WHERE squad_id = ? ORDER BY repo_id ASC", (squad_id,)
+        ).fetchall()
+        return [self._row_to_repo(r) for r in rows]
 
     async def list_repositories(self, *, squad_id: str) -> list[RepositoryRecord]:
-        """List repositories for ``SQLitePlatformCatalogStore``.
+        """List repositories for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._list_repositories_sync, squad_id)
 
-        Args:
-            squad_id: Input value for squad id.
+    def _record_approval_vote_sync(
+        self,
+        approval_id: str,
+        run_id: str,
+        tenant_id: str,
+        actor_user_id: str,
+        actor_role: str,
+        decision: str,
+        comment: str,
+        required_approvals: int,
+        required_roles: tuple[str, ...],
+    ) -> ApprovalQuorumStatus:
+        conn = self._require_conn()
+        now = datetime.now(UTC)
+        try:
+            conn.execute(
+                """
+                INSERT INTO approval_decisions (
+                    decision_id, approval_id, run_id, tenant_id,
+                    actor_user_id, actor_role, decision, comment, decided_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_decision_id(),
+                    approval_id,
+                    run_id,
+                    tenant_id,
+                    actor_user_id,
+                    actor_role.strip().lower(),
+                    decision,
+                    comment,
+                    now.isoformat(),
+                ),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(
+                f"Actor '{actor_user_id}' has already submitted a decision "
+                f"for approval '{approval_id}'"
+            ) from exc
 
-        Returns:
-            list[RepositoryRecord]: Computed result of ``list_repositories``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                "SELECT * FROM repositories WHERE squad_id = ? ORDER BY repo_id ASC",
-                (squad_id,),
+        votes = [
+            self._row_to_vote(r)
+            for r in conn.execute(
+                "SELECT * FROM approval_decisions WHERE approval_id = ? AND tenant_id = ? "
+                "ORDER BY decided_at ASC",
+                (approval_id, tenant_id),
             ).fetchall()
-            return [self._row_to_repo(r) for r in rows]
+        ]
+        return evaluate_approval_quorum(
+            approval_id=approval_id,
+            votes=votes,
+            required_approvals=required_approvals,
+            required_roles=required_roles,
+        )
 
     async def record_approval_vote(
         self,
@@ -749,24 +782,7 @@ class SQLitePlatformCatalogStore:
         run_created_by: str | None = None,
         block_self_approval: bool = False,
     ) -> ApprovalQuorumStatus:
-        """Record approval vote for ``SQLitePlatformCatalogStore``.
-
-        Args:
-            approval_id: Input value for approval id.
-            run_id: Input value for run id.
-            tenant_id: Input value for tenant id.
-            actor_user_id: Input value for actor user id.
-            actor_role: Input value for actor role.
-            decision: Input value for decision.
-            comment: Input value for comment.
-            required_approvals: Input value for required approvals.
-            required_roles: Input value for required roles.
-            run_created_by: Input value for run created by.
-            block_self_approval: Input value for block self approval.
-
-        Returns:
-            ApprovalQuorumStatus: Computed result of ``record_approval_vote``.
-        """
+        """Record an approval vote off the event loop and evaluate quorum status."""
         if decision not in {"approved", "rejected"}:
             raise ValueError(f"Invalid approval decision: {decision!r}")
         if (
@@ -779,72 +795,35 @@ class SQLitePlatformCatalogStore:
                 "Self-approval is prohibited for Tier-1 repositories; "
                 "a distinct reviewer must approve this run."
             )
+        return await self._run_db(
+            self._record_approval_vote_sync,
+            approval_id,
+            run_id,
+            tenant_id,
+            actor_user_id,
+            actor_role,
+            decision,
+            comment,
+            required_approvals,
+            required_roles,
+        )
 
-        with self._lock:
-            conn = self._require_conn()
-            now = datetime.now(UTC)
-            try:
-                conn.execute(
-                    """
-                    INSERT INTO approval_decisions (
-                        decision_id, approval_id, run_id, tenant_id,
-                        actor_user_id, actor_role, decision, comment, decided_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        new_decision_id(),
-                        approval_id,
-                        run_id,
-                        tenant_id,
-                        actor_user_id,
-                        actor_role.strip().lower(),
-                        decision,
-                        comment,
-                        now.isoformat(),
-                    ),
-                )
-                conn.commit()
-            except sqlite3.IntegrityError as exc:
-                raise ValueError(
-                    f"Actor '{actor_user_id}' has already submitted a decision "
-                    f"for approval '{approval_id}'"
-                ) from exc
-
-            votes = [
-                self._row_to_vote(r)
-                for r in conn.execute(
-                    "SELECT * FROM approval_decisions WHERE approval_id = ? AND tenant_id = ? "
-                    "ORDER BY decided_at ASC",
-                    (approval_id, tenant_id),
-                ).fetchall()
-            ]
-            return evaluate_approval_quorum(
-                approval_id=approval_id,
-                votes=votes,
-                required_approvals=required_approvals,
-                required_roles=required_roles,
-            )
+    def _list_approval_votes_sync(
+        self, approval_id: str, tenant_id: str
+    ) -> list[ApprovalVoteRecord]:
+        conn = self._require_conn()
+        rows = conn.execute(
+            "SELECT * FROM approval_decisions WHERE approval_id = ? AND tenant_id = ? "
+            "ORDER BY decided_at ASC",
+            (approval_id, tenant_id),
+        ).fetchall()
+        return [self._row_to_vote(r) for r in rows]
 
     async def list_approval_votes(
         self, approval_id: str, *, tenant_id: str
     ) -> list[ApprovalVoteRecord]:
-        """List approval votes for ``SQLitePlatformCatalogStore``.
-
-        Args:
-            approval_id: Input value for approval id.
-            tenant_id: Input value for tenant id.
-
-        Returns:
-            list[ApprovalVoteRecord]: Computed result of ``list_approval_votes``.
-        """
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                "SELECT * FROM approval_decisions WHERE approval_id = ? AND tenant_id = ? "
-                "ORDER BY decided_at ASC",
-                (approval_id, tenant_id),
-            ).fetchall()
-            return [self._row_to_vote(r) for r in rows]
+        """List approval votes for ``SQLitePlatformCatalogStore``."""
+        return await self._run_db(self._list_approval_votes_sync, approval_id, tenant_id)
 
 
 class PostgresPlatformCatalogStore:

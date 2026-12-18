@@ -216,45 +216,47 @@ def _build_demo_harness_factory(
     return factory
 
 
+_CLI_PROVIDER_DEFAULT_MODELS: dict[str, tuple[str, str]] = {
+    "openai": ("OPENAI_MODEL", "gpt-4o-mini"),
+    "anthropic": ("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022"),
+    "gemini": ("GEMINI_MODEL", "gemini-2.5-flash"),
+    "ollama": ("OLLAMA_MODEL", "llama3.2"),
+}
+
+
 def _resolve_cli_adapter(args: argparse.Namespace) -> Any | None:
     """Resolve a live ``ModelAdapter`` from CLI ``--provider``/``--model`` flags or env vars.
 
     Returns ``None`` when mock mode is requested or no live provider credentials are set.
     """
-    from product_value_system.adapters import create_adapter
+    from product_value_system.adapters.provider_resolution import (
+        auto_detect_provider,
+        resolve_provider_adapter,
+    )
 
     if bool(getattr(args, "use_mock", False)):
         return None
     provider = str(getattr(args, "provider", "auto") or "auto").strip().lower()
     model = getattr(args, "model", None)
-
     if provider == "mock":
         return None
-    if provider != "auto":
-        return create_adapter(provider, model=model)
+    if provider == "auto":
+        detected = auto_detect_provider(prefer_openai_first=True, include_ollama=True)
+        if detected is None:
+            return None
+        provider = detected
+        if model is None and provider in _CLI_PROVIDER_DEFAULT_MODELS:
+            env_var, default_model = _CLI_PROVIDER_DEFAULT_MODELS[provider]
+            model = os.environ.get(env_var, default_model)
 
-    if os.environ.get("OPENAI_API_KEY"):
-        return create_adapter(
-            "openai", model=model or os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-        )
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return create_adapter(
-            "anthropic",
-            model=model or os.environ.get("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022"),
-        )
-    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-        return create_adapter(
-            "gemini", model=model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        )
-    if os.environ.get("AZURE_OPENAI_ENDPOINT") and (
-        os.environ.get("AZURE_OPENAI_API_KEY") or os.environ.get("AZURE_OPENAI_AD_TOKEN")
-    ):
-        return create_adapter("azure_openai", model=model)
-    if os.environ.get("OLLAMA_BASE_URL") or os.environ.get("OLLAMA_HOST"):
-        return create_adapter(
-            "ollama", model=model or os.environ.get("OLLAMA_MODEL", "llama3.2")
-        )
-    return None
+    _, adapter = resolve_provider_adapter(
+        provider=provider,
+        model=model,
+        fallback_to_mock=False,
+        prefer_openai_first=True,
+        include_ollama=True,
+    )
+    return adapter
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -325,18 +327,17 @@ def run_command(args: argparse.Namespace) -> int:
         trajectory_capture = TrajectoryCapture(enabled=True)
         trajectory_capture.start_trajectory("value-stream-run", problem)
 
-    provider_override = str(getattr(args, "provider", "auto") or "auto").strip().lower()
     run_live_adapter: Any | None = None
-    if provider_override not in {"auto", "mock"}:
-        try:
-            run_live_adapter = _resolve_cli_adapter(args)
-        except ValueError as exc:
-            print_error(f"Provider configuration error: {exc}")
-            return 1
+    try:
+        run_live_adapter = _resolve_cli_adapter(args)
+    except ValueError as exc:
+        print_error(f"Provider configuration error: {exc}")
+        return 1
 
     if run_live_adapter is not None:
         harness_factory: Any = lambda _stage: Harness(  # noqa: E731
             model_adapter=run_live_adapter,
+            policy_engine=policy_engine,
             budget=budget,
             trajectory_capture=trajectory_capture,
         )
@@ -618,17 +619,163 @@ def run_simulation_command(args: argparse.Namespace) -> int:
         return 1
 
 
+def _build_outcome_hypothesis(
+    args: argparse.Namespace, outcome_id: str
+) -> tuple[dict[str, Any], str, float, float] | None:
+    """Load or construct an outcome hypothesis and resolved ``(metric_name, baseline, target)``."""
+    outcome_file = getattr(args, "outcome_file", None)
+    default_metric = str(getattr(args, "metric", None) or "Merchant retention rate")
+    default_base = float(args.baseline if args.baseline is not None else 85.0)
+    default_target = float(args.target if args.target is not None else 97.75)
+
+    if outcome_file is None:
+        hypothesis = {
+            "id": outcome_id,
+            "success_criteria": {
+                "primary_metric": {
+                    "name": default_metric,
+                    "unit": "percentage",
+                    "measurement_method": "analytics",
+                },
+                "baseline": default_base,
+                "target": default_target,
+                "guardrails": [],
+            },
+        }
+        return hypothesis, default_metric, default_base, default_target
+
+    outcome_path = Path(outcome_file)
+    if not outcome_path.exists():
+        print_error(f"Outcome file not found: {outcome_path}")
+        return None
+    with open(outcome_path, encoding="utf-8") as f:
+        hypothesis = yaml.safe_load(f) or {}
+
+    if "success_criteria" in hypothesis and isinstance(hypothesis["success_criteria"], dict):
+        sc: dict[str, Any] = hypothesis["success_criteria"]
+        raw_pm = sc.get("primary_metric", {})
+        pm: dict[str, Any] = raw_pm if isinstance(raw_pm, dict) else {}
+        metric_name = str(getattr(args, "metric", None) or pm.get("name", "primary_metric"))
+        baseline = float(args.baseline if args.baseline is not None else sc.get("baseline", 85.0))
+        target = float(args.target if args.target is not None else sc.get("target", 97.75))
+        pm["name"], sc["baseline"], sc["target"] = metric_name, baseline, target
+        sc["primary_metric"] = pm
+        return hypothesis, metric_name, baseline, target
+
+    hypothesis["primary_metric"] = {
+        "name": default_metric,
+        "baseline": default_base,
+        "target": default_target,
+    }
+    return hypothesis, default_metric, default_base, default_target
+
+
+def _build_mock_analytics_adapter(
+    args: argparse.Namespace,
+    hypothesis: dict[str, Any],
+    metric_name: str,
+    baseline: float,
+    target: float,
+) -> Any:
+    """Construct deterministic ``MockAnalyticsAdapter`` values for CLI dry runs."""
+    from product_value_system.learning.analytics_adapter import MockAnalyticsAdapter
+
+    if getattr(args, "current_value", None) is not None:
+        current_val = float(args.current_value)
+    else:
+        current_val = (
+            target + abs(target - baseline) * 0.05 if target >= baseline else target * 0.95
+        )
+    mock_metrics: dict[str, float] = {metric_name: round(current_val, 4)}
+    for g in hypothesis.get("success_criteria", {}).get("guardrails", []):
+        g_name = str(g.get("metric", ""))
+        g_thresh = g.get("threshold")
+        if g_name and isinstance(g_thresh, (int, float)):
+            g_dir = str(g.get("direction", "above")).lower()
+            mock_metrics[g_name] = (
+                round(float(g_thresh) + 0.3, 4)
+                if g_dir == "above"
+                else round(float(g_thresh) * 0.9, 4)
+            )
+    return MockAnalyticsAdapter(mock_metrics)
+
+
+def _resolve_measurement_adapter(
+    args: argparse.Namespace,
+    hypothesis: dict[str, Any],
+    metric_name: str,
+    baseline: float,
+    target: float,
+) -> tuple[Any, Any | None] | None:
+    """Select SQL, Prometheus, or Mock analytics adapter for ``measure-outcome``."""
+    from product_value_system.learning.analytics_adapter import (
+        PrometheusAnalyticsAdapter,
+        SQLAnalyticsAdapter,
+    )
+
+    if getattr(args, "db_url", None):
+        return SQLAnalyticsAdapter(str(args.db_url)), None
+    if getattr(args, "prometheus_url", None):
+        prom = PrometheusAnalyticsAdapter(str(args.prometheus_url))
+        return prom, prom
+    if bool(getattr(args, "use_mock_analytics", False)):
+        return _build_mock_analytics_adapter(args, hypothesis, metric_name, baseline, target), None
+    print_error(
+        "No analytics source configured. "
+        "Pass --use-mock-analytics, --db-url, or --prometheus-url."
+    )
+    return None
+
+
+def _print_measurement_report(
+    args: argparse.Namespace,
+    outcome_id: str,
+    output_artifact: dict[str, Any],
+    alerts: list[dict[str, Any]],
+) -> None:
+    """Print human-readable outcome measurement report and optionally write YAML output."""
+    print_success(f"Outcome measurement completed: {outcome_id}")
+    print(f"Metric: {output_artifact['primary_metric_name']}")
+    print(
+        f"Baseline: {output_artifact['baseline_value']:.2f} | "
+        f"Current: {output_artifact['current_value']:.2f} | "
+        f"Target: {output_artifact['target_value']:.2f}"
+    )
+    print(f"Status: {output_artifact['status']} (p={output_artifact['p_value']:.4f})")
+    if output_artifact.get("confidence_interval") is not None:
+        ci = output_artifact["confidence_interval"]
+        print(f"95% CI: [{ci[0]:.4f}, {ci[1]:.4f}]")
+
+    cost_attr = output_artifact.get("cost_attribution", {})
+    print(
+        f"Cost Attribution: dev=${cost_attr.get('development_cost_usd', 0.0):.2f}, "
+        f"improvement={cost_attr.get('improvement', 0.0):+.2f}, "
+        f"cost/unit={cost_attr.get('cost_per_unit_improvement')}"
+    )
+    for heading, key in (("Learnings", "learning"), ("Recommendations", "recommendations")):
+        items = output_artifact.get(key)
+        if items:
+            print(f"\n{heading}:")
+            for item in items:
+                print(f"  - {item}")
+    if alerts:
+        print("\nAlerts:")
+        for alert in alerts:
+            print(f"  [{alert['severity'].upper()}] {alert['message']}")
+    output_path = getattr(args, "output", None)
+    if output_path is not None:
+        out_file = Path(output_path)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_file, "w", encoding="utf-8") as f:
+            yaml.safe_dump(output_artifact, f, sort_keys=False)
+        print_success(f"Saved measurement report: {out_file}")
+
+
 def measure_outcome_command(args: argparse.Namespace) -> int:
     """Measure post-deployment outcome, attribute cost, and evaluate feedback alerts."""
     from datetime import UTC, datetime, timedelta
 
     from product_value_system.harness.context import ExecutionContext
-    from product_value_system.learning.analytics_adapter import (
-        AnalyticsAdapter,
-        MockAnalyticsAdapter,
-        PrometheusAnalyticsAdapter,
-        SQLAnalyticsAdapter,
-    )
     from product_value_system.learning.feedback_loop import FeedbackLoop
     from product_value_system.learning.measurement_agent import MeasurementAgent
     from product_value_system.learning.outcome_tracker import OutcomeTracker
@@ -638,92 +785,15 @@ def measure_outcome_command(args: argparse.Namespace) -> int:
     baseline_window_days = int(getattr(args, "baseline_window", 30))
     dev_cost = float(getattr(args, "dev_cost", 12.50))
 
-    # Build or load outcome hypothesis
-    outcome_file = getattr(args, "outcome_file", None)
-    if outcome_file is not None:
-        outcome_path = Path(outcome_file)
-        if not outcome_path.exists():
-            print_error(f"Outcome file not found: {outcome_path}")
-            return 1
-        with open(outcome_path, encoding="utf-8") as f:
-            hypothesis: dict[str, Any] = yaml.safe_load(f) or {}
-        if "success_criteria" in hypothesis:
-            sc = hypothesis["success_criteria"]
-            pm = sc.get("primary_metric", {})
-            metric_name = str(getattr(args, "metric", None) or pm.get("name", "primary_metric"))
-            baseline = float(
-                args.baseline if args.baseline is not None else sc.get("baseline", 85.0)
-            )
-            target = float(args.target if args.target is not None else sc.get("target", 97.75))
-            pm["name"] = metric_name
-            sc["baseline"] = baseline
-            sc["target"] = target
-        else:
-            metric_name = str(getattr(args, "metric", None) or "Merchant retention rate")
-            baseline = float(args.baseline if args.baseline is not None else 85.0)
-            target = float(args.target if args.target is not None else 97.75)
-            hypothesis["primary_metric"] = {
-                "name": metric_name,
-                "baseline": baseline,
-                "target": target,
-            }
-    else:
-        metric_name = str(getattr(args, "metric", None) or "Merchant retention rate")
-        baseline = float(args.baseline if args.baseline is not None else 85.0)
-        target = float(args.target if args.target is not None else 97.75)
-        hypothesis = {
-            "id": outcome_id,
-            "success_criteria": {
-                "primary_metric": {
-                    "name": metric_name,
-                    "unit": "percentage",
-                    "measurement_method": "analytics",
-                },
-                "baseline": baseline,
-                "target": target,
-                "guardrails": [],
-            },
-        }
-
-    # Resolve analytics adapter
-    db_url = getattr(args, "db_url", None)
-    prometheus_url = getattr(args, "prometheus_url", None)
-    use_mock = bool(getattr(args, "use_mock_analytics", False))
-
-    adapter: AnalyticsAdapter
-    prom_adapter: PrometheusAnalyticsAdapter | None = None
-    if db_url:
-        adapter = SQLAnalyticsAdapter(str(db_url))
-    elif prometheus_url:
-        prom_adapter = PrometheusAnalyticsAdapter(str(prometheus_url))
-        adapter = prom_adapter
-    elif use_mock:
-        if getattr(args, "current_value", None) is not None:
-            current_val = float(args.current_value)
-        else:
-            current_val = (
-                target + abs(target - baseline) * 0.05
-                if target >= baseline
-                else target * 0.95
-            )
-        mock_metrics: dict[str, float] = {metric_name: round(current_val, 4)}
-        for g in hypothesis.get("success_criteria", {}).get("guardrails", []):
-            g_name = str(g.get("metric", ""))
-            g_thresh = g.get("threshold")
-            if g_name and isinstance(g_thresh, (int, float)):
-                g_dir = str(g.get("direction", "above")).lower()
-                mock_metrics[g_name] = (
-                    round(float(g_thresh) + 0.3, 4)
-                    if g_dir == "above"
-                    else round(float(g_thresh) * 0.9, 4)
-                )
-        adapter = MockAnalyticsAdapter(mock_metrics)
-    else:
-        print_error(
-            "No analytics source configured. "
-            "Pass --use-mock-analytics, --db-url, or --prometheus-url."
-        )
+    built = _build_outcome_hypothesis(args, outcome_id)
+    if built is None:
         return 1
+    hypothesis, metric_name, baseline, target = built
+
+    resolved = _resolve_measurement_adapter(args, hypothesis, metric_name, baseline, target)
+    if resolved is None:
+        return 1
+    adapter, prom_adapter = resolved
 
     async def _run_measurement() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         try:
@@ -737,25 +807,20 @@ def measure_outcome_command(args: argparse.Namespace) -> int:
             )
             agent = MeasurementAgent(tracker)
             loop = FeedbackLoop(tracker)
-
             ctx = ExecutionContext(
-                run_id=f"measure-{outcome_id}",
-                stage_name="measure",
-                agent_name=agent.name,
+                run_id=f"measure-{outcome_id}", stage_name="measure", agent_name=agent.name
             )
-            harness = Harness(context=ctx)
             result = await agent.execute(
                 input_artifact={
                     "outcome_id": outcome_id,
                     "measurement_window_days": window_days,
                     "baseline_window_days": baseline_window_days,
                 },
-                harness=harness,
+                harness=Harness(context=ctx),
                 context=ctx,
             )
             if not result.success:
                 raise RuntimeError(result.error or "Measurement failed")
-
             measurement_obj = tracker.measurements[outcome_id]
             alerts = await loop.evaluate_measurement(measurement_obj)
             loop.record_feedback(measurement_obj)
@@ -766,51 +831,7 @@ def measure_outcome_command(args: argparse.Namespace) -> int:
 
     try:
         output_artifact, alerts = asyncio.run(_run_measurement())
-
-        print_success(f"Outcome measurement completed: {outcome_id}")
-        print(f"Metric: {output_artifact['primary_metric_name']}")
-        print(
-            f"Baseline: {output_artifact['baseline_value']:.2f} | "
-            f"Current: {output_artifact['current_value']:.2f} | "
-            f"Target: {output_artifact['target_value']:.2f}"
-        )
-        print(
-            f"Status: {output_artifact['status']} (p={output_artifact['p_value']:.4f})"
-        )
-        if output_artifact.get("confidence_interval") is not None:
-            ci = output_artifact["confidence_interval"]
-            print(f"95% CI: [{ci[0]:.4f}, {ci[1]:.4f}]")
-
-        cost_attr = output_artifact.get("cost_attribution", {})
-        print(
-            f"Cost Attribution: dev=${cost_attr.get('development_cost_usd', 0.0):.2f}, "
-            f"improvement={cost_attr.get('improvement', 0.0):+.2f}, "
-            f"cost/unit={cost_attr.get('cost_per_unit_improvement')}"
-        )
-
-        if output_artifact.get("learning"):
-            print("\nLearnings:")
-            for item in output_artifact["learning"]:
-                print(f"  - {item}")
-
-        if output_artifact.get("recommendations"):
-            print("\nRecommendations:")
-            for rec in output_artifact["recommendations"]:
-                print(f"  - {rec}")
-
-        if alerts:
-            print("\nAlerts:")
-            for alert in alerts:
-                print(f"  [{alert['severity'].upper()}] {alert['message']}")
-
-        output_path = getattr(args, "output", None)
-        if output_path is not None:
-            out_file = Path(output_path)
-            out_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(out_file, "w", encoding="utf-8") as f:
-                yaml.safe_dump(output_artifact, f, sort_keys=False)
-            print_success(f"Saved measurement report: {out_file}")
-
+        _print_measurement_report(args, outcome_id, output_artifact, alerts)
         return 0
     except Exception as exc:
         print_error(f"Outcome measurement failed: {exc}")
@@ -1250,6 +1271,55 @@ def eval_command(args: argparse.Namespace) -> int:
         return 1
 
 
+def _print_and_save_review(args: argparse.Namespace, result: Any) -> int:
+    """Print consolidated multi-agent review output, save optional report, and return exit code."""
+    print(f"\nConsolidated Multi-Agent Review: {result.specification_id}")
+    print("=" * 60)
+    print(f"Review ID:    {result.review_id}")
+    print(f"Reviewers:    {', '.join(result.reviewers_executed)}")
+    print(f"Verdict:      {result.verdict}")
+    print(f"Gate:         {result.gate_decision} ({result.gate_reason})")
+    print(f"Duration:     {result.duration_seconds:.2f}s | Cost: ${result.total_cost_usd:.4f}")
+    print(
+        "Findings:     "
+        f"CRITICAL={result.summary['CRITICAL']}, HIGH={result.summary['HIGH']}, "
+        f"MEDIUM={result.summary['MEDIUM']}, LOW={result.summary['LOW']}"
+    )
+    if result.findings:
+        print("\nPrioritized Findings:")
+        for finding in result.findings:
+            req = f" [{finding.requirement_id}]" if finding.requirement_id else ""
+            print(
+                f"  - [{finding.severity.value}] ({finding.category.value} / "
+                f"{finding.reviewer}){req}: {finding.description}"
+            )
+            print(f"    Recommendation: {finding.recommendation}")
+    if result.conflicts:
+        print("\nResolved Conflicts:")
+        for conflict in result.conflicts:
+            print(
+                f"  - {conflict.conflict_type} ({conflict.requirement_id or 'global'}): "
+                f"{conflict.resolution} — {conflict.rationale}"
+            )
+
+    output_path = getattr(args, "output", None)
+    if output_path is not None:
+        out_file = Path(output_path)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        if out_file.suffix.lower() == ".json":
+            out_file.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+        else:
+            with open(out_file, "w", encoding="utf-8") as f:
+                yaml.safe_dump(result.to_dict(), f, sort_keys=False)
+        print_success(f"Saved consolidated review report: {out_file}")
+
+    if result.gate_decision == "FAIL":
+        print_error(f"Review gate FAILED: {result.gate_reason}")
+        return 1
+    print_success(f"Review gate PASSED ({result.verdict})")
+    return 0
+
+
 def review_command(args: argparse.Namespace) -> int:
     """Run parallel 4-agent independent review (Security, Performance, Maintainability, Arch)."""
     from product_value_system.harness.context import ExecutionContext
@@ -1262,24 +1332,15 @@ def review_command(args: argparse.Namespace) -> int:
         return 1
 
     with open(spec_path, encoding="utf-8") as f:
-        if spec_path.suffix.lower() == ".json":
-            spec = json.load(f)
-        else:
-            spec = yaml.safe_load(f)
+        spec = json.load(f) if spec_path.suffix.lower() == ".json" else yaml.safe_load(f)
 
     config = load_config(args)
     schema_validator = SchemaValidator(Path(config["schemas_dir"]))
-
     try:
         schema_validator.validate(spec, "specification.schema.json")
-    except Exception as exc:
-        print_error(f"Specification validation failed: {exc}")
-        return 1
-
-    try:
         live_adapter = _resolve_cli_adapter(args)
-    except ValueError as exc:
-        print_error(f"Provider configuration error: {exc}")
+    except Exception as exc:
+        print_error(f"Review initialization failed: {exc}")
         return 1
 
     def _mock_harness_factory(reviewer_key: str) -> Harness:
@@ -1292,511 +1353,570 @@ def review_command(args: argparse.Namespace) -> int:
         )
         return Harness(model_adapter=MockModelAdapter(responses=[mock_payload]))
 
-    synthesizer = ReviewSynthesizer(max_high_findings=int(getattr(args, "max_high", 5)))
     orchestrator = MultiAgentReviewOrchestrator(
         schema_validator=schema_validator,
         harness_factory=None if live_adapter is not None else _mock_harness_factory,
         model_adapter=live_adapter,
-        synthesizer=synthesizer,
+        synthesizer=ReviewSynthesizer(max_high_findings=int(getattr(args, "max_high", 5))),
     )
-
     try:
         ctx = ExecutionContext(run_id=f"review-{spec.get('id', 'spec')}", stage_name="review")
         result = asyncio.run(orchestrator.execute(spec, context=ctx))
-
-        print(f"\nConsolidated Multi-Agent Review: {result.specification_id}")
-        print("=" * 60)
-        print(f"Review ID:    {result.review_id}")
-        print(f"Reviewers:    {', '.join(result.reviewers_executed)}")
-        print(f"Verdict:      {result.verdict}")
-        print(f"Gate:         {result.gate_decision} ({result.gate_reason})")
-        print(f"Duration:     {result.duration_seconds:.2f}s | Cost: ${result.total_cost_usd:.4f}")
-        print(
-            "Findings:     "
-            f"CRITICAL={result.summary['CRITICAL']}, HIGH={result.summary['HIGH']}, "
-            f"MEDIUM={result.summary['MEDIUM']}, LOW={result.summary['LOW']}"
-        )
-
-        if result.findings:
-            print("\nPrioritized Findings:")
-            for finding in result.findings:
-                req = f" [{finding.requirement_id}]" if finding.requirement_id else ""
-                print(
-                    f"  - [{finding.severity.value}] ({finding.category.value} / "
-                    f"{finding.reviewer}){req}: {finding.description}"
-                )
-                print(f"    Recommendation: {finding.recommendation}")
-
-        if result.conflicts:
-            print("\nResolved Conflicts:")
-            for conflict in result.conflicts:
-                print(
-                    f"  - {conflict.conflict_type} ({conflict.requirement_id or 'global'}): "
-                    f"{conflict.resolution} — {conflict.rationale}"
-                )
-
-        output_path = getattr(args, "output", None)
-        if output_path is not None:
-            out_file = Path(output_path)
-            out_file.parent.mkdir(parents=True, exist_ok=True)
-            if out_file.suffix.lower() == ".json":
-                out_file.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
-            else:
-                with open(out_file, "w", encoding="utf-8") as f:
-                    yaml.safe_dump(result.to_dict(), f, sort_keys=False)
-            print_success(f"Saved consolidated review report: {out_file}")
-
-        if result.gate_decision == "FAIL":
-            print_error(f"Review gate FAILED: {result.gate_reason}")
-            return 1
-        print_success(f"Review gate PASSED ({result.verdict})")
-        return 0
+        return _print_and_save_review(args, result)
     except Exception as exc:
         print_error(f"Multi-agent review failed: {exc}")
         return 1
 
 
+def _flags_list(service: Any, flags_file: Path, _args: argparse.Namespace) -> int:
+    print(f"\nFeature Flags ({flags_file}):")
+    print("=" * 78)
+    print(f"{'NAME':<32} {'TYPE':<11} {'ENABLED':<8} {'STAGE':<11} {'ROLLOUT':<8}")
+    print("-" * 78)
+    for flag in service.list_flags():
+        status = "ON" if flag.enabled else "OFF"
+        print(
+            f"{flag.name:<32} {flag.type.value:<11} {status:<8} "
+            f"{flag.rollout_stage.value:<11} {flag.rollout_percentage:>6.0%}"
+        )
+    print("=" * 78)
+    return 0
+
+
+def _flags_toggle(service: Any, flags_file: Path, args: argparse.Namespace) -> int:
+    try:
+        flag = service.toggle_flag(args.name, actor=getattr(args, "actor", "cli"))
+        state = "ENABLED" if flag.enabled else "DISABLED"
+        print_success(f"Flag '{flag.name}' is now {state} (saved to {flags_file})")
+        return 0
+    except KeyError:
+        print_error(f"Flag not found: {args.name}")
+        return 1
+
+
+def _flags_rollout(service: Any, _flags_file: Path, args: argparse.Namespace) -> int:
+    try:
+        flag = service.set_rollout(
+            args.name,
+            percentage=getattr(args, "percentage", None),
+            stage=getattr(args, "stage", None),
+            actor=getattr(args, "actor", "cli"),
+        )
+        print_success(
+            f"Flag '{flag.name}' updated: stage={flag.rollout_stage.value}, "
+            f"rollout={flag.rollout_percentage:.0%}"
+        )
+        return 0
+    except (KeyError, ValueError) as exc:
+        print_error(str(exc))
+        return 1
+
+
+def _flags_evaluate(service: Any, _flags_file: Path, args: argparse.Namespace) -> int:
+    req_ctx: dict[str, Any] = {}
+    if getattr(args, "env", None):
+        req_ctx["environment"] = args.env
+    evaluation = service.is_enabled(
+        args.name, user_id=getattr(args, "user", None), request_context=req_ctx
+    )
+    print(
+        f"Flag '{evaluation.flag_name}': "
+        f"{'ENABLED' if evaluation.enabled else 'DISABLED'} ({evaluation.reason})"
+    )
+    return 0
+
+
+def _flags_advance(service: Any, _flags_file: Path, args: argparse.Namespace) -> int:
+    from product_value_system.feature_flags.rollout import MetricsSLOMonitor, RolloutController
+
+    controller = RolloutController(
+        flag_service=service, slo_monitor=MetricsSLOMonitor(), auto_rollback_enabled=True
+    )
+    try:
+        result = asyncio.run(controller.advance_rollout(args.name, actor="cli"))
+    except KeyError:
+        print_error(f"Flag not found: {args.name}")
+        return 1
+    if result.advanced:
+        print_success(
+            f"Advanced '{result.flag_name}': {result.from_stage.value} -> "
+            f"{result.to_stage.value} ({result.rollout_percentage:.0%})"
+        )
+        return 0
+    if result.rolled_back:
+        print_error(f"Rollout gate failed — rolled back '{result.flag_name}': {result.reason}")
+        return 1
+    print(f"No stage change for '{result.flag_name}': {result.reason}")
+    return 0
+
+
 def flags_command(args: argparse.Namespace) -> int:
     """Manage feature flags and progressive delivery rollouts (EVO-015)."""
-    from product_value_system.feature_flags.rollout import MetricsSLOMonitor, RolloutController
     from product_value_system.feature_flags.service import FeatureFlagService
 
     action = getattr(args, "flags_action", None) or "list"
     flags_file = getattr(args, "file", None) or Path("flags.yaml")
-
     try:
         service = FeatureFlagService.from_yaml(flags_file)
     except Exception as exc:
         print_error(f"Failed to load feature flags from {flags_file}: {exc}")
         return 1
 
-    if action == "list":
-        print(f"\nFeature Flags ({flags_file}):")
-        print("=" * 78)
-        print(f"{'NAME':<32} {'TYPE':<11} {'ENABLED':<8} {'STAGE':<11} {'ROLLOUT':<8}")
-        print("-" * 78)
-        for flag in service.list_flags():
-            status = "ON" if flag.enabled else "OFF"
-            print(
-                f"{flag.name:<32} {flag.type.value:<11} {status:<8} "
-                f"{flag.rollout_stage.value:<11} {flag.rollout_percentage:>6.0%}"
-            )
-        print("=" * 78)
-        return 0
+    handlers = {
+        "list": _flags_list,
+        "toggle": _flags_toggle,
+        "rollout": _flags_rollout,
+        "evaluate": _flags_evaluate,
+        "advance": _flags_advance,
+    }
+    handler = handlers.get(action)
+    if handler is None:
+        print_error(f"Unknown flags action: {action}")
+        return 1
+    return handler(service, flags_file, args)
 
-    if action == "toggle":
-        try:
-            flag = service.toggle_flag(args.name, actor=getattr(args, "actor", "cli"))
-            state = "ENABLED" if flag.enabled else "DISABLED"
-            print_success(f"Flag '{flag.name}' is now {state} (saved to {flags_file})")
-            return 0
-        except KeyError:
-            print_error(f"Flag not found: {args.name}")
-            return 1
 
-    if action == "rollout":
-        try:
-            flag = service.set_rollout(
-                args.name,
-                percentage=getattr(args, "percentage", None),
-                stage=getattr(args, "stage", None),
-                actor=getattr(args, "actor", "cli"),
-            )
-            print_success(
-                f"Flag '{flag.name}' updated: stage={flag.rollout_stage.value}, "
-                f"rollout={flag.rollout_percentage:.0%}"
-            )
-            return 0
-        except (KeyError, ValueError) as exc:
-            print_error(str(exc))
-            return 1
+def _experiment_sample_size(args: argparse.Namespace) -> int:
+    from product_value_system.experiment.power_analysis import PowerAnalyzer
 
-    if action == "evaluate":
-        req_ctx: dict[str, Any] = {}
-        if getattr(args, "env", None):
-            req_ctx["environment"] = args.env
-        evaluation = service.is_enabled(
-            args.name,
-            user_id=getattr(args, "user", None),
-            request_context=req_ctx,
+    try:
+        if args.metric_type == "proportion":
+            sample_size = PowerAnalyzer.compute_proportion_sample_size(
+                baseline_rate=float(args.baseline),
+                minimum_detectable_effect=float(args.mde),
+                confidence_level=float(args.confidence),
+                statistical_power=float(args.power),
+            )
+        else:
+            sample_size = PowerAnalyzer.compute_ttest_sample_size(
+                baseline_value=float(args.baseline),
+                minimum_detectable_effect=float(args.mde),
+                confidence_level=float(args.confidence),
+                statistical_power=float(args.power),
+            )
+        days = PowerAnalyzer.estimate_duration_days(
+            sample_size, daily_traffic=int(args.daily_traffic)
         )
+        print(f"Sample size per variant: {sample_size:,}")
+        print(f"Total required samples:  {sample_size * 2:,}")
+        print(f"Estimated duration:      {days} days (at {args.daily_traffic:,} daily users)")
+        return 0
+    except Exception as exc:
+        print_error(f"Power analysis failed: {exc}")
+        return 1
+
+
+def _experiment_design(args: argparse.Namespace) -> int:
+    from product_value_system.agents.experiment_design_agent import ExperimentDesignAgent
+    from product_value_system.experiment.models import StatisticalTestType
+    from product_value_system.harness.context import ExecutionContext
+
+    outcome_path = Path(args.outcome)
+    if not outcome_path.exists():
+        print_error(f"Outcome file not found: {outcome_path}")
+        return 1
+    try:
+        raw = outcome_path.read_text(encoding="utf-8")
+        outcome = json.loads(raw) if outcome_path.suffix.lower() == ".json" else yaml.safe_load(raw)
+        if not isinstance(outcome, dict):
+            print_error("Outcome file must contain a YAML/JSON object")
+            return 1
+        outcome.setdefault("daily_traffic", int(args.daily_traffic))
+        agent = ExperimentDesignAgent(
+            confidence_level=float(args.confidence),
+            statistical_power=float(args.power),
+            default_daily_traffic=int(args.daily_traffic),
+            default_test_type=StatisticalTestType(args.test_type),
+        )
+        harness = Harness(
+            context=ExecutionContext(
+                run_id=f"exp-design-{outcome.get('id', 'outcome')}",
+                stage_name="experiment_design",
+                agent_name=agent.name,
+            )
+        )
+        result = asyncio.run(agent.execute(outcome, harness, harness.context))
+        if not result.success:
+            print_error(f"Experiment design failed: {result.error}")
+            return 1
+        design = result.output_artifact
+        hyp = design["hypothesis"]
+        print(f"\nExperiment Design: {design['id']}")
+        print("=" * 64)
+        print(f"Primary Metric:     {hyp['primary_metric']}")
         print(
-            f"Flag '{evaluation.flag_name}': "
-            f"{'ENABLED' if evaluation.enabled else 'DISABLED'} ({evaluation.reason})"
+            f"Baseline -> Target: {hyp['baseline_value']} -> {hyp['expected_value']} "
+            f"(MDE={hyp['minimum_detectable_effect']:.1%})"
         )
-        return 0
-
-    if action == "advance":
-        controller = RolloutController(
-            flag_service=service,
-            slo_monitor=MetricsSLOMonitor(),
-            auto_rollback_enabled=True,
-        )
-        try:
-            result = asyncio.run(controller.advance_rollout(args.name, actor="cli"))
-        except KeyError:
-            print_error(f"Flag not found: {args.name}")
-            return 1
-        if result.advanced:
-            print_success(
-                f"Advanced '{result.flag_name}': {result.from_stage.value} -> "
-                f"{result.to_stage.value} ({result.rollout_percentage:.0%})"
+        print(f"Test Type:          {design['test_type']}")
+        print(f"Sample / Variant:   {design['sample_size_per_variant']:,}")
+        print(f"Duration:           {design['duration_days']} days")
+        print(f"Guardrails ({len(design['guardrails'])}):")
+        for g in design["guardrails"]:
+            print(
+                f"  - {g['name']}: {g['direction']} threshold={g['threshold']:+.2%} "
+                f"({g['description']})"
             )
-            return 0
-        if result.rolled_back:
-            print_error(f"Rollout gate failed — rolled back '{result.flag_name}': {result.reason}")
-            return 1
-        print(f"No stage change for '{result.flag_name}': {result.reason}")
+        out_path = getattr(args, "output", None)
+        if out_path is not None:
+            out_file = Path(out_path)
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            content = (
+                json.dumps(design, indent=2)
+                if out_file.suffix.lower() == ".json"
+                else yaml.safe_dump(design, sort_keys=False)
+            )
+            out_file.write_text(content, encoding="utf-8")
+            print_success(f"Saved experiment design: {out_file}")
         return 0
+    except Exception as exc:
+        print_error(f"Experiment design failed: {exc}")
+        return 1
 
-    print_error(f"Unknown flags action: {action}")
-    return 1
+
+def _experiment_analyze(args: argparse.Namespace) -> int:
+    from product_value_system.experiment.ab_test import ABTest
+
+    exp_path = Path(args.experiment_file)
+    if not exp_path.exists():
+        print_error(f"Experiment file not found: {exp_path}")
+        return 1
+    try:
+        result = ABTest.load_state(exp_path).analyze(test_type=getattr(args, "test_type", None))
+        print(f"\n{result.format_report()}")
+        out_path = getattr(args, "output", None)
+        if out_path is not None:
+            out_file = Path(out_path)
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            out_file.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+            print_success(f"Saved experiment analysis report: {out_file}")
+        return 0
+    except Exception as exc:
+        print_error(f"Experiment analysis failed: {exc}")
+        return 1
+
+
+def _experiment_validate_baseline(args: argparse.Namespace) -> int:
+    from datetime import datetime as dt_cls
+
+    from product_value_system.validation import (
+        BaselineCollector,
+        BaselineData,
+        StabilityChecker,
+        StatisticalValidator,
+        ValidationGate,
+    )
+    from product_value_system.validation import PowerAnalyzer as BaselinePowerAnalyzer
+
+    try:
+        baseline_file = getattr(args, "baseline_file", None)
+        traces_file = getattr(args, "traces", None)
+        if baseline_file is not None:
+            baseline = BaselineData.load(baseline_file)
+        elif traces_file is not None:
+            start_dt = (
+                dt_cls.fromisoformat(str(args.start).replace("Z", "+00:00"))
+                if getattr(args, "start", None)
+                else None
+            )
+            end_dt = (
+                dt_cls.fromisoformat(str(args.end).replace("Z", "+00:00"))
+                if getattr(args, "end", None)
+                else None
+            )
+            baseline = BaselineCollector().collect_from_trace_file(
+                traces_file, metric_name=str(args.metric), start_time=start_dt, end_time=end_dt
+            )
+        else:
+            print_error("Provide either a baseline_file or --traces path")
+            return 1
+
+        gate = ValidationGate(
+            collector=BaselineCollector(),
+            validator=StatisticalValidator(
+                min_sample_size=int(args.min_samples), max_cv=float(args.max_cv)
+            ),
+            power_analyzer=BaselinePowerAnalyzer(target_power=float(args.target_power)),
+            stability_checker=StabilityChecker(),
+        )
+        gate_result = gate.validate_baseline(
+            baseline,
+            effect_size_percent=float(args.effect_size),
+            strict=not bool(getattr(args, "non_strict", False)),
+        )
+        print(f"\n{gate_result.summary}")
+        out_path = getattr(args, "output", None)
+        if out_path is not None:
+            out_file = Path(out_path)
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            out_file.write_text(json.dumps(gate_result.to_dict(), indent=2), encoding="utf-8")
+            print_success(f"Saved baseline validation report: {out_file}")
+        return 0 if (gate_result.passed or gate_result.can_proceed_with_warning) else 1
+    except Exception as exc:
+        print_error(f"Baseline validation failed: {exc}")
+        return 1
 
 
 def experiment_command(args: argparse.Namespace) -> int:
     """Design and analyze statistically rigorous A/B experiments (EVO-016)."""
-    from product_value_system.agents.experiment_design_agent import ExperimentDesignAgent
-    from product_value_system.experiment.ab_test import ABTest
-    from product_value_system.experiment.models import StatisticalTestType
-    from product_value_system.experiment.power_analysis import PowerAnalyzer
-    from product_value_system.harness.context import ExecutionContext
-
     action = getattr(args, "experiment_action", None)
     if not action:
         print_error("Specify an experiment subcommand: design, analyze, or sample-size")
         return 1
+    handlers = {
+        "sample-size": _experiment_sample_size,
+        "design": _experiment_design,
+        "analyze": _experiment_analyze,
+        "validate-baseline": _experiment_validate_baseline,
+    }
+    handler = handlers.get(action)
+    if handler is None:
+        print_error(f"Unknown experiment action: {action}")
+        return 1
+    return handler(args)
 
-    if action == "sample-size":
-        try:
-            if args.metric_type == "proportion":
-                sample_size = PowerAnalyzer.compute_proportion_sample_size(
-                    baseline_rate=float(args.baseline),
-                    minimum_detectable_effect=float(args.mde),
-                    confidence_level=float(args.confidence),
-                    statistical_power=float(args.power),
-                )
-            else:
-                sample_size = PowerAnalyzer.compute_ttest_sample_size(
-                    baseline_value=float(args.baseline),
-                    minimum_detectable_effect=float(args.mde),
-                    confidence_level=float(args.confidence),
-                    statistical_power=float(args.power),
-                )
-            days = PowerAnalyzer.estimate_duration_days(
-                sample_size,
-                daily_traffic=int(args.daily_traffic),
-            )
-            print(f"Sample size per variant: {sample_size:,}")
-            print(f"Total required samples:  {sample_size * 2:,}")
-            print(f"Estimated duration:      {days} days (at {args.daily_traffic:,} daily users)")
-            return 0
-        except Exception as exc:
-            print_error(f"Power analysis failed: {exc}")
-            return 1
 
-    if action == "design":
-        outcome_path = Path(args.outcome)
-        if not outcome_path.exists():
-            print_error(f"Outcome file not found: {outcome_path}")
-            return 1
-        try:
-            raw = outcome_path.read_text(encoding="utf-8")
-            outcome = (
-                json.loads(raw)
-                if outcome_path.suffix.lower() == ".json"
-                else yaml.safe_load(raw)
-            )
-            if not isinstance(outcome, dict):
-                print_error("Outcome file must contain a YAML/JSON object")
-                return 1
-            outcome.setdefault("daily_traffic", int(args.daily_traffic))
+def _drift_install_hook(args: argparse.Namespace, _reporter: Any) -> int:
+    hooks_dir = Path(getattr(args, "hooks_dir", Path(".git/hooks")))
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    hook_path = hooks_dir / "pre-commit"
+    snippet = (
+        "\n# EVO-017: Automated drift detection gate\n"
+        "python scripts/pre-commit-drift-check.py --severity critical,major\n"
+    )
+    if hook_path.exists():
+        existing = hook_path.read_text(encoding="utf-8")
+        if "pre-commit-drift-check.py" not in existing:
+            hook_path.write_text(existing.rstrip() + "\n" + snippet, encoding="utf-8")
+    else:
+        hook_path.write_text("#!/usr/bin/env bash\nset -e\n" + snippet, encoding="utf-8")
+    try:
+        hook_path.chmod(0o755)
+    except OSError:
+        pass
+    print_success(f"Installed drift detection pre-commit hook at: {hook_path}")
+    return 0
 
-            agent = ExperimentDesignAgent(
-                confidence_level=float(args.confidence),
-                statistical_power=float(args.power),
-                default_daily_traffic=int(args.daily_traffic),
-                default_test_type=StatisticalTestType(args.test_type),
-            )
-            harness = Harness(
-                context=ExecutionContext(
-                    run_id=f"exp-design-{outcome.get('id', 'outcome')}",
-                    stage_name="experiment_design",
-                    agent_name=agent.name,
-                )
-            )
-            result = asyncio.run(
-                agent.execute(
-                    outcome,
-                    harness,
-                    harness.context,
-                )
-            )
-            if not result.success:
-                print_error(f"Experiment design failed: {result.error}")
-                return 1
 
-            design = result.output_artifact
-            hyp = design["hypothesis"]
-            print(f"\nExperiment Design: {design['id']}")
-            print("=" * 64)
-            print(f"Primary Metric:     {hyp['primary_metric']}")
+def _drift_report(args: argparse.Namespace, reporter: Any) -> int:
+    from product_value_system.drift.detector import scan_drift
+
+    try:
+        scan = scan_drift(
+            code_paths=list(args.code),
+            spec_paths=list(args.spec),
+            trace_paths=list(args.traces) if args.traces else None,
+            include_behavior=bool(getattr(args, "include_behavior", False)),
+        )
+        out_path = Path(args.output)
+        if getattr(args, "format", "markdown") == "json" or out_path.suffix.lower() == ".json":
+            summary = reporter.generate_report(
+                scan.findings,
+                out_path,
+                total_checked=scan.total_checked,
+                since=getattr(args, "since", None),
+            )
+        else:
+            reporter.generate_markdown_report(
+                scan.findings,
+                out_path,
+                total_checked=scan.total_checked,
+                since=getattr(args, "since", None),
+            )
+            summary = reporter.summarize(scan.findings, total_checked=scan.total_checked)
+        print_success(
+            f"Drift report written to {out_path} "
+            f"({summary['diverged_items']} diverged items, {summary['total_findings']} findings)"
+        )
+        return 0
+    except Exception as exc:
+        print_error(f"Drift report generation failed: {exc}")
+        return 1
+
+
+def _drift_check(args: argparse.Namespace, reporter: Any) -> int:
+    from product_value_system.drift.comparator import DriftSeverity
+    from product_value_system.drift.detector import scan_drift
+
+    try:
+        severities = {
+            DriftSeverity[s.strip().upper()]
+            for s in str(args.severity).split(",")
+            if s.strip()
+        }
+        scan = scan_drift(
+            code_paths=list(args.code),
+            spec_paths=list(args.spec),
+            trace_paths=list(args.traces) if args.traces else None,
+            include_behavior=bool(getattr(args, "include_behavior", False)),
+            baseline_path=getattr(args, "baseline", None),
+        )
+        filtered = [f for f in scan.findings if f.severity in severities]
+        if getattr(args, "save_baseline", None) is not None:
+            reporter.generate_report(
+                scan.findings, args.save_baseline, total_checked=scan.total_checked
+            )
+            print_success(f"Saved drift baseline snapshot: {args.save_baseline}")
+        if getattr(args, "report", None) is not None:
+            reporter.generate_markdown_report(
+                filtered, args.report, total_checked=scan.total_checked
+            )
+        if getattr(args, "json_report", None) is not None:
+            reporter.generate_report(filtered, args.json_report, total_checked=scan.total_checked)
+
+        summary = reporter.summarize(filtered, total_checked=scan.total_checked)
+        print(
+            f"Scanned {scan.code_functions_count} code functions, "
+            f"{scan.code_endpoints_count} endpoints vs {scan.spec_functions_count} spec functions, "
+            f"{scan.spec_endpoints_count} OpenAPI endpoints."
+        )
+        if filtered:
             print(
-                f"Baseline -> Target: {hyp['baseline_value']} -> {hyp['expected_value']} "
-                f"(MDE={hyp['minimum_detectable_effect']:.1%})"
+                f"Found {len(filtered)} drift finding(s) "
+                f"(critical={summary['critical']}, major={summary['major']}, "
+                f"moderate={summary['moderate']}, minor={summary['minor']}):"
             )
-            print(f"Test Type:          {design['test_type']}")
-            print(f"Sample / Variant:   {design['sample_size_per_variant']:,}")
-            print(f"Duration:           {design['duration_days']} days")
-            print(f"Guardrails ({len(design['guardrails'])}):")
-            for g in design["guardrails"]:
-                print(
-                    f"  - {g['name']}: {g['direction']} threshold={g['threshold']:+.2%} "
-                    f"({g['description']})"
-                )
-
-            out_path = getattr(args, "output", None)
-            if out_path is not None:
-                out_file = Path(out_path)
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                if out_file.suffix.lower() == ".json":
-                    out_file.write_text(json.dumps(design, indent=2), encoding="utf-8")
-                else:
-                    out_file.write_text(
-                        yaml.safe_dump(design, sort_keys=False),
-                        encoding="utf-8",
-                    )
-                print_success(f"Saved experiment design: {out_file}")
-            return 0
-        except Exception as exc:
-            print_error(f"Experiment design failed: {exc}")
+            for finding in filtered:
+                print(f"  [{finding.severity.value.upper()}] {finding.description}")
+                print(f"    Code: {finding.code_location}")
+                print(f"    Spec: {finding.spec_location}")
+                print(f"    Fix:  {finding.suggestion}")
             return 1
-
-    if action == "analyze":
-        exp_path = Path(args.experiment_file)
-        if not exp_path.exists():
-            print_error(f"Experiment file not found: {exp_path}")
-            return 1
-        try:
-            ab_test = ABTest.load_state(exp_path)
-            result = ab_test.analyze(test_type=getattr(args, "test_type", None))
-            print(f"\n{result.format_report()}")
-            out_path = getattr(args, "output", None)
-            if out_path is not None:
-                out_file = Path(out_path)
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                out_file.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
-                print_success(f"Saved experiment analysis report: {out_file}")
-            return 0
-        except Exception as exc:
-            print_error(f"Experiment analysis failed: {exc}")
-            return 1
-
-    if action == "validate-baseline":
-        from datetime import datetime as dt_cls
-
-        from product_value_system.validation import (
-            BaselineCollector,
-            BaselineData,
-            StabilityChecker,
-            StatisticalValidator,
-            ValidationGate,
-        )
-        from product_value_system.validation import (
-            PowerAnalyzer as BaselinePowerAnalyzer,
-        )
-
-        try:
-            baseline_file = getattr(args, "baseline_file", None)
-            traces_file = getattr(args, "traces", None)
-            if baseline_file is not None:
-                baseline = BaselineData.load(baseline_file)
-            elif traces_file is not None:
-                collector = BaselineCollector()
-                start_dt = (
-                    dt_cls.fromisoformat(str(args.start).replace("Z", "+00:00"))
-                    if getattr(args, "start", None)
-                    else None
-                )
-                end_dt = (
-                    dt_cls.fromisoformat(str(args.end).replace("Z", "+00:00"))
-                    if getattr(args, "end", None)
-                    else None
-                )
-                baseline = collector.collect_from_trace_file(
-                    traces_file,
-                    metric_name=str(args.metric),
-                    start_time=start_dt,
-                    end_time=end_dt,
-                )
-            else:
-                print_error("Provide either a baseline_file or --traces path")
-                return 1
-
-            gate = ValidationGate(
-                collector=BaselineCollector(),
-                validator=StatisticalValidator(
-                    min_sample_size=int(args.min_samples),
-                    max_cv=float(args.max_cv),
-                ),
-                power_analyzer=BaselinePowerAnalyzer(target_power=float(args.target_power)),
-                stability_checker=StabilityChecker(),
-            )
-            gate_result = gate.validate_baseline(
-                baseline,
-                effect_size_percent=float(args.effect_size),
-                strict=not bool(getattr(args, "non_strict", False)),
-            )
-            print(f"\n{gate_result.summary}")
-
-            out_path = getattr(args, "output", None)
-            if out_path is not None:
-                out_file = Path(out_path)
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                out_file.write_text(json.dumps(gate_result.to_dict(), indent=2), encoding="utf-8")
-                print_success(f"Saved baseline validation report: {out_file}")
-
-            if gate_result.passed or gate_result.can_proceed_with_warning:
-                return 0
-            return 1
-        except Exception as exc:
-            print_error(f"Baseline validation failed: {exc}")
-            return 1
-
-    print_error(f"Unknown experiment action: {action}")
-    return 1
+        print_success("No drift detected.")
+        return 0
+    except Exception as exc:
+        print_error(f"Drift check failed: {exc}")
+        return 1
 
 
 def drift_command(args: argparse.Namespace) -> int:
     """Run automated code-to-spec and trace drift detection commands (EVO-017)."""
-    from product_value_system.drift.comparator import DriftSeverity
-    from product_value_system.drift.detector import scan_drift
     from product_value_system.drift.reporter import DriftReporter
 
     action = getattr(args, "drift_action", None) or "check"
-    reporter = DriftReporter()
+    handlers = {
+        "install-hook": _drift_install_hook,
+        "report": _drift_report,
+        "check": _drift_check,
+    }
+    handler = handlers.get(action)
+    if handler is None:
+        print_error(f"Unknown drift action: {action}")
+        return 1
+    return handler(args, DriftReporter())
 
-    if action == "install-hook":
-        hooks_dir = Path(getattr(args, "hooks_dir", Path(".git/hooks")))
-        hooks_dir.mkdir(parents=True, exist_ok=True)
-        hook_path = hooks_dir / "pre-commit"
-        snippet = (
-            "\n# EVO-017: Automated drift detection gate\n"
-            "python scripts/pre-commit-drift-check.py --severity critical,major\n"
+
+def _adr_new(manager: Any, args: argparse.Namespace) -> int:
+    try:
+        adr = manager.create(
+            title=args.title,
+            author=args.author,
+            context=args.context,
+            decision=args.decision,
+            status=args.status,
+            related_requirements=list(args.req),
+            related_code=list(args.code),
+            tags=list(args.tag),
         )
-        if hook_path.exists():
-            existing = hook_path.read_text(encoding="utf-8")
-            if "pre-commit-drift-check.py" not in existing:
-                hook_path.write_text(existing.rstrip() + "\n" + snippet, encoding="utf-8")
-        else:
-            hook_path.write_text("#!/usr/bin/env bash\nset -e\n" + snippet, encoding="utf-8")
-        try:
-            hook_path.chmod(0o755)
-        except OSError:
-            pass
-        print_success(f"Installed drift detection pre-commit hook at: {hook_path}")
+        print_success(f"Created {adr.metadata.id}: {adr.title}")
+        print(f"Edit: {adr.file_path}")
         return 0
+    except Exception as exc:
+        print_error(f"Failed to create ADR: {exc}")
+        return 1
 
-    if action == "report":
-        try:
-            scan = scan_drift(
-                code_paths=list(args.code),
-                spec_paths=list(args.spec),
-                trace_paths=list(args.traces) if args.traces else None,
-                include_behavior=bool(getattr(args, "include_behavior", False)),
-            )
-            out_path = Path(args.output)
-            if getattr(args, "format", "markdown") == "json" or out_path.suffix.lower() == ".json":
-                summary = reporter.generate_report(
-                    scan.findings,
-                    out_path,
-                    total_checked=scan.total_checked,
-                    since=getattr(args, "since", None),
-                )
-            else:
-                reporter.generate_markdown_report(
-                    scan.findings,
-                    out_path,
-                    total_checked=scan.total_checked,
-                    since=getattr(args, "since", None),
-                )
-                summary = reporter.summarize(scan.findings, total_checked=scan.total_checked)
 
-            print_success(
-                f"Drift report written to {out_path} "
-                f"({summary['diverged_items']} diverged items, "
-                f"{summary['total_findings']} findings)"
-            )
-            return 0
-        except Exception as exc:
-            print_error(f"Drift report generation failed: {exc}")
-            return 1
-
-    if action == "check":
-        try:
-            severities = {
-                DriftSeverity[s.strip().upper()]
-                for s in str(args.severity).split(",")
-                if s.strip()
+def _adr_list(manager: Any, args: argparse.Namespace) -> int:
+    adrs = manager.list_adrs(status=getattr(args, "status", None), tag=getattr(args, "tag", None))
+    if getattr(args, "format", "table") == "json":
+        data = [
+            {
+                "id": a.metadata.id,
+                "status": a.metadata.status,
+                "date": a.metadata.date,
+                "title": a.title,
+                "authors": a.metadata.authors,
+                "supersedes": a.metadata.supersedes,
+                "file_path": a.file_path,
             }
-            scan = scan_drift(
-                code_paths=list(args.code),
-                spec_paths=list(args.spec),
-                trace_paths=list(args.traces) if args.traces else None,
-                include_behavior=bool(getattr(args, "include_behavior", False)),
-                baseline_path=getattr(args, "baseline", None),
-            )
-            filtered = [f for f in scan.findings if f.severity in severities]
+            for a in adrs
+        ]
+        print(json.dumps(data, indent=2))
+        return 0
+    print(f"\n{'ID':<12} {'Status':<12} {'Date':<12} {'Title'}")
+    print("-" * 80)
+    for a in adrs:
+        print(f"{a.metadata.id:<12} {a.metadata.status:<12} {a.metadata.date:<12} {a.title}")
+    return 0
 
-            save_baseline = getattr(args, "save_baseline", None)
-            if save_baseline is not None:
-                reporter.generate_report(
-                    scan.findings,
-                    save_baseline,
-                    total_checked=scan.total_checked,
-                )
-                print_success(f"Saved drift baseline snapshot: {save_baseline}")
 
-            if getattr(args, "report", None) is not None:
-                reporter.generate_markdown_report(
-                    filtered,
-                    args.report,
-                    total_checked=scan.total_checked,
-                )
-            if getattr(args, "json_report", None) is not None:
-                reporter.generate_report(
-                    filtered,
-                    args.json_report,
-                    total_checked=scan.total_checked,
-                )
+def _adr_show(manager: Any, args: argparse.Namespace) -> int:
+    adr_found = manager.get(args.adr_id)
+    if adr_found is None:
+        print_error(f"ADR {args.adr_id} not found")
+        return 1
+    print(f"\n# {adr_found.metadata.id}: {adr_found.title}\n")
+    print(f"Status:  {adr_found.metadata.status}")
+    print(f"Date:    {adr_found.metadata.date}")
+    print(f"Authors: {', '.join(adr_found.metadata.authors)}")
+    if adr_found.metadata.supersedes:
+        print(f"Supersedes: {', '.join(adr_found.metadata.supersedes)}")
+    print(f"\n## Context\n\n{adr_found.context}")
+    print(f"\n## Decision\n\n{adr_found.decision}")
+    if adr_found.alternatives:
+        print("\n## Alternatives Considered\n")
+        for alt in adr_found.alternatives:
+            print(f"- {alt['name']}: {alt.get('verdict', 'N/A')}")
+    print(f"\nFull ADR: {adr_found.file_path}")
+    return 0
 
-            summary = reporter.summarize(filtered, total_checked=scan.total_checked)
-            print(
-                f"Scanned {scan.code_functions_count} code functions, "
-                f"{scan.code_endpoints_count} endpoints vs "
-                f"{scan.spec_functions_count} spec functions, "
-                f"{scan.spec_endpoints_count} OpenAPI endpoints."
-            )
-            if filtered:
-                print(
-                    f"Found {len(filtered)} drift finding(s) "
-                    f"(critical={summary['critical']}, major={summary['major']}, "
-                    f"moderate={summary['moderate']}, minor={summary['minor']}):"
-                )
-                for finding in filtered:
-                    print(f"  [{finding.severity.value.upper()}] {finding.description}")
-                    print(f"    Code: {finding.code_location}")
-                    print(f"    Spec: {finding.spec_location}")
-                    print(f"    Fix:  {finding.suggestion}")
-                return 1
 
-            print_success("No drift detected.")
-            return 0
-        except Exception as exc:
-            print_error(f"Drift check failed: {exc}")
-            return 1
+def _adr_search(manager: Any, args: argparse.Namespace) -> int:
+    results = manager.search(args.query)
+    print(f"Found {len(results)} ADR(s) matching '{args.query}':\n")
+    for a in results:
+        print(f"{a.metadata.id}: {a.title}")
+        print(f"  Status: {a.metadata.status}, Date: {a.metadata.date}\n")
+    return 0
 
-    print_error(f"Unknown drift action: {action}")
-    return 1
+
+def _adr_status_transition(manager: Any, args: argparse.Namespace, action: str) -> int:
+    try:
+        if action == "supersede":
+            old_adr, new_adr = manager.supersede(args.old_adr_id, args.new_adr_id)
+            print_success(f"{old_adr.metadata.id} superseded by {new_adr.metadata.id}")
+        elif action == "accept":
+            adr_acc = manager.accept(args.adr_id, reviewer=getattr(args, "reviewer", None))
+            print_success(f"{adr_acc.metadata.id} marked as accepted")
+        else:
+            adr_dep = manager.deprecate(args.adr_id)
+            print_success(f"{adr_dep.metadata.id} marked as deprecated")
+        return 0
+    except ValueError as exc:
+        print_error(str(exc))
+        return 1
+
+
+def _adr_scan_code(manager: Any, args: argparse.Namespace) -> int:
+    refs = manager.scan_code_references(list(args.code))
+    if not refs:
+        print("No inline `# See ADR-XXXX` code references found.")
+        return 0
+    for ref_id, locations in sorted(refs.items()):
+        print(f"{ref_id}: {len(locations)} reference(s)")
+        for loc in locations:
+            print(f"  - {loc}")
+    return 0
+
+
+def _adr_log(manager: Any, args: argparse.Namespace) -> int:
+    out = getattr(args, "output", None)
+    log_md = manager.generate_decision_log(output_path=out)
+    if out is not None:
+        print_success(f"Decision log written to {out}")
+    else:
+        print(log_md)
+    return 0
 
 
 def adr_command(args: argparse.Namespace) -> int:
@@ -1804,244 +1924,144 @@ def adr_command(args: argparse.Namespace) -> int:
     from product_value_system.adr.manager import ADRManager
 
     action = getattr(args, "adr_action", None) or "list"
-    adr_dir = getattr(args, "adr_dir", None) or Path("docs/adr")
-    manager = ADRManager(adr_dir=adr_dir)
-
-    if action == "new":
-        try:
-            adr = manager.create(
-                title=args.title,
-                author=args.author,
-                context=args.context,
-                decision=args.decision,
-                status=args.status,
-                related_requirements=list(args.req),
-                related_code=list(args.code),
-                tags=list(args.tag),
-            )
-            print_success(f"Created {adr.metadata.id}: {adr.title}")
-            print(f"Edit: {adr.file_path}")
-            return 0
-        except Exception as exc:
-            print_error(f"Failed to create ADR: {exc}")
-            return 1
-
-    if action == "list":
-        adrs = manager.list_adrs(
-            status=getattr(args, "status", None),
-            tag=getattr(args, "tag", None),
-        )
-        if getattr(args, "format", "table") == "json":
-            data = [
-                {
-                    "id": a.metadata.id,
-                    "status": a.metadata.status,
-                    "date": a.metadata.date,
-                    "title": a.title,
-                    "authors": a.metadata.authors,
-                    "supersedes": a.metadata.supersedes,
-                    "file_path": a.file_path,
-                }
-                for a in adrs
-            ]
-            print(json.dumps(data, indent=2))
-            return 0
-
-        print(f"\n{'ID':<12} {'Status':<12} {'Date':<12} {'Title'}")
-        print("-" * 80)
-        for a in adrs:
-            print(f"{a.metadata.id:<12} {a.metadata.status:<12} {a.metadata.date:<12} {a.title}")
-        return 0
-
-    if action == "show":
-        adr_found = manager.get(args.adr_id)
-        if adr_found is None:
-            print_error(f"ADR {args.adr_id} not found")
-            return 1
-        print(f"\n# {adr_found.metadata.id}: {adr_found.title}\n")
-        print(f"Status:  {adr_found.metadata.status}")
-        print(f"Date:    {adr_found.metadata.date}")
-        print(f"Authors: {', '.join(adr_found.metadata.authors)}")
-        if adr_found.metadata.supersedes:
-            print(f"Supersedes: {', '.join(adr_found.metadata.supersedes)}")
-        print(f"\n## Context\n\n{adr_found.context}")
-        print(f"\n## Decision\n\n{adr_found.decision}")
-        if adr_found.alternatives:
-            print("\n## Alternatives Considered\n")
-            for alt in adr_found.alternatives:
-                print(f"- {alt['name']}: {alt.get('verdict', 'N/A')}")
-        print(f"\nFull ADR: {adr_found.file_path}")
-        return 0
-
-    if action == "search":
-        results = manager.search(args.query)
-        print(f"Found {len(results)} ADR(s) matching '{args.query}':\n")
-        for a in results:
-            print(f"{a.metadata.id}: {a.title}")
-            print(f"  Status: {a.metadata.status}, Date: {a.metadata.date}\n")
-        return 0
-
-    if action == "supersede":
-        try:
-            old_adr, new_adr = manager.supersede(args.old_adr_id, args.new_adr_id)
-            print_success(f"{old_adr.metadata.id} superseded by {new_adr.metadata.id}")
-            return 0
-        except ValueError as exc:
-            print_error(str(exc))
-            return 1
-
-    if action == "accept":
-        try:
-            adr_acc = manager.accept(args.adr_id, reviewer=getattr(args, "reviewer", None))
-            print_success(f"{adr_acc.metadata.id} marked as accepted")
-            return 0
-        except ValueError as exc:
-            print_error(str(exc))
-            return 1
-
-    if action == "deprecate":
-        try:
-            adr_dep = manager.deprecate(args.adr_id)
-            print_success(f"{adr_dep.metadata.id} marked as deprecated")
-            return 0
-        except ValueError as exc:
-            print_error(str(exc))
-            return 1
-
+    manager = ADRManager(adr_dir=getattr(args, "adr_dir", None) or Path("docs/adr"))
+    if action in {"supersede", "accept", "deprecate"}:
+        return _adr_status_transition(manager, args, action)
     if action == "graph":
         print(manager.build_decision_graph())
         return 0
+    handlers = {
+        "new": _adr_new,
+        "list": _adr_list,
+        "show": _adr_show,
+        "search": _adr_search,
+        "log": _adr_log,
+        "scan-code": _adr_scan_code,
+    }
+    handler = handlers.get(action)
+    if handler is None:
+        print_error(f"Unknown adr action: {action}")
+        return 1
+    return handler(manager, args)
 
-    if action == "log":
-        out = getattr(args, "output", None)
-        log_md = manager.generate_decision_log(output_path=out)
-        if out is not None:
-            print_success(f"Decision log written to {out}")
-        else:
-            print(log_md)
+
+def _spec_new(args: argparse.Namespace) -> int:
+    from product_value_system.spec_kit import SpecManager
+
+    try:
+        manager = SpecManager(spec_dir=args.spec_dir)
+        variables: dict[str, str] = {
+            "USER_ROLE": str(args.role),
+            "METHOD": str(args.method).upper(),
+            "CATEGORY": str(args.category),
+        }
+        for attr, key in (("goal", "GOAL"), ("benefit", "BENEFIT"), ("api_path", "PATH")):
+            if getattr(args, attr, None):
+                variables[key] = str(getattr(args, attr))
+        created_path = manager.create(
+            args.template_type,
+            title=args.title,
+            spec_id=getattr(args, "spec_id", None),
+            variables=variables,
+            output_path=getattr(args, "output", None),
+        )
+        print_success(f"Created specification: {created_path}")
         return 0
+    except Exception as exc:
+        print_error(f"Failed to create specification: {exc}")
+        return 1
 
-    if action == "scan-code":
-        refs = manager.scan_code_references(list(args.code))
-        if not refs:
-            print("No inline `# See ADR-XXXX` code references found.")
-            return 0
-        for ref_id, locations in sorted(refs.items()):
-            print(f"{ref_id}: {len(locations)} reference(s)")
-            for loc in locations:
-                print(f"  - {loc}")
+
+def _spec_validate(args: argparse.Namespace) -> int:
+    from product_value_system.spec_kit import SpecManager
+
+    target = Path(args.target)
+    if not target.exists():
+        print_error(f"Specification path not found: {target}")
+        return 1
+    manager = SpecManager()
+    min_score = float(getattr(args, "min_score", 0.0))
+    if target.is_file():
+        res = manager.validate(target, spec_type=getattr(args, "spec_type", None))
+        passed = res.valid and res.score >= min_score
+        print(
+            f"Spec validation {'PASSED' if passed else 'FAILED'} "
+            f"({res.spec_type}, Score: {res.score:.0f}/100)"
+        )
+        for issue in res.issues:
+            print(
+                f"  [{issue.severity.upper()}] ({issue.location}) {issue.message} "
+                f"— {issue.suggestion}"
+            )
+        return 0 if passed else 1
+    results = manager.validate_directory(target)
+    all_passed = True
+    for file_str, res in results.items():
+        ok = res.valid and res.score >= min_score
+        all_passed = all_passed and ok
+        print(f"[{'PASS' if ok else 'FAIL'}] {file_str} ({res.spec_type}, {res.score:.0f}/100)")
+    return 0 if all_passed else 1
+
+
+def _spec_trace(args: argparse.Namespace) -> int:
+    from product_value_system.spec_kit import SpecManager
+
+    links = SpecManager(project_root=args.root).trace(args.spec_id)
+    print(f"{args.spec_id} referenced in ({len(links)} total):")
+    for label, kind in (("Code", "code"), ("Tests", "test")):
+        print(f"  {label}:")
+        for lnk in [item for item in links if item.target_type == kind]:
+            print(f"    - {lnk.target_path}:{lnk.line_number} ({lnk.context})")
+    return 0
+
+
+def _spec_coverage(args: argparse.Namespace) -> int:
+    from product_value_system.spec_kit import SpecManager
+
+    report = SpecManager(spec_dir=args.spec_dir, project_root=args.root).coverage(args.spec_dir)
+    if getattr(args, "format", "text") == "json":
+        print(json.dumps(report, indent=2))
         return 0
+    print("\nTraceability Coverage Report")
+    print("=" * 50)
+    print(f"Total specs:       {report['total_specs']}")
+    print(f"Specs with code:   {report['specs_with_code']}")
+    print(f"Specs with tests:  {report['specs_with_tests']}")
+    print(f"Orphaned specs:    {len(report['orphaned_specs'])}")
+    for orphan in report["orphaned_specs"]:
+        print(f"  - {orphan}")
+    print(f"Overall coverage:  {report['coverage_percentage']:.1f}%")
+    return 0
 
-    print_error(f"Unknown adr action: {action}")
-    return 1
+
+def _spec_export(args: argparse.Namespace) -> int:
+    from product_value_system.spec_kit import SpecManager
+
+    SpecManager(spec_dir=args.spec_dir, project_root=args.root).export_docs(
+        directory=args.spec_dir, output_path=args.output
+    )
+    print_success(f"Exported specification catalog to {args.output}")
+    return 0
 
 
 def spec_command(args: argparse.Namespace) -> int:
     """Execute Spec-Kit template, validation, traceability, and export commands (EVO-020)."""
-    from product_value_system.spec_kit import SpecManager
-
     action = getattr(args, "spec_action", None)
     if not action:
         print_error("Specify a spec subcommand: new, validate, trace, coverage, or export")
         return 1
-
-    if action == "new":
-        try:
-            manager = SpecManager(spec_dir=args.spec_dir)
-            variables: dict[str, str] = {
-                "USER_ROLE": str(args.role),
-                "METHOD": str(args.method).upper(),
-                "CATEGORY": str(args.category),
-            }
-            if getattr(args, "goal", None):
-                variables["GOAL"] = str(args.goal)
-            if getattr(args, "benefit", None):
-                variables["BENEFIT"] = str(args.benefit)
-            if getattr(args, "api_path", None):
-                variables["PATH"] = str(args.api_path)
-
-            created_path = manager.create(
-                args.template_type,
-                title=args.title,
-                spec_id=getattr(args, "spec_id", None),
-                variables=variables,
-                output_path=getattr(args, "output", None),
-            )
-            print_success(f"Created specification: {created_path}")
-            return 0
-        except Exception as exc:
-            print_error(f"Failed to create specification: {exc}")
-            return 1
-
-    if action == "validate":
-        target = Path(args.target)
-        if not target.exists():
-            print_error(f"Specification path not found: {target}")
-            return 1
-        manager = SpecManager()
-        min_score = float(getattr(args, "min_score", 0.0))
-
-        if target.is_file():
-            res = manager.validate(target, spec_type=getattr(args, "spec_type", None))
-            passed = res.valid and res.score >= min_score
-            verdict = "PASSED" if passed else "FAILED"
-            print(f"Spec validation {verdict} ({res.spec_type}, Score: {res.score:.0f}/100)")
-            for issue in res.issues:
-                print(
-                    f"  [{issue.severity.upper()}] ({issue.location}) {issue.message} "
-                    f"— {issue.suggestion}"
-                )
-            return 0 if passed else 1
-
-        results = manager.validate_directory(target)
-        all_passed = True
-        for file_str, res in results.items():
-            ok = res.valid and res.score >= min_score
-            if not ok:
-                all_passed = False
-            status = "PASS" if ok else "FAIL"
-            print(f"[{status}] {file_str} ({res.spec_type}, {res.score:.0f}/100)")
-        return 0 if all_passed else 1
-
-    if action == "trace":
-        manager = SpecManager(project_root=args.root)
-        links = manager.trace(args.spec_id)
-        code_links = [lnk for lnk in links if lnk.target_type == "code"]
-        test_links = [lnk for lnk in links if lnk.target_type == "test"]
-        print(f"{args.spec_id} referenced in ({len(links)} total):")
-        print("  Code:")
-        for lnk in code_links:
-            print(f"    - {lnk.target_path}:{lnk.line_number} ({lnk.context})")
-        print("  Tests:")
-        for lnk in test_links:
-            print(f"    - {lnk.target_path}:{lnk.line_number} ({lnk.context})")
-        return 0
-
-    if action == "coverage":
-        manager = SpecManager(spec_dir=args.spec_dir, project_root=args.root)
-        report = manager.coverage(args.spec_dir)
-        if getattr(args, "format", "text") == "json":
-            print(json.dumps(report, indent=2))
-            return 0
-        print("\nTraceability Coverage Report")
-        print("=" * 50)
-        print(f"Total specs:       {report['total_specs']}")
-        print(f"Specs with code:   {report['specs_with_code']}")
-        print(f"Specs with tests:  {report['specs_with_tests']}")
-        print(f"Orphaned specs:    {len(report['orphaned_specs'])}")
-        for orphan in report["orphaned_specs"]:
-            print(f"  - {orphan}")
-        print(f"Overall coverage:  {report['coverage_percentage']:.1f}%")
-        return 0
-
-    if action == "export":
-        manager = SpecManager(spec_dir=args.spec_dir, project_root=args.root)
-        manager.export_docs(directory=args.spec_dir, output_path=args.output)
-        print_success(f"Exported specification catalog to {args.output}")
-        return 0
-
-    print_error(f"Unknown spec action: {action}")
-    return 1
+    handlers = {
+        "new": _spec_new,
+        "validate": _spec_validate,
+        "trace": _spec_trace,
+        "coverage": _spec_coverage,
+        "export": _spec_export,
+    }
+    handler = handlers.get(action)
+    if handler is None:
+        print_error(f"Unknown spec action: {action}")
+        return 1
+    return handler(args)
 
 
 def _resolve_synthesis_json_files(targets: list[str]) -> list[Path]:
@@ -2067,165 +2087,157 @@ def _resolve_synthesis_json_files(targets: list[str]) -> list[Path]:
     return resolved
 
 
-def interview_command(args: argparse.Namespace) -> int:
-    """Synthesize customer interviews, cluster themes, export reports & dashboard (EVO-022)."""
+def _interview_synthesize(synthesizer: Any, args: argparse.Namespace) -> int:
+    from product_value_system.discovery import export_insights
+
+    transcript_path = Path(args.transcript)
+    if not transcript_path.exists():
+        print_error(f"Transcript file not found: {transcript_path}")
+        return 1
+    insights = asyncio.run(
+        synthesizer.synthesize(transcript_path, interview_id=getattr(args, "interview_id", None))
+    )
+    print(f"\nInterview Synthesis: {insights.interview_id}")
+    print("=" * 60)
+    print(f"Pain Points ({len(insights.pain_points)}):")
+    for idx, pp in enumerate(insights.pain_points, start=1):
+        print(f"  {idx}. [{pp.severity.value.upper()}] {pp.description} ({pp.confidence:.0%})")
+        if pp.quotes:
+            print(f'     "{pp.quotes[0]}"')
+    print(f"\nJobs-to-be-Done ({len(insights.jobs_to_be_done)}):")
+    for idx, jtbd in enumerate(insights.jobs_to_be_done, start=1):
+        print(f"  {idx}. {jtbd.job}")
+        print(f"     Current solution: {jtbd.current_solution}")
+    print(f"\nKey Quotes ({len(insights.quotes)}):")
+    for q in insights.quotes:
+        print(f'  - "{q.text}" ({q.timestamp}, {q.speaker})')
+    print(f"\nThemes: {', '.join(insights.themes)}")
+    redacted_total = sum(insights.redaction_counts.values())
+    if redacted_total > 0:
+        print(f"PII Redacted: {redacted_total} item(s) ({insights.redaction_counts})")
+    rendered = export_insights(insights, fmt=getattr(args, "format", "json"))
+    out_path = getattr(args, "output", None)
+    if out_path is not None:
+        out_file = Path(out_path)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(rendered, encoding="utf-8")
+        print_success(f"Synthesis saved to: {out_file}")
+    return 0
+
+
+def _interview_synthesize_batch(synthesizer: Any, args: argparse.Namespace) -> int:
+    directory = Path(args.directory)
+    if not directory.is_dir():
+        print_error(f"Transcript directory not found: {directory}")
+        return 1
+    output_dir = getattr(args, "output", None) or Path("analysis")
+    batch = asyncio.run(
+        synthesizer.synthesize_batch(
+            directory, output_dir=output_dir, export_format=getattr(args, "format", "json")
+        )
+    )
+    print_success(f"Synthesized {len(batch)} interview(s) from {directory} -> {output_dir}")
+    return 0
+
+
+def _interview_cluster_themes(synthesizer: Any, args: argparse.Namespace) -> int:
     from product_value_system.discovery import (
         InterviewInsights,
-        InterviewSynthesizer,
         OpportunityMap,
-        SynthesisDashboard,
         export_clustered_themes,
-        export_insights,
     )
 
-    action = getattr(args, "interview_action", None)
-    synthesizer = InterviewSynthesizer()
-
-    if action == "synthesize":
-        transcript_path = Path(args.transcript)
-        if not transcript_path.exists():
-            print_error(f"Transcript file not found: {transcript_path}")
-            return 1
-
-        insights = asyncio.run(
-            synthesizer.synthesize(
-                transcript_path,
-                interview_id=getattr(args, "interview_id", None),
-            )
+    files = _resolve_synthesis_json_files(list(args.files))
+    if not files:
+        print_error("No synthesis JSON files found matching inputs.")
+        return 1
+    insights_list = [
+        InterviewInsights.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in files
+    ]
+    themes = asyncio.run(
+        synthesizer.cluster_themes(
+            insights_list,
+            similarity_threshold=float(getattr(args, "threshold", 0.7)),
+            min_samples=int(getattr(args, "min_samples", 2)),
+            include_unclustered=bool(getattr(args, "include_unclustered", False)),
         )
-
-        print(f"\nInterview Synthesis: {insights.interview_id}")
-        print("=" * 60)
-        print(f"Pain Points ({len(insights.pain_points)}):")
-        for idx, pp in enumerate(insights.pain_points, start=1):
-            print(f"  {idx}. [{pp.severity.value.upper()}] {pp.description} ({pp.confidence:.0%})")
-            if pp.quotes:
-                print(f'     "{pp.quotes[0]}"')
-
-        print(f"\nJobs-to-be-Done ({len(insights.jobs_to_be_done)}):")
-        for idx, jtbd in enumerate(insights.jobs_to_be_done, start=1):
-            print(f"  {idx}. {jtbd.job}")
-            print(f"     Current solution: {jtbd.current_solution}")
-
-        print(f"\nKey Quotes ({len(insights.quotes)}):")
-        for q in insights.quotes:
-            print(f'  - "{q.text}" ({q.timestamp}, {q.speaker})')
-
-        print(f"\nThemes: {', '.join(insights.themes)}")
-        redacted_total = sum(insights.redaction_counts.values())
-        if redacted_total > 0:
-            print(f"PII Redacted: {redacted_total} item(s) ({insights.redaction_counts})")
-
-        fmt = getattr(args, "format", "json")
-        rendered = export_insights(insights, fmt=fmt)
-        out_path = getattr(args, "output", None)
-        if out_path is not None:
-            out_file = Path(out_path)
-            out_file.parent.mkdir(parents=True, exist_ok=True)
-            out_file.write_text(rendered, encoding="utf-8")
-            print_success(f"Synthesis saved to: {out_file}")
-        return 0
-
-    if action == "synthesize-batch":
-        directory = Path(args.directory)
-        if not directory.is_dir():
-            print_error(f"Transcript directory not found: {directory}")
-            return 1
-
-        output_dir = getattr(args, "output", None) or Path("analysis")
-        fmt = getattr(args, "format", "json")
-        batch = asyncio.run(
-            synthesizer.synthesize_batch(directory, output_dir=output_dir, export_format=fmt)
-        )
+    )
+    rendered = export_clustered_themes(
+        themes, total_interviews=len(insights_list), fmt=getattr(args, "format", "markdown")
+    )
+    print(rendered)
+    if getattr(args, "output", None) is not None:
+        out_file = Path(args.output)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(rendered, encoding="utf-8")
+        print_success(f"Clustered themes saved to: {out_file}")
+    if getattr(args, "opportunity_map", None) is not None:
+        omap = OpportunityMap()
+        omap.populate_from_themes(themes)
+        omap.save(args.opportunity_map)
         print_success(
-            f"Synthesized {len(batch)} interview(s) from {directory} -> {output_dir}"
+            f"Populated Opportunity Map with {len(omap.opportunities)} opportunity(ies): "
+            f"{args.opportunity_map}"
         )
-        return 0
+    return 0
 
-    if action == "cluster-themes":
-        files = _resolve_synthesis_json_files(list(args.files))
-        if not files:
-            print_error("No synthesis JSON files found matching inputs.")
-            return 1
 
-        insights_list = [
-            InterviewInsights.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in files
-        ]
-        threshold = float(getattr(args, "threshold", 0.7))
-        min_samples = int(getattr(args, "min_samples", 2))
-        themes = asyncio.run(
-            synthesizer.cluster_themes(
-                insights_list,
-                similarity_threshold=threshold,
-                min_samples=min_samples,
-                include_unclustered=bool(getattr(args, "include_unclustered", False)),
-            )
-        )
+def _interview_export(_synthesizer: Any, args: argparse.Namespace) -> int:
+    from product_value_system.discovery import InterviewInsights, export_insights
 
-        fmt = getattr(args, "format", "markdown")
-        rendered = export_clustered_themes(
-            themes,
-            total_interviews=len(insights_list),
-            fmt=fmt,
-        )
+    src = Path(args.synthesis_file)
+    if not src.exists():
+        print_error(f"Synthesis JSON file not found: {src}")
+        return 1
+    insights = InterviewInsights.from_dict(json.loads(src.read_text(encoding="utf-8")))
+    fmt = getattr(args, "format", "markdown")
+    rendered = export_insights(insights, fmt=fmt)
+    if getattr(args, "output", None) is not None:
+        out_file = Path(args.output)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(rendered, encoding="utf-8")
+        print_success(f"Exported {fmt} synthesis report to: {out_file}")
+    else:
         print(rendered)
+    return 0
 
-        out_path = getattr(args, "output", None)
-        if out_path is not None:
-            out_file = Path(out_path)
-            out_file.parent.mkdir(parents=True, exist_ok=True)
-            out_file.write_text(rendered, encoding="utf-8")
-            print_success(f"Clustered themes saved to: {out_file}")
 
-        opp_path = getattr(args, "opportunity_map", None)
-        if opp_path is not None:
-            omap = OpportunityMap()
-            omap.populate_from_themes(themes)
-            omap.save(opp_path)
-            print_success(
-                f"Populated Opportunity Map with {len(omap.opportunities)} opportunity(ies): "
-                f"{opp_path}"
-            )
-        return 0
+def _interview_dashboard(_synthesizer: Any, args: argparse.Namespace) -> int:
+    from product_value_system.discovery import InterviewInsights, SynthesisDashboard
 
-    if action == "export":
-        src = Path(args.synthesis_file)
-        if not src.exists():
-            print_error(f"Synthesis JSON file not found: {src}")
-            return 1
+    files = _resolve_synthesis_json_files(list(args.targets))
+    if not files:
+        print_error("No synthesis JSON files found.")
+        return 1
+    insights_list = [
+        InterviewInsights.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in files
+    ]
+    snapshot = SynthesisDashboard().build_snapshot(insights_list)
+    print(
+        json.dumps(snapshot.to_dict(), indent=2)
+        if getattr(args, "format", "markdown") == "json"
+        else snapshot.to_markdown()
+    )
+    return 0
 
-        insights = InterviewInsights.from_dict(json.loads(src.read_text(encoding="utf-8")))
-        fmt = getattr(args, "format", "markdown")
-        rendered = export_insights(insights, fmt=fmt)
 
-        out_path = getattr(args, "output", None)
-        if out_path is not None:
-            out_file = Path(out_path)
-            out_file.parent.mkdir(parents=True, exist_ok=True)
-            out_file.write_text(rendered, encoding="utf-8")
-            print_success(f"Exported {fmt} synthesis report to: {out_file}")
-        else:
-            print(rendered)
-        return 0
+def interview_command(args: argparse.Namespace) -> int:
+    """Synthesize customer interviews, cluster themes, export reports & dashboard (EVO-022)."""
+    from product_value_system.discovery import InterviewSynthesizer
 
-    if action == "dashboard":
-        files = _resolve_synthesis_json_files(list(args.targets))
-        if not files:
-            print_error("No synthesis JSON files found.")
-            return 1
-
-        insights_list = [
-            InterviewInsights.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in files
-        ]
-        snapshot = SynthesisDashboard().build_snapshot(insights_list)
-        if getattr(args, "format", "markdown") == "json":
-            print(json.dumps(snapshot.to_dict(), indent=2))
-        else:
-            print(snapshot.to_markdown())
-        return 0
-
-    print_error(f"Unknown interview action: {action}")
-    return 1
+    action = getattr(args, "interview_action", None)
+    handlers = {
+        "synthesize": _interview_synthesize,
+        "synthesize-batch": _interview_synthesize_batch,
+        "cluster-themes": _interview_cluster_themes,
+        "export": _interview_export,
+        "dashboard": _interview_dashboard,
+    }
+    handler = handlers.get(action or "")
+    if handler is None:
+        print_error(f"Unknown interview action: {action}")
+        return 1
+    return handler(InterviewSynthesizer(), args)
 
 
 def _expand_file_args(raw_items: list[str] | None) -> list[Path]:
@@ -2252,118 +2264,113 @@ def _expand_file_args(raw_items: list[str] | None) -> list[Path]:
     return resolved
 
 
-def evidence_command(args: argparse.Namespace) -> int:
-    """Synthesize multi-source evidence and visualize claim-to-source networks (EVO-023)."""
+def _print_evidence_report(report: Any) -> None:
+    """Print evidence claims, contradictions, gaps, and recommendations."""
+    print(f"\nEvidence Synthesis: {report.topic}")
+    print("=" * 60)
+    print(f"Claims ({len(report.claims)}):")
+    for idx, claim in enumerate(report.claims, start=1):
+        print(f"  {idx}. {claim.statement}")
+        print(
+            f"     Confidence: {claim.overall_confidence:.2f} | "
+            f"Agreement: {claim.agreement_score:.0%}"
+        )
+        print(f"     Provenance: {claim.provenance}")
+    if report.contradictions:
+        print(f"\nContradictions ({len(report.contradictions)}):")
+        for c in report.contradictions:
+            flag = " [HUMAN REVIEW]" if c.get("requires_human_review") else ""
+            sev = float(c.get("severity", 0.0))
+            print(f"  - Severity {sev:.2f}{flag}: {c.get('explanation', '')}")
+    if report.evidence_gaps:
+        print("\nEvidence Gaps:")
+        for gap in report.evidence_gaps:
+            print(f"  - {gap}")
+    if report.recommendations:
+        print("\nRecommendations:")
+        for rec in report.recommendations:
+            print(f"  - {rec}")
+
+
+def _evidence_synthesize(args: argparse.Namespace) -> int:
     from product_value_system.evidence import (
         EvidenceSynthesisAgent,
-        SynthesisReport,
-        render_evidence_network_html,
-        render_evidence_network_mermaid,
         render_synthesis_json,
         render_synthesis_markdown,
     )
 
-    action = getattr(args, "evidence_action", None)
+    tickets_arg = getattr(args, "tickets", None)
+    analytics_arg = getattr(args, "analytics", None)
+    if tickets_arg is not None and not Path(tickets_arg).exists():
+        print_error(f"Support tickets file not found: {tickets_arg}")
+        return 1
+    if analytics_arg is not None and not Path(analytics_arg).exists():
+        print_error(f"Analytics file not found: {analytics_arg}")
+        return 1
 
-    if action == "synthesize":
-        interview_files = _expand_file_args(getattr(args, "interviews", None))
-        research_files = _expand_file_args(getattr(args, "research", None))
-        tickets_arg = getattr(args, "tickets", None)
-        analytics_arg = getattr(args, "analytics", None)
-        urls_arg = list(getattr(args, "urls", None) or [])
-
-        if tickets_arg is not None and not Path(tickets_arg).exists():
-            print_error(f"Support tickets file not found: {tickets_arg}")
-            return 1
-        if analytics_arg is not None and not Path(analytics_arg).exists():
-            print_error(f"Analytics file not found: {analytics_arg}")
-            return 1
-
-        agent = EvidenceSynthesisAgent()
-        report = asyncio.run(
-            agent.synthesize_sources(
-                topic=args.topic,
-                interview_files=interview_files,
-                ticket_file=tickets_arg,
-                analytics=analytics_arg,
-                research_docs=research_files,
-                urls=urls_arg,
-                similarity_threshold=float(getattr(args, "threshold", 0.7)),
-            )
+    agent = EvidenceSynthesisAgent()
+    report = asyncio.run(
+        agent.synthesize_sources(
+            topic=args.topic,
+            interview_files=_expand_file_args(getattr(args, "interviews", None)),
+            ticket_file=tickets_arg,
+            analytics=analytics_arg,
+            research_docs=_expand_file_args(getattr(args, "research", None)),
+            urls=list(getattr(args, "urls", None) or []),
+            similarity_threshold=float(getattr(args, "threshold", 0.7)),
         )
+    )
+    _print_evidence_report(report)
+    output_path = getattr(args, "output", None)
+    if output_path is not None:
+        saved = agent.save_report(report, output_path, fmt=getattr(args, "format", None))
+        print_success(f"Synthesis report saved to: {saved}")
+    elif getattr(args, "format", None) == "json":
+        print(render_synthesis_json(report))
+    elif getattr(args, "format", None) == "markdown":
+        print(render_synthesis_markdown(report))
+    if getattr(args, "network_html", None) is not None:
+        saved_html = agent.save_network_html(report, args.network_html)
+        print_success(f"Evidence network HTML saved to: {saved_html}")
+    return 0
 
-        print(f"\nEvidence Synthesis: {report.topic}")
-        print("=" * 60)
-        print(f"Claims ({len(report.claims)}):")
-        for idx, claim in enumerate(report.claims, start=1):
-            print(f"  {idx}. {claim.statement}")
-            print(
-                f"     Confidence: {claim.overall_confidence:.2f} | "
-                f"Agreement: {claim.agreement_score:.0%}"
-            )
-            print(f"     Provenance: {claim.provenance}")
 
-        if report.contradictions:
-            print(f"\nContradictions ({len(report.contradictions)}):")
-            for c in report.contradictions:
-                flag = " [HUMAN REVIEW]" if c.get("requires_human_review") else ""
-                print(
-                    f"  - Severity {float(c.get('severity', 0.0)):.2f}{flag}: "
-                    f"{c.get('explanation', '')}"
-                )
+def _evidence_visualize(args: argparse.Namespace) -> int:
+    from product_value_system.evidence import (
+        SynthesisReport,
+        render_evidence_network_html,
+        render_evidence_network_mermaid,
+    )
 
-        if report.evidence_gaps:
-            print("\nEvidence Gaps:")
-            for gap in report.evidence_gaps:
-                print(f"  - {gap}")
-
-        if report.recommendations:
-            print("\nRecommendations:")
-            for rec in report.recommendations:
-                print(f"  - {rec}")
-
-        output_path = getattr(args, "output", None)
-        if output_path is not None:
-            fmt = getattr(args, "format", None)
-            saved = agent.save_report(report, output_path, fmt=fmt)
-            print_success(f"Synthesis report saved to: {saved}")
-        elif getattr(args, "format", None) == "json":
-            print(render_synthesis_json(report))
-        elif getattr(args, "format", None) == "markdown":
-            print(render_synthesis_markdown(report))
-
-        network_html = getattr(args, "network_html", None)
-        if network_html is not None:
-            saved_html = agent.save_network_html(report, network_html)
-            print_success(f"Evidence network HTML saved to: {saved_html}")
-
+    src = Path(args.synthesis_file)
+    if not src.exists():
+        print_error(f"Synthesis JSON file not found: {src}")
+        return 1
+    report = SynthesisReport.from_dict(json.loads(src.read_text(encoding="utf-8")))
+    fmt = getattr(args, "format", "html")
+    out_path = getattr(args, "output", None)
+    if fmt == "mermaid":
+        rendered = render_evidence_network_mermaid(report)
+        if out_path is not None:
+            Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+            Path(out_path).write_text(rendered, encoding="utf-8")
+            print_success(f"Mermaid network diagram saved to: {out_path}")
+        else:
+            print(rendered)
         return 0
+    target = Path(out_path) if out_path is not None else Path("evidence-network.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_evidence_network_html(report), encoding="utf-8")
+    print_success(f"Interactive evidence network saved to: {target}")
+    return 0
 
-    if action == "visualize":
-        src = Path(args.synthesis_file)
-        if not src.exists():
-            print_error(f"Synthesis JSON file not found: {src}")
-            return 1
 
-        report = SynthesisReport.from_dict(json.loads(src.read_text(encoding="utf-8")))
-        fmt = getattr(args, "format", "html")
-        out_path = getattr(args, "output", None)
-
-        if fmt == "mermaid":
-            rendered = render_evidence_network_mermaid(report)
-            if out_path is not None:
-                Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-                Path(out_path).write_text(rendered, encoding="utf-8")
-                print_success(f"Mermaid network diagram saved to: {out_path}")
-            else:
-                print(rendered)
-            return 0
-
-        target = Path(out_path) if out_path is not None else Path("evidence-network.html")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_evidence_network_html(report), encoding="utf-8")
-        print_success(f"Interactive evidence network saved to: {target}")
-        return 0
-
-    print_error(f"Unknown evidence action: {action}")
-    return 1
+def evidence_command(args: argparse.Namespace) -> int:
+    """Synthesize multi-source evidence and visualize claim-to-source networks (EVO-023)."""
+    action = getattr(args, "evidence_action", None)
+    handlers = {"synthesize": _evidence_synthesize, "visualize": _evidence_visualize}
+    handler = handlers.get(action or "")
+    if handler is None:
+        print_error(f"Unknown evidence action: {action}")
+        return 1
+    return handler(args)

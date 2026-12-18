@@ -166,33 +166,43 @@ class TaskComplexityAnalyzer:
     feature dictionary, domain tag, and confidence estimate.
     """
 
+    @staticmethod
+    def _merge_config(config: Mapping[str, Any] | None) -> dict[str, Any]:
+        """Merge optional user overrides onto ``DEFAULT_COMPLEXITY_CONFIG``."""
+        cfg: dict[str, Any] = dict(DEFAULT_COMPLEXITY_CONFIG)
+        if not config:
+            return cfg
+        root = config.get("complexity", config)
+        if not isinstance(root, Mapping):
+            return cfg
+        if isinstance(root.get("thresholds"), Mapping):
+            cfg["thresholds"] = dict(root["thresholds"])
+        if isinstance(root.get("features"), Mapping):
+            cfg["features"] = {**cfg["features"], **root["features"]}
+        if isinstance(root.get("domains"), Mapping):
+            parsed = TaskComplexityAnalyzer._parse_domains(root["domains"])
+            if parsed:
+                cfg["domains"] = parsed
+        return cfg
+
+    @staticmethod
+    def _parse_domains(raw_domains: Mapping[str, Any]) -> dict[str, list[str]]:
+        """Parse domain keyword maps from either dict-with-keywords or list form."""
+        parsed: dict[str, list[str]] = {}
+        for dom, spec in raw_domains.items():
+            if isinstance(spec, Mapping) and "keywords" in spec:
+                parsed[str(dom)] = [str(w).lower() for w in spec["keywords"]]
+            elif isinstance(spec, list):
+                parsed[str(dom)] = [str(w).lower() for w in spec]
+        return parsed
+
     def __init__(
         self,
         config: Mapping[str, Any] | None = None,
         *,
         llm_classifier: Callable[[str], Awaitable[str] | str] | None = None,
     ) -> None:
-        cfg = dict(DEFAULT_COMPLEXITY_CONFIG)
-        if config:
-            root = config.get("complexity", config)
-            if isinstance(root, Mapping):
-                if "thresholds" in root and isinstance(root["thresholds"], Mapping):
-                    cfg["thresholds"] = dict(root["thresholds"])
-                if "features" in root and isinstance(root["features"], Mapping):
-                    merged_features = dict(cfg["features"])
-                    for k, v in root["features"].items():
-                        merged_features[k] = v
-                    cfg["features"] = merged_features
-                if "domains" in root and isinstance(root["domains"], Mapping):
-                    parsed_domains: dict[str, list[str]] = {}
-                    for dom, spec in root["domains"].items():
-                        if isinstance(spec, Mapping) and "keywords" in spec:
-                            parsed_domains[str(dom)] = [str(w).lower() for w in spec["keywords"]]
-                        elif isinstance(spec, list):
-                            parsed_domains[str(dom)] = [str(w).lower() for w in spec]
-                    if parsed_domains:
-                        cfg["domains"] = parsed_domains
-
+        cfg = self._merge_config(config)
         self._config = cfg
         self._llm_classifier = llm_classifier
 
@@ -267,6 +277,95 @@ class TaskComplexityAnalyzer:
             return ComplexityTier.MEDIUM
         return ComplexityTier.COMPLEX
 
+    _CONSTRAINT_TOKENS: tuple[str, ...] = (
+        "latency",
+        "concurrent",
+        "scalability",
+        "diagram",
+        "conflict",
+        "operational",
+        "algorithm",
+        "theorem",
+        "proof",
+        "tradeoff",
+        "fault",
+        "byzantine",
+        "raft",
+        "paxos",
+    )
+
+    @staticmethod
+    def _piecewise_scale(value: float, low: float, high: float) -> float:
+        """Map a scalar onto ``[0, 1]`` with a knee at ``0.30`` for ``value == low``."""
+        if value <= low:
+            return (value / low) * 0.30
+        if value >= high:
+            return 1.0
+        return 0.30 + 0.70 * ((value - low) / (high - low))
+
+    @staticmethod
+    def _count_keyword_hits(
+        keywords: tuple[str, ...], lowered: str, words_set: set[str]
+    ) -> int:
+        """Count phrase and single-word keyword hits."""
+        return sum(1 for kw in keywords if (kw in lowered if " " in kw else kw in words_set))
+
+    @staticmethod
+    def _keyword_feature_score(simple_hits: int, medium_hits: int, complex_hits: int) -> float:
+        """Convert tier keyword hit counts to a normalized ``[0, 1]`` feature."""
+        if complex_hits > 0:
+            return min(1.0, 0.70 + 0.10 * (complex_hits - 1))
+        if medium_hits > 0:
+            return min(0.75, 0.45 + 0.10 * (medium_hits - 1))
+        return 0.05 if simple_hits > 0 else 0.25
+
+    def _compute_complexity_bonus(
+        self,
+        *,
+        has_code: bool,
+        has_structured: bool,
+        simple_hits: int,
+        medium_hits: int,
+        complex_hits: int,
+        words_set: set[str],
+    ) -> float:
+        """Compute explicit structural, keyword, and technical-constraint score bonuses."""
+        bonus = (self._code_bonus if has_code else 0.0) + (
+            self._structured_bonus if has_structured else 0.0
+        )
+        if complex_hits >= 2:
+            bonus += min(45.0, 22.0 + 11.0 * (complex_hits - 1))
+        elif complex_hits == 1:
+            bonus += 18.0
+        elif medium_hits >= 1 and simple_hits == 0:
+            bonus += 18.0 + min(10.0, 5.0 * (medium_hits - 1))
+        elif simple_hits > 0 and not has_code:
+            bonus -= 10.0
+
+        constraint_markers = sum(1 for tok in self._CONSTRAINT_TOKENS if tok in words_set)
+        if constraint_markers >= 2:
+            bonus += min(28.0, 9.0 * constraint_markers)
+        elif constraint_markers == 1 and complex_hits >= 1:
+            bonus += 12.0
+        return bonus
+
+    @staticmethod
+    def _apply_context_adjustments(
+        base_score: float, bonus: float, domain: str, context: Mapping[str, Any] | None
+    ) -> tuple[float, float, str]:
+        """Apply optional caller ``multi_step``, ``complexity_hint``, and ``domain`` overrides."""
+        if not context:
+            return base_score, bonus, domain
+        if context.get("multi_step"):
+            bonus += 15.0
+        hint_raw = context.get("complexity_hint")
+        if isinstance(hint_raw, (int, float)):
+            base_score = 0.5 * base_score + 0.5 * max(0.0, min(100.0, float(hint_raw)))
+        domain_override = context.get("domain")
+        if isinstance(domain_override, str) and domain_override.strip():
+            domain = domain_override.strip().lower()
+        return base_score, bonus, domain
+
     def analyze(
         self,
         prompt: str,
@@ -290,59 +389,21 @@ class TaskComplexityAnalyzer:
             )
 
         lowered = text.lower()
-        words_list = _WORD_RE.findall(lowered)
-        words_set = set(words_list)
+        words_set = set(_WORD_RE.findall(lowered))
+        length_feat = self._piecewise_scale(float(len(text)), self._len_short, self._len_long)
+        n_sentences = float(max(1, sum(1 for s in _SENTENCE_SPLIT_RE.split(text) if s.strip())))
+        sentence_feat = self._piecewise_scale(n_sentences, self._sent_few, self._sent_many)
 
-        # 1. Normalized prompt length [0, 1]
-        char_len = float(len(text))
-        if char_len <= self._len_short:
-            length_feat = (char_len / self._len_short) * 0.30
-        elif char_len >= self._len_long:
-            length_feat = 1.0
-        else:
-            length_feat = 0.30 + 0.70 * (
-                (char_len - self._len_short) / (self._len_long - self._len_short)
-            )
-
-        # 2. Normalized sentence count [0, 1]
-        sentences = [s for s in _SENTENCE_SPLIT_RE.split(text) if s.strip()]
-        n_sentences = float(max(1, len(sentences)))
-        if n_sentences <= self._sent_few:
-            sentence_feat = (n_sentences / self._sent_few) * 0.30
-        elif n_sentences >= self._sent_many:
-            sentence_feat = 1.0
-        else:
-            sentence_feat = 0.30 + 0.70 * (
-                (n_sentences - self._sent_few) / (self._sent_many - self._sent_few)
-            )
-
-        # 3. Structural markers: code & structured data
         has_code = bool(_CODE_FENCE_RE.search(text) or _CODE_SNIPPET_RE.search(text))
         has_structured = bool(_STRUCTURED_RE.search(text))
         code_feat = 1.0 if has_code else 0.0
         structured_feat = 1.0 if has_structured else 0.0
 
-        # 4. Keyword complexity signal [0, 1]
-        simple_hits = sum(
-            1 for kw in self._simple_kw if (kw in lowered if " " in kw else kw in words_set)
-        )
-        medium_hits = sum(
-            1 for kw in self._medium_kw if (kw in lowered if " " in kw else kw in words_set)
-        )
-        complex_hits = sum(
-            1 for kw in self._complex_kw if (kw in lowered if " " in kw else kw in words_set)
-        )
+        simple_hits = self._count_keyword_hits(self._simple_kw, lowered, words_set)
+        medium_hits = self._count_keyword_hits(self._medium_kw, lowered, words_set)
+        complex_hits = self._count_keyword_hits(self._complex_kw, lowered, words_set)
+        keyword_feat = self._keyword_feature_score(simple_hits, medium_hits, complex_hits)
 
-        if complex_hits > 0:
-            keyword_feat = min(1.0, 0.70 + 0.10 * (complex_hits - 1))
-        elif medium_hits > 0:
-            keyword_feat = min(0.75, 0.45 + 0.10 * (medium_hits - 1))
-        elif simple_hits > 0:
-            keyword_feat = 0.05
-        else:
-            keyword_feat = 0.25
-
-        # Weighted baseline score [0, 100]
         base_score = 100.0 * (
             self._w_length * length_feat
             + self._w_sentences * sentence_feat
@@ -350,82 +411,36 @@ class TaskComplexityAnalyzer:
             + self._w_structured * structured_feat
             + self._w_keywords * keyword_feat
         )
-
-        # Explicit complexity bonuses & domain-aware adjustments
-        bonus = 0.0
-        if has_code:
-            bonus += self._code_bonus
-        if has_structured:
-            bonus += self._structured_bonus
-        if complex_hits >= 2:
-            bonus += min(45.0, 22.0 + 11.0 * (complex_hits - 1))
-        elif complex_hits == 1:
-            bonus += 18.0
-        elif medium_hits >= 1 and simple_hits == 0:
-            bonus += 18.0 + min(10.0, 5.0 * (medium_hits - 1))
-        elif simple_hits > 0 and not has_code:
-            bonus -= 10.0
-
-        # Multi-constraint / multi-step technical depth indicator
-        constraint_markers = sum(
-            1
-            for tok in (
-                "latency",
-                "concurrent",
-                "scalability",
-                "diagram",
-                "conflict",
-                "operational",
-                "algorithm",
-                "theorem",
-                "proof",
-                "tradeoff",
-                "fault",
-                "byzantine",
-                "raft",
-                "paxos",
-            )
-            if tok in words_set
+        bonus = self._compute_complexity_bonus(
+            has_code=has_code,
+            has_structured=has_structured,
+            simple_hits=simple_hits,
+            medium_hits=medium_hits,
+            complex_hits=complex_hits,
+            words_set=words_set,
         )
-        if constraint_markers >= 2:
-            bonus += min(28.0, 9.0 * constraint_markers)
-        elif constraint_markers == 1 and complex_hits >= 1:
-            bonus += 12.0
-
-        # Optional caller context override/hints
-        if context:
-            if context.get("multi_step"):
-                bonus += 15.0
-            if isinstance(context.get("complexity_hint"), (int, float)):
-                hint = float(context["complexity_hint"])
-                base_score = 0.5 * base_score + 0.5 * max(0.0, min(100.0, hint))
+        detected_domain = self._detect_domain(lowered, words_set, has_code)
+        base_score, bonus, domain = self._apply_context_adjustments(
+            base_score, bonus, detected_domain, context
+        )
 
         score = max(0.0, min(100.0, base_score + bonus))
-        tier = self._score_to_tier(score)
-
-        domain = self._detect_domain(lowered, words_set, has_code)
-        if context and isinstance(context.get("domain"), str) and context["domain"].strip():
-            domain = context["domain"].strip().lower()
-
-        # Confidence higher when far from tier boundaries (33 and 66)
         dist_boundary = min(abs(score - self.simple_max), abs(score - self.medium_max))
         confidence = max(0.55, min(0.99, 0.65 + (dist_boundary / 33.0) * 0.34))
 
-        features = {
-            "prompt_length": round(length_feat, 4),
-            "sentence_count": round(sentence_feat, 4),
-            "has_code": code_feat,
-            "has_structured_data": structured_feat,
-            "keyword_complexity": round(keyword_feat, 4),
-            "simple_keyword_hits": float(simple_hits),
-            "medium_keyword_hits": float(medium_hits),
-            "complex_keyword_hits": float(complex_hits),
-        }
-
         return ComplexityAnalysis(
             score=round(score, 2),
-            tier=tier,
-            features=features,
+            tier=self._score_to_tier(score),
+            features={
+                "prompt_length": round(length_feat, 4),
+                "sentence_count": round(sentence_feat, 4),
+                "has_code": code_feat,
+                "has_structured_data": structured_feat,
+                "keyword_complexity": round(keyword_feat, 4),
+                "simple_keyword_hits": float(simple_hits),
+                "medium_keyword_hits": float(medium_hits),
+                "complex_keyword_hits": float(complex_hits),
+            },
             domain=domain,
             confidence=round(confidence, 4),
         )

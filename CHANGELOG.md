@@ -5,6 +5,31 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.35.0] - 2026-12-18
+
+### Added, Consolidated & Refactored (Wave 9.2 — Architectural Island Consolidation, Unified ModelGateway, Harness/Workflow Convergence, Web BFF Feature Flags & Zero Grade-F Complexity)
+
+- **Unified `ModelGateway`, Shared Provider Resolution & `OrchestratedStageRunner` Fixes**:
+  - Added `src/product_value_system/gateway/model_gateway.py` (`ModelGateway`, `GatewayConfig`, `GatewayRequest`, `GatewayResponse`, `BudgetTier` `$`/`$$`/`$$$`, `GatewaySecurityBlockedError`, `GatewayCircuitOpenError`) and PEP 562 lazy `gateway/__init__.py`, fusing `AdvancedRouter`/`ModelRouter`, `PromptCache`/`OptimizedCache`, `HybridSecretDetector`, `OWASPCompleteController`, `DistributedFinOpsBudget`, `CostTracker`, and a runaway-spend/error circuit breaker behind a single `ModelAdapter`-compatible facade.
+  - Added shared `src/product_value_system/adapters/provider_resolution.py` (`is_provider_configured`, `auto_detect_provider`, `infer_provider_from_model`, `resolve_provider_adapter`).
+  - Fixed `OrchestratedStageRunner` (`workflows/stage_runner.py`) to actually honor `routed_model`/`routed_provider` (via `ModelGateway` or `adapter_factory`), fixed `_run_sandbox_verification()` to call canonical `SandboxProvider.create/execute/destroy` (with deprecation shim for legacy doubles), delegated `security/validation.py` to canonical `security.input_validator.InputValidator`, and marked legacy duplicate facades (`adapters/base_adapter.py`, `adapters/llm_adapter.py`, `routing/model_router.py`, `security/validation.py`) with `PendingDeprecationWarning`.
+- **Unified Harness, Layered Workflow Convergence, CLI Auto-Provider & `resume_run()`**:
+  - Wired optional `model_gateway`, `context_manager`, `memory_manager`, `quality_tracker`, and `enhanced_checkpoint_manager` into `Harness` (`harness/harness.py`), and enforced mandatory Cedar `PolicyEngine` tool authorization (`register_tool`, `authorize_tool`, `execute_tool`) + `EnhancedAgentLoop.from_harness()` in `harness/enhanced_harness.py`.
+  - Converged workflow engines into explicit layers (`ConditionalStateMachine.to_workflow_stages()` → `WorkflowEngine.execute_state_machine(..., transactional=True)` → `SagaCoordinator` LIFO compensation) and exported `DurableWorkflowEngine = WorkflowEngine` in `workflows/engine.py`.
+  - Fixed `ValueStreamOrchestrator.resume_run()` (`orchestrator/controller.py`) and `ValueStreamRun.add_stage_result()` (`orchestrator/state_machine.py`) to preserve `run.id`, skip already-completed stages without double-counting costs, and resume cleanly in both sequential and parallel modes.
+  - Fixed `pvs run --provider auto` (`cli/main.py`, `cli/commands.py`) to auto-detect live providers (including `bedrock`), added `--use-mock`, and wired `PolicyEngine` into CLI `Harness` runs.
+- **Non-Blocking Async SQLite Stores**:
+  - Offloaded synchronous `sqlite3` calls inside `async def` to `asyncio.to_thread(...)` guarded by `threading.RLock()` across `persistence/run_store.py`, `persistence/platform_store.py`, `finops/distributed_budget.py`, `compliance/audit_logger.py`, `compliance/gdpr_handler.py`, `learning/analytics_adapter.py`, and `api/worker.py`.
+- **Mounted `/api/v1/flags` API & Next.js `web/` Feature Flags Console**:
+  - Mounted Feature Flags router at `/api/v1/flags` inside `api/app_factory.py` (`api/routes/feature_flags.py`) using `ControlPlaneAuthenticator` (`flags:read`/`flags:write` RBAC), `DistributedRateLimiter`, and HMAC `AuditLogger`, keeping `api/feature_flags_api.py` lazily exported for backwards compatibility.
+  - Migrated Feature Flags admin UI into `web/src/app/flags/page.tsx` via the Zero-Token `HttpOnly` OIDC BFF (`/api/proxy/api/v1/flags`) and retired legacy standalone `web_ui/feature_flags/`.
+- **Unified `PVS-*` Error Catalog & `UnifiedOutcomeHub` Bridge**:
+  - Made `diagnostics/errors.py` (`ACTIONABLE_ERROR_CATALOG`, 58 canonical `PVS-*` entries + `resolve_canonical_error_code()`) the single source of truth for `devx/error_formatter.py` (`DEVX_ERROR_TEMPLATES`), removing ~500 lines of duplicated templates.
+  - Added `outcomes/unified.py` (`UnifiedOutcomeHub`) bridging `learning/outcome_tracker.py` + `learning/feedback_loop.py` with `outcomes/outcome_tracker.py` + `outcomes/learning_loop.py`, with PEP 562 lazy exports in `outcomes/__init__.py` to preserve slim ASGI boot.
+- **Zero Grade-F Complexity Hotspots, Debt/MI Trend Blocking & Multi-Module Mutation CI**:
+  - Refactored all 6 remaining Grade-F (`CC > 40`) functions (`policy/engine.py:_fallback_evaluate`, `feature_flags/evaluator.py:normalize_targeting`, `orchestrator/workflow_engine.py:execute_workflow`, `evaluation/trajectory_evaluator.py:detect_anti_patterns`, `routing/complexity_analyzer.py:analyze`, `evaluation/batch_runner.py:_parse_single_result_line`) plus all companion `CC > 15` functions across modified modules down to `CC <= 15` (0 Grade-F functions repo-wide; 100% Cedar/Python sync `25/25`).
+  - Updated `TrendTracker.compare()` (`metrics/trends.py`) to block Maintainability Index drops (`> 2.0` pts) and SQALE technical debt increases (`> 0.25` person-days), refreshed `config/quality_baseline.json` to lock in lower max complexity & debt, expanded `.github/workflows/quality_metrics.yml` mutation matrix to `metrics`, `policy`, and `security`, reconciled Sphinx docs & `docs/conf.py`, and regenerated `web/openapi.json` with `/api/v1/flags`.
+
 ## [4.34.0] - 2026-12-18
 
 ### Fixed & Hardened (Wave 9.1 — P0 Production Stabilization, Slim Boot, Metrics, EKS/gVisor & Alembic Parity)

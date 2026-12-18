@@ -59,6 +59,7 @@ describe("BFF Route Handlers & CSRF Hardening", () => {
   it("enforces strict proxy allowlist and rejects webhooks/mcp/traversal paths", () => {
     expect(buildTargetUrl(["api", "v1", "runs"], "")).toContain("/api/v1/runs");
     expect(buildTargetUrl(["api", "v1", "squads"], "")).toContain("/api/v1/squads");
+    expect(buildTargetUrl(["api", "v1", "flags"], "")).toContain("/api/v1/flags");
     expect(buildTargetUrl(["health", "ready"], "")).toContain("/health/ready");
 
     // Blocked internal/unsafe routes

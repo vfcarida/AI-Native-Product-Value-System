@@ -145,8 +145,23 @@ def create_parser() -> argparse.ArgumentParser:
         help="Run parallel 4-agent independent review (Security, Perf, Maint, Architecture)",
     )
     run_parser.add_argument(
+        "--use-mock",
+        action="store_true",
+        default=False,
+        help="Force deterministic offline mock adapters ($0 cost)",
+    )
+    run_parser.add_argument(
         "--provider",
-        choices=["auto", "openai", "anthropic", "gemini", "azure_openai", "ollama", "mock"],
+        choices=[
+            "auto",
+            "openai",
+            "anthropic",
+            "gemini",
+            "azure_openai",
+            "bedrock",
+            "ollama",
+            "mock",
+        ],
         default="auto",
         help="Model provider override (default: auto)",
     )
@@ -335,7 +350,16 @@ def create_parser() -> argparse.ArgumentParser:
     )
     eval_parser.add_argument(
         "--provider",
-        choices=["auto", "openai", "anthropic", "gemini", "azure_openai", "ollama", "mock"],
+        choices=[
+            "auto",
+            "openai",
+            "anthropic",
+            "gemini",
+            "azure_openai",
+            "bedrock",
+            "ollama",
+            "mock",
+        ],
         default="auto",
         help="Model provider override (default: auto)",
     )
@@ -388,7 +412,16 @@ def create_parser() -> argparse.ArgumentParser:
     )
     review_parser.add_argument(
         "--provider",
-        choices=["auto", "openai", "anthropic", "gemini", "azure_openai", "ollama", "mock"],
+        choices=[
+            "auto",
+            "openai",
+            "anthropic",
+            "gemini",
+            "azure_openai",
+            "bedrock",
+            "ollama",
+            "mock",
+        ],
         default="auto",
         help="Model provider override (default: auto)",
     )

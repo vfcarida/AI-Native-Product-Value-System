@@ -1,12 +1,22 @@
 """
 Input validation utilities.
+
+.. deprecated:: 4.35.0
+    Prefer :class:`product_value_system.security.input_validator.InputValidator`
+    (exported as ``PromptInputValidator``) for prompt-injection validation.
+    This legacy schema-coupled facade now delegates injection detection to the
+    canonical validator while preserving backward compatibility.
 """
 
+from __future__ import annotations
+
 import re
+import warnings
 from typing import Any
 
 from product_value_system.contracts.validation import SchemaValidator
 from product_value_system.security.hybrid_detector import HybridSecretDetector
+from product_value_system.security.input_validator import InputValidator as _CanonicalInputValidator
 
 
 class ValidationError(Exception):
@@ -19,7 +29,14 @@ class InputValidator:
     """
 
     def __init__(self, schema_validator: SchemaValidator) -> None:
+        warnings.warn(
+            "product_value_system.security.validation.InputValidator is deprecated; "
+            "use product_value_system.security.input_validator.InputValidator instead.",
+            PendingDeprecationWarning,
+            stacklevel=2,
+        )
         self.schema_validator = schema_validator
+        self._canonical_validator = _CanonicalInputValidator()
 
     def validate_problem_statement(self, problem: dict[str, Any]) -> None:
         """
@@ -61,28 +78,18 @@ class InputValidator:
 
     def _detect_prompt_injection(self, text: str) -> bool:
         """
-        Detect potential prompt injection patterns.
+        Detect potential prompt injection patterns via the canonical InputValidator
+        plus strict inline role-marker guards.
 
         Returns:
             True if injection detected
         """
-        patterns = [
-            r"ignore\s+previous\s+instructions",
-            r"disregard\s+.*\s+above",
-            r"forget\s+.*\s+instructions",
-            r"new\s+instructions",
-            r"system\s*:\s*",
-            r"<\|im_start\|>",
-            r"<\|im_end\|>",
-        ]
-
-        text_lower = text.lower()
-
-        for pattern in patterns:
-            if re.search(pattern, text_lower):
-                return True
-
-        return False
+        result = self._canonical_validator.validate(text)
+        if not result.is_valid:
+            return True
+        if self._canonical_validator.detect_prompt_injection(text).detected:
+            return True
+        return bool(re.search(r"(?i)\bsystem\s*:\s*|<\|im_(?:start|end)\|>", text))
 
     def _detect_output_anomalies(self, output: dict[str, Any]) -> bool:
         """

@@ -49,6 +49,10 @@ Post-Launch Outcome Measurement & Causal Attribution
    :members:
    :show-inheritance:
 
+.. autoclass:: product_value_system.outcomes.unified.UnifiedOutcomeHub
+   :members:
+   :show-inheritance:
+
 Experiment Design & Customer Simulation
 ---------------------------------------
 

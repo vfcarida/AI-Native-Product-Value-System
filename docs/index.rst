@@ -22,13 +22,15 @@ Core entry points across all 7 platform layers:
 
 - **Core, Outcomes & Intelligence**: :class:`~product_value_system.spec_kit.manager.SpecManager`,
   :class:`~product_value_system.outcomes.outcome_tracker.OutcomeTrackerService`,
+  :class:`~product_value_system.outcomes.unified.UnifiedOutcomeHub`,
   :class:`~product_value_system.outcomes.attribution_model.CausalAttributionModel`,
   :class:`~product_value_system.experiment.power_analysis.PowerAnalysis`
 - **Orchestration & Patterns**: :class:`~product_value_system.orchestrator.controller.ValueStreamOrchestrator`,
   :class:`~product_value_system.orchestrator.workflow_engine.WorkflowEngine`,
   :class:`~product_value_system.orchestrator.saga_coordinator.SagaCoordinator`,
   :class:`~product_value_system.harness.enhanced_harness.EnhancedAgentLoop`
-- **Adapters, Caching & Routing**: :class:`~product_value_system.adapters.anthropic_adapter.AnthropicAdapter`,
+- **Gateway, Adapters, Caching & Routing**: :class:`~product_value_system.gateway.model_gateway.ModelGateway`,
+  :class:`~product_value_system.adapters.anthropic_adapter.AnthropicAdapter`,
   :class:`~product_value_system.adapters.openai_adapter.OpenAIModelAdapter`,
   :class:`~product_value_system.caching.optimized_cache.OptimizedCache`,
   :class:`~product_value_system.routing.advanced_router.AdvancedRouter`

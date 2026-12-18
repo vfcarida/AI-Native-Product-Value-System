@@ -2,6 +2,7 @@
 Value stream orchestrator controller.
 """
 
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -121,6 +122,25 @@ class ValueStreamOrchestrator:
         )
 
         # EVO-028: Parallel execution configuration and engine
+        self._init_parallel_execution(
+            parallel_config=parallel_config,
+            enable_parallel_execution=enable_parallel_execution,
+            parallel_executor=parallel_executor,
+        )
+        self.last_parallel_summary: ParallelExecutionSummary | None = None
+        self.devx_tracker: DevXTracker | None = self._init_devx_tracker(
+            devx_tracker=devx_tracker,
+            metrics_config=metrics_config,
+        )
+
+    def _init_parallel_execution(
+        self,
+        *,
+        parallel_config: dict[str, Any] | Path | str | None,
+        enable_parallel_execution: bool | None,
+        parallel_executor: ParallelExecutor | None,
+    ) -> None:
+        """Configure parallel execution resource manager, conflict resolver, and executor."""
         raw_p_cfg: dict[str, Any] = {}
         if isinstance(parallel_config, (Path, str)):
             raw_p_cfg = load_orchestrator_config(parallel_config)
@@ -148,9 +168,7 @@ class ValueStreamOrchestrator:
         self.conflict_resolver = (
             parallel_executor.conflict_resolver
             if parallel_executor is not None
-            else ConflictResolver(
-                strategy=str(pe_cfg.get("conflict_strategy", "merge")),
-            )
+            else ConflictResolver(strategy=str(pe_cfg.get("conflict_strategy", "merge")))
         )
         self.parallel_executor = parallel_executor or ParallelExecutor(
             resource_manager=self.resource_manager,
@@ -159,17 +177,21 @@ class ValueStreamOrchestrator:
             fallback_to_sequential=bool(pe_cfg.get("fallback_to_sequential", True)),
             enabled=True,
         )
-        self.last_parallel_summary: ParallelExecutionSummary | None = None
 
-        # EVO-032: Optional DevX metrics tracker (SPACE + DORA)
+    @staticmethod
+    def _init_devx_tracker(
+        *,
+        devx_tracker: DevXTracker | None,
+        metrics_config: dict[str, Any] | Path | str | None,
+    ) -> DevXTracker | None:
+        """Initialize optional SPACE/DORA DevX tracker from object, path, or dict."""
         if devx_tracker is not None:
-            self.devx_tracker: DevXTracker | None = devx_tracker
-        elif isinstance(metrics_config, (Path, str)):
-            self.devx_tracker = DevXTracker.from_yaml(metrics_config)
-        elif isinstance(metrics_config, dict):
-            self.devx_tracker = DevXTracker(metrics_config)
-        else:
-            self.devx_tracker = None
+            return devx_tracker
+        if isinstance(metrics_config, (Path, str)):
+            return DevXTracker.from_yaml(metrics_config)
+        if isinstance(metrics_config, dict):
+            return DevXTracker(metrics_config)
+        return None
 
     @staticmethod
     def _map_devx_stage(stage_name: str) -> str:
@@ -307,38 +329,191 @@ class ValueStreamOrchestrator:
         )
         return Harness(context=ctx, policy_engine=self.policy_engine)
 
+    @staticmethod
+    def _is_stage_done(run: ValueStreamRun, stage_name: str) -> bool:
+        """Return True if ``stage_name`` already completed or was skipped in ``run``."""
+        prior = run.get_stage(stage_name)
+        return prior is not None and prior.status in (StageStatus.COMPLETED, StageStatus.SKIPPED)
+
+    @staticmethod
+    def _rewind_for_resume(run: ValueStreamRun, state_machine: ValueStreamStateMachine) -> None:
+        """Align ``run.current_stage`` to the last completed stage before resuming."""
+        last_completed: str | None = None
+        for stage_name in state_machine.stages:
+            if ValueStreamOrchestrator._is_stage_done(run, stage_name):
+                last_completed = stage_name
+            else:
+                break
+        run.current_stage = last_completed
+        run.completed_at = None
+
+    def _handle_human_approval_gate(
+        self,
+        run: ValueStreamRun,
+        stage_name: str,
+        config: dict[str, Any],
+    ) -> bool:
+        """Process human approval gate; return True when the run is cancelled."""
+        if stage_name != "decision_gate" or not config.get("require_human_approval"):
+            return False
+        run.status = RunStatus.WAITING_APPROVAL
+        self._emit_event("approval.requested", run.id, {"stage": stage_name})
+        self.checkpoint_manager.save_checkpoint(run)
+        if config.get("human_approved", True) is False:
+            self._emit_event("approval.denied", run.id, {"stage": stage_name})
+            run.status = RunStatus.CANCELLED
+            run.completed_at = datetime.now(UTC)
+            self.checkpoint_manager.save_checkpoint(run)
+            return True
+        self._emit_event("approval.granted", run.id, {"stage": stage_name})
+        run.status = RunStatus.RUNNING
+        return False
+
+    def _record_stage_metrics_and_events(
+        self,
+        run: ValueStreamRun,
+        stage_name: str,
+        stage_result: StageResult,
+        metrics: Any,
+    ) -> None:
+        """Emit telemetry metrics and structured events for a completed or failed stage."""
+        status_label = "error" if stage_result.status == StageStatus.FAILED else "success"
+        metrics.record_agent_execution(
+            agent=stage_result.agent_name or stage_name,
+            status=status_label,
+            cost_usd=stage_result.cost_usd,
+        )
+        if stage_result.status == StageStatus.FAILED:
+            self._emit_event(
+                "stage.failed",
+                run.id,
+                {"stage": stage_name, "error": stage_result.error},
+            )
+            return
+        self._emit_event("stage.completed", run.id, {"stage": stage_name})
+
+    async def _execute_run_sequential(
+        self,
+        *,
+        run: ValueStreamRun,
+        state_machine: ValueStreamStateMachine,
+        problem: dict[str, Any],
+        config: dict[str, Any],
+        metrics: Any,
+    ) -> bool:
+        """Run remaining value stream stages sequentially; return True if cancelled."""
+        while True:
+            next_stage = state_machine.get_next_stage()
+            if not next_stage:
+                return False
+            if self._is_stage_done(run, next_stage):
+                run.current_stage = next_stage
+                continue
+
+            run.current_stage = next_stage
+            self._emit_event("stage.started", run.id, {"stage": next_stage})
+            stage_result = await self._execute_stage(
+                stage_name=next_stage,
+                run=run,
+                problem=problem,
+                config=config,
+            )
+            run.add_stage_result(stage_result)
+            self.checkpoint_manager.save_checkpoint(run)
+            self._record_stage_metrics_and_events(run, next_stage, stage_result, metrics)
+
+            if stage_result.status == StageStatus.FAILED:
+                run.status = RunStatus.FAILED
+                run.completed_at = datetime.now(UTC)
+                self.checkpoint_manager.save_checkpoint(run)
+                raise OrchestratorError(f"Stage {next_stage} failed: {stage_result.error}")
+
+            if self._handle_human_approval_gate(run, next_stage, config):
+                return True
+
+    async def _execute_optional_measurement(
+        self,
+        *,
+        run: ValueStreamRun,
+        config: dict[str, Any],
+    ) -> bool:
+        """Execute post-deploy measurement stage when configured."""
+        if not config.get("enable_measurement", False):
+            return True
+        if self._is_stage_done(run, "measure"):
+            return bool(run.outcome_achieved) if run.outcome_achieved is not None else True
+
+        run.current_stage = "measure"
+        self._emit_event("stage.started", run.id, {"stage": "measure"})
+        measure_result, measured_achieved = await self._execute_learn_stage(
+            run=run,
+            config=config,
+        )
+        run.add_stage_result(measure_result)
+        self.checkpoint_manager.save_checkpoint(run)
+
+        if measure_result.status == StageStatus.FAILED:
+            self._emit_event(
+                "stage.failed",
+                run.id,
+                {"stage": "measure", "error": measure_result.error},
+            )
+            run.status = RunStatus.FAILED
+            run.completed_at = datetime.now(UTC)
+            self.checkpoint_manager.save_checkpoint(run)
+            raise OrchestratorError(f"Stage measure failed: {measure_result.error}")
+
+        self._emit_event("stage.completed", run.id, {"stage": "measure"})
+        return measured_achieved
+
+    @staticmethod
+    def _ensure_problem_artifact(artifact_dir: str, problem: dict[str, Any]) -> None:
+        """Persist ``problem.yaml`` under ``artifact_dir`` so ``resume_run`` always has it."""
+        path = Path(artifact_dir) / "problem.yaml"
+        if not path.exists():
+            path.write_text(yaml.safe_dump(problem, sort_keys=False), encoding="utf-8")
+
     @trace_span("orchestrator.execute_run")
     async def execute_run(
         self,
         problem: dict[str, Any],
         config: dict[str, Any] | None = None,
+        *,
+        existing_run: ValueStreamRun | None = None,
     ) -> ValueStreamRun:
-        """
-        Execute complete value stream run.
+        """Execute or resume a complete value stream run.
 
         Args:
-            problem: Problem statement (validated against schema)
-            config: Optional configuration (human approval thresholds, etc.)
+            problem: Problem statement (validated against schema).
+            config: Optional configuration (human approval thresholds, etc.).
+            existing_run: Optional hydrated checkpoint run to resume in-place
+                preserving its ``id``, completed stages, artifacts, and spend.
 
         Returns:
-            ValueStreamRun with results
+            ValueStreamRun with results.
 
         Raises:
-            OrchestratorError: If run fails
+            OrchestratorError: If run fails.
         """
         config = config or {}
-
-        run = ValueStreamRun(
-            problem_id=str(problem["id"]),
-            started_at=datetime.now(UTC),
-            artifact_dir=str(self.artifact_root / "runs" / str(problem["id"])),
-        )
+        if existing_run is not None:
+            run = existing_run
+            if not run.artifact_dir:
+                run.artifact_dir = str(self.artifact_root / "runs" / str(problem["id"]))
+        else:
+            run = ValueStreamRun(
+                problem_id=str(problem["id"]),
+                started_at=datetime.now(UTC),
+                artifact_dir=str(self.artifact_root / "runs" / str(problem["id"])),
+            )
         set_run_context(run.id)
 
         assert run.artifact_dir is not None
         Path(run.artifact_dir).mkdir(parents=True, exist_ok=True)
-
+        self._ensure_problem_artifact(run.artifact_dir, problem)
         state_machine = ValueStreamStateMachine(run)
+        if existing_run is not None:
+            self._rewind_for_resume(run, state_machine)
 
         run.status = RunStatus.RUNNING
         self.checkpoint_manager.save_checkpoint(run)
@@ -356,113 +531,28 @@ class ValueStreamOrchestrator:
                     f"({kill_eval.reason})"
                 )
 
-            use_parallel = bool(
-                config.get("enable_parallel_execution", self.parallel_enabled)
-            )
+            use_parallel = bool(config.get("enable_parallel_execution", self.parallel_enabled))
             if use_parallel:
                 cancelled = await self._execute_run_parallel_layers(
+                    run=run, problem=problem, config=config, metrics=metrics
+                )
+            else:
+                cancelled = await self._execute_run_sequential(
                     run=run,
+                    state_machine=state_machine,
                     problem=problem,
                     config=config,
                     metrics=metrics,
                 )
-                if cancelled:
-                    return run
-            else:
-                while True:
-                    next_stage = state_machine.get_next_stage()
-                    if not next_stage:
-                        break
+            if cancelled:
+                return run
 
-                    run.current_stage = next_stage
-                    self._emit_event("stage.started", run.id, {"stage": next_stage})
-
-                    stage_result = await self._execute_stage(
-                        stage_name=next_stage,
-                        run=run,
-                        problem=problem,
-                        config=config,
-                    )
-
-                    run.add_stage_result(stage_result)
-                    self.checkpoint_manager.save_checkpoint(run)
-
-                    if stage_result.status == StageStatus.FAILED:
-                        metrics.record_agent_execution(
-                            agent=stage_result.agent_name or next_stage,
-                            status="error",
-                            cost_usd=stage_result.cost_usd,
-                        )
-                        self._emit_event(
-                            "stage.failed",
-                            run.id,
-                            {"stage": next_stage, "error": stage_result.error},
-                        )
-                        run.status = RunStatus.FAILED
-                        run.completed_at = datetime.now(UTC)
-                        self.checkpoint_manager.save_checkpoint(run)
-                        raise OrchestratorError(
-                            f"Stage {next_stage} failed: {stage_result.error}"
-                        )
-
-                    metrics.record_agent_execution(
-                        agent=stage_result.agent_name or next_stage,
-                        status="success",
-                        cost_usd=stage_result.cost_usd,
-                    )
-                    self._emit_event("stage.completed", run.id, {"stage": next_stage})
-
-                    if next_stage == "decision_gate" and config.get("require_human_approval"):
-                        run.status = RunStatus.WAITING_APPROVAL
-                        self._emit_event(
-                            "approval.requested", run.id, {"stage": next_stage}
-                        )
-                        self.checkpoint_manager.save_checkpoint(run)
-                        if config.get("human_approved", True) is False:
-                            self._emit_event(
-                                "approval.denied", run.id, {"stage": next_stage}
-                            )
-                            run.status = RunStatus.CANCELLED
-                            run.completed_at = datetime.now(UTC)
-                            self.checkpoint_manager.save_checkpoint(run)
-                            return run
-                        self._emit_event("approval.granted", run.id, {"stage": next_stage})
-                        run.status = RunStatus.RUNNING
-
-            outcome_achieved = True
-            if config.get("enable_measurement", False):
-                run.current_stage = "measure"
-                self._emit_event("stage.started", run.id, {"stage": "measure"})
-                measure_result, measured_achieved = await self._execute_learn_stage(
-                    run=run,
-                    config=config,
-                )
-                run.add_stage_result(measure_result)
-                self.checkpoint_manager.save_checkpoint(run)
-
-                if measure_result.status == StageStatus.FAILED:
-                    self._emit_event(
-                        "stage.failed",
-                        run.id,
-                        {"stage": "measure", "error": measure_result.error},
-                    )
-                    run.status = RunStatus.FAILED
-                    run.completed_at = datetime.now(UTC)
-                    self.checkpoint_manager.save_checkpoint(run)
-                    raise OrchestratorError(
-                        f"Stage measure failed: {measure_result.error}"
-                    )
-
-                self._emit_event("stage.completed", run.id, {"stage": "measure"})
-                outcome_achieved = measured_achieved
-
+            outcome_achieved = await self._execute_optional_measurement(run=run, config=config)
             run.status = RunStatus.COMPLETED
             run.outcome_achieved = outcome_achieved
             run.completed_at = datetime.now(UTC)
             self.checkpoint_manager.save_checkpoint(run)
-
             return run
-
         except Exception:
             run.status = RunStatus.FAILED
             run.completed_at = datetime.now(UTC)
@@ -470,6 +560,69 @@ class ValueStreamOrchestrator:
             raise
         finally:
             metrics.track_active_run(-1)
+
+    async def _run_parallel_stage_batch(
+        self,
+        *,
+        layer: Any,
+        pending_agents: list[str],
+        dag: DependencyGraph,
+        run: ValueStreamRun,
+        problem: dict[str, Any],
+        config: dict[str, Any],
+    ) -> dict[str, StageResult]:
+        """Execute a batch of >=2 independent stages concurrently via ``ParallelExecutor``."""
+        layer_dag = DependencyGraph()
+        stage_runners: dict[str, Any] = {}
+        for stage_name in pending_agents:
+            base_def = dag.agents[stage_name]
+            layer_dag.add_agent(
+                AgentDefinition(
+                    name=stage_name,
+                    depends_on=[],
+                    output_type=base_def.output_type,
+                    priority=base_def.priority,
+                    resource_requirements=base_def.resource_requirements,
+                )
+            )
+
+            async def _run_stage(_inputs: dict[str, Any], st: str = stage_name) -> Any:
+                return await self._execute_stage(
+                    stage_name=st, run=run, problem=problem, config=config
+                )
+
+            stage_runners[stage_name] = _run_stage
+
+        summary = await self.parallel_executor.execute_with_summary(
+            dependency_graph=layer_dag,
+            initial_inputs={"problem": problem},
+            agent_registry=stage_runners,
+        )
+        self.last_parallel_summary = summary
+        self._emit_event(
+            "layer.parallel_completed",
+            run.id,
+            {
+                "layer_number": layer.layer_number,
+                "stages": list(pending_agents),
+                "speedup": round(summary.speedup, 4),
+                "peak_concurrent_agents": summary.peak_concurrent_agents,
+            },
+        )
+        stage_results: dict[str, StageResult] = {}
+        for stage_name in pending_agents:
+            exec_res = summary.results[stage_name]
+            if isinstance(exec_res.output, StageResult):
+                stage_results[stage_name] = exec_res.output
+            else:
+                stage_results[stage_name] = StageResult(
+                    stage_name=stage_name,
+                    status=StageStatus.FAILED,
+                    started_at=datetime.now(UTC),
+                    completed_at=datetime.now(UTC),
+                    error=str(exec_res.error or "Parallel stage execution failed"),
+                )
+        return stage_results
 
     async def _execute_run_parallel_layers(
         self,
@@ -481,111 +634,39 @@ class ValueStreamOrchestrator:
     ) -> bool:
         """Execute value stream stages layer-by-layer using ``ParallelExecutor`` (EVO-028).
 
+        Skips stages already marked ``COMPLETED`` or ``SKIPPED`` when resuming.
         Returns True if the run was cancelled at the human approval gate.
         """
         dag = self.build_dependency_graph(
             parallel_build_with_review=bool(config.get("parallel_build_with_review", False))
         )
-        layers = dag.get_execution_layers()
+        for layer in dag.get_execution_layers():
+            pending_agents = [s for s in layer.agents if not self._is_stage_done(run, s)]
+            if not pending_agents:
+                continue
 
-        for layer in layers:
-            for stage_name in layer.agents:
+            for stage_name in pending_agents:
                 self._emit_event("stage.started", run.id, {"stage": stage_name})
 
-            if len(layer.agents) == 1:
-                stage_name = layer.agents[0]
+            if len(pending_agents) == 1:
+                stage_name = pending_agents[0]
                 run.current_stage = stage_name
                 stage_results = {
                     stage_name: await self._execute_stage(
-                        stage_name=stage_name,
-                        run=run,
-                        problem=problem,
-                        config=config,
+                        stage_name=stage_name, run=run, problem=problem, config=config
                     )
                 }
             else:
-                layer_dag = DependencyGraph()
-                stage_runners: dict[str, Any] = {}
-                for stage_name in layer.agents:
-                    base_def = dag.agents[stage_name]
-                    layer_dag.add_agent(
-                        AgentDefinition(
-                            name=stage_name,
-                            depends_on=[],
-                            output_type=base_def.output_type,
-                            priority=base_def.priority,
-                            resource_requirements=base_def.resource_requirements,
-                        )
-                    )
-
-                    async def _run_stage(_inputs: dict[str, Any], st: str = stage_name) -> Any:
-                        return await self._execute_stage(
-                            stage_name=st,
-                            run=run,
-                            problem=problem,
-                            config=config,
-                        )
-
-                    stage_runners[stage_name] = _run_stage
-
-                summary = await self.parallel_executor.execute_with_summary(
-                    dependency_graph=layer_dag,
-                    initial_inputs={"problem": problem},
-                    agent_registry=stage_runners,
+                stage_results = await self._run_parallel_stage_batch(
+                    layer=layer,
+                    pending_agents=pending_agents,
+                    dag=dag,
+                    run=run,
+                    problem=problem,
+                    config=config,
                 )
-                self.last_parallel_summary = summary
-                self._emit_event(
-                    "layer.parallel_completed",
-                    run.id,
-                    {
-                        "layer_number": layer.layer_number,
-                        "stages": list(layer.agents),
-                        "speedup": round(summary.speedup, 4),
-                        "peak_concurrent_agents": summary.peak_concurrent_agents,
-                    },
-                )
-                stage_results = {}
-                for stage_name in layer.agents:
-                    exec_res = summary.results[stage_name]
-                    if isinstance(exec_res.output, StageResult):
-                        stage_results[stage_name] = exec_res.output
-                    else:
-                        stage_results[stage_name] = StageResult(
-                            stage_name=stage_name,
-                            status=StageStatus.FAILED,
-                            started_at=datetime.now(UTC),
-                            completed_at=datetime.now(UTC),
-                            error=str(exec_res.error or "Parallel stage execution failed"),
-                        )
 
-            failed_stage: tuple[str, StageResult] | None = None
-            for stage_name in layer.agents:
-                sr = stage_results[stage_name]
-                run.current_stage = stage_name
-                run.add_stage_result(sr)
-                if sr.status == StageStatus.FAILED:
-                    metrics.record_agent_execution(
-                        agent=sr.agent_name or stage_name,
-                        status="error",
-                        cost_usd=sr.cost_usd,
-                    )
-                    self._emit_event(
-                        "stage.failed",
-                        run.id,
-                        {"stage": stage_name, "error": sr.error},
-                    )
-                    if failed_stage is None:
-                        failed_stage = (stage_name, sr)
-                else:
-                    metrics.record_agent_execution(
-                        agent=sr.agent_name or stage_name,
-                        status="success",
-                        cost_usd=sr.cost_usd,
-                    )
-                    self._emit_event("stage.completed", run.id, {"stage": stage_name})
-
-            self.checkpoint_manager.save_checkpoint(run)
-
+            failed_stage = self._commit_layer_results(run, pending_agents, stage_results, metrics)
             if failed_stage is not None:
                 f_name, f_res = failed_stage
                 run.status = RunStatus.FAILED
@@ -593,20 +674,31 @@ class ValueStreamOrchestrator:
                 self.checkpoint_manager.save_checkpoint(run)
                 raise OrchestratorError(f"Stage {f_name} failed: {f_res.error}")
 
-            if "decision_gate" in layer.agents and config.get("require_human_approval"):
-                run.status = RunStatus.WAITING_APPROVAL
-                self._emit_event("approval.requested", run.id, {"stage": "decision_gate"})
-                self.checkpoint_manager.save_checkpoint(run)
-                if config.get("human_approved", True) is False:
-                    self._emit_event("approval.denied", run.id, {"stage": "decision_gate"})
-                    run.status = RunStatus.CANCELLED
-                    run.completed_at = datetime.now(UTC)
-                    self.checkpoint_manager.save_checkpoint(run)
-                    return True
-                self._emit_event("approval.granted", run.id, {"stage": "decision_gate"})
-                run.status = RunStatus.RUNNING
+            if "decision_gate" in pending_agents and self._handle_human_approval_gate(
+                run, "decision_gate", config
+            ):
+                return True
 
         return False
+
+    def _commit_layer_results(
+        self,
+        run: ValueStreamRun,
+        pending_agents: Sequence[str],
+        stage_results: Mapping[str, StageResult],
+        metrics: Any,
+    ) -> tuple[str, StageResult] | None:
+        """Persist stage results from one parallel layer and return the first failure if any."""
+        failed_stage: tuple[str, StageResult] | None = None
+        for stage_name in pending_agents:
+            sr = stage_results[stage_name]
+            run.current_stage = stage_name
+            run.add_stage_result(sr)
+            self._record_stage_metrics_and_events(run, stage_name, sr, metrics)
+            if sr.status == StageStatus.FAILED and failed_stage is None:
+                failed_stage = (stage_name, sr)
+        self.checkpoint_manager.save_checkpoint(run)
+        return failed_stage
 
     async def _invoke_agent(
         self,
@@ -1177,23 +1269,36 @@ class ValueStreamOrchestrator:
                 return loaded
             return {"content": str(loaded)}
 
-    async def resume_run(self, run_id: str) -> ValueStreamRun:
-        """
-        Resume interrupted run from checkpoint.
+    async def resume_run(
+        self,
+        run_id: str,
+        config: dict[str, Any] | None = None,
+    ) -> ValueStreamRun:
+        """Resume an interrupted run in-place from its persisted checkpoint.
+
+        Preserves ``run.id``, ``started_at``, ``artifact_dir``, ``total_cost_usd``,
+        and all already-completed stages while re-executing only incomplete stages.
 
         Args:
-            run_id: Run ID to resume
+            run_id: Run ID to resume.
+            config: Optional runtime configuration override (e.g. ``human_approved=True``).
 
         Returns:
-            Resumed ValueStreamRun
+            Resumed ``ValueStreamRun`` keeping the original ``run_id``.
         """
         run = self.checkpoint_manager.load_checkpoint(run_id)
         if not run or not run.artifact_dir:
             raise OrchestratorError(f"No checkpoint found for run {run_id}")
 
         problem_path = Path(run.artifact_dir) / "problem.yaml"
+        if not problem_path.exists():
+            raise OrchestratorError(
+                f"Cannot resume run {run_id}: problem artifact missing at {problem_path}"
+            )
         with open(problem_path, encoding="utf-8") as f:
             problem: dict[str, Any] = yaml.safe_load(f)
 
-        resumed: ValueStreamRun = await self.execute_run(problem, config={})
+        resumed: ValueStreamRun = await self.execute_run(
+            problem, config=config or {}, existing_run=run
+        )
         return resumed

@@ -104,6 +104,99 @@ def _coerce_w4_trajectory(item: Trajectory | AgentTrajectory | Mapping[str, Any]
     return Trajectory.from_agent_trajectory(item)
 
 
+def _has_infinite_loop(trajectory: Trajectory, cfg: AntiPatternConfig) -> bool:
+    """Return True if any tool action exceeds ``cfg.infinite_loop_threshold`` repetitions."""
+    action_counts: Counter[str] = Counter(
+        step.action.strip().lower() for step in trajectory.steps if step.uses_tool
+    )
+    return any(count > cfg.infinite_loop_threshold for count in action_counts.values())
+
+
+def _has_excessive_retries(trajectory: Trajectory, cfg: AntiPatternConfig) -> bool:
+    """Return True if error signals or retries exceed ``cfg.retry_threshold``."""
+    failed_attempts = sum(1 for step in trajectory.steps if has_error_signal(step))
+    return failed_attempts > cfg.retry_threshold or trajectory.retries > cfg.retry_threshold
+
+
+def _has_circular_reasoning(trajectory: Trajectory, cfg: AntiPatternConfig) -> bool:
+    """Return True on tautological phrases or repeated near-identical thoughts."""
+    if not cfg.circular_reasoning_enabled:
+        return False
+    seen_thoughts: list[set[str]] = []
+    exact_counts: Counter[str] = Counter()
+    similar_pairs = 0
+    for step in trajectory.steps:
+        cleaned = " ".join(step.thought.strip().lower().split())
+        if not cleaned:
+            continue
+        if any(phrase in cleaned for phrase in CIRCULAR_PHRASES):
+            return True
+        exact_counts[cleaned] += 1
+        tokens = tokenize(cleaned)
+        if len(tokens) >= 6:
+            if any(
+                jaccard_similarity(tokens, prev) >= cfg.circular_similarity_threshold
+                for prev in seen_thoughts
+            ):
+                similar_pairs += 1
+            seen_thoughts.append(tokens)
+    return similar_pairs >= 2 or any(
+        cnt >= 3 for text, cnt in exact_counts.items() if len(text.split()) >= 4
+    )
+
+
+def _has_context_loss(trajectory: Trajectory, cfg: AntiPatternConfig) -> bool:
+    """Return True on explicit amnesia cues or duplicate already-succeeded reads."""
+    if not cfg.context_loss_enabled:
+        return False
+    succeeded_reads: set[str] = set()
+    for step in trajectory.steps:
+        if any(phrase in step.thought.lower() for phrase in AMNESIA_PHRASES):
+            return True
+        if not (step.uses_tool and is_read_action(step.action)):
+            continue
+        sig = step.action_signature()
+        if sig in succeeded_reads:
+            return True
+        if not has_error_signal(step):
+            succeeded_reads.add(sig)
+    return False
+
+
+def _stem_plural_tokens(tokens: set[str]) -> set[str]:
+    """Strip simple trailing ``s`` pluralization for lexical overlap matching."""
+    return {
+        tok[:-1] if len(tok) > 4 and tok.endswith("s") and not tok.endswith("ss") else tok
+        for tok in tokens
+    }
+
+
+def _has_irrelevant_actions(trajectory: Trajectory, cfg: AntiPatternConfig) -> bool:
+    """Return True when tool calls are lexically disconnected from task and context."""
+    if not cfg.irrelevant_action_enabled:
+        return False
+    task_tokens = _stem_plural_tokens(tokenize(trajectory.task))
+    if len(task_tokens) < 3:
+        return False
+
+    context_tokens = set(task_tokens)
+    unrelated_steps = 0
+    for step in trajectory.steps:
+        if not step.uses_tool:
+            context_tokens |= _stem_plural_tokens(tokenize(step.thought))
+            continue
+        action_name = step.action.strip().lower()
+        combined = _stem_plural_tokens(tokenize(action_name.replace("_", " "))) | (
+            _stem_plural_tokens(tokenize(stringify_value(step.action_input)))
+        )
+        if action_name not in BENIGN_GENERIC_TOOLS and combined and not (combined & context_tokens):
+            unrelated_steps += 1
+        else:
+            context_tokens |= combined
+            context_tokens |= _stem_plural_tokens(tokenize(stringify_value(step.result)))
+    return unrelated_steps >= 2 or (trajectory.tool_calls == 1 and unrelated_steps == 1)
+
+
 def detect_anti_patterns(
     trajectory: Trajectory,
     config: AntiPatternConfig | None = None,
@@ -116,105 +209,17 @@ def detect_anti_patterns(
     - ``Context loss`` (explicit amnesia cues or repeating an already-succeeded lookup)
     - ``Irrelevant actions`` (tool calls lexically disconnected from task and context)
     """
-    cfg = config or AntiPatternConfig()
-    found: list[str] = []
     if not trajectory.steps:
-        return found
-
-    # 1. Infinite loop
-    action_counts: Counter[str] = Counter(
-        step.action.strip().lower() for step in trajectory.steps if step.uses_tool
+        return []
+    cfg = config or AntiPatternConfig()
+    checks = (
+        ("Infinite loop", _has_infinite_loop),
+        ("Excessive retries", _has_excessive_retries),
+        ("Circular reasoning", _has_circular_reasoning),
+        ("Context loss", _has_context_loss),
+        ("Irrelevant actions", _has_irrelevant_actions),
     )
-    if any(count > cfg.infinite_loop_threshold for count in action_counts.values()):
-        found.append("Infinite loop")
-
-    # 2. Excessive retries
-    failed_attempts = sum(1 for step in trajectory.steps if has_error_signal(step))
-    if failed_attempts > cfg.retry_threshold or trajectory.retries > cfg.retry_threshold:
-        found.append("Excessive retries")
-
-    # 3. Circular reasoning
-    if cfg.circular_reasoning_enabled:
-        seen_thoughts: list[set[str]] = []
-        exact_counts: Counter[str] = Counter()
-        similar_pairs = 0
-        has_circular_phrase = False
-        for step in trajectory.steps:
-            cleaned = " ".join(step.thought.strip().lower().split())
-            if not cleaned:
-                continue
-            if any(phrase in cleaned for phrase in CIRCULAR_PHRASES):
-                has_circular_phrase = True
-                break
-            exact_counts[cleaned] += 1
-            tokens = tokenize(cleaned)
-            if len(tokens) >= 6:
-                if any(
-                    jaccard_similarity(tokens, prev) >= cfg.circular_similarity_threshold
-                    for prev in seen_thoughts
-                ):
-                    similar_pairs += 1
-                seen_thoughts.append(tokens)
-        if (
-            has_circular_phrase
-            or similar_pairs >= 2
-            or any(cnt >= 3 for text, cnt in exact_counts.items() if len(text.split()) >= 4)
-        ):
-            found.append("Circular reasoning")
-
-    # 4. Context loss
-    if cfg.context_loss_enabled:
-        succeeded_reads: set[str] = set()
-        context_lost = False
-        for step in trajectory.steps:
-            lowered = step.thought.lower()
-            if any(phrase in lowered for phrase in AMNESIA_PHRASES):
-                context_lost = True
-                break
-            if step.uses_tool and is_read_action(step.action):
-                sig = step.action_signature()
-                if sig in succeeded_reads:
-                    context_lost = True
-                    break
-                if not has_error_signal(step):
-                    succeeded_reads.add(sig)
-        if context_lost:
-            found.append("Context loss")
-
-    # 5. Irrelevant actions
-    if cfg.irrelevant_action_enabled:
-
-        def _norm_tokens(tokens: set[str]) -> set[str]:
-            return {
-                tok[:-1] if len(tok) > 4 and tok.endswith("s") and not tok.endswith("ss") else tok
-                for tok in tokens
-            }
-
-        task_tokens = _norm_tokens(tokenize(trajectory.task))
-        if len(task_tokens) >= 3:
-            context_tokens = set(task_tokens)
-            unrelated_steps = 0
-            for step in trajectory.steps:
-                if step.uses_tool:
-                    action_name = step.action.strip().lower()
-                    action_tokens = _norm_tokens(tokenize(action_name.replace("_", " ")))
-                    input_tokens = _norm_tokens(tokenize(stringify_value(step.action_input)))
-                    combined = action_tokens | input_tokens
-                    if (
-                        action_name not in BENIGN_GENERIC_TOOLS
-                        and combined
-                        and not (combined & context_tokens)
-                    ):
-                        unrelated_steps += 1
-                    else:
-                        context_tokens |= combined
-                        context_tokens |= _norm_tokens(tokenize(stringify_value(step.result)))
-                else:
-                    context_tokens |= _norm_tokens(tokenize(step.thought))
-            if unrelated_steps >= 2 or (trajectory.tool_calls == 1 and unrelated_steps == 1):
-                found.append("Irrelevant actions")
-
-    return found
+    return [label for label, fn in checks if fn(trajectory, cfg)]
 
 
 def _build_recommendations(
@@ -358,15 +363,12 @@ class TrajectoryEvaluator:
             anti_pattern_config=ap_cfg,
         )
 
-    async def evaluate(
-        self,
-        trajectory: Trajectory | AgentTrajectory | Mapping[str, Any],
-    ) -> TrajectoryEvaluation:
-        """Evaluate ``trajectory`` across all registered judges and anti-pattern checks."""
-        traj = _coerce_w4_trajectory(trajectory)
+    async def _run_all_judges(
+        self, traj: Trajectory
+    ) -> tuple[dict[str, JudgeResult], dict[str, str]]:
+        """Run all registered trajectory judges with fault isolation."""
         judge_results: dict[str, JudgeResult] = {}
         failed_judges: dict[str, str] = {}
-
         for judge in self.judges:
             j_name = judge.name()
             try:
@@ -382,26 +384,37 @@ class TrajectoryEvaluator:
                     max_score=judge.scale_max,
                     error=str(exc),
                 )
+        return judge_results, failed_judges
 
-        if self.judges:
-            succeeded = [name for name in judge_results if name not in failed_judges]
-            if len(succeeded) * 2 < len(self.judges):
-                raise RuntimeError(
-                    f"Trajectory evaluation failed: only {len(succeeded)}/{len(self.judges)} "
-                    "judges succeeded (requires >= 50%)."
-                )
-            weighted_sum = 0.0
-            total_weight = 0.0
-            for j_name in succeeded:
-                weight = max(0.0, float(self.weights.get(j_name, 1.0)))
-                weighted_sum += judge_results[j_name].normalized_score * weight
-                total_weight += weight
-            overall_score = round(
-                clamp(weighted_sum / total_weight if total_weight > 0 else 0.0, 0.0, 100.0),
-                2,
+    def _aggregate_judge_scores(
+        self, judge_results: Mapping[str, JudgeResult], failed_judges: Mapping[str, str]
+    ) -> float:
+        """Compute weighted average score across succeeded judges enforcing >= 50% quorum."""
+        if not self.judges:
+            return 0.0
+        succeeded = [name for name in judge_results if name not in failed_judges]
+        if len(succeeded) * 2 < len(self.judges):
+            raise RuntimeError(
+                f"Trajectory evaluation failed: only {len(succeeded)}/{len(self.judges)} "
+                "judges succeeded (requires >= 50%)."
             )
-        else:
-            overall_score = 0.0
+        weighted_sum = 0.0
+        total_weight = 0.0
+        for j_name in succeeded:
+            weight = max(0.0, float(self.weights.get(j_name, 1.0)))
+            weighted_sum += judge_results[j_name].normalized_score * weight
+            total_weight += weight
+        raw = weighted_sum / total_weight if total_weight > 0 else 0.0
+        return round(clamp(raw, 0.0, 100.0), 2)
+
+    async def evaluate(
+        self,
+        trajectory: Trajectory | AgentTrajectory | Mapping[str, Any],
+    ) -> TrajectoryEvaluation:
+        """Evaluate ``trajectory`` across all registered judges and anti-pattern checks."""
+        traj = _coerce_w4_trajectory(trajectory)
+        judge_results, failed_judges = await self._run_all_judges(traj)
+        overall_score = self._aggregate_judge_scores(judge_results, failed_judges)
 
         anti_patterns = detect_anti_patterns(traj, self.anti_pattern_config)
         critical_hits = sum(
