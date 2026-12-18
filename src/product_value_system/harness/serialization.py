@@ -12,14 +12,17 @@ import dataclasses
 import gzip
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-import msgpack
+try:
+    import msgpack
+except ImportError:  # pragma: no cover - optional binary codec fallback
+    msgpack = None  # type: ignore[assignment]
 
 SCHEMA_VERSION = 1
 SUPPORTED_SCHEMA_VERSIONS: frozenset[int] = frozenset({1})
@@ -39,57 +42,90 @@ class UnsupportedSchemaVersionError(SerializationError):
     """Raised when a checkpoint envelope specifies an incompatible schema version."""
 
 
-def _encode_value(value: Any) -> Any:
-    """Convert rich Python objects into canonical JSON/MessagePack-safe structures."""
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return value
-    if isinstance(value, bytes):
-        return {_TYPE_MARKER: "bytes", "v": base64.b64encode(value).decode("ascii")}
-    if isinstance(value, bytearray):
-        return {_TYPE_MARKER: "bytes", "v": base64.b64encode(bytes(value)).decode("ascii")}
+def _encode_tagged_scalar(value: Any) -> tuple[bool, Any]:
+    if isinstance(value, (bytes, bytearray)):
+        return True, {_TYPE_MARKER: "bytes", "v": base64.b64encode(bytes(value)).decode("ascii")}
     if isinstance(value, datetime):
-        return {_TYPE_MARKER: "datetime", "v": value.isoformat()}
+        return True, {_TYPE_MARKER: "datetime", "v": value.isoformat()}
     if isinstance(value, date):
-        return {_TYPE_MARKER: "date", "v": value.isoformat()}
+        return True, {_TYPE_MARKER: "date", "v": value.isoformat()}
     if isinstance(value, Decimal):
-        return {_TYPE_MARKER: "decimal", "v": str(value)}
+        return True, {_TYPE_MARKER: "decimal", "v": str(value)}
     if isinstance(value, UUID):
-        return {_TYPE_MARKER: "uuid", "v": str(value)}
+        return True, {_TYPE_MARKER: "uuid", "v": str(value)}
     if isinstance(value, Path):
-        return {_TYPE_MARKER: "path", "v": str(value)}
+        return True, {_TYPE_MARKER: "path", "v": str(value)}
+    return False, None
+
+
+def _encode_sorted_set(tag: str, items: set[Any] | frozenset[Any]) -> dict[str, Any]:
+    encoded_items = [_encode_value(item) for item in items]
+    encoded_items.sort(key=lambda x: json.dumps(x, sort_keys=True, separators=(",", ":")))
+    return {_TYPE_MARKER: tag, "v": encoded_items}
+
+
+def _encode_container(value: Any) -> tuple[bool, Any]:
     if isinstance(value, tuple):
-        return {_TYPE_MARKER: "tuple", "v": [_encode_value(item) for item in value]}
+        return True, {_TYPE_MARKER: "tuple", "v": [_encode_value(item) for item in value]}
     if isinstance(value, set):
-        encoded_items = [_encode_value(item) for item in value]
-        encoded_items.sort(key=lambda x: json.dumps(x, sort_keys=True, separators=(",", ":")))
-        return {_TYPE_MARKER: "set", "v": encoded_items}
+        return True, _encode_sorted_set("set", value)
     if isinstance(value, frozenset):
-        encoded_items = [_encode_value(item) for item in value]
-        encoded_items.sort(key=lambda x: json.dumps(x, sort_keys=True, separators=(",", ":")))
-        return {_TYPE_MARKER: "frozenset", "v": encoded_items}
+        return True, _encode_sorted_set("frozenset", value)
     if isinstance(value, list):
-        return [_encode_value(item) for item in value]
+        return True, [_encode_value(item) for item in value]
     if isinstance(value, Mapping):
+        encoded_map = {str(k): _encode_value(v) for k, v in value.items()}
         if _TYPE_MARKER in value:
-            return {
-                _TYPE_MARKER: "escaped_dict",
-                "v": {str(k): _encode_value(v) for k, v in value.items()},
-            }
-        return {str(k): _encode_value(v) for k, v in value.items()}
+            return True, {_TYPE_MARKER: "escaped_dict", "v": encoded_map}
+        return True, encoded_map
+    return False, None
+
+
+def _encode_domain_object(value: Any) -> Any:
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
             str(f.name): _encode_value(getattr(value, f.name)) for f in dataclasses.fields(value)
         }
-    model_dump = getattr(value, "model_dump", None)
-    if callable(model_dump):
-        return _encode_value(model_dump())
-    to_dict = getattr(value, "to_dict", None)
-    if callable(to_dict):
-        return _encode_value(to_dict())
+    for method_name in ("model_dump", "to_dict"):
+        method = getattr(value, method_name, None)
+        if callable(method):
+            return _encode_value(method())
     raw_dict = getattr(value, "__dict__", None)
     if isinstance(raw_dict, dict):
         return {str(k): _encode_value(v) for k, v in raw_dict.items() if not str(k).startswith("_")}
     raise SerializationError(f"Unsupported object type in checkpoint state: {type(value).__name__}")
+
+
+def _encode_value(value: Any) -> Any:
+    """Convert rich Python objects into canonical JSON/MessagePack-safe structures."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    handled, encoded = _encode_tagged_scalar(value)
+    if handled:
+        return encoded
+    handled, encoded = _encode_container(value)
+    if handled:
+        return encoded
+    return _encode_domain_object(value)
+
+
+def _decode_tagged(marker: str, inner: Any) -> Any:
+    decoders: dict[str, Callable[[Any], Any]] = {
+        "bytes": lambda v: base64.b64decode(v.encode("ascii")),
+        "datetime": datetime.fromisoformat,
+        "date": date.fromisoformat,
+        "decimal": Decimal,
+        "uuid": UUID,
+        "path": Path,
+        "tuple": lambda v: tuple(_decode_value(item) for item in v),
+        "set": lambda v: {_decode_value(item) for item in v},
+        "frozenset": lambda v: frozenset(_decode_value(item) for item in v),
+        "escaped_dict": lambda v: {str(k): _decode_value(val) for k, val in v.items()},
+    }
+    decoder = decoders.get(marker)
+    if decoder is None:
+        raise SerializationError(f"Unknown serialization type marker: {marker!r}")
+    return decoder(inner)
 
 
 def _decode_value(value: Any) -> Any:
@@ -99,30 +135,7 @@ def _decode_value(value: Any) -> Any:
     if isinstance(value, dict):
         marker = value.get(_TYPE_MARKER)
         if marker is not None and "v" in value:
-            inner = value["v"]
-            match marker:
-                case "bytes":
-                    return base64.b64decode(inner.encode("ascii"))
-                case "datetime":
-                    return datetime.fromisoformat(inner)
-                case "date":
-                    return date.fromisoformat(inner)
-                case "decimal":
-                    return Decimal(inner)
-                case "uuid":
-                    return UUID(inner)
-                case "path":
-                    return Path(inner)
-                case "tuple":
-                    return tuple(_decode_value(item) for item in inner)
-                case "set":
-                    return {_decode_value(item) for item in inner}
-                case "frozenset":
-                    return frozenset(_decode_value(item) for item in inner)
-                case "escaped_dict":
-                    return {str(k): _decode_value(v) for k, v in inner.items()}
-                case _:
-                    raise SerializationError(f"Unknown serialization type marker: {marker!r}")
+            return _decode_tagged(str(marker), value["v"])
         return {str(k): _decode_value(v) for k, v in value.items()}
     return value
 
@@ -260,7 +273,7 @@ class StateSerializer:
 
         flags = 0
         try:
-            if self.fmt == "messagepack":
+            if self.fmt == "messagepack" and msgpack is not None:
                 raw = msgpack.packb(envelope, use_bin_type=True)
                 flags |= _FLAG_MSGPACK
             else:
@@ -281,14 +294,8 @@ class StateSerializer:
 
         return _MAGIC + bytes([flags]) + raw, state_hash
 
-    def deserialize(
-        self,
-        payload: bytes,
-        *,
-        expected_hash: str | None = None,
-        base_state: Mapping[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Decode and hash-verify framed bytes emitted by :meth:`serialize`."""
+    @staticmethod
+    def _unpack_envelope(payload: bytes) -> dict[str, Any]:
         if not isinstance(payload, (bytes, bytearray)) or len(payload) < 6:
             raise SerializationError("Checkpoint payload is empty or truncated")
         if bytes(payload[:4]) != _MAGIC:
@@ -300,10 +307,17 @@ class StateSerializer:
             try:
                 raw = gzip.decompress(raw)
             except Exception as exc:
-                raise SerializationError(f"Failed to decompress checkpoint payload: {exc}") from exc
+                raise SerializationError(
+                    f"Failed to decompress checkpoint payload: {exc}"
+                ) from exc
 
         try:
             if flags & _FLAG_MSGPACK:
+                if msgpack is None:
+                    raise SerializationError(
+                        "Cannot decode MessagePack checkpoint: optional 'msgpack' "
+                        "package is not installed"
+                    )
                 envelope = msgpack.unpackb(raw, raw=False)
             else:
                 envelope = json.loads(raw.decode("utf-8"))
@@ -312,14 +326,21 @@ class StateSerializer:
 
         if not isinstance(envelope, dict) or not {"v", "hash", "data"}.issubset(envelope.keys()):
             raise SerializationError("Checkpoint envelope missing required metadata fields")
+        return envelope
 
+    @staticmethod
+    def _reconstruct_and_verify(
+        envelope: dict[str, Any],
+        *,
+        expected_hash: str | None,
+        base_state: Mapping[str, Any] | None,
+    ) -> dict[str, Any]:
         version = envelope["v"]
         if version not in SUPPORTED_SCHEMA_VERSIONS:
             raise UnsupportedSchemaVersionError(
                 f"Unsupported checkpoint schema version {version!r}; "
                 f"supported versions: {sorted(SUPPORTED_SCHEMA_VERSIONS)}"
             )
-
         data = envelope["data"]
         if not isinstance(data, dict):
             raise SerializationError("Checkpoint envelope data section must be a mapping")
@@ -345,7 +366,22 @@ class StateSerializer:
                 f"Checkpoint metadata hash mismatch: expected={expected_hash[:12]} "
                 f"computed={computed_hash[:12]}"
             )
+        return encoded_full
 
+    def deserialize(
+        self,
+        payload: bytes,
+        *,
+        expected_hash: str | None = None,
+        base_state: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Decode and hash-verify framed bytes emitted by :meth:`serialize`."""
+        envelope = self._unpack_envelope(payload)
+        encoded_full = self._reconstruct_and_verify(
+            envelope,
+            expected_hash=expected_hash,
+            base_state=base_state,
+        )
         decoded = _decode_value(encoded_full)
         if not isinstance(decoded, dict):
             raise SerializationError("Decoded checkpoint state must be a dict")

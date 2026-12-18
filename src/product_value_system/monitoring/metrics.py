@@ -128,6 +128,20 @@ class PVSMetrics:
             self._requests_error = 0
             self._errors_by_type: dict[str, int] = {}
             self._latencies: deque[float] = deque(maxlen=self._max_samples)
+            self._latency_buckets: tuple[float, ...] = (
+                0.05,
+                0.1,
+                0.25,
+                0.5,
+                1.0,
+                2.5,
+                5.0,
+                10.0,
+                30.0,
+            )
+            self._latency_bucket_counts: list[int] = [0] * len(self._latency_buckets)
+            self._latency_sum: float = 0.0
+            self._latency_count: int = 0
             self._total_cost_usd = 0.0
             self._cost_by_agent: dict[str, float] = {}
             self._total_tokens = 0
@@ -285,7 +299,13 @@ class PVSMetrics:
                 err_key = error_type or "Error"
                 self._errors_by_type[err_key] = self._errors_by_type.get(err_key, 0) + 1
             if latency_seconds is not None:
-                self._latencies.append(float(latency_seconds))
+                val = max(0.0, float(latency_seconds))
+                self._latencies.append(val)
+                self._latency_sum += val
+                self._latency_count += 1
+                for idx, bound in enumerate(self._latency_buckets):
+                    if val <= bound:
+                        self._latency_bucket_counts[idx] += 1
             if cost_usd > 0.0:
                 self._total_cost_usd += float(cost_usd)
                 self._cost_by_agent[agent] = self._cost_by_agent.get(agent, 0.0) + float(cost_usd)
@@ -473,6 +493,21 @@ class PVSMetrics:
             }
         return snapshot
 
+    def _render_latency_histogram_lines(self) -> list[str]:
+        with self._lock:
+            buckets = tuple(self._latency_buckets)
+            counts = list(self._latency_bucket_counts)
+            total_sum = self._latency_sum
+            total_count = self._latency_count
+        lines = [
+            f'pvs_request_duration_seconds_bucket{{le="{bound}"}} {count}'
+            for bound, count in zip(buckets, counts, strict=True)
+        ]
+        lines.append(f'pvs_request_duration_seconds_bucket{{le="+Inf"}} {total_count}')
+        lines.append(f"pvs_request_duration_seconds_sum {total_sum}")
+        lines.append(f"pvs_request_duration_seconds_count {total_count}")
+        return lines
+
     def render_prometheus_metrics(self) -> tuple[bytes, str]:
         """Render current metrics in standard Prometheus text exposition format."""
         snap = self.get_snapshot()
@@ -487,6 +522,9 @@ class PVSMetrics:
             "# HELP pvs_latency_p95_seconds 95th percentile request latency in seconds",
             "# TYPE pvs_latency_p95_seconds gauge",
             f"pvs_latency_p95_seconds {snap['latency_p95_seconds']}",
+            "# HELP pvs_request_duration_seconds Request latency histogram in seconds",
+            "# TYPE pvs_request_duration_seconds histogram",
+            *self._render_latency_histogram_lines(),
             "# HELP pvs_cost_usd_total Cumulative LLM and agent USD spend",
             "# TYPE pvs_cost_usd_total counter",
             f"pvs_cost_usd_total {snap['total_cost_usd']}",

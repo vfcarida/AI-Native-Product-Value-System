@@ -248,6 +248,7 @@ resource "aws_eks_node_group" "sandbox" {
 
   labels = {
     "pvs.io/node-role" = "sandbox"
+    "gvisor-enabled"   = "true"
   }
 
   taint {

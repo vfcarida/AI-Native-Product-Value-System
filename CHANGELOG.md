@@ -5,6 +5,26 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.34.0] - 2026-12-18
+
+### Fixed & Hardened (Wave 9.1 — P0 Production Stabilization, Slim Boot, Metrics, EKS/gVisor & Alembic Parity)
+
+- **Slim ASGI & Production Docker Boot (`P0-1`)**:
+  - Converted 10 heavy subpackage `__init__.py` modules (`security`, `harness`, `policy`, `metrics`, `adapters`, `caching`, `agents`, `evaluation`, `brownfield`, `experiment`) to PEP 562 lazy exports via `src/product_value_system/_lazy.py`.
+  - Guarded optional `msgpack` in `harness/serialization.py` (JSON fallback) and `cryptography` in `compliance/signing.py` (stdlib RFC 2104 `hmac` fallback), and made `api/app_factory.py:app` lazily instantiated via module `__getattr__` so slim ASGI/Docker boots cleanly with zero dev/ML dependencies (`tests/platform/test_sprint4_closed_loop_integrations.py` passes).
+- **Security Test, Version Single-Source-of-Truth & OpenAPI Gate (`P0-2`, `P0-3`)**:
+  - Updated `tests/security/test_secret_detection.py` to use `HybridSecretDetector(use_ml=False)` and canonical `[REDACTED]:AWS_ACCESS_KEY` labels (0 failures, 0 deprecation warnings).
+  - Synchronized version `4.34.0` across `pyproject.toml`, `__version__.py`, `deploy/helm/product-value-system/Chart.yaml`, `web/package.json`, `CITATION.cff`, `docs/SECURITY.md`, `README.md`, and `RELEASE_NOTES.md`, upgraded `test_v1_1_enhancements.py` to enforce cross-file version parity, and regenerated `web/openapi.json` (`--check` exit `0`).
+- **Prometheus Histogram, Flagger Canary & OTel Collector Alignment (`P0-4`)**:
+  - Added real cumulative latency histogram exposition (`pvs_request_duration_seconds_bucket`, `_sum`, `_count`) to `PVSMetrics.render_prometheus_metrics()`.
+  - Aligned `slo-canary-analysis.yaml`, `grafana-canary-dashboard.json`, and `config/prometheus/{recording,alerting}_rules.yml` to canonical `pvs_requests_total`, `pvs_errors_total`, and `pvs_request_duration_seconds_bucket` metrics, and set `namespace: ""` in `deploy/otel-collector-config.yaml` to eliminate `pvs_pvs_*` double-prefixing.
+- **Terraform EKS ↔ Helm gVisor, Zero-Trust NetworkPolicy & Dockerfile Parity (`P0-5`)**:
+  - Aligned EKS sandbox node group labels (`pvs.io/node-role=sandbox` + `gvisor-enabled=true`) and tolerations (`pvs.io/sandbox=true:NoSchedule` + `gvisor-workload:NoSchedule`) across Terraform and Helm `RuntimeClass`/`deployment-secure.yaml`.
+  - Aligned `values-security-enhanced.yaml` & `deployment-secure.yaml` to port `8000`, `/ready`, K8s 1.30+ GA `appArmorProfile`, `component: api` routing selector, configurable `allowedCidrs` + `observability` namespace in `network-policy-zero-trust.yaml`, and `chmod -R a+rX /app /opt/venv` in `Dockerfile`.
+- **CI Security Gates & Alembic Migrations `006`–`008` (`P0-6`)**:
+  - Guarded `.github/workflows/deploy-hardened.yml` against unintended push auto-deploys, enforced strict `pip-audit` (removed `|| true`), fixed dead Snyk/Slack `if:` secret scopes, pinned `snyk/actions/python@0.4.0`, added `docker/agent-sandbox/Dockerfile` to Trivy scanning, and added `values-security-enhanced.yaml` Helm/kubeconform linting in `ci.yml`.
+  - Added dialect-portable Alembic revisions `006_feature_flags.py`, `007_saga_tables.py`, and `008_outcome_tables.py` so `alembic upgrade head` creates all feature flag, saga, and outcome tables in production.
+
 ## [4.33.0] - 2026-12-18
 
 ### Added (W8-06 — Conditional Workflow State Machine / ARCH-001)

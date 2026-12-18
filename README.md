@@ -5,10 +5,10 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Next.js 15 + TypeScript](https://img.shields.io/badge/portal-Next.js%2015%20%2B%20TS%20Strict-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](web/package.json)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2F855A?style=for-the-badge)](LICENSE)
-[![Status: v4.27.1 Frontier Platform](https://img.shields.io/badge/status-v4.27.1%20Frontier%20Platform-2F855A?style=for-the-badge)](#roadmap)
+[![Status: v4.34.0 Frontier Platform](https://img.shields.io/badge/status-v4.34.0%20Frontier%20Platform-2F855A?style=for-the-badge)](#roadmap)
 [![Cedar Policy Sync](https://img.shields.io/badge/Cedar%20Policy%20Sync-100%25%20(25%2F25)-6B46C1?style=for-the-badge)](docs/POLICY_SYNC.md)
 [![Security Scanning](https://img.shields.io/badge/Security%20Scan-OWASP%20LLM%2010%2F10%20%2B%20gVisor%20%2B%20SBOM-2B6CB0?style=for-the-badge)](docs/security/owasp-llm-top-10-complete.md)
-[![Test Suite](https://img.shields.io/badge/tests-4%2C890%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
+[![Test Suite](https://img.shields.io/badge/tests-5%2C190%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
 [![Code Complexity](https://img.shields.io/badge/complexity-Radon%20Grade%20A%20(Avg%20%3C5)-2F855A?style=for-the-badge)](docs/metrics/index.md)
 [![Mutation Testing](https://img.shields.io/badge/mutation-mutmut%20%3E%3D75%25%20Gate-2B6CB0?style=for-the-badge)](docs/metrics/mutation_testing_guide.md)
 [![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen?style=for-the-badge)](CONTRIBUTING.md)
@@ -28,7 +28,7 @@ Most AI coding tools accelerate *code generation* while leaving architecture, go
 
 > `Jira / Portal Intake → Discovery & Evidence → Executable Specification → 4-Perspective Review → Tiered HITL Quorum Gate → Sandboxed ReAct Build & Draft PR → Progressive Release → Post-Launch Outcome Learning`
 
-### Platform Capabilities (v4.27.1)
+### Platform Capabilities (v4.34.0)
 - **Internal Engineering Portal (`web/`) & Zero-Token BFF**: Monorepo **Next.js 15 App Router + TypeScript strict + Tailwind CSS v4** cockpit with **OIDC/PKCE `HttpOnly` cookie BFF** (zero browser token exposure, Same-Origin CSRF guard, runtime CSP middleware), **SSE pass-through live timeline**, **Squads & Repositories Governance Catalog (`/catalog`)**, **Tier-1 HITL Approval Inbox**, **FinOps Chargeback & Admin Overrides**, **HMAC Audit Explorer**, Dark/Light theme, and **Backstage `?embed=true`** compatibility.
 - **Multi-Tenant Control Plane, PostgreSQL RLS & Tier-1 Dual-Approval Quorum**: Runnable via `pvs serve` (`FastAPI` + `uvicorn`), enforcing **PostgreSQL Row-Level Security (`app.current_tenant`)**, **Entra ID / Okta OIDC JWKS & group-to-squad mapping**, **Tier-1 dual-approval HITL quorum** (`approver` + `appsec`, self-approval blocked, human-only merge via Draft PR), **Cedar-governed MCP JSON-RPC 2.0**, and **A2A Agent Cards & Tasks** (`/.well-known/agent.json`, `/.well-known/oauth-protected-resource`).
 - **Temporal.io Durable Engine, Decoupled Workers & Kernel Sandboxes**: Pluggable `WorkflowEngine` (`TemporalWorkflowEngine` + zero-infra `LocalWorkflowEngine`), dedicated `pvs worker` CLI with per-iteration ReAct build checkpoints, and isolated **gVisor / Kata / E2B microVM sandboxes** with Kubernetes `NetworkPolicy` explicitly blocking AWS IMDS (`169.254.169.254/32`) and RFC1918 egress.

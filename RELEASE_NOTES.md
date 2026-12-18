@@ -1,3 +1,19 @@
+# Release Notes: v4.34.0 (Wave 9.1 — P0 Production Stabilization, Slim ASGI Boot, OpenAPI/Version Parity, Metric Alignment, EKS/gVisor & Alembic Hardening)
+
+**Date**: 2026-12-18  
+**Status**: v4.34.0 Production-Stabilized Platform (Post-Wave 8 Polish & Wave 9.1 P0 Remediation)
+
+## Highlights Since v4.27.1 (Wave 8 + Wave 9.1)
+
+1. **Wave 9.1 P0 Emergency Stabilization (`v4.34.0`)**:
+   - **Slim ASGI & Production Docker Boot (P0-1)**: Converted heavy subpackage `__init__.py` modules (`security`, `harness`, `policy`, `metrics`, `adapters`, `caching`, `agents`, `evaluation`, `brownfield`, `experiment`) to PEP 562 lazy loading, guarded optional `msgpack` and `cryptography` imports, and made `api.app_factory.app` lazily instantiated on first access so slim ASGI/Docker boots with zero optional ML/dev packages installed.
+   - **Security Test, Version Parity & OpenAPI Gate (P0-2 / P0-3)**: Fixed `tests/security/test_secret_detection.py` redaction label parity with `HybridSecretDetector`, synchronized canonical version `4.34.0` across `pyproject.toml`, `__version__.py`, `Chart.yaml`, `web/package.json`, `CITATION.cff`, and `docs/SECURITY.md`, and regenerated `web/openapi.json` (`--check` exit `0`).
+   - **Observability, EKS/gVisor & CI/Alembic Hardening (P0-4 / P0-5 / P0-6)**: Added real Prometheus HTTP latency histogram (`pvs_request_duration_seconds`), aligned Flagger canary & Prometheus/Grafana queries and OTel collector namespace, resolved Terraform EKS ↔ Helm gVisor scheduling/port/UID/NetworkPolicy mismatches, guarded `deploy-hardened.yml`, enforced `pip-audit` and Snyk/Slack CI conditions, scanned `docker/agent-sandbox/Dockerfile` in Trivy, and added Alembic revisions `006`–`008` for feature flags, sagas, and outcomes.
+2. **Wave 8 Polish & Maturity (`v4.28.0` – `v4.33.0`)**:
+   - Comprehensive Sphinx API portal + 52 executable examples (`W8-01`), `pvs-diagnose` CLI with 54 health checks + 20 SRE runbooks (`W8-02`), Radon/SQALE complexity & mutation gates + top-5 hotspot refactoring (`W8-03`), `pvs-repl` interactive DevX suite + onboarding (`W8-04`), OSS maturity package + CFF 1.2.0 citation (`W8-05`), and `ConditionalStateMachine` + `SafeConditionEvaluator` AST + YAML `WorkflowDSL` (`W8-06`).
+
+---
+
 # Release Notes: v4.1.0 (Deep Repository Audit — Security Hardening, Web Portal `/catalog` & UX Elevation, Helm EKS Fixes & Full DX Polish)
 
 **Date**: 2026-11-30  

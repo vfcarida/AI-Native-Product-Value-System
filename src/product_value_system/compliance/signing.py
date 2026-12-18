@@ -19,8 +19,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from cryptography.hazmat.primitives import constant_time, hashes
-from cryptography.hazmat.primitives import hmac as crypto_hmac
+try:
+    from cryptography.hazmat.primitives import constant_time, hashes
+    from cryptography.hazmat.primitives import hmac as crypto_hmac
+except ImportError:  # pragma: no cover - stdlib RFC 2104 fallback in minimal envs
+    constant_time = None  # type: ignore[assignment]
+    hashes = None  # type: ignore[assignment]
+    crypto_hmac = None  # type: ignore[assignment]
 
 _MIN_KEY_LENGTH_BYTES = 16
 
@@ -125,9 +130,11 @@ class AuditSigner:
     def sign(self, payload: Mapping[str, Any]) -> str:
         """Return a 64-character lowercase hex HMAC-SHA256 signature for ``payload``."""
         message = canonicalize_payload(payload)
-        mac = crypto_hmac.HMAC(self._key, hashes.SHA256())
-        mac.update(message)
-        return mac.finalize().hex()
+        if crypto_hmac is not None and hashes is not None:
+            mac = crypto_hmac.HMAC(self._key, hashes.SHA256())
+            mac.update(message)
+            return mac.finalize().hex()
+        return hmac.new(self._key, message, hashlib.sha256).hexdigest()
 
     def verify(
         self,
@@ -152,7 +159,12 @@ class AuditSigner:
         matched = False
         for key in candidate_keys:
             expected_hex = hmac.new(key, message, hashlib.sha256).hexdigest().encode("ascii")
-            if constant_time.bytes_eq(provided_bytes, expected_hex):
+            is_match = (
+                constant_time.bytes_eq(provided_bytes, expected_hex)
+                if constant_time is not None
+                else hmac.compare_digest(provided_bytes, expected_hex)
+            )
+            if is_match:
                 matched = True
         return matched
 

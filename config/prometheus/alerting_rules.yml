@@ -6,7 +6,7 @@ groups:
       # Category 1: Availability (3 SLOs)
       # ===================================================================
       - alert: SLO_Availability_Overall_Violated
-        expr: product_value:availability:ratio:5m < 0.999 and sum(rate(product_value_request_total[5m])) > 0
+        expr: product_value:availability:ratio:5m < 0.999 and sum(rate(pvs_requests_total[5m])) > 0
         for: 5m
         labels:
           severity: critical
@@ -30,7 +30,7 @@ groups:
           runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-availability-per-adapter.md"
 
       - alert: SLO_Availability_Per_UseCase_Violated
-        expr: product_value:availability_per_usecase:ratio:5m < 0.99 and sum by (use_case) (rate(product_value_request_total[5m])) > 0
+        expr: product_value:availability_per_usecase:ratio:5m < 0.99 and sum by (use_case) (rate(pvs_requests_total[5m])) > 0
         for: 5m
         labels:
           severity: medium
@@ -132,7 +132,7 @@ groups:
           runbook_url: "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/runbooks/slo-quality-coherence.md"
 
       - alert: SLO_Quality_Hallucination_Violated
-        expr: product_value:quality:hallucination:ratio:1h > 0.05 and sum(rate(product_value_request_total[1h])) > 0
+        expr: product_value:quality:hallucination:ratio:1h > 0.05 and sum(rate(pvs_requests_total[1h])) > 0
         for: 15m
         labels:
           severity: high

@@ -4,8 +4,7 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 4.1.x   | :white_check_mark: |
-| 4.0.x   | :white_check_mark: |
+| 4.x     | :white_check_mark: |
 | 3.x     | Security fixes only |
 | < 3.0   | :x: |
 
@@ -26,7 +25,7 @@ Include:
 - Initial assessment: Within 1 week
 - Fix target: Within 7 days (critical), 30 days (high)
 
-## Production Security Posture (v4.1.0)
+## Production Security Posture (v4.34.0)
 
 The AI-Native Product Value System implements defense-in-depth controls across the Control Plane, Worker/Sandbox plane, and Next.js Web Portal:
 
@@ -56,5 +55,5 @@ All contributors MUST:
 
 ---
 
-**Document Version**: 4.1.0  
-**Last Updated**: 2026-11-30
+**Document Version**: 4.34.0  
+**Last Updated**: 2026-12-18

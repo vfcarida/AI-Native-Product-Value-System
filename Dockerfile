@@ -49,6 +49,9 @@ COPY --chown=pvs:pvs prompts/ ./prompts/
 COPY --chown=pvs:pvs migrations/ ./migrations/
 COPY --chown=pvs:pvs alembic/ ./alembic/
 
+# Allow read-only execution under either UID 10001 (pvs) or UID 65534 (zero-trust nobody)
+RUN chmod -R a+rX /app /opt/venv
+
 USER pvs
 
 EXPOSE 8000

@@ -18,7 +18,7 @@ spec:
     (
       sum(
         rate(
-          product_value_request_total{
+          pvs_requests_total{
             namespace="{{ "{{ namespace }}" }}",
             workload=~"{{ "{{ target }}" }}-canary.*",
             status="success"
@@ -29,7 +29,7 @@ spec:
       clamp_min(
         sum(
           rate(
-            product_value_request_total{
+            pvs_requests_total{
               namespace="{{ "{{ namespace }}" }}",
               workload=~"{{ "{{ target }}" }}-canary.*"
             }[{{ "{{ interval }}" }}]
@@ -56,7 +56,7 @@ spec:
       0.95,
       sum by (le) (
         rate(
-          product_value_request_duration_seconds_bucket{
+          pvs_request_duration_seconds_bucket{
             namespace="{{ "{{ namespace }}" }}",
             workload=~"{{ "{{ target }}" }}-canary.*"
           }[{{ "{{ interval }}" }}]
@@ -80,7 +80,7 @@ spec:
     (
       sum(
         rate(
-          product_value_request_errors_total{
+          pvs_errors_total{
             namespace="{{ "{{ namespace }}" }}",
             workload=~"{{ "{{ target }}" }}-canary.*"
           }[{{ "{{ interval }}" }}]
@@ -90,7 +90,7 @@ spec:
       clamp_min(
         sum(
           rate(
-            product_value_request_total{
+            pvs_requests_total{
               namespace="{{ "{{ namespace }}" }}",
               workload=~"{{ "{{ target }}" }}-canary.*"
             }[{{ "{{ interval }}" }}]
@@ -117,11 +117,11 @@ spec:
         - alert: CanarySLOBreachErrorRate
           expr: >-
             (
-              sum(rate(product_value_request_errors_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
+              sum(rate(pvs_errors_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
               /
-              clamp_min(sum(rate(product_value_request_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])), 1e-9)
+              clamp_min(sum(rate(pvs_requests_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])), 1e-9)
             ) * 100 > {{ .Values.canary.slo.errorRatePercent | default 1 }}
-            and sum(rate(product_value_request_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])) > 0
+            and sum(rate(pvs_requests_total{namespace="{{ .Release.Namespace }}",version="canary"}[1m])) > 0
           for: 1m
           labels:
             severity: critical
@@ -135,7 +135,7 @@ spec:
           expr: >-
             histogram_quantile(
               0.95,
-              sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
+              sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",version="canary"}[1m]))
             ) * 1000 > {{ .Values.canary.slo.latencyP95Ms | default 5000 }}
           for: 2m
           labels:

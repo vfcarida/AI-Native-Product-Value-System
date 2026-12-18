@@ -7,9 +7,9 @@ groups:
       # -------------------------------------------------------------------
       - record: product_value:availability:ratio:5m
         expr: >-
-          sum(rate(product_value_request_total{status="success"}[5m]))
+          sum(rate(pvs_requests_total{status="success"}[5m]))
           /
-          clamp_min(sum(rate(product_value_request_total[5m])), 1e-9)
+          clamp_min(sum(rate(pvs_requests_total[5m])), 1e-9)
 
       - record: product_value:availability:error_ratio:5m
         expr: 1 - product_value:availability:ratio:5m
@@ -25,9 +25,9 @@ groups:
 
       - record: product_value:availability_per_usecase:ratio:5m
         expr: >-
-          sum by (use_case) (rate(product_value_request_total{status="success"}[5m]))
+          sum by (use_case) (rate(pvs_requests_total{status="success"}[5m]))
           /
-          clamp_min(sum by (use_case) (rate(product_value_request_total[5m])), 1e-9)
+          clamp_min(sum by (use_case) (rate(pvs_requests_total[5m])), 1e-9)
 
       # -------------------------------------------------------------------
       # Category 2: Latency SLIs (4)
@@ -36,25 +36,25 @@ groups:
         expr: >-
           histogram_quantile(
             0.50,
-            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+            sum by (le) (rate(pvs_request_duration_seconds_bucket[5m]))
           )
 
       - record: product_value:latency:p95:5m
         expr: >-
           histogram_quantile(
             0.95,
-            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+            sum by (le) (rate(pvs_request_duration_seconds_bucket[5m]))
           )
 
       - record: product_value:latency:p99:5m
         expr: >-
           histogram_quantile(
             0.99,
-            sum by (le) (rate(product_value_request_duration_seconds_bucket[5m]))
+            sum by (le) (rate(pvs_request_duration_seconds_bucket[5m]))
           )
 
       - record: product_value:latency:max:5m
-        expr: max(product_value_request_duration_seconds)
+        expr: max(pvs_latency_p95_seconds)
 
       # -------------------------------------------------------------------
       # Category 3: Quality SLIs (5)
@@ -75,7 +75,7 @@ groups:
         expr: >-
           sum(rate(product_value_hallucination_total[1h]))
           /
-          clamp_min(sum(rate(product_value_request_total[1h])), 1e-9)
+          clamp_min(sum(rate(pvs_requests_total[1h])), 1e-9)
 
       - record: product_value:quality:intent_accuracy:ratio:1h
         expr: >-

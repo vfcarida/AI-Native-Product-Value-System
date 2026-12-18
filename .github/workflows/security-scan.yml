@@ -63,6 +63,8 @@ jobs:
             -f deploy/docker/Dockerfile.sandbox-python deploy/docker
           docker build -t sandbox-typescript:${{ github.sha }} \
             -f deploy/docker/Dockerfile.sandbox-typescript deploy/docker
+          docker build -t agent-sandbox:${{ github.sha }} \
+            -f docker/agent-sandbox/Dockerfile docker/agent-sandbox
 
       - name: Scan Python sandbox image with Trivy
         uses: aquasecurity/trivy-action@0.28.0
@@ -84,8 +86,18 @@ jobs:
           trivyignores: '.trivyignore'
           exit-code: '1'
 
+      - name: Scan Agent sandbox image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'agent-sandbox:${{ github.sha }}'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          trivyignores: '.trivyignore'
+          exit-code: '1'
+
       - name: Send Slack notification on security gate failure
-        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        if: ${{ failure() && secrets.SLACK_WEBHOOK_URL != '' }}
         uses: slackapi/slack-github-action@v1.27.0
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -125,11 +137,11 @@ jobs:
           pip install --no-cache-dir pip-audit
 
       - name: Run pip-audit on pinned lockfile
-        run: pip-audit -r requirements.lock --strict || true
+        run: pip-audit -r requirements.lock --strict
 
       - name: Run Snyk Python vulnerability scan (advisory)
-        if: env.SNYK_TOKEN != ''
-        uses: snyk/actions/python@master
+        if: ${{ secrets.SNYK_TOKEN != '' }}
+        uses: snyk/actions/python@0.4.0
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}

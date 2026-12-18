@@ -432,7 +432,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"stable\",status=\"success\"}[1m])) / clamp_min(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"stable\"}[1m])), 1e-9)) * 100",
+          "expr": "(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"stable\",status=\"success\"}[1m])) / clamp_min(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"stable\"}[1m])), 1e-9)) * 100",
           "legendFormat": "Stable",
           "refId": "A"
         },
@@ -441,7 +441,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"canary\",status=\"success\"}[1m])) / clamp_min(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"canary\"}[1m])), 1e-9)) * 100",
+          "expr": "(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"canary\",status=\"success\"}[1m])) / clamp_min(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"canary\"}[1m])), 1e-9)) * 100",
           "legendFormat": "Canary",
           "refId": "B"
         },
@@ -501,7 +501,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(sum(rate(product_value_request_errors_total{namespace=\"$namespace\",version=\"stable\"}[1m])) / clamp_min(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"stable\"}[1m])), 1e-9)) * 100",
+          "expr": "(sum(rate(pvs_errors_total{namespace=\"$namespace\",version=\"stable\"}[1m])) / clamp_min(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"stable\"}[1m])), 1e-9)) * 100",
           "legendFormat": "Stable",
           "refId": "A"
         },
@@ -510,7 +510,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(sum(rate(product_value_request_errors_total{namespace=\"$namespace\",version=\"canary\"}[1m])) / clamp_min(sum(rate(product_value_request_total{namespace=\"$namespace\",version=\"canary\"}[1m])), 1e-9)) * 100",
+          "expr": "(sum(rate(pvs_errors_total{namespace=\"$namespace\",version=\"canary\"}[1m])) / clamp_min(sum(rate(pvs_requests_total{namespace=\"$namespace\",version=\"canary\"}[1m])), 1e-9)) * 100",
           "legendFormat": "Canary",
           "refId": "B"
         },
@@ -570,7 +570,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
           "legendFormat": "Stable P50",
           "refId": "A"
         },
@@ -579,7 +579,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
           "legendFormat": "Canary P50",
           "refId": "B"
         },
@@ -588,7 +588,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
           "legendFormat": "Stable P95",
           "refId": "C"
         },
@@ -597,7 +597,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
           "legendFormat": "Canary P95",
           "refId": "D"
         },
@@ -657,7 +657,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"stable\"}[1m]))) * 1000",
           "legendFormat": "Stable P99",
           "refId": "A"
         },
@@ -666,7 +666,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(product_value_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(pvs_request_duration_seconds_bucket{namespace=\"$namespace\",version=\"canary\"}[1m]))) * 1000",
           "legendFormat": "Canary P99",
           "refId": "B"
         }

@@ -24,7 +24,7 @@ spec:
               app: api-gateway
       ports:
         - protocol: TCP
-          port: {{ .Values.service.port | default 8080 }}
+          port: {{ .Values.service.port | default 8000 }}
   egress:
     # 1. Allow internal Cluster DNS only
     - to:
@@ -41,6 +41,17 @@ spec:
           port: 53
     # 2. Allow HTTPS egress to approved LLM API endpoints only (block IMDS & RFC1918)
     - to:
+        {{- if and .Values.networkPolicy.egress .Values.networkPolicy.egress.allowedCidrs }}
+        {{- range .Values.networkPolicy.egress.allowedCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+            except:
+              - 169.254.169.254/32
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+        {{- end }}
+        {{- else }}
         - ipBlock:
             cidr: 0.0.0.0/0
             except:
@@ -48,14 +59,18 @@ spec:
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+        {{- end }}
       ports:
         - protocol: TCP
           port: 443
-    # 3. Allow Prometheus / observability metrics export
+    # 3. Allow Prometheus / observability metrics export (monitoring + observability namespaces)
     - to:
         - namespaceSelector:
             matchLabels:
               name: monitoring
+        - namespaceSelector:
+            matchLabels:
+              name: observability
       ports:
         - protocol: TCP
           port: 9090

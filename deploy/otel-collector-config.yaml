@@ -41,7 +41,8 @@ data:
           insecure: false
       prometheus:
         endpoint: 0.0.0.0:8889
-        namespace: pvs
+        # Instruments already carry the `pvs.` prefix; keep namespace empty to avoid `pvs_pvs_*`.
+        namespace: ""
 
     service:
       pipelines:

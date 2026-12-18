@@ -11,12 +11,12 @@ replicaCount: 3
 
 image:
   repository: ghcr.io/vfcarida/product-value-system
-  tag: "v4.26.0"
+  tag: "v4.34.0"
   pullPolicy: Always
 
 service:
   type: ClusterIP
-  port: 8080
+  port: 8000
 
 # gVisor runtime configuration (runsc)
 runtime:
@@ -76,7 +76,7 @@ probes:
     initialDelaySeconds: 30
     periodSeconds: 10
   readiness:
-    path: /health/ready
+    path: /ready
     initialDelaySeconds: 10
     periodSeconds: 5
 
@@ -93,7 +93,7 @@ networkPolicy:
               name: api-gateway
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8000
   egress:
     allowDNS: true
     blockIMDS: true
@@ -121,11 +121,16 @@ falco:
     pagerduty:
       enabled: false
 
-# Schedule onto gVisor-enabled node pool only
+# Schedule onto gVisor-enabled EKS sandbox node pool
 nodeSelector:
+  pvs.io/node-role: "sandbox"
   gvisor-enabled: "true"
 
 tolerations:
+  - key: "pvs.io/sandbox"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
   - key: "gvisor-workload"
     operator: "Exists"
     effect: "NoSchedule"

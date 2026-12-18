@@ -282,58 +282,16 @@ class FalcoRuleEngine:
         if not event.in_container:
             return []
 
-        matches: list[FalcoMatch] = []
         escape_bins = {str(x) for x in self.lists.get("escape_binaries", set())}
         priv_bins = {str(x) for x in self.lists.get("privilege_escalation_binaries", set())}
-        allowed_ports = {int(x) for x in self.lists.get("allowed_ai_egress_ports", {53, 443, 9090})}
+        allowed_ports = {
+            int(x) for x in self.lists.get("allowed_ai_egress_ports", {53, 443, 9090})
+        }
 
+        matches: list[FalcoMatch] = []
         for rule in self.rules:
             name = str(rule["rule"])
-            fired = False
-            if name == "Container Escape Attempt" and event.event_type == "spawned_process":
-                fired = (
-                    event.proc_name in escape_bins
-                    or "nsenter" in event.cmdline
-                    or "unshare" in event.cmdline
-                    or event.fd_name.startswith("/var/run/docker.sock")
-                    or event.fd_name.startswith("/run/containerd")
-                )
-            elif name == "Suspicious Filesystem Access" and event.event_type in {
-                "open_read",
-                "open_write",
-            }:
-                fired = any(
-                    event.fd_name.startswith(prefix)
-                    for prefix in (
-                        "/proc/kcore",
-                        "/proc/sysrq-trigger",
-                        "/sys/kernel",
-                        "/etc/shadow",
-                        "/etc/passwd",
-                    )
-                )
-            elif name == "Unexpected Network Connection" and event.event_type == "outbound":
-                fired = event.dest_port > 0 and event.dest_port not in allowed_ports
-            elif name == "Privilege Escalation Attempt" and event.event_type == "spawned_process":
-                fired = (
-                    event.proc_name in priv_bins
-                    or "setuid" in event.cmdline
-                    or "setcap" in event.cmdline
-                    or "chmod +s" in event.cmdline
-                )
-            elif (
-                name == "AWS IMDS Metadata Exfiltration Attempt"
-                and event.event_type == "outbound"
-            ):
-                fired = event.dest_ip == "169.254.169.254"
-            elif name == "Cgroup Release Agent Escape Attempt" and event.event_type == "open_write":
-                fired = (
-                    event.fd_name.endswith("release_agent")
-                    or event.fd_name.endswith("notify_on_release")
-                    or event.fd_name == "/proc/self/mem"
-                )
-
-            if fired:
+            if self._rule_matches(name, event, escape_bins, priv_bins, allowed_ports):
                 matches.append(
                     FalcoMatch(
                         rule=name,
@@ -343,6 +301,71 @@ class FalcoRuleEngine:
                     )
                 )
         return matches
+
+    @staticmethod
+    def _is_container_escape(event: RuntimeEvent, escape_bins: set[str]) -> bool:
+        return event.event_type == "spawned_process" and (
+            event.proc_name in escape_bins
+            or "nsenter" in event.cmdline
+            or "unshare" in event.cmdline
+            or event.fd_name.startswith("/var/run/docker.sock")
+            or event.fd_name.startswith("/run/containerd")
+        )
+
+    @staticmethod
+    def _is_suspicious_fs(event: RuntimeEvent) -> bool:
+        prefixes = (
+            "/proc/kcore",
+            "/proc/sysrq-trigger",
+            "/sys/kernel",
+            "/etc/shadow",
+            "/etc/passwd",
+        )
+        return event.event_type in {"open_read", "open_write"} and any(
+            event.fd_name.startswith(prefix) for prefix in prefixes
+        )
+
+    @staticmethod
+    def _is_privilege_escalation(event: RuntimeEvent, priv_bins: set[str]) -> bool:
+        return event.event_type == "spawned_process" and (
+            event.proc_name in priv_bins
+            or "setuid" in event.cmdline
+            or "setcap" in event.cmdline
+            or "chmod +s" in event.cmdline
+        )
+
+    @staticmethod
+    def _is_cgroup_escape(event: RuntimeEvent) -> bool:
+        return event.event_type == "open_write" and (
+            event.fd_name.endswith("release_agent")
+            or event.fd_name.endswith("notify_on_release")
+            or event.fd_name == "/proc/self/mem"
+        )
+
+    def _rule_matches(
+        self,
+        name: str,
+        event: RuntimeEvent,
+        escape_bins: set[str],
+        priv_bins: set[str],
+        allowed_ports: set[int],
+    ) -> bool:
+        evaluators = {
+            "Container Escape Attempt": lambda: self._is_container_escape(event, escape_bins),
+            "Suspicious Filesystem Access": lambda: self._is_suspicious_fs(event),
+            "Unexpected Network Connection": lambda: (
+                event.event_type == "outbound"
+                and event.dest_port > 0
+                and event.dest_port not in allowed_ports
+            ),
+            "Privilege Escalation Attempt": lambda: self._is_privilege_escalation(event, priv_bins),
+            "AWS IMDS Metadata Exfiltration Attempt": lambda: (
+                event.event_type == "outbound" and event.dest_ip == "169.254.169.254"
+            ),
+            "Cgroup Release Agent Escape Attempt": lambda: self._is_cgroup_escape(event),
+        }
+        fn = evaluators.get(name)
+        return fn() if fn is not None else False
 
 
 class ZeroTrustSandboxAuditor:
@@ -364,59 +387,101 @@ class ZeroTrustSandboxAuditor:
         checks_passed: list[str] = []
         violations: list[str] = []
 
-        # 1. Validate values-security-enhanced.yaml
-        values_path = self.chart_dir / "values-security-enhanced.yaml"
-        values = _yaml_load(values_path.read_text(encoding="utf-8"))
-        if values.get("global", {}).get("security", {}).get("mode") == "zero-trust":
-            checks_passed.append("helm_values_zero_trust_mode")
-        else:
-            violations.append(
-                "values-security-enhanced.yaml missing global.security.mode=zero-trust"
-            )
+        self._audit_helm_values(checks_passed, violations)
+        self._audit_k8s_templates(checks_passed, violations)
+        seccomp_count, falco_count = self._audit_profiles_and_falco(checks_passed, violations)
 
-        if values.get("runtime", {}).get("class") == "gvisor":
-            checks_passed.append("gvisor_runtime_configured")
-        else:
-            violations.append("values-security-enhanced.yaml runtime.class != gvisor")
+        passed = len(violations) == 0
+        rating = "A" if passed else ("B" if len(violations) <= 2 else "C")
+        return ZeroTrustAuditReport(
+            passed=passed,
+            checks_passed=checks_passed,
+            violations=violations,
+            seccomp_allowed_count=seccomp_count,
+            falco_rule_count=falco_count,
+            security_rating=rating,
+        )
 
+    @staticmethod
+    def _record_check(
+        condition: bool,
+        passed_label: str,
+        violation_msg: str,
+        checks_passed: list[str],
+        violations: list[str],
+    ) -> None:
+        if condition:
+            checks_passed.append(passed_label)
+        else:
+            violations.append(violation_msg)
+
+    def _audit_helm_values(self, checks_passed: list[str], violations: list[str]) -> None:
+        values = _yaml_load(
+            (self.chart_dir / "values-security-enhanced.yaml").read_text(encoding="utf-8")
+        )
         pod_sc = values.get("podSecurityContext", {})
         cont_sc = values.get("securityContext", {})
-        if pod_sc.get("runAsNonRoot") is True and int(pod_sc.get("runAsUser", 0)) >= 1000:
-            checks_passed.append("pod_non_root_enforced")
-        else:
-            violations.append("Pod securityContext must enforce runAsNonRoot=true and UID>=1000")
+        caps = cont_sc.get("capabilities", {})
+        selinux_level = str(pod_sc.get("seLinuxOptions", {}).get("level", ""))
 
-        if (
+        self._record_check(
+            values.get("global", {}).get("security", {}).get("mode") == "zero-trust",
+            "helm_values_zero_trust_mode",
+            "values-security-enhanced.yaml missing global.security.mode=zero-trust",
+            checks_passed,
+            violations,
+        )
+        self._record_check(
+            values.get("runtime", {}).get("class") == "gvisor",
+            "gvisor_runtime_configured",
+            "values-security-enhanced.yaml runtime.class != gvisor",
+            checks_passed,
+            violations,
+        )
+        self._record_check(
+            pod_sc.get("runAsNonRoot") is True and int(pod_sc.get("runAsUser", 0)) >= 1000,
+            "pod_non_root_enforced",
+            "Pod securityContext must enforce runAsNonRoot=true and UID>=1000",
+            checks_passed,
+            violations,
+        )
+        self._record_check(
             cont_sc.get("allowPrivilegeEscalation") is False
             and cont_sc.get("readOnlyRootFilesystem") is True
-            and cont_sc.get("capabilities", {}).get("drop") == ["ALL"]
-            and cont_sc.get("capabilities", {}).get("add") == []
-        ):
-            checks_passed.append("container_least_privilege_capabilities_dropped")
-        else:
-            violations.append("Container securityContext does not enforce drop ALL + ro rootfs")
+            and caps.get("drop") == ["ALL"]
+            and caps.get("add") == [],
+            "container_least_privilege_capabilities_dropped",
+            "Container securityContext does not enforce drop ALL + ro rootfs",
+            checks_passed,
+            violations,
+        )
+        self._record_check(
+            values.get("serviceAccount", {}).get("automountServiceAccountToken") is False,
+            "service_account_token_automount_disabled",
+            "automountServiceAccountToken must be false",
+            checks_passed,
+            violations,
+        )
+        self._record_check(
+            MACProfileValidator.validate_selinux_mcs(selinux_level),
+            "selinux_mcs_isolation_configured",
+            f"Invalid SELinux MCS level: {selinux_level!r}",
+            checks_passed,
+            violations,
+        )
 
-        if values.get("serviceAccount", {}).get("automountServiceAccountToken") is False:
-            checks_passed.append("service_account_token_automount_disabled")
-        else:
-            violations.append("automountServiceAccountToken must be false")
-
-        selinux_level = str(pod_sc.get("seLinuxOptions", {}).get("level", ""))
-        if MACProfileValidator.validate_selinux_mcs(selinux_level):
-            checks_passed.append("selinux_mcs_isolation_configured")
-        else:
-            violations.append(f"Invalid SELinux MCS level: {selinux_level!r}")
-
-        # 2. Validate gVisor RuntimeClass template
+    def _audit_k8s_templates(self, checks_passed: list[str], violations: list[str]) -> None:
         rc_text = (self.chart_dir / "templates" / "gvisor-runtime-class.yaml").read_text(
             encoding="utf-8"
         )
-        if "kind: RuntimeClass" in rc_text and "handler: runsc" in rc_text:
-            checks_passed.append("gvisor_runtimeclass_handler_runsc")
-        else:
-            violations.append("gvisor-runtime-class.yaml missing RuntimeClass with handler: runsc")
+        self._record_check(
+            "kind: RuntimeClass" in rc_text and "handler: runsc" in rc_text,
+            "gvisor_runtimeclass_handler_runsc",
+            "gvisor-runtime-class.yaml missing RuntimeClass with handler: runsc",
+            checks_passed,
+            violations,
+        )
 
-        # 3. Validate secure Deployment template
         dep_text = (self.chart_dir / "templates" / "deployment-secure.yaml").read_text(
             encoding="utf-8"
         )
@@ -425,23 +490,41 @@ class ZeroTrustSandboxAuditor:
             ("hostPID: false", "host_pid_disabled"),
             ("hostIPC: false", "host_ipc_disabled"),
             ("runtimeClassName:", "deployment_uses_gvisor_runtimeclass"),
-            ("container.apparmor.security.beta.kubernetes.io/agent", "apparmor_annotation_present"),
         ):
-            if marker in dep_text:
-                checks_passed.append(label)
-            else:
-                violations.append(f"deployment-secure.yaml missing {marker!r}")
+            self._record_check(
+                marker in dep_text,
+                label,
+                f"deployment-secure.yaml missing {marker!r}",
+                checks_passed,
+                violations,
+            )
 
-        # 4. Validate zero-trust NetworkPolicy template
+        has_apparmor = (
+            "appArmorProfile:" in dep_text
+            or "container.apparmor.security.beta.kubernetes.io/agent" in dep_text
+        )
+        self._record_check(
+            has_apparmor,
+            "apparmor_profile_present",
+            "deployment-secure.yaml missing K8s 1.30+ GA appArmorProfile or AppArmor annotation",
+            checks_passed,
+            violations,
+        )
+
         np_text = (self.chart_dir / "templates" / "network-policy-zero-trust.yaml").read_text(
             encoding="utf-8"
         )
-        if "169.254.169.254/32" in np_text and "mode: STRICT" in np_text:
-            checks_passed.append("zero_trust_netpol_imds_blocked_and_strict_mtls")
-        else:
-            violations.append("network-policy-zero-trust.yaml missing IMDS block or STRICT mTLS")
+        self._record_check(
+            "169.254.169.254/32" in np_text and "mode: STRICT" in np_text,
+            "zero_trust_netpol_imds_blocked_and_strict_mtls",
+            "network-policy-zero-trust.yaml missing IMDS block or STRICT mTLS",
+            checks_passed,
+            violations,
+        )
 
-        # 5. Validate Seccomp profile
+    def _audit_profiles_and_falco(
+        self, checks_passed: list[str], violations: list[str]
+    ) -> tuple[int, int]:
         seccomp = SeccompProfileValidator.from_configmap_template(
             self.chart_dir / "templates" / "seccomp-profile-configmap.yaml"
         )
@@ -451,7 +534,6 @@ class ZeroTrustSandboxAuditor:
         else:
             violations.extend(sc_issues)
 
-        # 6. Validate AppArmor profile
         mac = MACProfileValidator.from_configmap_template(
             self.chart_dir / "templates" / "apparmor-profile-configmap.yaml"
         )
@@ -461,7 +543,6 @@ class ZeroTrustSandboxAuditor:
         else:
             violations.extend(aa_issues)
 
-        # 7. Validate Falco rules, config, and DaemonSet
         falco_engine = FalcoRuleEngine.from_yaml(
             self.chart_dir / "falco" / "falco-rules-ai-agent.yaml"
         )
@@ -474,29 +555,25 @@ class ZeroTrustSandboxAuditor:
         falco_cfg = _yaml_load(
             (self.chart_dir / "falco" / "falco-config.yaml").read_text(encoding="utf-8")
         )
-        if falco_cfg.get("json_output") is True and falco_cfg.get("engine", {}).get("kind"):
-            checks_passed.append("falco_config_valid")
-        else:
-            violations.append("falco-config.yaml missing json_output or engine configuration")
+        self._record_check(
+            falco_cfg.get("json_output") is True and bool(falco_cfg.get("engine", {}).get("kind")),
+            "falco_config_valid",
+            "falco-config.yaml missing json_output or engine configuration",
+            checks_passed,
+            violations,
+        )
 
         falco_ds_docs = _yaml_load_all(
             (self.chart_dir / "falco" / "falco-daemonset.yaml").read_text(encoding="utf-8")
         )
-        if any(isinstance(d, dict) and d.get("kind") == "DaemonSet" for d in falco_ds_docs):
-            checks_passed.append("falco_daemonset_valid")
-        else:
-            violations.append("falco-daemonset.yaml missing DaemonSet manifest")
-
-        passed = len(violations) == 0
-        rating = "A" if passed else ("B" if len(violations) <= 2 else "C")
-        return ZeroTrustAuditReport(
-            passed=passed,
-            checks_passed=checks_passed,
-            violations=violations,
-            seccomp_allowed_count=len(seccomp.allowed_syscalls),
-            falco_rule_count=len(falco_engine.rules),
-            security_rating=rating,
+        self._record_check(
+            any(isinstance(d, dict) and d.get("kind") == "DaemonSet" for d in falco_ds_docs),
+            "falco_daemonset_valid",
+            "falco-daemonset.yaml missing DaemonSet manifest",
+            checks_passed,
+            violations,
         )
+        return len(seccomp.allowed_syscalls), len(falco_engine.rules)
 
 
 __all__ = [

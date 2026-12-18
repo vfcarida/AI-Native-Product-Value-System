@@ -1,4 +1,6 @@
-{{- if and .Values.global .Values.global.security .Values.global.security.enabled (eq (.Values.runtime.class | default "gvisor") "gvisor") }}
+{{- $secEnabled := and .Values.global .Values.global.security .Values.global.security.enabled -}}
+{{- $sandboxGvisor := and .Values.sandboxPool (eq (.Values.sandboxPool.runtimeClassName | default "") "gvisor") -}}
+{{- if or (and $secEnabled (eq (.Values.runtime.class | default "gvisor") "gvisor")) $sandboxGvisor }}
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
@@ -9,8 +11,13 @@ metadata:
 handler: runsc
 scheduling:
   nodeSelector:
+    pvs.io/node-role: "sandbox"
     gvisor-enabled: "true"
   tolerations:
+    - key: "pvs.io/sandbox"
+      operator: "Equal"
+      value: "true"
+      effect: "NoSchedule"
     - key: "gvisor-workload"
       operator: "Exists"
       effect: "NoSchedule"
@@ -23,7 +30,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: gvisor-config
-  namespace: kube-system
+  namespace: {{ .Values.runtime.configNamespace | default .Release.Namespace }}
   labels:
     {{- include "pvs.labels" . | nindent 4 }}
 data:

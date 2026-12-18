@@ -18,13 +18,14 @@ spec:
   template:
     metadata:
       labels:
+        {{- include "pvs.selectorLabels" . | nindent 8 }}
+        component: api
         app: product-value-agent
         security.level: high
         security.pvs.io/runtime: {{ .Values.runtime.class | default "gvisor" }}
       annotations:
-        container.apparmor.security.beta.kubernetes.io/agent: localhost/ai-agent-strict
         prometheus.io/scrape: "true"
-        prometheus.io/port: {{ .Values.service.port | default 8080 | quote }}
+        prometheus.io/port: {{ .Values.service.port | default 8000 | quote }}
     spec:
       runtimeClassName: {{ .Values.runtime.class | default "gvisor" }}
       serviceAccountName: {{ .Values.serviceAccount.name | default "ai-agent-limited" }}
@@ -50,7 +51,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port | default 8080 }}
+              containerPort: {{ .Values.service.port | default 8000 }}
               protocol: TCP
           securityContext:
             allowPrivilegeEscalation: false
@@ -62,6 +63,9 @@ spec:
               drop:
                 - ALL
               add: []
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: ai-agent-strict
             seccompProfile:
               type: Localhost
               localhostProfile: profiles/ai-agent-strict.json
@@ -100,8 +104,13 @@ spec:
           emptyDir:
             sizeLimit: "500Mi"
       nodeSelector:
+        pvs.io/node-role: "sandbox"
         gvisor-enabled: "true"
       tolerations:
+        - key: "pvs.io/sandbox"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
         - key: "gvisor-workload"
           operator: "Exists"
           effect: "NoSchedule"

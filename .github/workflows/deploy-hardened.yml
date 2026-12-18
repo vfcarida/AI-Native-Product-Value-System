@@ -41,8 +41,10 @@ env:
 
 jobs:
   # Gate 1: Security Scan (Trivy + Snyk/pip-audit + CodeQL SAST + SBOM + License)
+  # Guarded on push to main so forks/dev pushes do not fail or deploy unexpectedly without opt-in.
   security-gate:
     name: Security Gate (Trivy + Snyk + CodeQL SAST)
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_HARDENED_AUTO_DEPLOY == 'true'
     uses: ./.github/workflows/security-scan.yml
     secrets: inherit
 
@@ -256,7 +258,7 @@ jobs:
           HELM_RELEASE: ${{ env.HELM_RELEASE }}
 
       - name: Notify on-call Slack channel
-        if: env.SLACK_WEBHOOK_URL != ''
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
         uses: slackapi/slack-github-action@v1.27.0
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

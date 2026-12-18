@@ -58,12 +58,29 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.unit
 def test_package_version_synced_to_1_0_0_and_ks_2samp_emits_zero_warnings() -> None:
-    """Package version matches pyproject.toml and ks_2samp emits zero RuntimeWarnings."""
+    """Package version matches pyproject.toml, Helm Chart, Web Portal, and CITATION.cff."""
+    import json
     import tomllib
 
+    import yaml
+
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert product_value_system.__version__ == pyproject["project"]["version"]
-    assert product_value_system.__version__ == "4.27.1"
+    expected = pyproject["project"]["version"]
+    assert product_value_system.__version__ == expected
+
+    chart = yaml.safe_load(
+        (REPO_ROOT / "deploy" / "helm" / "product-value-system" / "Chart.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert chart["version"] == expected
+    assert chart["appVersion"] == expected
+
+    web_pkg = json.loads((REPO_ROOT / "web" / "package.json").read_text(encoding="utf-8"))
+    assert web_pkg["version"] == expected
+
+    citation = yaml.safe_load((REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    assert citation["version"] == expected
 
     validator = SimulationValidator()
     with warnings.catch_warnings(record=True) as caught:

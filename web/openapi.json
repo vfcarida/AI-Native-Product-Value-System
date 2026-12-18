@@ -82,6 +82,7 @@
         "type": "object"
       },
       "ApprovalDecisionRequest": {
+        "description": "Validation schema for approval decision request configuration and payloads.",
         "properties": {
           "comment": {
             "default": "",
@@ -94,6 +95,7 @@
         "type": "object"
       },
       "CreateRunRequest": {
+        "description": "Validation schema for create run request configuration and payloads.",
         "properties": {
           "description": {
             "default": "",
@@ -161,6 +163,7 @@
         "type": "object"
       },
       "GDPRDeleteRequest": {
+        "description": "Validation schema for gdpr delete request configuration and payloads.",
         "properties": {
           "reason": {
             "maxLength": 500,
@@ -188,6 +191,7 @@
         "type": "object"
       },
       "GDPRExportRequest": {
+        "description": "Validation schema for gdpr export request configuration and payloads.",
         "properties": {
           "export_format": {
             "default": "json",
@@ -216,6 +220,7 @@
         "type": "object"
       },
       "GrantBudgetOverrideRequest": {
+        "description": "Validation schema for grant budget override request configuration and payloads.",
         "properties": {
           "additional_usd": {
             "exclusiveMinimum": 0.0,
@@ -270,6 +275,7 @@
         "type": "object"
       },
       "RecordSpendChargeRequest": {
+        "description": "Validation schema for record spend charge request configuration and payloads.",
         "properties": {
           "cache_read_tokens": {
             "default": 0,
@@ -333,6 +339,7 @@
         "type": "object"
       },
       "UpsertRepositoryRequest": {
+        "description": "Validation schema for upsert repository request configuration and payloads.",
         "properties": {
           "allowed_egress_domains": {
             "items": {
@@ -410,6 +417,7 @@
         "type": "object"
       },
       "UpsertSquadRequest": {
+        "description": "Validation schema for upsert squad request configuration and payloads.",
         "properties": {
           "daily_budget_usd": {
             "default": 50.0,
@@ -524,7 +532,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "4.1.0"
+    "version": "4.34.0"
   },
   "openapi": "3.1.0",
   "paths": {
