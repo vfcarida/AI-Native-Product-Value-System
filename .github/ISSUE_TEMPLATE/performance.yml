@@ -1,0 +1,46 @@
+name: Performance Issue
+description: Report latency regression, high memory usage, cache hit drop, or complexity bottleneck
+title: "[Perf]: "
+labels: ["performance", "triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please attach benchmark metrics or `pvs-diagnose --category=performance --verbose` output
+        so maintainers can reproduce and profile the regression.
+
+  - type: input
+    id: component
+    attributes:
+      label: Affected Component / Module
+      placeholder: "src/product_value_system/routing/advanced_router.py"
+    validations:
+      required: true
+
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Observed vs Expected Metrics
+      description: Include p50/p95/p99 latency, memory (MB), cache hit ratio, or token cost.
+      placeholder: "Observed p95: 420ms; Expected SLA: < 50ms"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction / Benchmark Command
+      render: shell
+      placeholder: "pytest tests/benchmarks/ -v"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Runtime Environment
+      description: Python version, OS, CPU/RAM, cache backend (L1/L2/Redis/pgvector).
+    validations:
+      required: true

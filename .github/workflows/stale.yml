@@ -1,0 +1,31 @@
+name: Manage Stale Issues & PRs
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    name: Mark & Close Inactive Issues/PRs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          stale-issue-message: >-
+            This issue has been marked stale due to 30 days of inactivity.
+            Comment or remove the `stale` label within 7 days to keep it open.
+          stale-pr-message: >-
+            This PR has been marked stale due to 30 days of inactivity.
+            Push an update or comment within 7 days to keep it open.
+          days-before-stale: 30
+          days-before-close: 7
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          exempt-issue-labels: "pinned,security,good first issue,rfc"
+          exempt-pr-labels: "pinned,security,work-in-progress"

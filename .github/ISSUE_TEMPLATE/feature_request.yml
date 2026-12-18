@@ -1,0 +1,65 @@
+name: Feature Request
+description: Propose a new capability, adapter, diagnostic check, or workflow enhancement
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting an improvement! For large architectural or breaking changes,
+        please also review the RFC process in `.github/GOVERNANCE.md`.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What developer, product, or operational problem does this solve?
+      placeholder: "As a platform engineer, I need..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired API, CLI flag, or architectural behavior.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Target Platform Layer
+      options:
+        - Core / Agents / Outcomes
+        - Orchestration / Harness / Saga
+        - Adapters / Caching / Routing
+        - Security / OWASP / Policy / Sandbox
+        - Evaluation / Golden Datasets
+        - Observability / SLOs / Quality Metrics
+        - Diagnostics / DevX / CLI / Portal
+        - Documentation / Community
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Other designs or workarounds evaluated.
+
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example Usage
+      description: Illustrative Python SDK or CLI snippet.
+      render: python
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution Interest
+      options:
+        - label: I am willing to submit a PR implementing this feature

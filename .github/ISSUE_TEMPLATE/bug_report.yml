@@ -1,0 +1,97 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in AI-Native Product Value System
+title: "[Bug]: "
+labels: ["bug", "triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! Before filing, consider running `pvs-diagnose --category=all --fix`
+        or checking `docs/troubleshooting/index.md`. **Never paste real API keys or secrets.**
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear and concise summary of what went wrong.
+      placeholder: "Example: WorkflowEngine raises KeyError when optional context field is omitted..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Numbered minimal steps to reproduce the issue.
+      placeholder: |
+        1. Run `./scripts/setup_dev_env.sh`
+        2. Execute `pvs-diagnose --category=adapter`
+        3. Observe error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Error Logs & Diagnostic Output
+      description: Paste redacted stack trace or `pvs-diagnose --json` summary (no secrets).
+      render: shell
+
+  - type: input
+    id: python-version
+    attributes:
+      label: Python Version
+      description: Output of `python --version`
+      placeholder: "Python 3.12.10"
+    validations:
+      required: true
+
+  - type: input
+    id: pvs-version
+    attributes:
+      label: Product Value System Version / Commit SHA
+      description: Output of `pvs-diagnose --version` or `git rev-parse --short HEAD`
+      placeholder: "4.32.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Windows (WSL2)
+        - Container / Kubernetes
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-submission Checks
+      options:
+        - label: I confirmed no secrets, tokens, or PII appear in the logs above
+          required: true
+        - label: I searched existing issues to avoid duplicates
+          required: true

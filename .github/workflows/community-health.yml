@@ -1,0 +1,61 @@
+name: Community Health & OSS Standards Gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CONTRIBUTING.md"
+      - "CODE_OF_CONDUCT.md"
+      - "CITATION.cff"
+      - ".zenodo.json"
+      - ".github/GOVERNANCE.md"
+      - ".github/SECURITY.md"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "docs/community/**"
+      - "docs/maintainers/**"
+      - "tests/community/**"
+      - ".github/workflows/community-health.yml"
+  pull_request:
+    paths:
+      - "CONTRIBUTING.md"
+      - "CODE_OF_CONDUCT.md"
+      - "CITATION.cff"
+      - ".zenodo.json"
+      - ".github/**"
+      - "docs/community/**"
+      - "docs/maintainers/**"
+      - "tests/community/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  community-health:
+    name: Validate Templates, CITATION.cff & Community Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install validation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Validate CITATION.cff (CFF 1.2.0 schema in isolated venv)
+        run: |
+          python -m venv /tmp/cff-venv
+          /tmp/cff-venv/bin/pip install --quiet cffconvert
+          /tmp/cff-venv/bin/cffconvert --validate --infile CITATION.cff
+
+      - name: Run community health & template test suite
+        run: pytest tests/community/ tests/unit/test_docs_truth.py -k "not test_python_module_cli_zero_warnings" -v

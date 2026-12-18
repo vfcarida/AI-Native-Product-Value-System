@@ -1,0 +1,30 @@
+{
+  "title": "AI-Native Product Value System",
+  "description": "A production-hardened Internal Engineering Platform (AI-Native IDP) and deterministic control plane for governed, FinOps-controlled, AI-native software delivery with OWASP LLM 10/10 security, Zero-Trust gVisor sandboxing, 15-SLO observability, causal outcome measurement, diagnostics, and DevX tooling.",
+  "creators": [
+    {
+      "name": "AI-Native Product Value System Contributors",
+      "affiliation": "AI-Native Product Value System Open Source Project"
+    }
+  ],
+  "access_right": "open",
+  "license": "Apache-2.0",
+  "keywords": [
+    "artificial-intelligence",
+    "internal-developer-platform",
+    "product-value-system",
+    "llm-agents",
+    "agent-orchestration",
+    "owasp-llm-security",
+    "finops",
+    "causal-inference"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/vfcarida/AI-Native-Product-Value-System",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ],
+  "upload_type": "software"
+}

@@ -1,0 +1,36 @@
+name: Greet New Contributors
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    name: Welcome First-Time Contributors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v1
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          issue-message: |
+            Welcome to the **AI-Native Product Value System** community, and thank you for opening your first issue!
+
+            A maintainer will triage your report within **72 hours**. While you wait:
+            - Run `pvs-diagnose --category=all --fix` or browse `docs/troubleshooting/index.md` for self-service hints
+            - Check out [CONTRIBUTING.md](https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/CONTRIBUTING.md)
+            - Explore [`good first issue`](https://github.com/vfcarida/AI-Native-Product-Value-System/labels/good%20first%20issue) tasks
+          pr-message: |
+            Thank you for opening your first Pull Request to the **AI-Native Product Value System**!
+
+            Please double-check our quick checklist:
+            - [ ] Tests added and passing (`pytest`)
+            - [ ] Lint (`ruff`), types (`mypy`), and complexity (`CC <= 15`) gates green
+            - [ ] PR template completed and `CHANGELOG.md` updated (if applicable)
+
+            A maintainer will review your PR within **72 hours**.

@@ -5,6 +5,20 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.32.0] - 2026-12-18
+
+### Added (W8-05 — Open Source Maturity & Academic Citation Package / CAP-006 / CAP-007)
+
+- **Contribution, Governance & GitHub Community Health Files**:
+  - Enhanced `CONTRIBUTING.md` (linking W8-04 `./scripts/setup_dev_env.sh`, `docs/onboarding/`, `ruff`/`mypy`/`CC <= 15`/Sphinx gates, Conventional Commits, and issue/PR templates) and `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1 enforcement impact ladder).
+  - Added 4 form-validated YAML issue templates (`.github/ISSUE_TEMPLATE/{bug_report,feature_request,documentation,performance}.yml`) + `config.yml` (private Security Advisories & Discussions routing, complementing `incident-report.md`), `.github/PULL_REQUEST_TEMPLATE.md`, `.github/GOVERNANCE.md`, `.github/SECURITY.md`, and `.github/FUNDING.yml`.
+  - Added GitHub community automation workflows: `.github/workflows/{stale,greet-new-contributors,community-health}.yml`.
+- **Academic Citation & Zenodo Integration**:
+  - Added CFF 1.2.0-compliant `CITATION.cff` (Apache-2.0) and `.zenodo.json` metadata, plus BibTeX, APA, and MLA citation blocks in `README.md`.
+- **Community & Maintainer Playbooks + Validation Tests**:
+  - Added 7 community guides (`docs/community/{index,communication,recognition,code_of_conduct_enforcement,faq,rfc_template}.md`, `meeting_notes/README.md`) and 6 maintainer guides (`docs/maintainers/{index,review_guidelines,release_process,triage_guide,onboarding,security_response}.md`).
+  - Added `tests/community/test_{templates,citation,documentation}.py` verifying template schemas, CFF 1.2.0 compliance, `.zenodo.json`, workflows, and community health completeness.
+
 ## [4.31.0] - 2026-12-18
 
 ### Added (W8-04 — Enhanced Developer Experience Tooling / DEVX-001)

@@ -11,6 +11,8 @@
 [![Test Suite](https://img.shields.io/badge/tests-4%2C890%2B%20Python%20%2B%20Web%20Suite-009688?style=for-the-badge)](tests/README.md)
 [![Code Complexity](https://img.shields.io/badge/complexity-Radon%20Grade%20A%20(Avg%20%3C5)-2F855A?style=for-the-badge)](docs/metrics/index.md)
 [![Mutation Testing](https://img.shields.io/badge/mutation-mutmut%20%3E%3D75%25%20Gate-2B6CB0?style=for-the-badge)](docs/metrics/mutation_testing_guide.md)
+[![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen?style=for-the-badge)](CONTRIBUTING.md)
+[![Citation CFF](https://img.shields.io/badge/citation-CFF%201.2.0-orange?style=for-the-badge)](CITATION.cff)
 
 **A production-hardened Internal Engineering Platform (AI-Native IDP) and deterministic control plane for governed, FinOps-controlled, AI-native software delivery — from Jira/problem intake to verified Draft Pull Requests, enterprise audit compliance, and post-launch outcome learning.**
 
@@ -366,10 +368,40 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - **Advanced Troubleshooting System & Diagnostic CLI `pvs-diagnose` (W8-02 / DOC-003 / DEVX-001)**: [Troubleshooting Hub](docs/troubleshooting/index.md) · [Quick Reference](docs/troubleshooting/quick_reference.md) · [Emergency Procedures](docs/troubleshooting/emergency_procedures.md) — `pvs-diagnose` CLI (`click` + `rich`, `--category`, `--verbose`, `--json`, `--fix`, `--timeout`, `--live`, `explain "<err>"`, POSIX exit codes `0`/`1`/`2`), **54 isolated read-only health checks** across 6 categories (`adapter`, `network`, `config`, `integration`, `performance`, `dependency`), 12-pattern automated **Root Cause Analysis (`RootCauseAnalyzer`)** with Wave 5 telemetry correlation, prioritized copy-paste **Remediation Engine (`RemediationEngine`)**, **55-entry actionable error catalog** (`ActionableError` + backward-compatible `ModelError`/`AuthenticationError` hints), **20 Google SRE troubleshooting runbooks** (`docs/troubleshooting/runbooks/`), Sphinx API page (`docs/api/diagnostics.rst`), and `.github/workflows/diagnostics.yml` CI workflow.
 - **Code Complexity, SQALE Technical Debt & Mutation Testing (W8-03 / TEST-005 / TEST-006)**: [Metrics Hub](docs/metrics/index.md) · [Complexity Guide](docs/metrics/complexity_guide.md) · [Mutation Testing Guide](docs/metrics/mutation_testing_guide.md) · [Refactoring Playbook](docs/metrics/refactoring_playbook.md) · [Quality Gates Policy](docs/metrics/quality_gates.md) — Radon McCabe cyclomatic complexity + recursive SonarSource cognitive complexity (`ComplexityTracker`), Maintainability Index & Halstead metrics (`MaintainabilityAnalyzer`), SQALE debt quantification (`TechnicalDebtCalculator`), baseline trend ratchet (`TrendTracker` + `config/quality_baseline.json`), Matplotlib/HTML complexity dashboard (`scripts/generate_complexity_report.py`), `mutmut` `>=75%` mutation testing gate (`scripts/generate_mutation_report.py`, `.mutmut-config.py`, `.radon.cfg`), top-5 Grade-F complexity hotspots refactored to `CC <= 15` (`Harness.invoke_model`, `MLSecretDetector._score_with_ml_classifier`, `SlackHITLHandler.handle_interaction`, `AdvancedRouter._route_sync`, `EnhancedAgentLoop.run`), and `.github/workflows/quality_metrics.yml`.
 - **Enhanced Developer Experience (DevX) Tooling (W8-04 / DEVX-001)**: [Onboarding Hub](docs/onboarding/index.md) · [Dev Setup](docs/onboarding/dev_environment_setup.md) · [Architecture Walkthrough](docs/onboarding/architecture_walkthrough.md) · [First Contribution](docs/onboarding/first_contribution.md) · [Day-1 Checklist](docs/onboarding/checklist.md) — interactive `pvs-repl` shell (13 commands, tab completion, persistent history, W8-02 `health` integration, `tools/pvs-debug`, `tools/pvs-dev`), `StateInspector` (agent/workflow/config/redacted LLM payload inspection), `TelemetryViewer`, `WorkflowReplayer` with RCA hints, Rich `ActionableError` + 55-entry `DEVX_ERROR_TEMPLATES` catalog (`src/product_value_system/devx/`), one-command setup (`scripts/setup_dev_env.sh`, `scripts/validate_dev_env.py`, `scripts/generate_api_key_config.py`), PEP 561 `py.typed`, and complete VSCode configuration (`.vscode/{settings,extensions,launch,tasks}.json`).
-- **Contributing Guidelines**: [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **Open Source Maturity & Academic Citation Package (W8-05 / CAP-006 / CAP-007)**: [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct (CC 2.1)](CODE_OF_CONDUCT.md) · [Governance](.github/GOVERNANCE.md) · [CITATION.cff](CITATION.cff) · [Community Hub](docs/community/index.md) · [Maintainer Hub](docs/maintainers/index.md) — 5 GitHub issue templates + private security routing (`.github/ISSUE_TEMPLATE/`), PR checklist template (`.github/PULL_REQUEST_TEMPLATE.md`), CFF 1.2.0 citation + `.zenodo.json` DOI metadata, GitHub Actions community automation (`stale.yml`, `greet-new-contributors.yml`, `community-health.yml`), and automated community health validation tests (`tests/community/`).
+- **Contributing & Community**: [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [Governance](.github/GOVERNANCE.md), [Community Hub](docs/community/index.md), and [Maintainer Guides](docs/maintainers/index.md)
 - **Changelog & Release Notes**: [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md)
 - **License**: Distributed under the **[Apache License 2.0](LICENSE)**.
 
 ---
 
-**Last Updated**: 2026-12-13
+## Citation
+
+If you use the **AI-Native Product Value System** in academic research, architecture studies, or engineering work, please cite it using [CITATION.cff](CITATION.cff) (or click **"Cite this repository"** on GitHub):
+
+**BibTeX**:
+
+```bibtex
+@software{ProductValueSystem2026,
+  author  = {{AI-Native Product Value System Contributors}},
+  title   = {AI-Native Product Value System},
+  year    = {2026},
+  version = {4.32.0},
+  license = {Apache-2.0},
+  url     = {https://github.com/vfcarida/AI-Native-Product-Value-System}
+}
+```
+
+**APA**:
+
+> AI-Native Product Value System Contributors. (2026). *AI-Native Product Value System* (Version 4.32.0) [Computer software]. https://github.com/vfcarida/AI-Native-Product-Value-System
+
+**MLA**:
+
+> AI-Native Product Value System Contributors. *AI-Native Product Value System*. Version 4.32.0, 2026, https://github.com/vfcarida/AI-Native-Product-Value-System.
+
+For versioned Zenodo DOIs once published on GitHub Releases, see [Release Process & Zenodo DOI](docs/maintainers/release_process.md).
+
+---
+
+**Last Updated**: 2026-12-18

@@ -85,3 +85,8 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [FinOps Cost Management](COST_MANAGEMENT.md)
 - [Non-Punitive SPACE & DORA DevX Metrics](devx-metrics.md)
 - [Code Complexity, SQALE Debt & Mutation Testing (W8-03)](metrics/index.md) · [Complexity Guide](metrics/complexity_guide.md) · [Mutation Testing](metrics/mutation_testing_guide.md) · [Refactoring Playbook](metrics/refactoring_playbook.md) · [Quality Gates Policy](metrics/quality_gates.md)
+
+## 7. Community, Governance & Maintainers (W8-05)
+- [Contributing Guidelines](../CONTRIBUTING.md) · [Code of Conduct (CC 2.1)](../CODE_OF_CONDUCT.md) · [Governance Model](../.github/GOVERNANCE.md) · [Academic Citation (`CITATION.cff`)](../CITATION.cff)
+- [Community Hub](community/index.md) · [Communication](community/communication.md) · [Recognition](community/recognition.md) · [Enforcement](community/code_of_conduct_enforcement.md) · [RFC Template](community/rfc_template.md) · [FAQ](community/faq.md) · [Meeting Notes](community/meeting_notes/README.md)
+- [Maintainer Hub](maintainers/index.md) · [Review Guidelines](maintainers/review_guidelines.md) · [Release Process & Zenodo DOI](maintainers/release_process.md) · [Triage Guide](maintainers/triage_guide.md) · [Maintainer Onboarding](maintainers/onboarding.md) · [Security Response](maintainers/security_response.md)

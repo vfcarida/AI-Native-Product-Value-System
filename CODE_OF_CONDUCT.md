@@ -52,8 +52,14 @@ an individual is officially representing the community in public spaces.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement via the project's
-security and maintainer contact channels listed in [SECURITY.md](SECURITY.md).
-All complaints will be reviewed and investigated promptly and fairly.
+private maintainer and security contact channels listed in [SECURITY.md](SECURITY.md)
+and [.github/SECURITY.md](.github/SECURITY.md). All complaints will be reviewed
+and investigated promptly and fairly.
+
+Community leaders follow the four-step Contributor Covenant Community Impact
+Guidelines (**1. Correction -> 2. Warning -> 3. Temporary Ban -> 4. Permanent
+Ban**). See [docs/community/code_of_conduct_enforcement.md](docs/community/code_of_conduct_enforcement.md)
+for full investigation timelines and appeal procedures.
 
 ## Attribution
 

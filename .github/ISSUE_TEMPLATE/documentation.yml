@@ -1,0 +1,47 @@
+name: Documentation Improvement
+description: Report missing, unclear, or outdated documentation, examples, or runbooks
+title: "[Docs]: "
+labels: ["documentation", "triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help us keep our Sphinx API portal, runbooks, and onboarding guides accurate and clear!
+
+  - type: input
+    id: location
+    attributes:
+      label: Affected File or Page URL
+      description: Path in `docs/` or README section.
+      placeholder: "docs/onboarding/dev_environment_setup.md"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: doc-type
+    attributes:
+      label: Documentation Issue Type
+      options:
+        - Missing guide or API example
+        - Broken link or outdated command
+        - Unclear explanation / typo
+        - Runbook or troubleshooting gap
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Description & Suggested Improvement
+      description: Explain what was confusing or inaccurate and how to improve it.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: pr-offer
+    attributes:
+      label: Contribution
+      options:
+        - label: I can submit a PR with this documentation improvement

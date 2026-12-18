@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/vfcarida/AI-Native-Product-Value-System/security/advisories/new
+    about: Never open public issues for security vulnerabilities. Report privately via GitHub Security Advisories.
+  - name: Questions, Ideas & RFCs (GitHub Discussions)
+    url: https://github.com/vfcarida/AI-Native-Product-Value-System/discussions
+    about: Ask usage questions, propose architectural RFCs, or share showcases with the community.
+  - name: Troubleshooting Hub & Runbooks
+    url: https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/docs/troubleshooting/index.md
+    about: Run `pvs-diagnose --category=all --fix` or browse 20 Google SRE runbooks before opening a bug report.
