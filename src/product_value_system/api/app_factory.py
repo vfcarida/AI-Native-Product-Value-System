@@ -123,6 +123,7 @@ class ProductionSettings:
     enable_finops: bool = True
     enable_feature_flags: bool = True
     enable_fabric: bool = True
+    enable_product_platform: bool = True
     enable_worker: bool = True
     repo_root: str = ""
     workflow_engine: str = "local"
@@ -248,6 +249,9 @@ class ProductionSettings:
             enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
             enable_feature_flags=_parse_bool(environ.get("PVS_ENABLE_FEATURE_FLAGS"), True),
             enable_fabric=_parse_bool(environ.get("PVS_ENABLE_FABRIC"), True),
+            enable_product_platform=_parse_bool(
+                environ.get("PVS_ENABLE_PRODUCT_PLATFORM"), True
+            ),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
             repo_root=environ.get("PVS_REPO_ROOT", ""),
             workflow_engine=workflow_engine_mode,
@@ -459,6 +463,64 @@ def _build_context_graph(database_url: str, store: DurableRunStore) -> Any:
         return EngineeringContextGraph(store=SQLiteContextGraphStore(":memory:"))
     return EngineeringContextGraph(
         store=SQLiteContextGraphStore(database_url.removeprefix("sqlite:///"))
+    )
+
+
+def _build_product_store(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate ``SQLiteProductPlatformStore`` sharing the active SQLite path when local."""
+    from product_value_system.persistence.product_store import SQLiteProductPlatformStore
+
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteProductPlatformStore(str(store_path))
+    if not database_url or database_url == ":memory:" or database_url.startswith(
+        ("postgresql://", "postgres://")
+    ):
+        return SQLiteProductPlatformStore(":memory:")
+    return SQLiteProductPlatformStore(database_url.removeprefix("sqlite:///"))
+
+
+def _mount_product_platform_routers(
+    app: FastAPI,
+    *,
+    cfg: ProductionSettings,
+    product_store: Any | None,
+    context_graph: Any | None,
+    authenticator: ControlPlaneAuthenticator,
+    rate_limiter: DistributedRateLimiter,
+    audit: AuditLogger | None,
+) -> None:
+    """Mount Wave 11 Product Platform, AG-UI Copilot, and Discovery/Twin Lab routers."""
+    if not cfg.enable_product_platform or product_store is None:
+        return
+    from product_value_system.api.routes.copilot import create_copilot_router
+    from product_value_system.api.routes.discovery_lab import create_discovery_lab_router
+    from product_value_system.api.routes.product_platform import create_product_platform_router
+
+    app.include_router(
+        create_copilot_router(
+            product_store=product_store,
+            authenticator=authenticator,
+            rate_limiter=rate_limiter,
+            context_graph=context_graph,
+        )
+    )
+    app.include_router(
+        create_product_platform_router(
+            product_store=product_store,
+            authenticator=authenticator,
+            rate_limiter=rate_limiter,
+            audit_logger=audit,
+            context_graph=context_graph,
+        )
+    )
+    app.include_router(
+        create_discovery_lab_router(
+            product_store=product_store,
+            authenticator=authenticator,
+            rate_limiter=rate_limiter,
+        )
     )
 
 
@@ -733,6 +795,7 @@ def _build_lifespan(
     worker: DurableRunWorker | None,
     github_app: Any | None,
     context_graph: Any | None = None,
+    product_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -750,6 +813,7 @@ def _build_lifespan(
         await job_queue.initialize()
         await _maybe_await(managed_audit_store, "initialize")
         await _maybe_await(context_graph, "initialize")
+        await _maybe_await(product_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -762,6 +826,7 @@ def _build_lifespan(
             state["started"] = False
             await _maybe_await(worker, "stop")
             await job_queue.close()
+            await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
             await _maybe_await(finops, "close")
             await platform_store.close()
@@ -860,6 +925,7 @@ def create_production_app(
     jwks_resolver: JWKSKeyResolver | None = None,
     flag_repository: Any | None = None,
     context_graph: Any | None = None,
+    product_store: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
@@ -935,6 +1001,15 @@ def create_production_app(
         if context_graph is not None
         else (_build_context_graph(cfg.database_url, store) if cfg.enable_fabric else None)
     )
+    active_product_store = (
+        product_store
+        if product_store is not None
+        else (
+            _build_product_store(cfg.database_url, store)
+            if cfg.enable_product_platform
+            else None
+        )
+    )
     app = create_app(
         metrics=active_metrics,
         metrics_api_key=cfg.metrics_api_key,
@@ -970,6 +1045,15 @@ def create_production_app(
         context_graph=active_context_graph,
         repo_root=resolved_repo_root,
     )
+    _mount_product_platform_routers(
+        app,
+        cfg=cfg,
+        product_store=active_product_store,
+        context_graph=active_context_graph,
+        authenticator=authenticator,
+        rate_limiter=rate_limiter,
+        audit=active_audit,
+    )
     app.router.lifespan_context = _build_lifespan(
         cfg=cfg,
         state=state,
@@ -983,6 +1067,7 @@ def create_production_app(
         worker=active_worker,
         github_app=active_github_app,
         context_graph=active_context_graph,
+        product_store=active_product_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -999,6 +1084,7 @@ def create_production_app(
     app.state.github_app_client = active_github_app
     app.state.flag_repository = active_flag_repo
     app.state.context_graph = active_context_graph
+    app.state.product_store = active_product_store
     return app
 
 

@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-18
+
+### Added (Wave 11.1 + 11.2 — AI-Native Product Value Platform: Antigravity Co-Pilot, Memory Hub, Discovery OST, Digital Twin Lab & Experiment Designer)
+
+- **Product Platform Entity & Alembic `010` (`Wave 11.1`)**:
+  - Added Alembic revision `010_product_platform_initiatives_and_memory.py` (`3a4b5c6d7e8f`) creating `initiatives`, `product_memories`, `discovery_artifacts`, `simulation_sessions`, `product_experiments`, `copilot_sessions`, `copilot_messages`, and `work_items`.
+  - Added non-blocking async `SQLiteProductPlatformStore` (`persistence/product_store.py`) with OWASP ASI06 SHA-256 memory integrity checksums (`compute_memory_checksum`) and Memory Inbox arbitration (`pending_review` → `approved` / `rejected`).
+  - Fixed `PostgresPlatformCatalogStore.upsert_squad` (`persistence/platform_store.py`) and `UpsertSquadRequest` (`api/routes/squads.py`) to persist and expose `organization`, `budget_tier`, and `team_memory`.
+- **Conversational AG-UI SSE Co-Pilot (`Wave 11.1`)**:
+  - Added `src/product_value_system/copilot/` (`AGUIEvent`, `AGUIEventType`, `PlatformCopilotEngine`) and mounted `POST/GET /api/v1/copilot/sessions` + `POST /api/v1/copilot/sessions/{id}/messages` streaming AG-UI SSE frames (`run.started`, `context.snapshot`, `tool.call.*`, `text.delta`, `genui.card`, `memory.proposal`, `run.finished`).
+  - Built global Antigravity-style `CopilotDrawer` (`web/src/components/CopilotDrawer.tsx`, `⌘K` shortcut, Context Pills, inline Generative UI cards, inline Memory Inbox approval) and upgraded `PortalShell` with role-focus tabs (`All` / `PM/UX` / `Eng` / `Gov`) and active Initiative selector.
+- **Product Studio, Memory Hub, Discovery OST, Digital Twin Lab & Experiments (`Wave 11.1 + 11.2`)**:
+  - Mounted `/api/v1/initiatives/*`, `/api/v1/memory/*` (including `/api/v1/memory/graph`), `/api/v1/discovery/*`, `/api/v1/simulations/*` (50 personas, 50 TinyTroupe scenarios, Realism Evaluator, live SSE stream), and `/api/v1/experiments/*` (interactive Power Analysis + MDE sensitivity curve with slim-container pure-Python fallback).
+  - Shipped 5 new Next.js 15 visual workbenches: `/studio`, `/memory` (`@xyflow/react` Knowledge Graph + Memory Inbox), `/discovery` (`@xyflow/react` Opportunity Solution Tree + PII-redacted interview synthesis + contradiction detector), `/simulations` (Digital Twin Focus Group Lab), and `/experiments` (`recharts` Power Analysis Designer).
+
 ## [5.0.0] - 2026-12-18
 
 ### Added (Wave 9.3 / Wave 10 — AI Fabric & Nested Factory Loops)

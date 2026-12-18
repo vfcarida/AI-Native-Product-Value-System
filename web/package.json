@@ -1,6 +1,6 @@
 {
   "name": "@pvs/web-portal",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "description": "Internal Engineering Platform (AI-Native IDP) Web Portal for AI-Native Product Value System",
   "scripts": {
@@ -14,10 +14,12 @@
     "generate:api": "openapi-typescript ./openapi.json -o ./src/lib/api/openapi.generated.ts"
   },
   "dependencies": {
+    "@xyflow/react": "^13.1.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",

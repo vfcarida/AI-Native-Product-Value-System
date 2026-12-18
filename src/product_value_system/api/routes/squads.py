@@ -42,6 +42,9 @@ class UpsertSquadRequest(BaseModel):
     daily_budget_usd: float = Field(default=50.0, gt=0.0)
     per_run_budget_usd: float = Field(default=5.0, gt=0.0)
     soft_alert_pct: float = Field(default=0.80, gt=0.0, lt=1.0)
+    organization: str = Field(default="default", max_length=128)
+    budget_tier: str = Field(default="$$", max_length=16)
+    team_memory: dict[str, Any] = Field(default_factory=dict)
 
 
 class UpsertRepositoryRequest(BaseModel):
@@ -111,6 +114,9 @@ def create_platform_catalog_router(
             daily_budget_usd=payload.daily_budget_usd,
             per_run_budget_usd=payload.per_run_budget_usd,
             soft_alert_pct=payload.soft_alert_pct,
+            organization=payload.organization,
+            budget_tier=payload.budget_tier,
+            team_memory=payload.team_memory,
         )
         saved = await platform_store.upsert_squad(rec)
         if audit_logger is not None:

@@ -157,6 +157,235 @@
         "title": "ContextIndexRequest",
         "type": "object"
       },
+      "CreateCopilotSessionRequest": {
+        "description": "Payload to open a new context-aware conversational Co-Pilot session.",
+        "properties": {
+          "active_route": {
+            "default": "/studio",
+            "maxLength": 128,
+            "title": "Active Route",
+            "type": "string"
+          },
+          "context_pills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Context Pills",
+            "type": "array"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "title": {
+            "default": "Product Copilot Session",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "CreateCopilotSessionRequest",
+        "type": "object"
+      },
+      "CreateExperimentRequest": {
+        "description": "Payload to save an A/B experiment design linked to an Initiative.",
+        "properties": {
+          "alpha": {
+            "default": 0.05,
+            "exclusiveMaximum": 0.25,
+            "exclusiveMinimum": 0.001,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "baseline_rate": {
+            "default": 0.1,
+            "exclusiveMaximum": 0.999,
+            "exclusiveMinimum": 0.001,
+            "title": "Baseline Rate",
+            "type": "number"
+          },
+          "daily_traffic": {
+            "default": 2000,
+            "maximum": 10000000.0,
+            "minimum": 10.0,
+            "title": "Daily Traffic",
+            "type": "integer"
+          },
+          "guardrails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          },
+          "hypothesis": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "mde_relative": {
+            "default": 0.15,
+            "exclusiveMaximum": 2.0,
+            "exclusiveMinimum": 0.01,
+            "title": "Mde Relative",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "power": {
+            "default": 0.8,
+            "exclusiveMaximum": 0.999,
+            "exclusiveMinimum": 0.5,
+            "title": "Power",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "hypothesis"
+        ],
+        "title": "CreateExperimentRequest",
+        "type": "object"
+      },
+      "CreateInitiativeRequest": {
+        "description": "Payload to create a new Product/Initiative workspace.",
+        "properties": {
+          "ost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ost"
+          },
+          "problem_statement": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Problem Statement",
+            "type": "string"
+          },
+          "product_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Product Name",
+            "type": "string"
+          },
+          "repo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Repo Ids",
+            "type": "array"
+          },
+          "stage": {
+            "default": "discovery",
+            "title": "Stage",
+            "type": "string"
+          },
+          "target_outcome": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Target Outcome",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_name",
+          "title"
+        ],
+        "title": "CreateInitiativeRequest",
+        "type": "object"
+      },
+      "CreateMemoryRequest": {
+        "description": "Payload to record a Product or Team memory fact (manual or agent-proposed).",
+        "properties": {
+          "category": {
+            "default": "customer_insight",
+            "maxLength": 64,
+            "title": "Category",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.95,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "content": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Content",
+            "type": "string"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "provenance": {
+            "default": "Manual product entry",
+            "maxLength": 500,
+            "title": "Provenance",
+            "type": "string"
+          },
+          "scope": {
+            "default": "product",
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "default": "approved",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "CreateMemoryRequest",
+        "type": "object"
+      },
       "CreateRunRequest": {
         "description": "Validation schema for create run request configuration and payloads.",
         "properties": {
@@ -292,6 +521,25 @@
           "enabled"
         ],
         "title": "EvaluationIngestItem",
+        "type": "object"
+      },
+      "EvidenceContradictionsRequest": {
+        "description": "Payload to detect semantic contradictions across multi-source product claims.",
+        "properties": {
+          "claims": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "minItems": 2,
+            "title": "Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claims"
+        ],
+        "title": "EvidenceContradictionsRequest",
         "type": "object"
       },
       "FlagCreate": {
@@ -725,6 +973,48 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "PowerAnalysisRequest": {
+        "description": "Payload for interactive A/B experiment statistical power & sample size sizing.",
+        "properties": {
+          "alpha": {
+            "default": 0.05,
+            "exclusiveMaximum": 0.25,
+            "exclusiveMinimum": 0.001,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "baseline_rate": {
+            "default": 0.1,
+            "exclusiveMaximum": 0.999,
+            "exclusiveMinimum": 0.001,
+            "title": "Baseline Rate",
+            "type": "number"
+          },
+          "daily_traffic": {
+            "default": 2000,
+            "maximum": 10000000.0,
+            "minimum": 10.0,
+            "title": "Daily Traffic",
+            "type": "integer"
+          },
+          "mde_relative": {
+            "default": 0.15,
+            "exclusiveMaximum": 2.0,
+            "exclusiveMinimum": 0.01,
+            "title": "Mde Relative",
+            "type": "number"
+          },
+          "power": {
+            "default": 0.8,
+            "exclusiveMaximum": 0.999,
+            "exclusiveMinimum": 0.5,
+            "title": "Power",
+            "type": "number"
+          }
+        },
+        "title": "PowerAnalysisRequest",
+        "type": "object"
+      },
       "RecordSpendChargeRequest": {
         "description": "Validation schema for record spend charge request configuration and payloads.",
         "properties": {
@@ -851,6 +1141,34 @@
         "title": "ReviewFeedbackRequest",
         "type": "object"
       },
+      "ReviewMemoryRequest": {
+        "description": "Memory Inbox human arbitration request (approve or reject an agent-inferred fact).",
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|reject)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "edited_content": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Content"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewMemoryRequest",
+        "type": "object"
+      },
       "ReviewPRRequest": {
         "description": "Request payload for executing Loop 3 Read-Only AI Review Harness on PR patches.",
         "properties": {
@@ -883,6 +1201,151 @@
           "commit_sha"
         ],
         "title": "ReviewPRRequest",
+        "type": "object"
+      },
+      "RunSimulationRequest": {
+        "description": "Payload to run a Digital Twin / TinyTroupe simulation session.",
+        "properties": {
+          "custom_persona_descriptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Custom Persona Descriptions",
+            "type": "array"
+          },
+          "custom_task": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Custom Task",
+            "type": "string"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "max_turns": {
+            "default": 6,
+            "maximum": 20.0,
+            "minimum": 2.0,
+            "title": "Max Turns",
+            "type": "integer"
+          },
+          "persona_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Persona Ids",
+            "type": "array"
+          },
+          "propose_memories": {
+            "default": true,
+            "title": "Propose Memories",
+            "type": "boolean"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          }
+        },
+        "title": "RunSimulationRequest",
+        "type": "object"
+      },
+      "SendCopilotMessageRequest": {
+        "description": "Payload to send a user prompt into a Co-Pilot session and stream AG-UI SSE.",
+        "properties": {
+          "active_route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Route"
+          },
+          "context_pills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Context Pills",
+            "type": "array"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "message": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "SendCopilotMessageRequest",
+        "type": "object"
+      },
+      "SynthesizeInterviewRequest": {
+        "description": "Payload for PII-redacted interview synthesis and Opportunity Map extraction.",
+        "properties": {
+          "append_to_ost": {
+            "default": true,
+            "title": "Append To Ost",
+            "type": "boolean"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "transcript_text": {
+            "maxLength": 50000,
+            "minLength": 10,
+            "title": "Transcript Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "transcript_text"
+        ],
+        "title": "SynthesizeInterviewRequest",
         "type": "object"
       },
       "TargetingBlockInput": {
@@ -997,6 +1460,142 @@
         "title": "ToggleRequest",
         "type": "object"
       },
+      "UpdateInitiativeRequest": {
+        "description": "Partial update payload for Initiative metadata, stage, or OST canvas.",
+        "properties": {
+          "ost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ost"
+          },
+          "problem_statement": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Statement"
+          },
+          "repo_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Ids"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "target_outcome": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Outcome"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "UpdateInitiativeRequest",
+        "type": "object"
+      },
+      "UpdateMemoryRequest": {
+        "description": "Inline edit payload for an existing memory fact.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "title": "UpdateMemoryRequest",
+        "type": "object"
+      },
       "UpsertRepositoryRequest": {
         "description": "Validation schema for upsert repository request configuration and payloads.",
         "properties": {
@@ -1078,6 +1677,12 @@
       "UpsertSquadRequest": {
         "description": "Validation schema for upsert squad request configuration and payloads.",
         "properties": {
+          "budget_tier": {
+            "default": "$$",
+            "maxLength": 16,
+            "title": "Budget Tier",
+            "type": "string"
+          },
           "daily_budget_usd": {
             "default": 50.0,
             "exclusiveMinimum": 0.0,
@@ -1108,6 +1713,12 @@
             "title": "Oidc Group Dn",
             "type": "string"
           },
+          "organization": {
+            "default": "default",
+            "maxLength": 128,
+            "title": "Organization",
+            "type": "string"
+          },
           "per_run_budget_usd": {
             "default": 5.0,
             "exclusiveMinimum": 0.0,
@@ -1132,6 +1743,11 @@
             "minLength": 1,
             "title": "Squad Id",
             "type": "string"
+          },
+          "team_memory": {
+            "additionalProperties": true,
+            "title": "Team Memory",
+            "type": "object"
           },
           "tribe": {
             "default": "",
@@ -1231,7 +1847,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.0.0"
+    "version": "5.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2074,6 +2690,446 @@
         "summary": "Trigger Gdpr Export",
         "tags": [
           "compliance-audit"
+        ]
+      }
+    },
+    "/api/v1/copilot/sessions": {
+      "get": {
+        "description": "List recent conversational Co-Pilot sessions for the current tenant.",
+        "operationId": "list_sessions_api_v1_copilot_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Sessions Api V1 Copilot Sessions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "copilot"
+        ]
+      },
+      "post": {
+        "description": "Create a persistent Co-Pilot session anchored to route and initiative.",
+        "operationId": "create_session_api_v1_copilot_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCopilotSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Session Api V1 Copilot Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Session",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
+    "/api/v1/copilot/sessions/{session_id}": {
+      "get": {
+        "description": "Fetch session metadata and full message history for ``session_id``.",
+        "operationId": "get_session_api_v1_copilot_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Session Api V1 Copilot Sessions  Session Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
+    "/api/v1/copilot/sessions/{session_id}/messages": {
+      "post": {
+        "description": "Stream an AG-UI SSE turn (token deltas, tool calls, GenUI cards, memory proposals).",
+        "operationId": "stream_copilot_message_api_v1_copilot_sessions__session_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCopilotMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Copilot Message",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
+    "/api/v1/discovery/artifacts": {
+      "get": {
+        "description": "List persisted discovery interviews and evidence artifacts.",
+        "operationId": "list_discovery_artifacts_api_v1_discovery_artifacts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "initiative_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Initiative Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Discovery Artifacts Api V1 Discovery Artifacts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Discovery Artifacts",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/discovery/evidence/contradictions": {
+      "post": {
+        "description": "Detect opposing or conflicting product claims across multi-source evidence.",
+        "operationId": "detect_evidence_contradictions_api_v1_discovery_evidence_contradictions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceContradictionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Detect Evidence Contradictions Api V1 Discovery Evidence Contradictions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detect Evidence Contradictions",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/discovery/interviews/synthesize": {
+      "post": {
+        "description": "Run PII-redacted interview synthesis and optionally expand the Initiative OST.",
+        "operationId": "synthesize_interview_api_v1_discovery_interviews_synthesize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SynthesizeInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Synthesize Interview Api V1 Discovery Interviews Synthesize Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Synthesize Interview",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/experiments": {
+      "get": {
+        "description": "List saved A/B experiment designs for the authenticated tenant.",
+        "operationId": "list_experiments_api_v1_experiments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "initiative_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Initiative Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Experiments Api V1 Experiments Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Experiments",
+        "tags": [
+          "discovery-lab"
+        ]
+      },
+      "post": {
+        "description": "Persist an A/B experiment design with computed power sizing and guardrails.",
+        "operationId": "create_experiment_api_v1_experiments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExperimentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Experiment Api V1 Experiments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Experiment",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/experiments/power-analysis": {
+      "post": {
+        "description": "Compute interactive A/B sample size, runtime, and MDE sensitivity curve.",
+        "operationId": "compute_experiment_power_api_v1_experiments_power_analysis_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerAnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Compute Experiment Power Api V1 Experiments Power Analysis Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compute Experiment Power",
+        "tags": [
+          "discovery-lab"
         ]
       }
     },
@@ -3332,6 +4388,198 @@
         ]
       }
     },
+    "/api/v1/initiatives": {
+      "get": {
+        "description": "List Product/Initiative workspaces scoped to the authenticated tenant.",
+        "operationId": "list_initiatives_api_v1_initiatives_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Initiatives Api V1 Initiatives Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Initiatives",
+        "tags": [
+          "product-platform"
+        ]
+      },
+      "post": {
+        "description": "Create a new Product/Initiative workspace with an initial Opportunity Tree.",
+        "operationId": "create_initiative_api_v1_initiatives_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInitiativeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Initiative Api V1 Initiatives Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Initiative",
+        "tags": [
+          "product-platform"
+        ]
+      }
+    },
+    "/api/v1/initiatives/{initiative_id}": {
+      "get": {
+        "description": "Fetch an Initiative with counts of linked artifacts, simulations, and memories.",
+        "operationId": "get_initiative_api_v1_initiatives__initiative_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "initiative_id",
+            "required": true,
+            "schema": {
+              "title": "Initiative Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Initiative Api V1 Initiatives  Initiative Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Initiative",
+        "tags": [
+          "product-platform"
+        ]
+      },
+      "patch": {
+        "description": "Update Initiative fields, lifecycle stage, or Opportunity Solution Tree canvas.",
+        "operationId": "update_initiative_api_v1_initiatives__initiative_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "initiative_id",
+            "required": true,
+            "schema": {
+              "title": "Initiative Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInitiativeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Initiative Api V1 Initiatives  Initiative Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Initiative",
+        "tags": [
+          "product-platform"
+        ]
+      }
+    },
     "/api/v1/mcp": {
       "post": {
         "description": "Authenticated, RBAC + Cedar-governed MCP JSON-RPC 2.0 endpoint.",
@@ -3375,6 +4623,331 @@
         "summary": "Mcp Jsonrpc Endpoint",
         "tags": [
           "protocols"
+        ]
+      }
+    },
+    "/api/v1/memory": {
+      "get": {
+        "description": "List Product & Team memories with Inbox counts and ASI06 integrity summary.",
+        "operationId": "list_memories_api_v1_memory_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "initiative_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Initiative Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Memories Api V1 Memory Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Memories",
+        "tags": [
+          "product-platform"
+        ]
+      },
+      "post": {
+        "description": "Create a SHA-256 integrity-signed Product or Team memory fact.",
+        "operationId": "create_memory_api_v1_memory_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMemoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Memory Api V1 Memory Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Memory",
+        "tags": [
+          "product-platform"
+        ]
+      }
+    },
+    "/api/v1/memory/graph": {
+      "get": {
+        "description": "Return ReactFlow-ready unified Product Memory + Engineering Context Graph.",
+        "operationId": "get_unified_memory_graph_api_v1_memory_graph_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Unified Memory Graph Api V1 Memory Graph Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Unified Memory Graph",
+        "tags": [
+          "product-platform"
+        ]
+      }
+    },
+    "/api/v1/memory/{memory_id}": {
+      "delete": {
+        "description": "Remove a memory fact from Product/Team Memory.",
+        "operationId": "delete_memory_api_v1_memory__memory_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Memory Api V1 Memory  Memory Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Memory",
+        "tags": [
+          "product-platform"
+        ]
+      },
+      "patch": {
+        "description": "Inline-edit a Product/Team memory fact and recompute its SHA-256 checksum.",
+        "operationId": "update_memory_api_v1_memory__memory_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Memory Api V1 Memory  Memory Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Memory",
+        "tags": [
+          "product-platform"
+        ]
+      }
+    },
+    "/api/v1/memory/{memory_id}/review": {
+      "post": {
+        "description": "Approve or reject a pending agent-inferred fact in the Memory Inbox.",
+        "operationId": "review_memory_api_v1_memory__memory_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewMemoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Review Memory Api V1 Memory  Memory Id  Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Memory",
+        "tags": [
+          "product-platform"
         ]
       }
     },
@@ -3780,6 +5353,278 @@
         "summary": "Reject Run",
         "tags": [
           "control-plane"
+        ]
+      }
+    },
+    "/api/v1/simulations": {
+      "get": {
+        "description": "List persisted Digital Twin simulation sessions.",
+        "operationId": "list_simulations_api_v1_simulations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "initiative_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Initiative Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Simulations Api V1 Simulations Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Simulations",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/simulations/personas": {
+      "get": {
+        "description": "List validated Digital Twin personas from the 50-template library.",
+        "operationId": "list_simulation_personas_api_v1_simulations_personas_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tech_savviness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tech Savviness"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Simulation Personas Api V1 Simulations Personas Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Simulation Personas",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/simulations/run": {
+      "post": {
+        "description": "Run a Digital Twin Focus Group simulation, score realism, and persist.",
+        "operationId": "run_simulation_api_v1_simulations_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Simulation Api V1 Simulations Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Simulation",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/simulations/scenarios": {
+      "get": {
+        "description": "List declarative Digital Twin scenarios from the 50-scenario library.",
+        "operationId": "list_simulation_scenarios_api_v1_simulations_scenarios_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complexity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complexity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Simulation Scenarios Api V1 Simulations Scenarios Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Simulation Scenarios",
+        "tags": [
+          "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/simulations/stream": {
+      "post": {
+        "description": "Stream Digital Twin Focus Group turns and realism evaluation over SSE.",
+        "operationId": "stream_simulation_api_v1_simulations_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Simulation",
+        "tags": [
+          "discovery-lab"
         ]
       }
     },

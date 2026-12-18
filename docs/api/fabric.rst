@@ -99,3 +99,18 @@ Nested Factory Loops (Loops 1–5)
 .. autoclass:: product_value_system.fabric.merge_queue.MergeQueueTrafficController
    :members:
    :show-inheritance:
+
+Conversational AG-UI Co-Pilot & Product Platform
+------------------------------------------------
+
+.. autoclass:: product_value_system.copilot.engine.PlatformCopilotEngine
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.copilot.ag_ui.AGUIEvent
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.product_store.SQLiteProductPlatformStore
+   :members:
+   :show-inheritance:

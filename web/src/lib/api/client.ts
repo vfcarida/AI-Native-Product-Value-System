@@ -1,10 +1,16 @@
 import type {
+  AGUIStreamEvent,
   AuditSearchResponse,
   AuditVerifyResponse,
   BlastRadiusResponse,
   ContextGraphQueryResponse,
+  CopilotMessageRecord,
+  CopilotSessionRecord,
   CreateRunPayload,
   DevXSummaryResponse,
+  DigitalTwinPersona,
+  DigitalTwinScenario,
+  DiscoveryArtifactRecord,
   DurableRunRecord,
   FabricConfigResponse,
   FeatureFlagAnalyticsResponse,
@@ -18,14 +24,21 @@ import type {
   GreenLaneEvaluatePayload,
   GreenLaneEvaluateResponse,
   HealthReadyResponse,
+  InitiativeRecord,
+  MemoryListResponse,
+  PowerAnalysisResponse,
+  ProductExperimentRecord,
+  ProductMemoryRecord,
   RepositoryListResponse,
   RepositoryRecord,
   RunListResponse,
   RunSSEEvent,
   SessionInfoResponse,
+  SimulationSessionRecord,
   SquadListResponse,
   SquadRecord,
   StreamConnectionState,
+  UnifiedMemoryGraphResponse,
   UpsertRepositoryPayload,
   UpsertSquadPayload,
 } from "./types";
@@ -393,6 +406,272 @@ export const pvsApi = {
         body: JSON.stringify(payload),
       }
     );
+  },
+
+  listInitiatives(stage?: string): Promise<{ count: number; initiatives: InitiativeRecord[] }> {
+    const suffix = stage ? `?stage=${encodeURIComponent(stage)}` : "";
+    return requestJson(`/api/proxy/api/v1/initiatives${suffix}`);
+  },
+
+  createInitiative(payload: {
+    product_name: string;
+    title: string;
+    problem_statement?: string;
+    target_outcome?: string;
+    stage?: string;
+    repo_ids?: string[];
+  }): Promise<InitiativeRecord> {
+    return requestJson<InitiativeRecord>("/api/proxy/api/v1/initiatives", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateInitiative(
+    initiativeId: string,
+    payload: Partial<Pick<InitiativeRecord, "title" | "problem_statement" | "target_outcome" | "stage" | "ost">>
+  ): Promise<InitiativeRecord> {
+    return requestJson<InitiativeRecord>(
+      `/api/proxy/api/v1/initiatives/${encodeURIComponent(initiativeId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  listMemories(params?: {
+    status?: string;
+    scope?: string;
+    initiative_id?: string;
+  }): Promise<MemoryListResponse> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.scope) qs.set("scope", params.scope);
+    if (params?.initiative_id) qs.set("initiative_id", params.initiative_id);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<MemoryListResponse>(`/api/proxy/api/v1/memory${suffix}`);
+  },
+
+  createMemory(payload: {
+    content: string;
+    initiative_id?: string | null;
+    scope?: string;
+    category?: string;
+    provenance?: string;
+    status?: string;
+  }): Promise<ProductMemoryRecord> {
+    return requestJson<ProductMemoryRecord>("/api/proxy/api/v1/memory", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  reviewMemory(
+    memoryId: string,
+    decision: "approve" | "reject",
+    editedContent?: string
+  ): Promise<ProductMemoryRecord> {
+    return requestJson<ProductMemoryRecord>(
+      `/api/proxy/api/v1/memory/${encodeURIComponent(memoryId)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ decision, edited_content: editedContent }),
+      }
+    );
+  },
+
+  deleteMemory(memoryId: string): Promise<{ deleted: boolean }> {
+    return requestJson(`/api/proxy/api/v1/memory/${encodeURIComponent(memoryId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  getUnifiedMemoryGraph(q = ""): Promise<UnifiedMemoryGraphResponse> {
+    const suffix = q ? `?q=${encodeURIComponent(q)}` : "";
+    return requestJson<UnifiedMemoryGraphResponse>(`/api/proxy/api/v1/memory/graph${suffix}`);
+  },
+
+  createCopilotSession(payload: {
+    title?: string;
+    initiative_id?: string | null;
+    active_route?: string;
+    context_pills?: string[];
+  }): Promise<CopilotSessionRecord> {
+    return requestJson<CopilotSessionRecord>("/api/proxy/api/v1/copilot/sessions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getCopilotSession(sessionId: string): Promise<{
+    session: CopilotSessionRecord;
+    messages: CopilotMessageRecord[];
+  }> {
+    return requestJson(`/api/proxy/api/v1/copilot/sessions/${encodeURIComponent(sessionId)}`);
+  },
+
+  async streamCopilotMessage(
+    sessionId: string,
+    payload: {
+      message: string;
+      active_route?: string;
+      initiative_id?: string | null;
+      context_pills?: string[];
+    },
+    onEvent: (ev: AGUIStreamEvent) => void
+  ): Promise<void> {
+    const res = await fetch(
+      `/api/proxy/api/v1/copilot/sessions/${encodeURIComponent(sessionId)}/messages`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok || !res.body) {
+      throw new PvsApiError(res.status, `Copilot stream failed (${res.status})`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        const dataLine = block
+          .split("\n")
+          .find((l) => l.startsWith("data:"));
+        if (!dataLine) continue;
+        try {
+          const parsed = JSON.parse(dataLine.slice(5).trim()) as AGUIStreamEvent;
+          onEvent(parsed);
+        } catch {
+          // ignore malformed keepalive
+        }
+      }
+    }
+  },
+
+  listDiscoveryArtifacts(
+    initiativeId?: string
+  ): Promise<{ count: number; artifacts: DiscoveryArtifactRecord[] }> {
+    const suffix = initiativeId
+      ? `?initiative_id=${encodeURIComponent(initiativeId)}`
+      : "";
+    return requestJson(`/api/proxy/api/v1/discovery/artifacts${suffix}`);
+  },
+
+  synthesizeInterview(payload: {
+    title: string;
+    transcript_text: string;
+    initiative_id?: string | null;
+    append_to_ost?: boolean;
+  }): Promise<{ artifact: DiscoveryArtifactRecord; ost_updated: boolean }> {
+    return requestJson("/api/proxy/api/v1/discovery/interviews/synthesize", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  detectContradictions(claims: Array<{ source: string; text: string }>): Promise<{
+    contradictions_count: number;
+    contradictions: Array<{
+      claim_a: { source: string; text: string };
+      claim_b: { source: string; text: string };
+      severity: string;
+      reason: string;
+    }>;
+  }> {
+    return requestJson("/api/proxy/api/v1/discovery/evidence/contradictions", {
+      method: "POST",
+      body: JSON.stringify({ claims }),
+    });
+  },
+
+  listSimulationPersonas(search?: string): Promise<{
+    count: number;
+    diversity: Record<string, unknown>;
+    personas: DigitalTwinPersona[];
+  }> {
+    const suffix = search ? `?search=${encodeURIComponent(search)}` : "";
+    return requestJson(`/api/proxy/api/v1/simulations/personas${suffix}`);
+  },
+
+  listSimulationScenarios(category?: string): Promise<{
+    count: number;
+    categories: Record<string, number>;
+    scenarios: DigitalTwinScenario[];
+  }> {
+    const suffix = category ? `?category=${encodeURIComponent(category)}` : "";
+    return requestJson(`/api/proxy/api/v1/simulations/scenarios${suffix}`);
+  },
+
+  listSimulations(
+    initiativeId?: string
+  ): Promise<{ count: number; simulations: SimulationSessionRecord[] }> {
+    const suffix = initiativeId
+      ? `?initiative_id=${encodeURIComponent(initiativeId)}`
+      : "";
+    return requestJson(`/api/proxy/api/v1/simulations${suffix}`);
+  },
+
+  runSimulation(payload: {
+    scenario_id?: string | null;
+    custom_task: string;
+    persona_ids: string[];
+    custom_persona_descriptions?: string[];
+    initiative_id?: string | null;
+    max_turns?: number;
+    propose_memories?: boolean;
+  }): Promise<SimulationSessionRecord> {
+    return requestJson<SimulationSessionRecord>("/api/proxy/api/v1/simulations/run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  computePowerAnalysis(payload: {
+    baseline_rate: number;
+    mde_relative: number;
+    alpha: number;
+    power: number;
+    daily_traffic: number;
+  }): Promise<PowerAnalysisResponse> {
+    return requestJson<PowerAnalysisResponse>(
+      "/api/proxy/api/v1/experiments/power-analysis",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  createExperiment(payload: {
+    name: string;
+    hypothesis: string;
+    initiative_id?: string | null;
+    baseline_rate: number;
+    mde_relative: number;
+    alpha: number;
+    power: number;
+    daily_traffic: number;
+    guardrails?: string[];
+  }): Promise<ProductExperimentRecord> {
+    return requestJson<ProductExperimentRecord>("/api/proxy/api/v1/experiments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listExperiments(
+    initiativeId?: string
+  ): Promise<{ count: number; experiments: ProductExperimentRecord[] }> {
+    const suffix = initiativeId
+      ? `?initiative_id=${encodeURIComponent(initiativeId)}`
+      : "";
+    return requestJson(`/api/proxy/api/v1/experiments${suffix}`);
   },
 };
 

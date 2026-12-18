@@ -5,10 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
+  Brain,
   CheckSquare,
+  Compass,
   Cpu,
   DollarSign,
   Flag,
+  FlaskConical,
   FolderGit2,
   KeyRound,
   LayoutDashboard,
@@ -17,22 +20,40 @@ import {
   Moon,
   PlayCircle,
   ShieldCheck,
+  Sparkles,
   Sun,
+  Users,
   X,
 } from "lucide-react";
+import { CopilotDrawer } from "@/components/CopilotDrawer";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
-import type { SessionInfoResponse } from "@/lib/api/types";
+import type { InitiativeRecord, SessionInfoResponse } from "@/lib/api/types";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Squad Dashboard", icon: LayoutDashboard },
-  { href: "/catalog", label: "Squads & Repos", icon: FolderGit2 },
-  { href: "/runs/new", label: "Run Launcher", icon: PlayCircle },
-  { href: "/approvals", label: "HITL Approvals", icon: CheckSquare },
-  { href: "/finops", label: "FinOps & Budgets", icon: DollarSign },
-  { href: "/flags", label: "Feature Flags", icon: Flag },
-  { href: "/fabric", label: "AI Fabric", icon: Cpu },
-  { href: "/governance", label: "Governance & Audit", icon: ShieldCheck },
+type PersonaFocus = "all" | "product" | "engineering" | "governance";
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  group: "studio" | "discover" | "build" | "govern";
+  focus: PersonaFocus[];
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/studio", label: "Product Studio", icon: Sparkles, group: "studio", focus: ["all", "product", "engineering", "governance"] },
+  { href: "/discovery", label: "Discovery & OST", icon: Compass, group: "discover", focus: ["all", "product"] },
+  { href: "/simulations", label: "Digital Twin Lab", icon: Users, group: "discover", focus: ["all", "product"] },
+  { href: "/experiments", label: "Experiments A/B", icon: FlaskConical, group: "discover", focus: ["all", "product", "engineering"] },
+  { href: "/memory", label: "Memory & Graph", icon: Brain, group: "discover", focus: ["all", "product", "engineering"] },
+  { href: "/runs/new", label: "Run Launcher", icon: PlayCircle, group: "build", focus: ["all", "engineering"] },
+  { href: "/approvals", label: "HITL Approvals", icon: CheckSquare, group: "build", focus: ["all", "engineering", "governance"] },
+  { href: "/fabric", label: "AI Fabric", icon: Cpu, group: "build", focus: ["all", "engineering"] },
+  { href: "/flags", label: "Feature Flags", icon: Flag, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/", label: "Squad Pulse", icon: LayoutDashboard, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/catalog", label: "Squads & Repos", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/finops", label: "FinOps & Budgets", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
+  { href: "/governance", label: "Governance & Audit", icon: ShieldCheck, group: "govern", focus: ["all", "governance"] },
 ];
 
 interface PortalSessionContextValue {
@@ -40,6 +61,11 @@ interface PortalSessionContextValue {
   sessionVersion: number;
   refreshSession: () => Promise<void>;
   openLoginModal: () => void;
+  initiatives: InitiativeRecord[];
+  activeInitiativeId: string | null;
+  setActiveInitiativeId: (id: string | null) => void;
+  refreshInitiatives: () => Promise<void>;
+  openCopilot: (initialPrompt?: string) => void;
 }
 
 const PortalSessionContext = createContext<PortalSessionContextValue>({
@@ -47,6 +73,11 @@ const PortalSessionContext = createContext<PortalSessionContextValue>({
   sessionVersion: 0,
   refreshSession: async () => {},
   openLoginModal: () => {},
+  initiatives: [],
+  activeInitiativeId: null,
+  setActiveInitiativeId: () => {},
+  refreshInitiatives: async () => {},
+  openCopilot: () => {},
 });
 
 export function usePortalSession() {
@@ -70,6 +101,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [pendingApprovals, setPendingApprovals] = useState<number>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [personaFocus, setPersonaFocus] = useState<PersonaFocus>("all");
+  const [initiatives, setInitiatives] = useState<InitiativeRecord[]>([]);
+  const [activeInitiativeId, setActiveInitiativeId] = useState<string | null>(null);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotInitialPrompt, setCopilotInitialPrompt] = useState<string | null>(null);
 
   const [showDevModal, setShowDevModal] = useState(false);
   const [submittingAuth, setSubmittingAuth] = useState(false);
@@ -124,22 +160,37 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshInitiatives = useCallback(async () => {
+    try {
+      const res = await pvsApi.listInitiatives();
+      setInitiatives(res.initiatives);
+      setActiveInitiativeId((prev) => prev ?? res.initiatives[0]?.initiative_id ?? null);
+    } catch {
+      // unauthenticated or offline
+    }
+  }, []);
+
   useEffect(() => {
     void refreshSession();
     void probeHealthAndQueue();
-  }, [refreshSession, probeHealthAndQueue, sessionVersion]);
+    void refreshInitiatives();
+  }, [refreshSession, probeHealthAndQueue, refreshInitiatives, sessionVersion]);
 
   // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Close modal / drawer on Escape key
+  // Keyboard shortcuts: Escape closes overlays, Cmd/Ctrl+K toggles AI Co-Pilot
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setShowDevModal(false);
         setMobileMenuOpen(false);
+        setCopilotOpen(false);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCopilotOpen((v) => !v);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -202,11 +253,28 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     return `${base}?${qs.toString()}`;
   }
 
+  const openCopilot = useCallback((initialPrompt?: string) => {
+    if (initialPrompt) {
+      setCopilotInitialPrompt(initialPrompt);
+    }
+    setCopilotOpen(true);
+  }, []);
+
+  const activeInitiative =
+    initiatives.find((i) => i.initiative_id === activeInitiativeId) ?? null;
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => item.focus.includes(personaFocus));
+
   const contextValue: PortalSessionContextValue = {
     session,
     sessionVersion,
     refreshSession,
     openLoginModal: () => setShowDevModal(true),
+    initiatives,
+    activeInitiativeId,
+    setActiveInitiativeId,
+    refreshInitiatives,
+    openCopilot,
   };
 
   if (isEmbedded) {
@@ -325,7 +393,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    AI-Native IDP v5.0
+                    Product Value Platform v5.1
                   </div>
                 </div>
               </div>
@@ -343,8 +411,65 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
+            {/* Perspective Filter & Quick Co-Pilot Button */}
+            <div className="px-3 pt-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => openCopilot()}
+                data-testid="open-copilot-button"
+                className="w-full inline-flex items-center justify-between rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  AI Co-Pilot
+                </span>
+                <kbd className="rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-900/70 p-1 text-[10px]">
+                {(
+                  [
+                    ["all", "All"],
+                    ["product", "PM/UX"],
+                    ["engineering", "Eng"],
+                    ["governance", "Gov"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPersonaFocus(key)}
+                    className={`rounded py-1 font-medium transition-colors ${
+                      personaFocus === key
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {initiatives.length > 0 && (
+                <select
+                  aria-label="Active Product Initiative"
+                  value={activeInitiativeId ?? ""}
+                  onChange={(e) => setActiveInitiativeId(e.target.value || null)}
+                  className="pvs-input w-full px-2.5 py-1.5 text-[11px] truncate"
+                >
+                  {initiatives.map((init) => (
+                    <option key={init.initiative_id} value={init.initiative_id}>
+                      {init.product_name}: {init.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
             <nav className="p-3 space-y-1" aria-label="Primary Navigation">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const isActive =
                   item.href === "/"
@@ -447,6 +572,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         >
           {children}
         </main>
+
+        <CopilotDrawer
+          open={copilotOpen}
+          onClose={() => setCopilotOpen(false)}
+          activeRoute={pathname}
+          initiativeId={activeInitiativeId}
+          initiativeTitle={activeInitiative?.title ?? null}
+          initialPrompt={copilotInitialPrompt}
+          onConsumeInitialPrompt={() => setCopilotInitialPrompt(null)}
+        />
 
         {/* Accessible Local Dev Login Modal */}
         {showDevModal && (

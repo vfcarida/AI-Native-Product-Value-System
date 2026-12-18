@@ -529,3 +529,239 @@ export interface GreenLaneEvaluateResponse {
   decision: GreenLaneDecisionRecord;
   blast_radius: BlastRadiusResponse | null;
 }
+
+export interface OSTNode {
+  id: string;
+  kind: "outcome" | "opportunity" | "solution" | "experiment";
+  label: string;
+  severity?: string;
+  evidence_count?: number;
+}
+
+export interface OSTEdge {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface InitiativeRecord {
+  initiative_id: string;
+  tenant_id: string;
+  product_name: string;
+  title: string;
+  problem_statement: string;
+  target_outcome: string;
+  stage: "discovery" | "simulation" | "specification" | "build" | "ship" | "measuring";
+  owner_id: string;
+  repo_ids: string[];
+  ost: { nodes?: OSTNode[]; edges?: OSTEdge[] };
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  counts?: {
+    discovery_artifacts: number;
+    simulations: number;
+    memories: number;
+  };
+}
+
+export interface ProductMemoryRecord {
+  memory_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  scope: "organization" | "product" | "squad" | "repository";
+  category: string;
+  content: string;
+  provenance: string;
+  status: "pending_review" | "approved" | "rejected";
+  confidence: number;
+  checksum_sha256: string;
+  integrity_verified: boolean;
+  created_by: string;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MemoryListResponse {
+  count: number;
+  summary: {
+    approved: number;
+    pending_review: number;
+    rejected: number;
+    integrity_failures: number;
+  };
+  memories: ProductMemoryRecord[];
+}
+
+export interface UnifiedGraphNode {
+  id: string;
+  kind: string;
+  label: string;
+  subtitle: string;
+  provenance: string;
+  integrity_verified?: boolean;
+}
+
+export interface UnifiedGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+}
+
+export interface UnifiedMemoryGraphResponse {
+  tenant_id: string;
+  node_count: number;
+  edge_count: number;
+  nodes: UnifiedGraphNode[];
+  edges: UnifiedGraphEdge[];
+}
+
+export interface CopilotSessionRecord {
+  session_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  active_route: string;
+  context_pills: string[];
+  title: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CopilotToolCall {
+  tool: string;
+  status: string;
+  summary: string;
+}
+
+export interface CopilotGenUICard {
+  card_type: string;
+  title: string;
+  action_route?: string;
+  action_label?: string;
+  [key: string]: unknown;
+}
+
+export interface CopilotMessageRecord {
+  message_id: string;
+  session_id: string;
+  tenant_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  tool_calls: CopilotToolCall[];
+  genui_cards: CopilotGenUICard[];
+  created_at: string;
+}
+
+export interface AGUIStreamEvent {
+  type: string;
+  seq: number;
+  timestamp: string;
+  payload: Record<string, unknown>;
+}
+
+export interface DiscoveryArtifactRecord {
+  artifact_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  kind: string;
+  title: string;
+  structured: {
+    interview_id?: string;
+    pain_points?: Array<{ description: string; severity: string; quote?: string }>;
+    jobs_to_be_done?: Array<{ situation?: string; motivation?: string; outcome?: string }>;
+    quotes?: Array<{ text: string; speaker?: string }>;
+    pii_redacted?: boolean;
+  };
+  created_by: string;
+  created_at: string;
+}
+
+export interface DigitalTwinPersona {
+  id: string;
+  name: string;
+  demographics: Record<string, unknown>;
+  psychographics: Record<string, unknown>;
+  behaviors: Record<string, unknown>;
+  background: string;
+  accessibility_needs?: string[];
+}
+
+export interface DigitalTwinScenario {
+  id: string;
+  name: string;
+  description: string;
+  task: string;
+  required_personas: number;
+  complexity: "low" | "medium" | "high";
+  category: string;
+  max_turns: number;
+}
+
+export interface SimulationTranscriptTurn {
+  turn?: number;
+  speaker?: string;
+  persona_id?: string;
+  message?: string;
+  content?: string;
+  [key: string]: unknown;
+}
+
+export interface SimulationSessionRecord {
+  session_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  scenario_id: string;
+  scenario_name: string;
+  prompt_context: string;
+  persona_ids: string[];
+  transcript: SimulationTranscriptTurn[];
+  feedback: Record<string, unknown>;
+  realism: {
+    overall_score?: number;
+    response_diversity?: number;
+    demographic_consistency?: number;
+    interaction_plausibility?: number;
+    conversational_coherence?: number;
+    issues?: string[];
+  };
+  disclaimer: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface PowerAnalysisResponse {
+  backend: string;
+  baseline_rate: number;
+  target_rate: number;
+  mde_relative: number;
+  cohen_h: number;
+  alpha: number;
+  power: number;
+  sample_size_per_group: number;
+  total_sample_size: number;
+  daily_traffic: number;
+  estimated_days: number;
+  interpretation: string;
+  sensitivity_curve: Array<{
+    mde_pct: number;
+    sample_per_group: number;
+    total_sample: number;
+    estimated_days: number;
+  }>;
+}
+
+export interface ProductExperimentRecord {
+  experiment_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  name: string;
+  hypothesis: string;
+  design: Record<string, unknown>;
+  power_result: PowerAnalysisResponse;
+  status: string;
+  created_by: string;
+  created_at: string;
+}

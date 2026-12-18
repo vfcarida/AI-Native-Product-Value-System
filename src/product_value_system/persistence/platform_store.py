@@ -948,8 +948,9 @@ class PostgresPlatformCatalogStore:
             INSERT INTO squads (
                 squad_id, name, tribe, oidc_group_dn, slack_channel_id,
                 jira_project_key, monthly_budget_usd, daily_budget_usd,
-                per_run_budget_usd, soft_alert_pct, created_at, updated_at
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                per_run_budget_usd, soft_alert_pct, organization,
+                budget_tier, team_memory_json, created_at, updated_at
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
             ON CONFLICT (squad_id) DO UPDATE SET
                 name = EXCLUDED.name,
                 tribe = EXCLUDED.tribe,
@@ -960,6 +961,9 @@ class PostgresPlatformCatalogStore:
                 daily_budget_usd = EXCLUDED.daily_budget_usd,
                 per_run_budget_usd = EXCLUDED.per_run_budget_usd,
                 soft_alert_pct = EXCLUDED.soft_alert_pct,
+                organization = EXCLUDED.organization,
+                budget_tier = EXCLUDED.budget_tier,
+                team_memory_json = EXCLUDED.team_memory_json,
                 updated_at = EXCLUDED.updated_at
             """,
             squad.squad_id,
@@ -972,6 +976,9 @@ class PostgresPlatformCatalogStore:
             float(squad.daily_budget_usd),
             float(squad.per_run_budget_usd),
             float(squad.soft_alert_pct),
+            squad.organization,
+            squad.budget_tier,
+            json.dumps(squad.team_memory),
             squad.created_at,
             squad.updated_at,
         )

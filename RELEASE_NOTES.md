@@ -1,3 +1,20 @@
+# Release Notes: v5.1.0 (Wave 11.1 + 11.2 — AI-Native Product Value Platform: Conversational AG-UI Co-Pilot, Memory Hub, Discovery OST, Digital Twin Lab & Experiment Designer)
+
+**Date**: 2026-12-18  
+**Status**: v5.1.0 Product Value Platform (Product Trio Workbenches + Antigravity-Style Hybrid Conversational & Visual UX)
+
+## Highlights Since v5.0.0 (Wave 11.1 + 11.2)
+
+1. **Antigravity-Style Hybrid Workspace (Global Co-Pilot + Visual Canvases)**:
+   - Added AG-UI SSE conversational backend (`src/product_value_system/copilot/`, `/api/v1/copilot/*`) and global `CopilotDrawer` (`⌘K` shortcut) in `PortalShell` with route/initiative awareness, toggleable Context Pills, live tool-call chips, Generative UI action cards, and inline Memory Inbox proposals.
+   - Upgraded `PortalShell` with persona focus switching (`All` / `PM/UX` / `Eng` / `Gov`) and a persistent Active Product Initiative switcher across all pages.
+2. **Product Studio (`/studio`) & Memory Hub (`/memory`)**:
+   - Introduced first-class `Initiative` and OWASP ASI06 SHA-256 tamper-verified `ProductMemory` persistence (Alembic `010`, `SQLiteProductPlatformStore`), writable squad `team_memory`, human-in-the-loop Memory Inbox (`approve` / `reject`), and an interactive `@xyflow/react` Unified Knowledge & Context Graph.
+3. **Discovery Studio (`/discovery`), Digital Twin Lab (`/simulations`) & Experiment Designer (`/experiments`)**:
+   - Unlocked the previously dark Python product-discovery engines over REST + SSE: PII-redacted interview synthesis feeding an interactive `@xyflow/react` Opportunity Solution Tree, evidence contradiction detection, all **50 personas & 50 TinyTroupe scenarios** with `RealismEvaluator` calibration scorecards and auto-Memory Inbox proposals, and an interactive `recharts` A/B Power Analysis designer.
+
+---
+
 # Release Notes: v5.0.0 (Wave 9.3 / Wave 10 — AI Fabric & Nested Software Factory Loops)
 
 **Date**: 2026-12-18  
