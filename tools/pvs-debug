@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Debug CLI wrapper launching the interactive ``pvs-repl`` session (W8-04)."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from product_value_system.devx.repl import ProductValueREPL  # noqa: E402
+
+
+def main() -> int:
+    """Launch ``pvs-repl`` optionally executing a one-shot command passed via argv."""
+    repl = ProductValueREPL(repo_root=ROOT)
+    if len(sys.argv) > 1:
+        asyncio.run(repl.execute_line(" ".join(sys.argv[1:])))
+        return 0
+    asyncio.run(repl.run())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

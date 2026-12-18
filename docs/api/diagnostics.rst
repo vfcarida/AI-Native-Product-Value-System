@@ -78,3 +78,26 @@ Reporters & Actionable Errors
 .. autofunction:: product_value_system.diagnostics.errors.build_actionable_error
 
 .. autofunction:: product_value_system.diagnostics.errors.lookup_error_guidance
+
+Developer Experience (DevX) Tooling (W8-04)
+-------------------------------------------
+
+.. autoclass:: product_value_system.devx.repl.ProductValueREPL
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.devx.state_inspector.StateInspector
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.devx.telemetry_viewer.TelemetryViewer
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.devx.workflow_replay.WorkflowReplayer
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.devx.error_formatter.ActionableError
+   :members:
+   :show-inheritance:

@@ -105,6 +105,18 @@ The monorepo includes a production Next.js 15 portal (`web/`) ready for standalo
 
 Get verified diagnostics, demos, and the full Internal Engineering Platform running locally at **$0.00 external API cost**.
 
+### One-Command Local Developer Setup (`< 5 min`, `$0` Offline Ready)
+
+```bash
+# Bootstrap Python 3.12+ venv, dev/docs/quality/diagnostics/devx extras, .env & validation:
+./scripts/setup_dev_env.sh
+# Start interactive debugging REPL or 54-check diagnostics immediately:
+pvs-repl
+pvs-diagnose --category=all --fix
+```
+
+See the [Developer Onboarding Hub](docs/onboarding/index.md) for the complete Day-1 walkthrough, VSCode integration, and first-contribution guide.
+
 ### Full Local Platform Stack via Docker Compose (`API + Worker + Postgres + Redis + Web Portal`)
 
 ```bash
@@ -353,6 +365,7 @@ See [tests/README.md](tests/README.md) for test tiers, live integration opt-in (
 - **Comprehensive Sphinx API Documentation Portal & 52 Executable Examples (W8-01 / DOC-002 / DEVX-001)**: [Sphinx Portal Index](docs/index.rst) · [5-Minute Getting Started](docs/getting-started.rst) · [API Reference (8 Layers)](docs/api/index.rst) · [Integration Guides](docs/guides/index.rst) · [52 Executable Examples](docs/examples_index.rst) — Sphinx autodoc/napoleon/viewcode/typehints/copybutton/MyST portal (`docs/conf.py`, `docs/Makefile`, `.readthedocs.yml`), `93` auto-documented public API classes across 8 layers, `>98%` `interrogate` docstring coverage across `src/product_value_system/`, 52 CI-executed `$0` code examples (`docs/examples/`), documentation test suites (`tests/docs/`), and GitHub Pages CI/CD pipeline (`.github/workflows/docs.yml`).
 - **Advanced Troubleshooting System & Diagnostic CLI `pvs-diagnose` (W8-02 / DOC-003 / DEVX-001)**: [Troubleshooting Hub](docs/troubleshooting/index.md) · [Quick Reference](docs/troubleshooting/quick_reference.md) · [Emergency Procedures](docs/troubleshooting/emergency_procedures.md) — `pvs-diagnose` CLI (`click` + `rich`, `--category`, `--verbose`, `--json`, `--fix`, `--timeout`, `--live`, `explain "<err>"`, POSIX exit codes `0`/`1`/`2`), **54 isolated read-only health checks** across 6 categories (`adapter`, `network`, `config`, `integration`, `performance`, `dependency`), 12-pattern automated **Root Cause Analysis (`RootCauseAnalyzer`)** with Wave 5 telemetry correlation, prioritized copy-paste **Remediation Engine (`RemediationEngine`)**, **55-entry actionable error catalog** (`ActionableError` + backward-compatible `ModelError`/`AuthenticationError` hints), **20 Google SRE troubleshooting runbooks** (`docs/troubleshooting/runbooks/`), Sphinx API page (`docs/api/diagnostics.rst`), and `.github/workflows/diagnostics.yml` CI workflow.
 - **Code Complexity, SQALE Technical Debt & Mutation Testing (W8-03 / TEST-005 / TEST-006)**: [Metrics Hub](docs/metrics/index.md) · [Complexity Guide](docs/metrics/complexity_guide.md) · [Mutation Testing Guide](docs/metrics/mutation_testing_guide.md) · [Refactoring Playbook](docs/metrics/refactoring_playbook.md) · [Quality Gates Policy](docs/metrics/quality_gates.md) — Radon McCabe cyclomatic complexity + recursive SonarSource cognitive complexity (`ComplexityTracker`), Maintainability Index & Halstead metrics (`MaintainabilityAnalyzer`), SQALE debt quantification (`TechnicalDebtCalculator`), baseline trend ratchet (`TrendTracker` + `config/quality_baseline.json`), Matplotlib/HTML complexity dashboard (`scripts/generate_complexity_report.py`), `mutmut` `>=75%` mutation testing gate (`scripts/generate_mutation_report.py`, `.mutmut-config.py`, `.radon.cfg`), top-5 Grade-F complexity hotspots refactored to `CC <= 15` (`Harness.invoke_model`, `MLSecretDetector._score_with_ml_classifier`, `SlackHITLHandler.handle_interaction`, `AdvancedRouter._route_sync`, `EnhancedAgentLoop.run`), and `.github/workflows/quality_metrics.yml`.
+- **Enhanced Developer Experience (DevX) Tooling (W8-04 / DEVX-001)**: [Onboarding Hub](docs/onboarding/index.md) · [Dev Setup](docs/onboarding/dev_environment_setup.md) · [Architecture Walkthrough](docs/onboarding/architecture_walkthrough.md) · [First Contribution](docs/onboarding/first_contribution.md) · [Day-1 Checklist](docs/onboarding/checklist.md) — interactive `pvs-repl` shell (13 commands, tab completion, persistent history, W8-02 `health` integration, `tools/pvs-debug`, `tools/pvs-dev`), `StateInspector` (agent/workflow/config/redacted LLM payload inspection), `TelemetryViewer`, `WorkflowReplayer` with RCA hints, Rich `ActionableError` + 55-entry `DEVX_ERROR_TEMPLATES` catalog (`src/product_value_system/devx/`), one-command setup (`scripts/setup_dev_env.sh`, `scripts/validate_dev_env.py`, `scripts/generate_api_key_config.py`), PEP 561 `py.typed`, and complete VSCode configuration (`.vscode/{settings,extensions,launch,tasks}.json`).
 - **Contributing Guidelines**: [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Changelog & Release Notes**: [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md)
 - **License**: Distributed under the **[Apache License 2.0](LICENSE)**.

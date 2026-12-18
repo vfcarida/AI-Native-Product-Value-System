@@ -114,6 +114,10 @@ brownfield = [
 ]
 devx = [
     "prometheus-client>=0.20",
+    "prompt-toolkit>=3.0.43",
+    "rich>=13.7.0",
+    "ipython>=8.20.0",
+    "python-dotenv>=1.0.0",
 ]
 cedar = [
     "cedarpy>=3.0",
@@ -178,6 +182,7 @@ all = [
 [project.scripts]
 pvs = "product_value_system.cli.main:main"
 pvs-diagnose = "product_value_system.diagnostics.cli:cli"
+pvs-repl = "product_value_system.devx.repl:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Unified developer utility CLI (`tools/pvs-dev`) for daily workflows (W8-04)."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Dispatch common local developer commands (validate, diagnose, complexity, repl)."""
+    parser = argparse.ArgumentParser(description="Product Value System DevX helper CLI.")
+    parser.add_argument(
+        "action",
+        choices=("validate", "diagnose", "complexity", "repl"),
+        help="Developer action to execute.",
+    )
+    args = parser.parse_args(argv)
+
+    commands = {
+        "validate": [sys.executable, str(ROOT / "scripts" / "validate_dev_env.py")],
+        "diagnose": [sys.executable, "-m", "product_value_system.diagnostics.cli", "--fix"],
+        "complexity": [sys.executable, str(ROOT / "scripts" / "check_quality_gates.py")],
+        "repl": [sys.executable, "-m", "product_value_system.devx.repl"],
+    }
+    proc = subprocess.run(commands[args.action], cwd=str(ROOT), check=False)
+    return int(proc.returncode)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

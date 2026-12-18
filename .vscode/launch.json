@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
+      }
+    },
+    {
+      "name": "Python: Pytest (DevX & Metrics)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "tests/devx/",
+        "tests/metrics/",
+        "-v",
+        "--tb=short"
+      ],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Python: Interactive REPL (pvs-repl)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "product_value_system.devx.repl",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Python: Diagnostics (pvs-diagnose)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "product_value_system.diagnostics.cli",
+      "args": [
+        "--category=all",
+        "--verbose",
+        "--fix"
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}

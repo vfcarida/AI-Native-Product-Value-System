@@ -5,6 +5,20 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.31.0] - 2026-12-18
+
+### Added (W8-04 — Enhanced Developer Experience Tooling / DEVX-001)
+
+- **Interactive Debugging REPL & Introspection Suite (`src/product_value_system/devx/`)**:
+  - Added `ProductValueREPL` (`repl.py`) + `pvs-repl` entry point in `pyproject.toml`, featuring 13 commands (`help`, `inspect`, `replay`, `logs`, `health`, `load`, `config`, `adapters`, `metrics`, `traces`, `explain`, `clear`, `exit`/`quit`), plugin command handlers (`devx/commands/{inspect,replay,logs,health}_cmd.py`), `prompt_toolkit` TTY tab-completion + history, and piped stdin fallback.
+  - Added `StateInspector` (`state_inspector.py`) with Rich tree/table views, long-value truncation, secret-redacted LLM request/response inspection, `TelemetryViewer` (`telemetry_viewer.py`), and `WorkflowReplayer` (`workflow_replay.py`) with W8-02 RCA step annotations.
+  - Added Rich `ActionableError`, `AdapterAuthenticationError`, `format_exception_rich()`, and 55-entry `DEVX_ERROR_TEMPLATES` catalog (`error_formatter.py`).
+  - Added `tools/pvs-debug` and `tools/pvs-dev` CLI wrappers.
+- **One-Command Setup, IDE Integration, Onboarding Docs & Tests**:
+  - Added `scripts/setup_dev_env.sh`, `scripts/validate_dev_env.py`, and `scripts/generate_api_key_config.py`.
+  - Added PEP 561 `src/product_value_system/py.typed` and VSCode team configuration (`.vscode/{settings,extensions,launch,tasks}.json`, ignoring `.vscode/settings.local.json`).
+  - Added 5 onboarding guides (`docs/onboarding/{index,dev_environment_setup,architecture_walkthrough,first_contribution,checklist}.md`), Sphinx API autodoc section (`docs/api/diagnostics.rst`), and comprehensive test suites in `tests/devx/`.
+
 ## [4.30.0] - 2026-12-17
 
 ### Added & Refactored (W8-03 — Code Complexity, SQALE Technical Debt & Mutation Testing / TEST-005 / TEST-006)

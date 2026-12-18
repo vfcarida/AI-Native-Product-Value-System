@@ -4,6 +4,7 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 
 ## 1. Getting Started & Tutorials
 - [Repository Overview & Quick Start](../README.md)
+- [Developer Onboarding Hub (< 1 Day Path, W8-04)](onboarding/index.md) · [Dev Environment Setup](onboarding/dev_environment_setup.md) · [Architecture Walkthrough](onboarding/architecture_walkthrough.md) · [First Contribution](onboarding/first_contribution.md) · [Day-1 Checklist](onboarding/checklist.md)
 - [Zero-Cost Showcases ($0 FinOps, Brownfield, DevX)](../examples/showcases/README.md)
 - [Golden Datasets & Evaluation Guide](../golden_datasets/README.md)
 - [Product Value Golden Dataset Guide (W2-01, 260 samples)](testing/golden-dataset-guide.md)
