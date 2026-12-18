@@ -7,7 +7,7 @@
 # ==========================================
 # Stage 1: Production Dependency Builder
 # ==========================================
-FROM python:3.12-slim AS builder-prod
+FROM python:3.15-slim AS builder-prod
 
 WORKDIR /app
 
@@ -25,7 +25,7 @@ RUN python -m venv /opt/venv && \
 # ==========================================
 # Stage 2: Lean Non-Root Production Runtime (default target)
 # ==========================================
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
