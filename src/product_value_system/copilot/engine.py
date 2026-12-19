@@ -25,43 +25,37 @@ from product_value_system.persistence.product_store import (
     new_memory_id,
 )
 
+_INTENT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("simulation", ("twin", "gêmeo", "gemeo", "persona", "focus group", "simula", "synthetic")),
+    ("discovery", ("entrevista", "interview", "pesquisa", "mercado", "oportunidade", "ost", "dor")),
+    ("experiment", ("experimento", "experiment", "a/b", "amostra", "sample", "power", "mde")),
+    ("spec", ("spec", "especifica", "adr", "revisão", "revisao", "critério", "criterio", "ux")),
+    ("board", ("board", "kanban", "tarefa", "card", "issue", "linear", "jira", "atribuir")),
+    ("outcomes", ("outcome", "roi", "causal", "pós-lançamento", "pos-lancamento", "calibra")),
+    ("memory", ("memória", "memoria", "memory", "lembre", "remember", "grafo", "graph", "blast")),
+    ("kickoff", ("novo produto", "new product", "iniciativa", "initiative", "ideia")),
+)
+
+_ROUTE_INTENT_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("/simulations", "simulation"),
+    ("/discovery", "discovery"),
+    ("/experiments", "experiment"),
+    ("/specs", "spec"),
+    ("/board", "board"),
+    ("/outcomes", "outcomes"),
+    ("/memory", "memory"),
+)
+
 
 def _detect_intent(prompt: str, active_route: str) -> str:
     """Classify user conversational intent to trigger domain tools and GenUI cards."""
     lower = prompt.lower()
-    if any(
-        k in lower
-        for k in ("twin", "gêmeo", "gemeo", "persona", "focus group", "simula", "synthetic")
-    ):
-        return "simulation"
-    if any(
-        k in lower
-        for k in ("entrevista", "interview", "pesquisa", "mercado", "oportunidade", "ost", "dor")
-    ):
-        return "discovery"
-    if any(
-        k in lower
-        for k in ("experimento", "experiment", "a/b", "amostra", "sample", "power", "mde")
-    ):
-        return "experiment"
-    if any(
-        k in lower
-        for k in ("memória", "memoria", "memory", "lembre", "remember", "grafo", "graph", "blast")
-    ):
-        return "memory"
-    if any(
-        k in lower
-        for k in ("novo produto", "new product", "iniciativa", "initiative", "ideia")
-    ):
-        return "kickoff"
-    if active_route.startswith("/simulations"):
-        return "simulation"
-    if active_route.startswith("/discovery"):
-        return "discovery"
-    if active_route.startswith("/experiments"):
-        return "experiment"
-    if active_route.startswith("/memory"):
-        return "memory"
+    for intent_name, keywords in _INTENT_KEYWORDS:
+        if any(k in lower for k in keywords):
+            return intent_name
+    for prefix, intent_name in _ROUTE_INTENT_PREFIXES:
+        if active_route.startswith(prefix):
+            return intent_name
     return "kickoff"
 
 
@@ -245,12 +239,27 @@ class PlatformCopilotEngine:
                 }
             )
 
-        if intent == "simulation":
+        sync_handlers = {
+            "discovery": lambda: self._handle_discovery_intent(
+                prompt, initiative, tool_calls, genui_cards, sections
+            ),
+            "experiment": lambda: self._handle_experiment_intent(
+                tool_calls, genui_cards, sections
+            ),
+            "spec": lambda: self._handle_spec_intent(
+                prompt, initiative, tool_calls, genui_cards, sections
+            ),
+            "board": lambda: self._handle_board_intent(
+                prompt, initiative, tool_calls, genui_cards, sections
+            ),
+            "outcomes": lambda: self._handle_outcomes_intent(
+                initiative, tool_calls, genui_cards, sections
+            ),
+        }
+        if intent in sync_handlers:
+            sync_handlers[intent]()
+        elif intent == "simulation":
             await self._handle_simulation_intent(prompt, tool_calls, genui_cards, sections)
-        elif intent == "discovery":
-            self._handle_discovery_intent(prompt, initiative, tool_calls, genui_cards, sections)
-        elif intent == "experiment":
-            self._handle_experiment_intent(tool_calls, genui_cards, sections)
         elif intent == "memory":
             await self._handle_memory_intent(
                 prompt, tenant_id, memories, tool_calls, genui_cards, sections
@@ -387,6 +396,101 @@ class PlatformCopilotEngine:
                 },
                 "action_route": "/experiments",
                 "action_label": "Abrir Power Analysis Interativo",
+            }
+        )
+
+    def _handle_spec_intent(
+        self,
+        prompt: str,
+        initiative: InitiativeRecord | None,
+        tool_calls: list[dict[str, Any]],
+        genui_cards: list[dict[str, Any]],
+        sections: list[str],
+    ) -> None:
+        tool_calls.append(
+            {
+                "tool": "spec_studio.advisor",
+                "status": "ok",
+                "summary": "Prepared executable Spec checklist and 4-Agent Review pipeline",
+            }
+        )
+        title = initiative.title if initiative else "Nova Especificação"
+        sections.append(
+            f"No **Spec Studio** para **{title}**, co-edite o problema, os critérios de "
+            "aceitação testáveis e os estados de UX (`loading`, `empty`, `error`, "
+            "`accessibility`) até atingir **>= 70/100** de completude. Em seguida, dispare a "
+            "**Revisão dos 4 Agentes** (Arquitetura, Segurança, Performance e Manutenibilidade) "
+            "e decomponha a spec direto no Delivery Board."
+        )
+        genui_cards.append(
+            {
+                "card_type": "spec_studio_launcher",
+                "title": "Co-autoria de Spec Executável & ADRs",
+                "prompt_excerpt": prompt[:200],
+                "action_route": "/specs",
+                "action_label": "Abrir Spec Studio & ADRs",
+            }
+        )
+
+    def _handle_board_intent(
+        self,
+        prompt: str,
+        initiative: InitiativeRecord | None,
+        tool_calls: list[dict[str, Any]],
+        genui_cards: list[dict[str, Any]],
+        sections: list[str],
+    ) -> None:
+        tool_calls.append(
+            {
+                "tool": "delivery_board.planner",
+                "status": "ok",
+                "summary": "Prepared Kanban triage & Autonomous Agent assignment checklist",
+            }
+        )
+        title = initiative.title if initiative else "Product Delivery Board"
+        sections.append(
+            f"No **Product Delivery Board** ({title}), arraste os cards pelas 8 colunas do "
+            "ciclo de vida (`Discovery` → `Measuring`). Você pode atribuir cards a humanos "
+            "ou ao **`@pvs-blueprint-agent`** (com cálculo automático de Blast Radius no "
+            "Context Graph e abertura de Run governado) e sincronizar com Linear, Jira ou GitHub."
+        )
+        genui_cards.append(
+            {
+                "card_type": "delivery_board_launcher",
+                "title": "Product Delivery Board (Humanos + Agentes)",
+                "prompt_excerpt": prompt[:200],
+                "action_route": "/board",
+                "action_label": "Abrir Product Delivery Board",
+            }
+        )
+
+    def _handle_outcomes_intent(
+        self,
+        initiative: InitiativeRecord | None,
+        tool_calls: list[dict[str, Any]],
+        genui_cards: list[dict[str, Any]],
+        sections: list[str],
+    ) -> None:
+        tool_calls.append(
+            {
+                "tool": "outcomes.causal_advisor",
+                "status": "ok",
+                "summary": "Prepared DiD Causal ROI & Digital Twin vs. Reality calibration loop",
+            }
+        )
+        title = initiative.title if initiative else "Portfólio de Produto"
+        sections.append(
+            f"Em **Outcomes & Causal ROI** ({title}), registre as métricas pós-lançamento "
+            "para calcular o **Causal Lift (DiD)** com intervalo de confiança de 95%, o "
+            "**ROI de IA** e a calibração **Gêmeo Digital vs. Realidade** — retroalimentando "
+            "automaticamente o **Memory Inbox** para o próximo ciclo."
+        )
+        genui_cards.append(
+            {
+                "card_type": "outcomes_roi_launcher",
+                "title": "Outcomes, Causal ROI & Calibração de Gêmeos",
+                "action_route": "/outcomes",
+                "action_label": "Abrir Outcomes & Causal ROI",
             }
         )
 

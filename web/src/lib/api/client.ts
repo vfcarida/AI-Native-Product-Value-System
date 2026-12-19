@@ -3,6 +3,9 @@ import type {
   AuditSearchResponse,
   AuditVerifyResponse,
   BlastRadiusResponse,
+  BoardColumnName,
+  CedarSimulationPayload,
+  CedarSimulationResponse,
   ContextGraphQueryResponse,
   CopilotMessageRecord,
   CopilotSessionRecord,
@@ -20,15 +23,21 @@ import type {
   FeatureFlagRecord,
   FeatureFlagUpdateInput,
   FinOpsSummaryResponse,
+  FourAgentSpecReview,
+  GovernancePostureResponse,
   GrantOverridePayload,
   GreenLaneEvaluatePayload,
   GreenLaneEvaluateResponse,
   HealthReadyResponse,
   InitiativeRecord,
   MemoryListResponse,
+  OutcomesListResponse,
   PowerAnalysisResponse,
+  ProductADRRecord,
   ProductExperimentRecord,
   ProductMemoryRecord,
+  ProductOutcomeRecord,
+  ProductSpecRecord,
   RepositoryListResponse,
   RepositoryRecord,
   RunListResponse,
@@ -41,6 +50,7 @@ import type {
   UnifiedMemoryGraphResponse,
   UpsertRepositoryPayload,
   UpsertSquadPayload,
+  WorkItemRecord,
 } from "./types";
 
 export class PvsApiError extends Error {
@@ -672,6 +682,246 @@ export const pvsApi = {
       ? `?initiative_id=${encodeURIComponent(initiativeId)}`
       : "";
     return requestJson(`/api/proxy/api/v1/experiments${suffix}`);
+  },
+
+  listSpecs(
+    initiativeId?: string
+  ): Promise<{ count: number; specs: ProductSpecRecord[] }> {
+    const suffix = initiativeId
+      ? `?initiative_id=${encodeURIComponent(initiativeId)}`
+      : "";
+    return requestJson(`/api/proxy/api/v1/specs${suffix}`);
+  },
+
+  createSpec(payload: {
+    title: string;
+    initiative_id?: string | null;
+    problem_statement?: string;
+    acceptance_criteria?: string[];
+    ux_prototype_url?: string;
+    ux_states?: string[];
+    status?: string;
+  }): Promise<ProductSpecRecord> {
+    return requestJson<ProductSpecRecord>("/api/proxy/api/v1/specs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSpec(
+    specId: string,
+    payload: {
+      title?: string;
+      problem_statement?: string;
+      acceptance_criteria?: string[];
+      ux_prototype_url?: string;
+      ux_states?: string[];
+      status?: string;
+    }
+  ): Promise<ProductSpecRecord> {
+    return requestJson<ProductSpecRecord>(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  reviewSpec(
+    specId: string,
+    autoCreateAdr = true
+  ): Promise<{
+    spec: ProductSpecRecord;
+    review: FourAgentSpecReview;
+    adr: ProductADRRecord | null;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}/review?auto_create_adr=${String(
+        autoCreateAdr
+      )}`,
+      { method: "POST" }
+    );
+  },
+
+  decomposeSpec(specId: string): Promise<{
+    spec_id: string;
+    created_count: number;
+    items: WorkItemRecord[];
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}/decompose`,
+      { method: "POST" }
+    );
+  },
+
+  listAdrs(params?: {
+    initiativeId?: string;
+    specId?: string;
+  }): Promise<{ count: number; adrs: ProductADRRecord[] }> {
+    const qs = new URLSearchParams();
+    if (params?.initiativeId) qs.set("initiative_id", params.initiativeId);
+    if (params?.specId) qs.set("spec_id", params.specId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson(`/api/proxy/api/v1/adrs${suffix}`);
+  },
+
+  createAdr(payload: {
+    title: string;
+    initiative_id?: string | null;
+    spec_id?: string | null;
+    status?: string;
+    context?: string;
+    decision?: string;
+    consequences?: string[];
+  }): Promise<ProductADRRecord> {
+    return requestJson<ProductADRRecord>("/api/proxy/api/v1/adrs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAdr(
+    adrId: string,
+    payload: { status?: string; decision?: string; consequences?: string[] }
+  ): Promise<ProductADRRecord> {
+    return requestJson<ProductADRRecord>(
+      `/api/proxy/api/v1/adrs/${encodeURIComponent(adrId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  listBoardItems(params?: {
+    initiativeId?: string;
+    columnName?: BoardColumnName;
+  }): Promise<{
+    columns: BoardColumnName[];
+    count: number;
+    items: WorkItemRecord[];
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.initiativeId) qs.set("initiative_id", params.initiativeId);
+    if (params?.columnName) qs.set("column_name", params.columnName);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson(`/api/proxy/api/v1/board/items${suffix}`);
+  },
+
+  createBoardItem(payload: {
+    title: string;
+    description?: string;
+    initiative_id?: string | null;
+    column_name?: BoardColumnName;
+    assignee_type?: "human" | "agent";
+    assignee_id?: string;
+    spec_id?: string | null;
+    external_ref?: string;
+    target_paths?: string[];
+  }): Promise<WorkItemRecord> {
+    return requestJson<WorkItemRecord>("/api/proxy/api/v1/board/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateBoardItem(
+    itemId: string,
+    payload: {
+      title?: string;
+      description?: string;
+      column_name?: BoardColumnName;
+      assignee_type?: "human" | "agent";
+      assignee_id?: string;
+      external_ref?: string;
+    }
+  ): Promise<WorkItemRecord> {
+    return requestJson<WorkItemRecord>(
+      `/api/proxy/api/v1/board/items/${encodeURIComponent(itemId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  deleteBoardItem(itemId: string): Promise<{ deleted: boolean; item_id: string }> {
+    return requestJson(
+      `/api/proxy/api/v1/board/items/${encodeURIComponent(itemId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  assignBoardItemToAgent(
+    itemId: string,
+    payload: {
+      agent_id?: string;
+      budget_tier?: "$" | "$$" | "$$$";
+      target_paths?: string[];
+      require_human_approval?: boolean;
+    }
+  ): Promise<{
+    item: WorkItemRecord;
+    run_id: string;
+    blast_radius: BlastRadiusResponse | null;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/board/items/${encodeURIComponent(itemId)}/assign-agent`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  syncBoardItemExternal(
+    itemId: string,
+    payload: { provider: "linear" | "jira" | "github_issues"; project_key: string }
+  ): Promise<{
+    synced: boolean;
+    provider: string;
+    external_ref: string;
+    item: WorkItemRecord;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/board/items/${encodeURIComponent(itemId)}/sync-external`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  listOutcomes(initiativeId?: string): Promise<OutcomesListResponse> {
+    const suffix = initiativeId
+      ? `?initiative_id=${encodeURIComponent(initiativeId)}`
+      : "";
+    return requestJson<OutcomesListResponse>(`/api/proxy/api/v1/outcomes${suffix}`);
+  },
+
+  recordOutcome(payload: {
+    metric_name: string;
+    initiative_id?: string | null;
+    baseline_value: number;
+    actual_value: number;
+    control_delta_pct?: number;
+    twin_predicted_delta_pct?: number;
+    attribution_method?: "did" | "psm" | "rdd" | "its";
+    ai_cost_usd?: number;
+    estimated_value_usd?: number;
+    propose_memory?: boolean;
+  }): Promise<{
+    outcome: ProductOutcomeRecord;
+    memory_proposal: ProductMemoryRecord | null;
+  }> {
+    return requestJson("/api/proxy/api/v1/outcomes", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getGovernancePosture(): Promise<GovernancePostureResponse> {
+    return requestJson<GovernancePostureResponse>(
+      "/api/proxy/api/v1/governance/posture"
+    );
+  },
+
+  simulateCedarPolicy(
+    payload: CedarSimulationPayload
+  ): Promise<CedarSimulationResponse> {
+    return requestJson<CedarSimulationResponse>(
+      "/api/proxy/api/v1/governance/policy/simulate",
+      { method: "POST", body: JSON.stringify(payload) }
+    );
   },
 };
 

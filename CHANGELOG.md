@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.0] - 2026-12-18
+
+### Added (Wave 11.3 + 11.4 — Spec Studio & ADRs, Product Delivery Board, Outcomes & Causal ROI, OWASP 10/10 & Cedar Simulator)
+
+- **Alembic `011` & Delivery Store (`Wave 11.3 + 11.4`)**:
+  - Added Alembic revision `011_specs_adrs_and_outcomes.py` (`4b5c6d7e8f90`) creating `product_specs`, `product_adrs`, and `product_outcomes`.
+  - Added non-blocking async `SQLiteDeliveryStore` (`persistence/delivery_store.py`) covering Executable Specs, Architecture Decision Records, 8-column Delivery Board Work Items, and Post-Launch Causal Outcomes.
+- **Spec Studio, ADR Manager & Product Delivery Board (`Wave 11.3`)**:
+  - Mounted `/api/v1/specs/*`, `/api/v1/adrs/*`, and `/api/v1/board/*` (`api/routes/specs_and_board.py`): live 0–100 completeness scoring, Designer UX prototype/states, independent 4-Agent Review with auto-ADR drafting, 1-click Spec-to-Board decomposition, autonomous `@pvs-blueprint-agent` assignment with Context Graph Blast Radius + live `DurableRunRecord` creation, and Linear/Jira/GitHub issue sync.
+  - Shipped Next.js 15 `/specs` (**Spec Studio & ADRs**) and `/board` (**8-Column Product Delivery Board** powered by `@dnd-kit/core` drag-and-drop, accessible column controls, and slide-over agent/tracker drawer).
+- **Outcomes & Causal ROI + Governance Posture & Cedar Simulator (`Wave 11.4`)**:
+  - Mounted `POST/GET /api/v1/outcomes`, `GET /api/v1/governance/posture`, and `POST /api/v1/governance/policy/simulate` (`api/routes/outcomes_and_posture.py`).
+  - Shipped Next.js 15 `/outcomes` (**Outcomes, Causal ROI & Digital Twin vs. Reality** `recharts` calibration chart auto-proposing learnings to the `/memory` Memory Inbox) and enhanced `/governance` with live OWASP LLM 10/10 Posture Grid + interactive Cedar `PolicyEngine` simulator.
+  - Extended AG-UI `PlatformCopilotEngine` (`copilot/engine.py`) and `CopilotDrawer` with `spec`, `board`, and `outcomes` intents and quick prompts.
+
 ## [5.1.0] - 2026-12-18
 
 ### Added (Wave 11.1 + 11.2 — AI-Native Product Value Platform: Antigravity Co-Pilot, Memory Hub, Discovery OST, Digital Twin Lab & Experiment Designer)

@@ -1,3 +1,22 @@
+# Release Notes: v5.2.0 (Wave 11.3 + 11.4 — Spec Studio & ADRs, Product Delivery Board, Outcomes & Causal ROI, Governance Posture)
+
+**Date**: 2026-12-18  
+**Status**: v5.2.0 Complete AI-Native Product Value Platform (End-to-End Lifecycle: Studio → Discovery → Digital Twins → Experiments → Spec Studio → Delivery Board → Outcomes & Causal ROI → Memory Learning Loop)
+
+## Highlights Since v5.1.0 (Wave 11.3 + 11.4)
+
+1. **Spec Studio & ADR Manager (`/specs`, `/api/v1/specs/*`, `/api/v1/adrs/*`)**:
+   - Co-authored Executable Specifications with live **0–100 completeness scoring**, Designer UX prototype links & UI/accessibility state checklists, **4-Agent Independent Review** (Architecture, Security, Performance, Maintainability) with automatic ADR creation, and 1-click decomposition into Board work items.
+2. **Product Delivery Board (`/board`, `/api/v1/board/*`)**:
+   - Interactive 8-column lifecycle Kanban (`Discovery` → `Spec Ready` → `Queued` → `In Progress` → `CI & Review` → `Green Lane` → `Shipped` → `Measuring`) powered by `@dnd-kit/core` drag-and-drop plus accessible keyboard/drawer controls.
+   - Visually distinguishes Human vs. Autonomous Agent (`@pvs-blueprint-agent`) cards, computes **Engineering Context Graph Blast Radius** and starts a governed `DurableRunRecord` on agent assignment, and synchronizes external references with **Linear**, **Jira**, and **GitHub Issues**.
+3. **Outcomes, Causal ROI & Digital Twin vs. Reality (`/outcomes`, `/api/v1/outcomes`)**:
+   - Measures post-launch business metrics via DiD/PSM/RDD/ITS attribution with 95% confidence intervals, Portfolio ROI Multiple, a **`recharts` BarChart** comparing Digital Twin predicted lift vs. production causal lift, and an automatic learning loop proposing calibration insights into `/memory` Memory Inbox.
+4. **Enterprise Governance Posture & Live Cedar Simulator (`/governance`, `/api/v1/governance/*`)**:
+   - Added live **OWASP LLM Top 10 (10/10)** control posture grid and an interactive **Cedar Policy Simulator** backed directly by `PolicyEngine.authorize()`.
+
+---
+
 # Release Notes: v5.1.0 (Wave 11.1 + 11.2 — AI-Native Product Value Platform: Conversational AG-UI Co-Pilot, Memory Hub, Discovery OST, Digital Twin Lab & Experiment Designer)
 
 **Date**: 2026-12-18  

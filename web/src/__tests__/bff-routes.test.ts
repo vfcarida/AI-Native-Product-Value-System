@@ -154,7 +154,19 @@ describe("BFF Route Handlers & CSRF Hardening", () => {
   it("permits /api/v1/fabric and Wave 11 Product Platform routes through the BFF allowlist", () => {
     const url = buildTargetUrl(["api", "v1", "fabric", "config"], "?paths=src/app.py");
     expect(url).toContain("/api/v1/fabric/config?paths=src/app.py");
-    for (const prefix of ["copilot", "initiatives", "memory", "discovery", "simulations", "experiments"]) {
+    for (const prefix of [
+      "copilot",
+      "initiatives",
+      "memory",
+      "discovery",
+      "simulations",
+      "experiments",
+      "specs",
+      "adrs",
+      "board",
+      "outcomes",
+      "governance",
+    ]) {
       const target = buildTargetUrl(["api", "v1", prefix], "");
       expect(target).toContain(`/api/v1/${prefix}`);
     }

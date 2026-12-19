@@ -481,22 +481,44 @@ def _build_product_store(database_url: str, store: DurableRunStore) -> Any:
     return SQLiteProductPlatformStore(database_url.removeprefix("sqlite:///"))
 
 
+def _build_delivery_store(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate ``SQLiteDeliveryStore`` sharing the active SQLite path when local."""
+    from product_value_system.persistence.delivery_store import SQLiteDeliveryStore
+
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteDeliveryStore(str(store_path))
+    if not database_url or database_url == ":memory:" or database_url.startswith(
+        ("postgresql://", "postgres://")
+    ):
+        return SQLiteDeliveryStore(":memory:")
+    return SQLiteDeliveryStore(database_url.removeprefix("sqlite:///"))
+
+
 def _mount_product_platform_routers(
     app: FastAPI,
     *,
     cfg: ProductionSettings,
     product_store: Any | None,
+    delivery_store: Any | None,
+    run_store: DurableRunStore | None,
+    workflow_engine: Any | None,
     context_graph: Any | None,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter,
     audit: AuditLogger | None,
 ) -> None:
-    """Mount Wave 11 Product Platform, AG-UI Copilot, and Discovery/Twin Lab routers."""
+    """Mount Wave 11 Product Platform, Copilot, Specs/Board, and Outcomes/Posture routers."""
     if not cfg.enable_product_platform or product_store is None:
         return
     from product_value_system.api.routes.copilot import create_copilot_router
     from product_value_system.api.routes.discovery_lab import create_discovery_lab_router
+    from product_value_system.api.routes.outcomes_and_posture import (
+        create_outcomes_and_posture_router,
+    )
     from product_value_system.api.routes.product_platform import create_product_platform_router
+    from product_value_system.api.routes.specs_and_board import create_specs_and_board_router
 
     app.include_router(
         create_copilot_router(
@@ -522,6 +544,26 @@ def _mount_product_platform_routers(
             rate_limiter=rate_limiter,
         )
     )
+    if delivery_store is not None:
+        app.include_router(
+            create_specs_and_board_router(
+                delivery_store=delivery_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                run_store=run_store,
+                workflow_engine=workflow_engine,
+                context_graph=context_graph,
+            )
+        )
+        app.include_router(
+            create_outcomes_and_posture_router(
+                delivery_store=delivery_store,
+                product_store=product_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+            )
+        )
 
 
 async def _maybe_await(obj: Any, *method_names: str) -> None:
@@ -796,6 +838,7 @@ def _build_lifespan(
     github_app: Any | None,
     context_graph: Any | None = None,
     product_store: Any | None = None,
+    delivery_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -814,6 +857,7 @@ def _build_lifespan(
         await _maybe_await(managed_audit_store, "initialize")
         await _maybe_await(context_graph, "initialize")
         await _maybe_await(product_store, "initialize")
+        await _maybe_await(delivery_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -826,6 +870,7 @@ def _build_lifespan(
             state["started"] = False
             await _maybe_await(worker, "stop")
             await job_queue.close()
+            await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
             await _maybe_await(finops, "close")
@@ -926,6 +971,7 @@ def create_production_app(
     flag_repository: Any | None = None,
     context_graph: Any | None = None,
     product_store: Any | None = None,
+    delivery_store: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
@@ -1010,6 +1056,15 @@ def create_production_app(
             else None
         )
     )
+    active_delivery_store = (
+        delivery_store
+        if delivery_store is not None
+        else (
+            _build_delivery_store(cfg.database_url, store)
+            if cfg.enable_product_platform
+            else None
+        )
+    )
     app = create_app(
         metrics=active_metrics,
         metrics_api_key=cfg.metrics_api_key,
@@ -1049,6 +1104,9 @@ def create_production_app(
         app,
         cfg=cfg,
         product_store=active_product_store,
+        delivery_store=active_delivery_store,
+        run_store=store,
+        workflow_engine=active_workflow_engine,
         context_graph=active_context_graph,
         authenticator=authenticator,
         rate_limiter=rate_limiter,
@@ -1068,6 +1126,7 @@ def create_production_app(
         github_app=active_github_app,
         context_graph=active_context_graph,
         product_store=active_product_store,
+        delivery_store=active_delivery_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1085,6 +1144,7 @@ def create_production_app(
     app.state.flag_repository = active_flag_repo
     app.state.context_graph = active_context_graph
     app.state.product_store = active_product_store
+    app.state.delivery_store = active_delivery_store
     return app
 
 

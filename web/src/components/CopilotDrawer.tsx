@@ -52,6 +52,17 @@ const ROUTE_QUICK_PROMPTS: Record<string, string[]> = {
   "/memory": [
     "Consulte a memória do produto e o Context Graph sobre pagamentos",
   ],
+  "/specs": [
+    "Ajude a estruturar critérios de aceitação e estados de UX para a Spec",
+    "O que a Revisão dos 4 Agentes avalia antes de decompor no Board?",
+  ],
+  "/board": [
+    "Quais cards devo atribuir ao agente autônomo com cálculo de Blast Radius?",
+    "Como sincronizar o Delivery Board com Linear ou Jira?",
+  ],
+  "/outcomes": [
+    "Explique como calcular Causal Lift (DiD) e calibrar Gêmeos Digitais vs. Realidade",
+  ],
 };
 
 export function CopilotDrawer({

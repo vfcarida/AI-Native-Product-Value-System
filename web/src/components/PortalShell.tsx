@@ -10,9 +10,11 @@ import {
   Compass,
   Cpu,
   DollarSign,
+  FileText,
   Flag,
   FlaskConical,
   FolderGit2,
+  Kanban,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -22,6 +24,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  TrendingUp,
   Users,
   X,
 } from "lucide-react";
@@ -46,10 +49,13 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/simulations", label: "Digital Twin Lab", icon: Users, group: "discover", focus: ["all", "product"] },
   { href: "/experiments", label: "Experiments A/B", icon: FlaskConical, group: "discover", focus: ["all", "product", "engineering"] },
   { href: "/memory", label: "Memory & Graph", icon: Brain, group: "discover", focus: ["all", "product", "engineering"] },
+  { href: "/specs", label: "Spec Studio & ADRs", icon: FileText, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/board", label: "Delivery Board", icon: Kanban, group: "build", focus: ["all", "product", "engineering"] },
   { href: "/runs/new", label: "Run Launcher", icon: PlayCircle, group: "build", focus: ["all", "engineering"] },
   { href: "/approvals", label: "HITL Approvals", icon: CheckSquare, group: "build", focus: ["all", "engineering", "governance"] },
   { href: "/fabric", label: "AI Fabric", icon: Cpu, group: "build", focus: ["all", "engineering"] },
   { href: "/flags", label: "Feature Flags", icon: Flag, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/outcomes", label: "Outcomes & ROI", icon: TrendingUp, group: "govern", focus: ["all", "product", "governance"] },
   { href: "/", label: "Squad Pulse", icon: LayoutDashboard, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/catalog", label: "Squads & Repos", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/finops", label: "FinOps & Budgets", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
@@ -393,7 +399,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Product Value Platform v5.1
+                    Product Value Platform v5.2
                   </div>
                 </div>
               </div>

@@ -765,3 +765,147 @@ export interface ProductExperimentRecord {
   created_by: string;
   created_at: string;
 }
+
+export interface SpecValidationIssue {
+  severity: "error" | "warning" | "info";
+  location: string;
+  message: string;
+}
+
+export interface FourAgentReviewPerspective {
+  agent: string;
+  perspective: string;
+  verdict: "approve" | "approve_with_conditions" | "needs_work";
+  findings: string[];
+}
+
+export interface FourAgentSpecReview {
+  reviewed_at: string;
+  overall_recommendation: "approve" | "approve_with_conditions" | "request_changes";
+  perspectives: FourAgentReviewPerspective[];
+}
+
+export interface ProductSpecRecord {
+  spec_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  title: string;
+  problem_statement: string;
+  acceptance_criteria: string[];
+  ux_prototype_url: string;
+  ux_states: string[];
+  completeness_score: number;
+  validation_issues: SpecValidationIssue[];
+  four_agent_review: FourAgentSpecReview | Record<string, never>;
+  status: "draft" | "in_review" | "approved";
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductADRRecord {
+  adr_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  spec_id: string | null;
+  title: string;
+  status: "proposed" | "accepted" | "deprecated" | "superseded";
+  context: string;
+  decision: string;
+  consequences: string[];
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type BoardColumnName =
+  | "discovery"
+  | "spec_ready"
+  | "queued"
+  | "in_progress"
+  | "ci_review"
+  | "green_lane"
+  | "shipped"
+  | "measuring";
+
+export interface WorkItemRecord {
+  item_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  title: string;
+  description: string;
+  column_name: BoardColumnName;
+  assignee_type: "human" | "agent";
+  assignee_id: string;
+  spec_id: string | null;
+  run_id: string | null;
+  external_ref: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductOutcomeRecord {
+  outcome_id: string;
+  tenant_id: string;
+  initiative_id: string | null;
+  metric_name: string;
+  baseline_value: number;
+  twin_predicted_delta_pct: number;
+  actual_value: number;
+  actual_delta_pct: number;
+  causal_lift_pct: number;
+  attribution_method: "did" | "psm" | "rdd" | "its";
+  confidence_interval: [number, number] | number[];
+  ai_cost_usd: number;
+  estimated_value_usd: number;
+  roi_multiple: number;
+  calibration_note: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface OutcomesListResponse {
+  count: number;
+  summary: {
+    total_ai_cost_usd: number;
+    total_value_usd: number;
+    portfolio_roi_multiple: number;
+    avg_twin_error_pp: number;
+    twin_calibration_score: number;
+  };
+  outcomes: ProductOutcomeRecord[];
+}
+
+export interface OWASPControlItem {
+  id: string;
+  name: string;
+  control: string;
+  status: string;
+}
+
+export interface GovernancePostureResponse {
+  owasp_llm_coverage: string;
+  cedar_policy_sync: string;
+  zero_trust_sandbox: string;
+  controls: OWASPControlItem[];
+}
+
+export interface CedarSimulationPayload {
+  principal_name: string;
+  principal_role: string;
+  trust_level: "low" | "medium" | "high";
+  action: string;
+  resource: string;
+  environment: string;
+  has_human_approval: boolean;
+  iteration_count: number;
+  estimated_cost: number;
+}
+
+export interface CedarSimulationResponse {
+  allowed: boolean;
+  decision: string;
+  reason: string;
+  policies_matched: string[];
+}

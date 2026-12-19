@@ -114,3 +114,7 @@ Conversational AG-UI Co-Pilot & Product Platform
 .. autoclass:: product_value_system.persistence.product_store.SQLiteProductPlatformStore
    :members:
    :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.delivery_store.SQLiteDeliveryStore
+   :members:
+   :show-inheritance:
