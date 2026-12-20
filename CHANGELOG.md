@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.4.0] - 2026-12-20
+
+### Added (Wave 13 — Production Multi-Pod PostgreSQL RLS Parity, Persistent Feature Flags, Live LLM via ModelGateway & Real Browser Playwright E2E)
+
+- **PostgreSQL HA + Row-Level Security Parity & Alembic `013`**:
+  - Added Alembic revision `013_wave13_rls_and_pg_parity.py` (`6d7e8f901234`) enabling PostgreSQL Row-Level Security (`app.current_tenant`) across all 24 tenant-scoped Wave 10–12 tables (`context_graph_*`, `initiatives`, `product_memories`, `product_specs`, `work_items`, `product_outcomes`, `idp_*`).
+  - Added async RLS-bound PostgreSQL stores: `PostgresProductPlatformStore`, `PostgresDeliveryStore` (`persistence/postgres_product_delivery_stores.py`), `PostgresIDPStore`, and `PostgresContextGraphStore` (`persistence/postgres_idp_graph_stores.py`), automatically selected by `create_production_app()` whenever `DATABASE_URL` uses `postgresql://`.
+- **Persistent Feature Flag Repositories (`feature_flags/sqlite_store.py`)**:
+  - Replaced volatile `InMemoryFlagRepository` defaults with durable `SQLiteFlagRepository` (write-through SQLite persistence with datetime roundtrip) and `DeferredPostgresFlagRepository` (lifespan-bound PostgreSQL pool), wired into FastAPI ASGI lifespan startup/shutdown.
+- **Governed Live LLM via `ModelGateway` (`gateway/live_assist.py`)**:
+  - Added Slim-ASGI-safe `LiveModelAssist` routing through `ModelGateway` (with FinOps tracking, secret redaction, prompt caching, and zero-crash deterministic offline fallback) and wired it into AG-UI Co-Pilot (`copilot/engine.py`), 4-Agent Spec Review (`api/routes/specs_and_board.py`), Discovery Interview Synthesis (`api/routes/discovery_lab.py`), and AI Dashboard Widget Builder (`api/routes/idp_actions_and_ops.py`).
+- **1-Click Local Stack & Real Browser Playwright E2E Suite**:
+  - Upgraded `docker-compose.yml` to forward `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `PVS_MODEL_PROVIDER`, and `PVS_LIVE_LLM_ENABLED`; added zero-Docker Windows 1-click launcher `scripts/dev-platform.ps1` and `make web-e2e`.
+  - Installed `@playwright/test` + Chromium and added 6 real-browser E2E specs (`web/e2e/platform.spec.ts`, `web/playwright.config.ts`, `web/e2e/start-backend.py`) verified live against FastAPI + Next.js 15.
+
 ## [5.3.0] - 2026-12-19
 
 ### Added (Wave 12 — Agentic IDP & Context Lake Core: Blueprints, Software Catalog, Scorecards, Campaigns, Self-Service Actions, Automations, Dashboards & Ocean Mapping Studio)

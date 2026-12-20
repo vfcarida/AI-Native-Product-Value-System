@@ -1,3 +1,21 @@
+# Release Notes: v5.4.0 (Wave 13 — Production Multi-Pod PostgreSQL RLS, Persistent Feature Flags, Live LLM via ModelGateway & Real Browser Playwright E2E)
+
+**Date**: 2026-12-20  
+**Status**: v5.4.0 Production-Hardened Multi-Pod Agentic Product & IDP Platform (Full PostgreSQL RLS Parity + Live Governed LLM + Real Chromium E2E Verification)
+
+## Highlights Since v5.3.0 (Wave 13)
+
+1. **Multi-Pod PostgreSQL HA + Row-Level Security Parity (`alembic 013`)**:
+   - Enabled PostgreSQL RLS (`app.current_tenant`) across all **24 tenant-scoped Wave 10–12 tables** and implemented full async RLS-bound PostgreSQL stores (`PostgresProductPlatformStore`, `PostgresDeliveryStore`, `PostgresIDPStore`, `PostgresContextGraphStore`) auto-wired by `app_factory.py` on `postgresql://` DSNs.
+2. **Durable Feature Flags Across Restarts (`feature_flags/sqlite_store.py`)**:
+   - Eliminated volatile in-memory defaults with `SQLiteFlagRepository` (local persistent SQLite) and `DeferredPostgresFlagRepository` (lifespan-bound PostgreSQL), managed cleanly through FastAPI lifespan hooks.
+3. **Live Governed LLM Reasoning via `ModelGateway` (`gateway/live_assist.py`)**:
+   - Wired `LiveModelAssist` into the AG-UI Co-Pilot (`model_gateway.complete` tool chip), 4-Agent Spec Review (`live_llm_summary` + `live_llm_risks`), Discovery Interview Synthesis (`llm_summary` + `llm_opportunities`), and AI Dashboard Widget Builder (`llm_meta`) with 100% deterministic zero-crash offline fallback and preserved Slim ASGI Boot.
+4. **1-Click Stack & Real Browser Playwright E2E (`make web-e2e`, `web/e2e/platform.spec.ts`)**:
+   - Added `scripts/dev-platform.ps1` (zero-Docker 1-click launcher), upgraded `docker-compose.yml` to forward live LLM provider keys, and shipped a 6-test Chromium Playwright E2E suite exercising real BFF login, Spotlight `⌘P` + Entity Graph, Spec Studio -> 4-Agent Review -> Board -> Autonomous Agent Dispatch, Self-Service dynamic JSON-Schema modal -> Scorecards -> Automations TTL sweep, AI Widget Builder, Outcomes Calibration + Cedar Simulator, and AG-UI Co-Pilot SSE streaming.
+
+---
+
 # Release Notes: v5.3.0 (Wave 12 — Agentic IDP & Context Lake Core: Port.io-Class Operational Platform)
 
 **Date**: 2026-12-19  

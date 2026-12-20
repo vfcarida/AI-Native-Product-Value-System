@@ -289,10 +289,40 @@ async def _execute_simulation(
     return saved
 
 
+async def _enrich_interview_with_live_llm(
+    live_assist: Any | None,
+    title: str,
+    transcript_text: str,
+    structured: dict[str, Any],
+    ctx: TenantContext,
+) -> dict[str, Any]:
+    """Enrich interview synthesis with governed live LLM opportunity distillation."""
+    if live_assist is None or not live_assist.is_live_available():
+        return structured
+    parsed, meta = await live_assist.complete_json(
+        system_prompt=(
+            "You are a Product Discovery Researcher. Summarize a customer interview "
+            "and return JSON with keys: summary (string) and opportunities (list of strings)."
+        ),
+        user_prompt=f"Interview Title: {title}\nTranscript:\n{transcript_text[:4000]}",
+        tenant_id=ctx.tenant_id,
+        user_id=ctx.user_id,
+        task_type="discovery_interview_synthesis",
+    )
+    if parsed and meta:
+        structured["llm_summary"] = str(parsed.get("summary", "")).strip()
+        raw_opps = parsed.get("opportunities")
+        if isinstance(raw_opps, list):
+            structured["llm_opportunities"] = [str(o) for o in raw_opps[:5]]
+        structured["llm_meta"] = meta
+    return structured
+
+
 def _register_discovery_routes(
     router: APIRouter,
     *,
-    product_store: SQLiteProductPlatformStore,
+    product_store: Any,
+    live_assist: Any | None,
     require_fn: Any,
 ) -> None:
     @router.post("/discovery/interviews/synthesize", status_code=201)
@@ -335,6 +365,9 @@ def _register_discovery_routes(
             ],
             "pii_redacted": True,
         }
+        structured = await _enrich_interview_with_live_llm(
+            live_assist, body.title, body.transcript_text, structured, ctx
+        )
         artifact = await product_store.save_discovery_artifact(
             DiscoveryArtifactRecord(
                 artifact_id=new_artifact_id(),
@@ -401,9 +434,8 @@ def _register_discovery_routes(
                 if not t1 or not t2:
                     continue
                 is_opposing = (
-                    (any(m in t1 for m in pos_markers) and any(m in t2 for m in neg_markers))
-                    or (any(m in t2 for m in pos_markers) and any(m in t1 for m in neg_markers))
-                )
+                    any(m in t1 for m in pos_markers) and any(m in t2 for m in neg_markers)
+                ) or (any(m in t2 for m in pos_markers) and any(m in t1 for m in neg_markers))
                 if is_opposing:
                     contradictions.append(
                         {
@@ -623,9 +655,10 @@ def _register_experiment_routes(
 
 def create_discovery_lab_router(
     *,
-    product_store: SQLiteProductPlatformStore,
+    product_store: Any,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
+    live_assist: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Discovery, Digital Twin Lab & Experiment Designer router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -642,7 +675,9 @@ def create_discovery_lab_router(
             raise HTTPException(status_code=403, detail=f"Missing permission '{permission}'")
         return ctx
 
-    _register_discovery_routes(router, product_store=product_store, require_fn=_require)
+    _register_discovery_routes(
+        router, product_store=product_store, live_assist=live_assist, require_fn=_require
+    )
     _register_simulation_routes(router, product_store=product_store, require_fn=_require)
     _register_experiment_routes(router, product_store=product_store, require_fn=_require)
     return router

@@ -20,7 +20,6 @@ from product_value_system.persistence.product_store import (
     CopilotSessionRecord,
     InitiativeRecord,
     ProductMemoryRecord,
-    SQLiteProductPlatformStore,
     new_copilot_message_id,
     new_memory_id,
 )
@@ -89,13 +88,22 @@ class PlatformCopilotEngine:
     def __init__(
         self,
         *,
-        product_store: SQLiteProductPlatformStore,
+        product_store: Any,
         context_graph: EngineeringContextGraph | None = None,
         model_gateway: Any | None = None,
+        live_assist: Any | None = None,
     ) -> None:
         self.product_store = product_store
         self.context_graph = context_graph
         self.model_gateway = model_gateway
+        if live_assist is not None:
+            self.live_assist = live_assist
+        elif model_gateway is not None:
+            from product_value_system.gateway.live_assist import LiveModelAssist
+
+            self.live_assist = LiveModelAssist(model_gateway=model_gateway)
+        else:
+            self.live_assist = None
 
     async def stream_turn(
         self,
@@ -159,6 +167,7 @@ class PlatformCopilotEngine:
         tool_calls, genui_cards, reply_sections, memory_proposals = await self._execute_intent(
             intent=intent,
             prompt=user_message,
+            active_route=route,
             tenant_id=session.tenant_id,
             user_id=user_id,
             initiative=initiative,
@@ -206,11 +215,65 @@ class PlatformCopilotEngine:
             seq=seq,
         )
 
+    async def _maybe_enrich_with_live_llm(
+        self,
+        *,
+        intent: str,
+        prompt: str,
+        active_route: str,
+        tenant_id: str,
+        user_id: str,
+        initiative: InitiativeRecord | None,
+        memories: list[ProductMemoryRecord],
+        tool_calls: list[dict[str, Any]],
+        sections: list[str],
+    ) -> None:
+        """Augment the Co-Pilot reply via governed ``ModelGateway`` when a real LLM is live."""
+        if self.live_assist is None or not self.live_assist.is_live_available():
+            return
+        mem_lines = "\n".join(f"- [{m.category}] {m.content}" for m in memories[:5]) or "- (none)"
+        tool_lines = (
+            "\n".join(f"- {tc['tool']}: {tc['summary']}" for tc in tool_calls) or "- (none)"
+        )
+        init_ctx = (
+            f"{initiative.title} (stage={initiative.stage}, outcome={initiative.target_outcome})"
+            if initiative is not None
+            else "None selected"
+        )
+        live_text, meta = await self.live_assist.complete_text(
+            system_prompt=(
+                "You are the AI-Native Product Value Platform Co-Pilot. Give concise, "
+                "actionable guidance grounded in the active workspace context, approved "
+                "product memories, and tool outputs. Respond in the user's language."
+            ),
+            user_prompt=(
+                f"Route: {active_route}\nIntent: {intent}\nActive Initiative: {init_ctx}\n"
+                f"Approved Memories:\n{mem_lines}\nTool Context:\n{tool_lines}\n\n"
+                f"User Request:\n{prompt}"
+            ),
+            tenant_id=tenant_id,
+            user_id=user_id,
+            task_type=f"copilot_{intent}",
+        )
+        if live_text and meta:
+            sections.insert(0, live_text)
+            tool_calls.append(
+                {
+                    "tool": "model_gateway.complete",
+                    "status": "ok",
+                    "summary": (
+                        f"{meta['provider']}/{meta['model']} (${meta['cost_usd']:.4f}, "
+                        f"cache_hit={meta['cache_hit']})"
+                    ),
+                }
+            )
+
     async def _execute_intent(
         self,
         *,
         intent: str,
         prompt: str,
+        active_route: str = "/studio",
         tenant_id: str,
         user_id: str,
         initiative: InitiativeRecord | None,
@@ -323,6 +386,18 @@ class PlatformCopilotEngine:
             await self._handle_kickoff_intent(
                 prompt, tenant_id, initiative, memories, tool_calls, genui_cards, sections
             )
+
+        await self._maybe_enrich_with_live_llm(
+            intent=intent,
+            prompt=prompt,
+            active_route=active_route,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            initiative=initiative,
+            memories=memories,
+            tool_calls=tool_calls,
+            sections=sections,
+        )
 
         return tool_calls, genui_cards, sections, memory_proposals
 

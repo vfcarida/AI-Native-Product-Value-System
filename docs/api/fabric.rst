@@ -128,3 +128,34 @@ Agentic IDP Context Lake & Operations (v5.3.0)
 
 .. automodule:: product_value_system.idp.evaluator
    :members:
+
+Multi-Pod PostgreSQL RLS, Persistent Flags & Live LLM Gateway (v5.4.0)
+----------------------------------------------------------------------
+
+.. autoclass:: product_value_system.gateway.live_assist.LiveModelAssist
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.feature_flags.sqlite_store.SQLiteFlagRepository
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.feature_flags.sqlite_store.DeferredPostgresFlagRepository
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.postgres_product_delivery_stores.PostgresProductPlatformStore
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.postgres_product_delivery_stores.PostgresDeliveryStore
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.postgres_idp_graph_stores.PostgresIDPStore
+   :members:
+   :show-inheritance:
+
+.. autoclass:: product_value_system.persistence.postgres_idp_graph_stores.PostgresContextGraphStore
+   :members:
+   :show-inheritance:

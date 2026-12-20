@@ -32,7 +32,6 @@ from product_value_system.persistence.delivery_store import (
     VALID_SPEC_STATUSES,
     ProductADRRecord,
     ProductSpecRecord,
-    SQLiteDeliveryStore,
     WorkItemRecord,
     new_adr_id,
     new_spec_id,
@@ -299,11 +298,44 @@ async def _audit_delivery_event(
         logger.warning("Failed to record delivery audit event '%s': %s", action, exc)
 
 
+async def _enrich_review_with_live_llm(
+    live_assist: Any | None,
+    spec: ProductSpecRecord,
+    review: dict[str, Any],
+    ctx: TenantContext,
+) -> dict[str, Any]:
+    """Attach governed live LLM executive critique to a 4-Agent Review when configured."""
+    if live_assist is None or not live_assist.is_live_available():
+        return review
+    parsed, meta = await live_assist.complete_json(
+        system_prompt=(
+            "You are a Staff Principal Architect reviewing a product specification. "
+            "Return JSON with keys: executive_summary (string) and top_risks (list of strings)."
+        ),
+        user_prompt=(
+            f"Title: {spec.title}\nProblem: {spec.problem_statement}\n"
+            f"Acceptance Criteria: {spec.acceptance_criteria}\n"
+            f"Baseline Recommendation: {review['overall_recommendation']}"
+        ),
+        tenant_id=ctx.tenant_id,
+        user_id=ctx.user_id,
+        task_type="spec_four_agent_review",
+    )
+    if parsed and meta:
+        review["live_llm_summary"] = str(parsed.get("executive_summary", "")).strip()
+        raw_risks = parsed.get("top_risks")
+        if isinstance(raw_risks, list):
+            review["live_llm_risks"] = [str(r) for r in raw_risks[:5]]
+        review["llm_meta"] = meta
+    return review
+
+
 def _register_spec_and_adr_routes(
     router: APIRouter,
     *,
-    delivery_store: SQLiteDeliveryStore,
+    delivery_store: Any,
     audit_logger: AuditLogger | None,
+    live_assist: Any | None,
     require_fn: Any,
 ) -> None:
     @router.post("/specs", status_code=201)
@@ -332,7 +364,7 @@ def _register_spec_and_adr_routes(
         rec.completeness_score, rec.validation_issues = _score_spec_completeness(rec)
         saved = await delivery_store.upsert_spec(rec)
         await _audit_delivery_event(audit_logger, ctx, "spec.create", "spec", saved.spec_id)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.get("/specs")
     async def list_specs(
@@ -376,7 +408,7 @@ def _register_spec_and_adr_routes(
             rec.status = st
         rec.completeness_score, rec.validation_issues = _score_spec_completeness(rec)
         saved = await delivery_store.upsert_spec(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.post("/specs/{spec_id}/review")
     async def run_four_agent_review(
@@ -391,6 +423,7 @@ def _register_spec_and_adr_routes(
         if rec is None:
             raise HTTPException(status_code=404, detail="Spec not found")
         review = _run_four_agent_spec_review(rec)
+        review = await _enrich_review_with_live_llm(live_assist, rec, review, ctx)
         rec.four_agent_review = review
         if rec.status == "draft":
             rec.status = "in_review"
@@ -487,7 +520,7 @@ def _register_spec_and_adr_routes(
                 created_by=ctx.user_id,
             )
         )
-        return adr.to_dict()
+        return dict(adr.to_dict())
 
     @router.get("/adrs")
     async def list_adrs(
@@ -525,13 +558,13 @@ def _register_spec_and_adr_routes(
         if body.consequences is not None:
             rec.consequences = [c.strip() for c in body.consequences if c.strip()]
         saved = await delivery_store.upsert_adr(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
 
 def _register_board_routes(
     router: APIRouter,
     *,
-    delivery_store: SQLiteDeliveryStore,
+    delivery_store: Any,
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
     context_graph: EngineeringContextGraph | None,
@@ -584,7 +617,7 @@ def _register_board_routes(
                 metadata={"target_paths": list(body.target_paths)},
             )
         )
-        return rec.to_dict()
+        return dict(rec.to_dict())
 
     @router.patch("/board/items/{item_id}")
     async def update_board_item(
@@ -614,7 +647,7 @@ def _register_board_routes(
         if body.external_ref is not None:
             rec.external_ref = body.external_ref.strip()
         saved = await delivery_store.upsert_work_item(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.delete("/board/items/{item_id}")
     async def delete_board_item(
@@ -738,13 +771,14 @@ def _register_board_routes(
 
 def create_specs_and_board_router(
     *,
-    delivery_store: SQLiteDeliveryStore,
+    delivery_store: Any,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
     audit_logger: AuditLogger | None = None,
     run_store: DurableRunStore | None = None,
     workflow_engine: Any | None = None,
     context_graph: EngineeringContextGraph | None = None,
+    live_assist: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Spec Studio, ADR, and Product Delivery Board router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -765,6 +799,7 @@ def create_specs_and_board_router(
         router,
         delivery_store=delivery_store,
         audit_logger=audit_logger,
+        live_assist=live_assist,
         require_fn=_require,
     )
     _register_board_routes(

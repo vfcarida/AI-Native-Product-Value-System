@@ -11,7 +11,7 @@
 	update-deps docs-serve benchmark load-test-smoke load-test-greenfield \
 	load-test-brownfield load-test-stress load-test-soak load-test-spike \
 	capacity-plan platform-info serve worker openapi-export openapi-check \
-	web-install web-dev web-typecheck web-lint web-test web-build \
+	web-install web-dev web-typecheck web-lint web-test web-build web-e2e \
 	platform-up platform-down tf-fmt tf-validate
 
 # Default target shows self-documented help
@@ -356,6 +356,9 @@ web-test: ## Run Vitest unit, BFF & component tests on web/
 
 web-build: ## Build production standalone Next.js bundle in web/
 	@npm --prefix web run build
+
+web-e2e: ## Run real browser Playwright E2E suite against live FastAPI + Next.js
+	@npm --prefix web run test:e2e
 
 docker-build-web: docker-check ## Build hardened non-root Next.js Engineering Portal Docker image
 	@printf "$(BLUE)Building Web Portal Docker image (pvs-web:local)...$(NC)\n"

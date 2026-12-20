@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function signInLocalDev(page: Page, startPath = "/dashboards"): Promise<void> {
+  await page.goto(startPath);
+  await expect(page.getByTestId("control-plane-health")).toContainText("Control Plane Ready");
+
+  const signOutBtn = page.getByRole("button", { name: "Sign Out" });
+  if (await signOutBtn.isVisible().catch(() => false)) {
+    return;
+  }
+
+  await page.getByRole("button", { name: "Local Dev Session" }).click();
+  const modal = page.getByRole("dialog", { name: /Local Developer Session/i });
+  await expect(modal).toBeVisible();
+  await modal.getByRole("button", { name: "Start Session" }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByText("platform_admin (dev)")).toBeVisible();
+}
+
+test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
+  test("01 — BFF Dev Login, Spotlight Search (⌘P) & Entity Detail Topology Graph", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/dashboards");
+
+    await expect(page.getByTestId("my-work-waiting")).toBeVisible();
+
+    await page.getByTestId("open-spotlight-button").click();
+    const spotlight = page.getByTestId("spotlight-modal");
+    await expect(spotlight).toBeVisible();
+
+    const searchInput = spotlight.locator("input");
+    await searchInput.fill("payments");
+    await expect(spotlight.getByText("Payments & Pix Core API")).toBeVisible();
+    await spotlight.getByText("Payments & Pix Core API").click();
+
+    await expect(page).toHaveURL(/\/software-catalog\/service\/payments-api$/);
+    await expect(page.getByRole("heading", { name: "Payments & Pix Core API" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Computed Properties/i })
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: /Related Entities/i }).click();
+    await expect(page.locator(".react-flow")).toBeVisible();
+  });
+
+  test("02 — Spec Studio 4-Agent Review, Board Decomposition & Autonomous Agent Dispatch", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/specs");
+
+    await page.getByRole("button", { name: "Nova Spec Executável" }).click();
+    await page
+      .getByPlaceholder(/Cobrança Recorrente via Pix/i)
+      .fill("Pix Recorrente E2E Playwright");
+    await page
+      .getByPlaceholder(/Qual dor do cliente/i)
+      .fill("Reduzir churn de PMEs em 30% com cobrança recorrente auditável via Pix.");
+    await page.getByRole("button", { name: "Criar Spec" }).click();
+
+    await expect(page.getByTestId("spec-completeness-score")).toBeVisible();
+    await expect(page.getByText("Pix Recorrente E2E Playwright").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Rodar Revisão dos 4 Agentes" }).click();
+    await expect(page.getByText("approve_with_conditions").first()).toBeVisible();
+    await expect(page.getByText(/ADR: Architectural Contract/i).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Decompor no Board" }).click();
+    await expect(page.getByRole("link", { name: "Abrir Product Delivery Board" })).toBeVisible();
+    await page.getByRole("link", { name: "Abrir Product Delivery Board" }).click();
+
+    await expect(page).toHaveURL(/\/board$/);
+    const specReadyCol = page.getByTestId("board-col-spec_ready");
+    await expect(specReadyCol).toContainText("Pix Recorrente E2E Playwright");
+
+    await specReadyCol.getByText(/Pix Recorrente E2E Playwright/i).first().click();
+    const drawer = page.getByTestId("board-card-drawer");
+    await expect(drawer).toBeVisible();
+
+    await drawer.getByRole("button", { name: "Disparar Agente Autônomo" }).click();
+    await expect(drawer.getByRole("link", { name: /Abrir Run/i })).toBeVisible();
+  });
+
+  test("03 — Self-Service Dynamic JSON-Schema Modal, Scorecards & Automations TTL Sweep", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/self-service");
+
+    const scaleCard = page.getByTestId("action-card-scale_service_replicas");
+    await expect(scaleCard).toBeVisible();
+    await scaleCard.getByRole("button", { name: /Scale/i }).click();
+
+    const modal = page.getByTestId("self-service-modal");
+    await expect(modal).toBeVisible();
+    await modal.getByLabel(/Change Rationale/i).fill("E2E peak traffic autoscaling test");
+    await modal.getByRole("button", { name: "Scale" }).click();
+
+    await expect(modal).toBeHidden();
+    await expect(page.locator("table")).toContainText("Scale Service Replicas (Day-2)");
+    await expect(page.locator("table")).toContainText("succeeded");
+
+    await page.goto("/scorecards");
+    await expect(page.getByText("Production Readiness").first()).toBeVisible();
+
+    await page.goto("/automations");
+    await expect(
+      page.getByText("Auto-Cleanup Expired Ephemeral Environments (TTL)").first()
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Executar Trigger Agora" }).click();
+    await expect(page.getByText(/runs:\s*[1-9]/i).first()).toBeVisible();
+  });
+
+  test("04 — Dashboards Natural-Language AI Widget Builder", async ({ page }) => {
+    await signInLocalDev(page, "/dashboards");
+
+    const promptInput = page.getByLabel("Ask AI to build a dashboard widget");
+    await promptInput.fill("Add a donut chart of AI Agent Governance scorecard");
+    await page.getByRole("button", { name: "+ AI Widget" }).click();
+
+    await expect(
+      page.getByText("Add a donut chart of AI Agent Governance scorecard").first()
+    ).toBeVisible();
+  });
+
+  test("05 — Outcomes Causal Calibration & Governance Cedar Policy Simulator", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/outcomes");
+
+    await page.getByRole("button", { name: "Registrar Outcome & Calibrar Memória" }).click();
+    await expect(page.getByTestId("twin-calibration-banner")).toBeVisible();
+    await expect(page.getByTestId("twin-calibration-banner")).toContainText(
+      "Learning Loop ativo"
+    );
+
+    await page.goto("/governance");
+    await expect(page.getByTestId("owasp-posture-grid")).toContainText("OWASP 10/10");
+
+    const sim = page.getByTestId("cedar-policy-simulator");
+    await sim.getByRole("button", { name: "Evaluate Cedar Policy" }).click();
+    await expect(page.getByTestId("cedar-simulation-result")).toContainText("Decision:");
+  });
+
+  test("06 — Conversational AG-UI Co-Pilot SSE Streaming, GenUI Card & Memory Approval", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/studio");
+
+    await page.getByTestId("open-copilot-button").click();
+    const drawer = page.getByTestId("copilot-drawer");
+    await expect(drawer).toBeVisible();
+
+    const composer = drawer.getByLabel("Mensagem para o AI Co-Pilot");
+    await composer.fill(
+      "Lembre que clientes PME exigem Pix sem fidelidade e monte um Focus Group com gêmeos digitais"
+    );
+    await drawer.getByRole("button", { name: "Enviar mensagem" }).click();
+
+    await expect(drawer.getByText("Painel Sugerido de Gêmeos Digitais")).toBeVisible();
+    await expect(drawer.getByText("Memory Inbox Proposal")).toBeVisible();
+
+    await drawer.getByRole("button", { name: "Aprovar na Memória" }).click();
+    await expect(drawer.getByText("Status: Aprovada na memória")).toBeVisible();
+  });
+});

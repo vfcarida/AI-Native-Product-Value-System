@@ -111,13 +111,13 @@ def test_alembic_upgrade_head_creates_feature_flags_saga_and_outcome_tables(
         revisions[rev_m.group(1)] = down_m.group(1)
         combined_source += "\n" + src
 
-    # Unbroken single-head linear chain from 000 through 012
+    # Unbroken single-head linear chain from 000 through 013
     roots = [rev for rev, parent in revisions.items() if parent is None]
     assert len(roots) == 1
     parent_set = {p for p in revisions.values() if p is not None}
     heads = [rev for rev in revisions if rev not in parent_set]
-    assert heads == ["5c6d7e8f9012"]
-    assert len(revisions) >= 13
+    assert heads == ["6d7e8f901234"]
+    assert len(revisions) >= 14
 
     expected_tables = {
         "feature_flags",

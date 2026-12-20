@@ -243,15 +243,11 @@ class ProductionSettings:
             enable_control_plane=_parse_bool(environ.get("PVS_ENABLE_CONTROL_PLANE"), True),
             enable_protocols=_parse_bool(environ.get("PVS_ENABLE_PROTOCOLS"), True),
             enable_integrations=_parse_bool(environ.get("PVS_ENABLE_INTEGRATIONS"), True),
-            enable_platform_catalog=_parse_bool(
-                environ.get("PVS_ENABLE_PLATFORM_CATALOG"), True
-            ),
+            enable_platform_catalog=_parse_bool(environ.get("PVS_ENABLE_PLATFORM_CATALOG"), True),
             enable_finops=_parse_bool(environ.get("PVS_ENABLE_FINOPS"), True),
             enable_feature_flags=_parse_bool(environ.get("PVS_ENABLE_FEATURE_FLAGS"), True),
             enable_fabric=_parse_bool(environ.get("PVS_ENABLE_FABRIC"), True),
-            enable_product_platform=_parse_bool(
-                environ.get("PVS_ENABLE_PRODUCT_PLATFORM"), True
-            ),
+            enable_product_platform=_parse_bool(environ.get("PVS_ENABLE_PRODUCT_PLATFORM"), True),
             enable_worker=_parse_bool(environ.get("PVS_ENABLE_WORKER"), True),
             repo_root=environ.get("PVS_REPO_ROOT", ""),
             workflow_engine=workflow_engine_mode,
@@ -449,17 +445,21 @@ class _FactoryConfigResolveTool:
 
 
 def _build_context_graph(database_url: str, store: DurableRunStore) -> Any:
-    """Instantiate an ``EngineeringContextGraph`` sharing the active SQLite path when local."""
+    """Instantiate an ``EngineeringContextGraph`` on PostgreSQL HA+RLS or local SQLite."""
     from product_value_system.context_graph.engine import EngineeringContextGraph
     from product_value_system.context_graph.store import SQLiteContextGraphStore
 
+    if isinstance(store, PostgresDurableRunStore):
+        from product_value_system.persistence.postgres_idp_graph_stores import (
+            PostgresContextGraphStore,
+        )
+
+        return EngineeringContextGraph(store=PostgresContextGraphStore(store._db))
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
         if store_path is not None:
             return EngineeringContextGraph(store=SQLiteContextGraphStore(str(store_path)))
-    if not database_url or database_url == ":memory:" or database_url.startswith(
-        ("postgresql://", "postgres://")
-    ):
+    if not database_url or database_url == ":memory:":
         return EngineeringContextGraph(store=SQLiteContextGraphStore(":memory:"))
     return EngineeringContextGraph(
         store=SQLiteContextGraphStore(database_url.removeprefix("sqlite:///"))
@@ -467,33 +467,68 @@ def _build_context_graph(database_url: str, store: DurableRunStore) -> Any:
 
 
 def _build_product_store(database_url: str, store: DurableRunStore) -> Any:
-    """Instantiate ``SQLiteProductPlatformStore`` sharing the active SQLite path when local."""
+    """Instantiate ``PostgresProductPlatformStore`` or ``SQLiteProductPlatformStore``."""
     from product_value_system.persistence.product_store import SQLiteProductPlatformStore
 
+    if isinstance(store, PostgresDurableRunStore):
+        from product_value_system.persistence.postgres_product_delivery_stores import (
+            PostgresProductPlatformStore,
+        )
+
+        return PostgresProductPlatformStore(store._db)
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
         if store_path is not None:
             return SQLiteProductPlatformStore(str(store_path))
-    if not database_url or database_url == ":memory:" or database_url.startswith(
-        ("postgresql://", "postgres://")
-    ):
+    if not database_url or database_url == ":memory:":
         return SQLiteProductPlatformStore(":memory:")
     return SQLiteProductPlatformStore(database_url.removeprefix("sqlite:///"))
 
 
 def _build_delivery_store(database_url: str, store: DurableRunStore) -> Any:
-    """Instantiate ``SQLiteDeliveryStore`` sharing the active SQLite path when local."""
+    """Instantiate ``PostgresDeliveryStore`` or ``SQLiteDeliveryStore``."""
     from product_value_system.persistence.delivery_store import SQLiteDeliveryStore
 
+    if isinstance(store, PostgresDurableRunStore):
+        from product_value_system.persistence.postgres_product_delivery_stores import (
+            PostgresDeliveryStore,
+        )
+
+        return PostgresDeliveryStore(store._db)
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
         if store_path is not None:
             return SQLiteDeliveryStore(str(store_path))
-    if not database_url or database_url == ":memory:" or database_url.startswith(
-        ("postgresql://", "postgres://")
-    ):
+    if not database_url or database_url == ":memory:":
         return SQLiteDeliveryStore(":memory:")
     return SQLiteDeliveryStore(database_url.removeprefix("sqlite:///"))
+
+
+def _build_flag_repository(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate a persistent PostgreSQL or SQLite Feature Flag repository."""
+    from product_value_system.feature_flags.sqlite_store import (
+        DeferredPostgresFlagRepository,
+        SQLiteFlagRepository,
+    )
+    from product_value_system.feature_flags.store import InMemoryFlagRepository
+
+    if isinstance(store, PostgresDurableRunStore):
+        return DeferredPostgresFlagRepository(store._db)
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            path_str = str(store_path)
+            return (
+                InMemoryFlagRepository()
+                if path_str == ":memory:"
+                else SQLiteFlagRepository(path_str)
+            )
+    if not database_url or database_url == ":memory:":
+        return InMemoryFlagRepository()
+    sqlite_path = database_url.removeprefix("sqlite:///")
+    return (
+        InMemoryFlagRepository() if sqlite_path == ":memory:" else SQLiteFlagRepository(sqlite_path)
+    )
 
 
 class _CatalogSearchTool:
@@ -557,16 +592,18 @@ class _CatalogScorecardsTool:
 
 
 def _build_idp_store(database_url: str, store: DurableRunStore) -> Any:
-    """Instantiate ``SQLiteIDPStore`` sharing the active SQLite path when local."""
+    """Instantiate ``PostgresIDPStore`` or ``SQLiteIDPStore``."""
     from product_value_system.persistence.idp_store import SQLiteIDPStore
 
+    if isinstance(store, PostgresDurableRunStore):
+        from product_value_system.persistence.postgres_idp_graph_stores import PostgresIDPStore
+
+        return PostgresIDPStore(store._db)
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
         if store_path is not None:
             return SQLiteIDPStore(str(store_path))
-    if not database_url or database_url == ":memory:" or database_url.startswith(
-        ("postgresql://", "postgres://")
-    ):
+    if not database_url or database_url == ":memory:":
         return SQLiteIDPStore(":memory:")
     return SQLiteIDPStore(database_url.removeprefix("sqlite:///"))
 
@@ -598,11 +635,12 @@ def _mount_product_platform_routers(
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
     context_graph: Any | None,
+    live_assist: Any | None,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter,
     audit: AuditLogger | None,
 ) -> None:
-    """Mount Wave 11–12 Product Platform, Copilot, Specs/Board, Outcomes & Agentic IDP routers."""
+    """Mount Wave 11–13 Product Platform, Copilot, Specs/Board, Outcomes & Agentic IDP routers."""
     if not cfg.enable_product_platform or product_store is None:
         return
     from product_value_system.api.routes.copilot import create_copilot_router
@@ -623,6 +661,7 @@ def _mount_product_platform_routers(
             authenticator=authenticator,
             rate_limiter=rate_limiter,
             context_graph=context_graph,
+            live_assist=live_assist,
         )
     )
     app.include_router(
@@ -639,6 +678,7 @@ def _mount_product_platform_routers(
             product_store=product_store,
             authenticator=authenticator,
             rate_limiter=rate_limiter,
+            live_assist=live_assist,
         )
     )
     if delivery_store is not None:
@@ -651,6 +691,7 @@ def _mount_product_platform_routers(
                 run_store=run_store,
                 workflow_engine=workflow_engine,
                 context_graph=context_graph,
+                live_assist=live_assist,
             )
         )
         app.include_router(
@@ -680,6 +721,7 @@ def _mount_product_platform_routers(
                 audit_logger=audit,
                 run_store=run_store,
                 workflow_engine=workflow_engine,
+                live_assist=live_assist,
             )
         )
         reg_fn = getattr(mcp_server, "register_platform_tool", None)
@@ -835,10 +877,9 @@ def _mount_control_plane_routers(
     active_flag_repo = flag_repository
     if cfg.enable_feature_flags:
         from product_value_system.api.routes.feature_flags import create_feature_flags_router
-        from product_value_system.feature_flags.store import InMemoryFlagRepository
 
         if active_flag_repo is None:
-            active_flag_repo = InMemoryFlagRepository()
+            active_flag_repo = _build_flag_repository(cfg.database_url, store)
         app.include_router(
             create_feature_flags_router(
                 repository=active_flag_repo,
@@ -958,6 +999,7 @@ def _build_lifespan(
     event_bus: RunEventBus,
     worker: DurableRunWorker | None,
     github_app: Any | None,
+    flag_repository: Any | None = None,
     context_graph: Any | None = None,
     product_store: Any | None = None,
     delivery_store: Any | None = None,
@@ -978,6 +1020,7 @@ def _build_lifespan(
         await _maybe_await(finops, "initialize")
         await job_queue.initialize()
         await _maybe_await(managed_audit_store, "initialize")
+        await _maybe_await(flag_repository, "initialize")
         await _maybe_await(context_graph, "initialize")
         await _maybe_await(product_store, "initialize")
         await _maybe_await(delivery_store, "initialize")
@@ -998,6 +1041,7 @@ def _build_lifespan(
             await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
+            await _maybe_await(flag_repository, "close")
             await _maybe_await(finops, "close")
             await platform_store.close()
             await _maybe_await(managed_audit_store, "close")
@@ -1098,6 +1142,7 @@ def create_production_app(
     product_store: Any | None = None,
     delivery_store: Any | None = None,
     idp_store: Any | None = None,
+    live_assist: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
@@ -1211,6 +1256,12 @@ def create_production_app(
         context_graph=active_context_graph,
         repo_root=resolved_repo_root,
     )
+    from product_value_system.gateway.live_assist import LiveModelAssist
+
+    active_live_assist = live_assist or LiveModelAssist(
+        provider=cfg.model_provider,
+        finops_budget=active_finops,
+    )
     _mount_product_platform_routers(
         app,
         cfg=cfg,
@@ -1221,6 +1272,7 @@ def create_production_app(
         run_store=store,
         workflow_engine=active_workflow_engine,
         context_graph=active_context_graph,
+        live_assist=active_live_assist,
         authenticator=authenticator,
         rate_limiter=rate_limiter,
         audit=active_audit,
@@ -1237,6 +1289,7 @@ def create_production_app(
         event_bus=active_event_bus,
         worker=active_worker,
         github_app=active_github_app,
+        flag_repository=active_flag_repo,
         context_graph=active_context_graph,
         product_store=active_product_store,
         delivery_store=active_delivery_store,
@@ -1260,6 +1313,7 @@ def create_production_app(
     app.state.product_store = active_product_store
     app.state.delivery_store = active_delivery_store
     app.state.idp_store = active_idp_store
+    app.state.live_assist = active_live_assist
     return app
 
 

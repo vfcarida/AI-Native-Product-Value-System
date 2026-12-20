@@ -25,13 +25,13 @@ Include:
 - Initial assessment: Within 1 week
 - Fix target: Within 7 days (critical), 30 days (high)
 
-## Production Security Posture (v5.3.0)
+## Production Security Posture (v5.4.0)
 
 The AI-Native Product Value System implements defense-in-depth controls across the Control Plane, Worker/Sandbox plane, and Next.js Web Portal:
 
 - **Identity, RBAC & Multi-Tenancy**:
   - Enterprise OIDC/JWKS (`RS256`/`ES256` with `kid` TTL cache and mandatory `exp`) with Entra ID/Okta group-to-squad mapping.
-  - PostgreSQL Row-Level Security (`app.current_tenant` session binding + Alembic `CREATE POLICY` parity) across runs, jobs, events, repositories, approvals, and FinOps ledgers.
+  - PostgreSQL Row-Level Security (`app.current_tenant` session binding + Alembic `CREATE POLICY` parity across all core Control Plane and Wave 10–12 Product Platform, Delivery, Context Graph & Agentic IDP tables via Migration `013`).
   - Next.js BFF keeps OIDC tokens exclusively inside HMAC-SHA256 signed `HttpOnly` cookies (never exposed to browser JS), enforces Same-Origin CSRF checks on mutating routes, and sets dynamic runtime CSP headers (`frame-ancestors`, `base-uri`, `object-src`, `form-action`).
 - **Agentic & Supply-Chain Defenses (OWASP ASI01–ASI10)**:
   - Deterministic Cedar `PolicyEngine` (100% verified parity, optional Rust `cedarpy`) + live `ToolOutputSanitizer` blocking indirect prompt injection and tool poisoning.

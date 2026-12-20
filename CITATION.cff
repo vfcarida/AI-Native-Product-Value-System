@@ -24,14 +24,14 @@ keywords:
   - causal-inference
   - python
 license: Apache-2.0
-version: "5.3.0"
-date-released: "2026-12-18"
+version: "5.4.0"
+date-released: "2026-12-20"
 preferred-citation:
   type: software
   title: "AI-Native Product Value System"
   authors:
     - name: "AI-Native Product Value System Contributors"
   year: 2026
-  version: "5.3.0"
+  version: "5.4.0"
   url: "https://github.com/vfcarida/AI-Native-Product-Value-System"
   license: Apache-2.0

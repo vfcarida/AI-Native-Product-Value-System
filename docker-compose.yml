@@ -1,6 +1,7 @@
-# Full Local Internal Engineering Platform Stack (v4.1)
+# Full Local Internal Engineering Platform Stack (v5.4)
 # Usage:
-#   docker compose up --build          # PostgreSQL + pgvector, Redis, Alembic, API, Worker, Web Portal
+#   docker compose up --build          # PostgreSQL + pgvector + RLS, Redis, Alembic, API, Worker, Web Portal
+#   ANTHROPIC_API_KEY=sk-... docker compose up --build  # Enable Live LLM via ModelGateway
 #   docker compose down -v             # Stop and wipe ephemeral volumes
 #
 # Local endpoints:
@@ -64,7 +65,11 @@ services:
       PVS_ENABLE_WORKER: "false"
       PVS_WORKFLOW_ENGINE: local
       PVS_WORKER_EXECUTOR: orchestrated
-      PVS_MODEL_PROVIDER: mock
+      PVS_MODEL_PROVIDER: ${PVS_MODEL_PROVIDER:-auto}
+      PVS_LIVE_LLM_ENABLED: ${PVS_LIVE_LLM_ENABLED:-true}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       PVS_ALLOW_ANONYMOUS_DEV: "true"
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
       OTEL_SDK_DISABLED: "true"
@@ -86,7 +91,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       PVS_WORKFLOW_ENGINE: local
       PVS_WORKER_EXECUTOR: orchestrated
-      PVS_MODEL_PROVIDER: mock
+      PVS_MODEL_PROVIDER: ${PVS_MODEL_PROVIDER:-auto}
+      PVS_LIVE_LLM_ENABLED: ${PVS_LIVE_LLM_ENABLED:-true}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
       OTEL_SDK_DISABLED: "true"
     command: ["python", "-m", "product_value_system", "worker", "--engine", "local", "--executor", "orchestrated"]

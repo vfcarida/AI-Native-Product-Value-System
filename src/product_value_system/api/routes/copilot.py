@@ -23,7 +23,6 @@ from product_value_system.context_graph.engine import EngineeringContextGraph
 from product_value_system.copilot.engine import PlatformCopilotEngine
 from product_value_system.persistence.product_store import (
     CopilotSessionRecord,
-    SQLiteProductPlatformStore,
     new_copilot_session_id,
 )
 
@@ -48,11 +47,12 @@ class SendCopilotMessageRequest(BaseModel):
 
 def create_copilot_router(
     *,
-    product_store: SQLiteProductPlatformStore,
+    product_store: Any,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
     context_graph: EngineeringContextGraph | None = None,
     model_gateway: Any | None = None,
+    live_assist: Any | None = None,
 ) -> APIRouter:
     """Create the authenticated ``/api/v1/copilot`` AG-UI streaming router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -60,6 +60,7 @@ def create_copilot_router(
         product_store=product_store,
         context_graph=context_graph,
         model_gateway=model_gateway,
+        live_assist=live_assist,
     )
     router = APIRouter(prefix="/api/v1/copilot", tags=["copilot"])
 
@@ -92,7 +93,7 @@ def create_copilot_router(
             created_by=ctx.user_id,
         )
         saved = await product_store.upsert_copilot_session(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.get("/sessions")
     async def list_sessions(request: Request, response: Response) -> dict[str, Any]:

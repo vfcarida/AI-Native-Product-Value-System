@@ -364,7 +364,7 @@ def _register_action_routes(
                 ttl_hours=body.ttl_hours,
             )
         )
-        return rec.to_dict()
+        return dict(rec.to_dict())
 
     @router.post("/actions/{action_id}/execute", status_code=201)
     async def execute_action(
@@ -508,10 +508,48 @@ def _register_action_routes(
         return saved.to_dict()
 
 
+_VALID_WIDGET_TYPES = frozenset(
+    {"scorecard_donut", "scorecard_bar", "entity_table", "number_alert", "markdown"}
+)
+
+
+async def _build_widget_with_live_llm(
+    live_assist: Any | None, prompt: str, ctx: TenantContext
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Generate a Dashboard Widget using live ``ModelGateway`` with deterministic fallback."""
+    widget = generate_ai_dashboard_widget(prompt)
+    if live_assist is None or not live_assist.is_live_available():
+        return widget, None
+    parsed, meta = await live_assist.complete_json(
+        system_prompt=(
+            "You generate Internal Developer Portal dashboard widget specs. "
+            "Return JSON with keys: type (one of scorecard_donut, scorecard_bar, "
+            "entity_table, number_alert, markdown), title (string), and optional "
+            "blueprint_id, scorecard_id, metric, content."
+        ),
+        user_prompt=f"Widget request: {prompt}",
+        tenant_id=ctx.tenant_id,
+        user_id=ctx.user_id,
+        task_type="idp_ai_widget",
+    )
+    if not parsed or not meta:
+        return widget, None
+    cand_type = str(parsed.get("type", "")).strip()
+    if cand_type in _VALID_WIDGET_TYPES:
+        widget["type"] = cand_type
+    if parsed.get("title"):
+        widget["title"] = str(parsed["title"]).strip()[:80]
+    for opt_key in ("blueprint_id", "scorecard_id", "metric", "content"):
+        if parsed.get(opt_key):
+            widget[opt_key] = str(parsed[opt_key]).strip()
+    return widget, meta
+
+
 def _register_automations_dashboards_integrations(
     router: APIRouter,
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
+    live_assist: Any | None,
     require_fn: Any,
 ) -> None:
     @router.get("/automations")
@@ -543,7 +581,7 @@ def _register_automations_dashboards_integrations(
                 action_config=body.action_config,
             )
         )
-        return rec.to_dict()
+        return dict(rec.to_dict())
 
     @router.patch("/automations/{automation_id}")
     async def patch_automation(
@@ -566,7 +604,7 @@ def _register_automations_dashboards_integrations(
         if body.dag_edges is not None:
             rec.dag_edges = body.dag_edges
         saved = await idp_store.upsert_automation(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.post("/automations/{automation_id}/trigger")
     async def trigger_automation(
@@ -630,7 +668,7 @@ def _register_automations_dashboards_integrations(
                 created_by=ctx.user_id,
             )
         )
-        return rec.to_dict()
+        return dict(rec.to_dict())
 
     @router.post("/dashboards/ai-widget")
     async def create_ai_widget(
@@ -638,7 +676,7 @@ def _register_automations_dashboards_integrations(
     ) -> dict[str, Any]:
         """Generate a Dashboard Widget from natural language and optionally attach it."""
         ctx = await require_fn(request, response, "runs:write")
-        widget = generate_ai_dashboard_widget(body.prompt)
+        widget, llm_meta = await _build_widget_with_live_llm(live_assist, body.prompt, ctx)
         attached_dashboard: dict[str, Any] | None = None
         if body.dashboard_id:
             dash = await idp_store.get_dashboard(body.dashboard_id, tenant_id=ctx.tenant_id)
@@ -646,7 +684,10 @@ def _register_automations_dashboards_integrations(
                 dash.widgets = [*dash.widgets, widget]
                 saved = await idp_store.upsert_dashboard(dash)
                 attached_dashboard = saved.to_dict()
-        return {"widget": widget, "dashboard": attached_dashboard}
+        payload: dict[str, Any] = {"widget": widget, "dashboard": attached_dashboard}
+        if llm_meta:
+            payload["llm_meta"] = llm_meta
+        return payload
 
     @router.get("/integrations")
     async def list_integrations(request: Request, response: Response) -> dict[str, Any]:
@@ -675,7 +716,7 @@ def _register_automations_dashboards_integrations(
         if body.status is not None:
             rec.status = body.status
         saved = await idp_store.upsert_integration(rec)
-        return saved.to_dict()
+        return dict(saved.to_dict())
 
     @router.post("/integrations/{integration_id}/test-mapping")
     async def test_integration_mapping(
@@ -762,12 +803,13 @@ def _register_automations_dashboards_integrations(
 
 def create_idp_actions_and_ops_router(
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
     audit_logger: AuditLogger | None = None,
     run_store: DurableRunStore | None = None,
     workflow_engine: Any | None = None,
+    live_assist: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Self-Service Actions, Automations, Dashboards & Integrations router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -792,7 +834,9 @@ def create_idp_actions_and_ops_router(
         audit_logger=audit_logger,
         require_fn=_require,
     )
-    _register_automations_dashboards_integrations(router, idp_store=idp_store, require_fn=_require)
+    _register_automations_dashboards_integrations(
+        router, idp_store=idp_store, live_assist=live_assist, require_fn=_require
+    )
     return router
 
 
