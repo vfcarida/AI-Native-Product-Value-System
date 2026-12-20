@@ -29,6 +29,13 @@ _INTENT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("simulation", ("twin", "gêmeo", "gemeo", "persona", "focus group", "simula", "synthetic")),
     ("discovery", ("entrevista", "interview", "pesquisa", "mercado", "oportunidade", "ost", "dor")),
     ("experiment", ("experimento", "experiment", "a/b", "amostra", "sample", "power", "mde")),
+    ("scorecard", ("scorecard", "bronze", "silver", "gold", "maturidade", "campanha", "campaign")),
+    ("catalog", ("blueprint", "catálogo", "catalogo", "catalog", "entidade", "context lake")),
+    (
+        "self_service",
+        ("self-service", "scaffold", "day-2", "efêmero", "efemero", "ttl", "rollback"),
+    ),
+    ("automation", ("automação", "automacao", "automation", "trigger", "ocean", "exporter", "jq")),
     ("spec", ("spec", "especifica", "adr", "revisão", "revisao", "critério", "criterio", "ux")),
     ("board", ("board", "kanban", "tarefa", "card", "issue", "linear", "jira", "atribuir")),
     ("outcomes", ("outcome", "roi", "causal", "pós-lançamento", "pos-lancamento", "calibra")),
@@ -43,6 +50,12 @@ _ROUTE_INTENT_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/specs", "spec"),
     ("/board", "board"),
     ("/outcomes", "outcomes"),
+    ("/software-catalog", "catalog"),
+    ("/blueprints", "catalog"),
+    ("/scorecards", "scorecard"),
+    ("/self-service", "self_service"),
+    ("/automations", "automation"),
+    ("/integrations", "automation"),
     ("/memory", "memory"),
 )
 
@@ -243,9 +256,7 @@ class PlatformCopilotEngine:
             "discovery": lambda: self._handle_discovery_intent(
                 prompt, initiative, tool_calls, genui_cards, sections
             ),
-            "experiment": lambda: self._handle_experiment_intent(
-                tool_calls, genui_cards, sections
-            ),
+            "experiment": lambda: self._handle_experiment_intent(tool_calls, genui_cards, sections),
             "spec": lambda: self._handle_spec_intent(
                 prompt, initiative, tool_calls, genui_cards, sections
             ),
@@ -254,6 +265,50 @@ class PlatformCopilotEngine:
             ),
             "outcomes": lambda: self._handle_outcomes_intent(
                 initiative, tool_calls, genui_cards, sections
+            ),
+            "catalog": lambda: self._handle_idp_card_intent(
+                "catalog.advisor",
+                "Context Lake & Software Catalog",
+                "Explore **Blueprints**, propriedades computadas (**Mirror**, **Calculation**, "
+                "**Aggregation**), relações em grafo e o Simulador de Permissões por campo.",
+                "/software-catalog",
+                "Abrir Software Catalog",
+                tool_calls,
+                genui_cards,
+                sections,
+            ),
+            "scorecard": lambda: self._handle_idp_card_intent(
+                "scorecards.advisor",
+                "Maturity Scorecards & Campaigns",
+                "Acompanhe níveis **Basic → Bronze → Silver → Gold**, matriz de conformidade "
+                "por time e **Campanhas de Engenharia** com prazos e leaderboard.",
+                "/scorecards",
+                "Abrir Scorecards & Campaigns",
+                tool_calls,
+                genui_cards,
+                sections,
+            ),
+            "self_service": lambda: self._handle_idp_card_intent(
+                "self_service.launcher",
+                "Self-Service Actions & Day-2 Ops",
+                "Execute ações **Create / Day-2 / Delete** com formulários dinâmicos JSON-Schema, "
+                "ambientes efêmeros com **TTL automático** e aprovação humana (HITL).",
+                "/self-service",
+                "Abrir Self-Service Hub",
+                tool_calls,
+                genui_cards,
+                sections,
+            ),
+            "automation": lambda: self._handle_idp_card_intent(
+                "automations.orchestrator",
+                "Workflows, Automations & Ocean Exporters",
+                "Configure automações orientadas a eventos (TTL expirado, queda de scorecard) "
+                "com DAG visual e mapeamento JQ ao vivo no Hub de Integrações.",
+                "/automations",
+                "Abrir Workflows & Automations",
+                tool_calls,
+                genui_cards,
+                sections,
             ),
         }
         if intent in sync_handlers:
@@ -491,6 +546,28 @@ class PlatformCopilotEngine:
                 "title": "Outcomes, Causal ROI & Calibração de Gêmeos",
                 "action_route": "/outcomes",
                 "action_label": "Abrir Outcomes & Causal ROI",
+            }
+        )
+
+    def _handle_idp_card_intent(
+        self,
+        tool_name: str,
+        title: str,
+        message: str,
+        route: str,
+        action_label: str,
+        tool_calls: list[dict[str, Any]],
+        genui_cards: list[dict[str, Any]],
+        sections: list[str],
+    ) -> None:
+        tool_calls.append({"tool": tool_name, "status": "ok", "summary": f"Prepared {title} guide"})
+        sections.append(message)
+        genui_cards.append(
+            {
+                "card_type": "idp_workbench_launcher",
+                "title": title,
+                "action_route": route,
+                "action_label": action_label,
             }
         )
 

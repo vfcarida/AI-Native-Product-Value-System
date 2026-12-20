@@ -1,3 +1,21 @@
+# Release Notes: v5.3.0 (Wave 12 — Agentic IDP & Context Lake Core: Port.io-Class Operational Platform)
+
+**Date**: 2026-12-19  
+**Status**: v5.3.0 Unified AI-Native Product Value & Agentic IDP Platform (End-to-End Product Discovery + Spec/Build Factory + Context Lake Catalog, Scorecards, Campaigns, Self-Service Actions, Automations & Custom Dashboards)
+
+## Highlights Since v5.2.0 (Wave 12)
+
+1. **Extensible Blueprints, Computed Properties & Generic Software Catalog (`/blueprints`, `/software-catalog`, `/software-catalog/[blueprint]/[identifier]`)**:
+   - Schema-driven Blueprints with `@xyflow/react` ER Data Model graph, computed **Mirror**, **Calculation**, and **Aggregation** entity properties, interactive **Field-Level RBAC Permissions Simulator**, Group By + CSV export + bottom distribution bar, and rich Entity Detail pages with interactive Topology Graph and Markdown Tech Docs.
+2. **Maturity Scorecards & Time-Bound Engineering Campaigns (`/scorecards`)**:
+   - Multi-tier `Basic → Bronze → Silver → Gold` rule engine, donut & treegrid compliance charts, `Rule results by team` matrix, and time-bound Engineering Campaigns with deadline countdowns and Squad Leaderboards.
+3. **Self-Service Actions Hub & Event Automations (`/self-service`, `/automations`)**:
+   - Categorized `create` / `day-2` / `delete` Factory Line actions rendered via dynamic JSON-Schema modal forms with Catalog Entity Pickers, ephemeral environment **TTL** expiration, HITL approval gating, linked `DurableRunRecord` launches, and Visual ReactFlow DAG Automations with live TTL cleanup sweep.
+4. **My Work Inbox, Customizable Dashboards + AI Widget Builder, Ocean Mapping Studio & Global Spotlight (`/dashboards`, `/integrations`, `⌘P`)**:
+   - Added Port-style **"My Work"** inbox (*"Tasks Waiting for Me"* with *"Why It Needs a Person"*, SLA/TTL alerts, *"Shipped Without Me"*), persona dashboards with natural-language **AI Widget Builder**, Ocean-style **JQ/Path Mapping Studio** with live test & Catalog sync, Global **Spotlight Search (`⌘P`)**, **Breadcrumbs**, **"View As" Persona Switcher**, and **Context Lake MCP Tools** (`catalog.search_entities`, `catalog.get_scorecards`).
+
+---
+
 # Release Notes: v5.2.0 (Wave 11.3 + 11.4 — Spec Studio & ADRs, Product Delivery Board, Outcomes & Causal ROI, Governance Posture)
 
 **Date**: 2026-12-18  

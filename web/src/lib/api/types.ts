@@ -909,3 +909,335 @@ export interface CedarSimulationResponse {
   reason: string;
   policies_matched: string[];
 }
+
+export interface BlueprintRecord {
+  blueprint_id: string;
+  tenant_id: string;
+  title: string;
+  icon: string;
+  description: string;
+  schema: {
+    properties?: Record<string, { type?: string; enum?: string[]; format?: string; sensitive?: boolean }>;
+    required?: string[];
+  };
+  relations: Record<string, { target: string; title: string; many?: boolean }>;
+  mirror_properties: Record<string, { title: string; relation: string; property: string }>;
+  calculation_properties: Record<string, { title: string; expression: string; unit?: string }>;
+  aggregation_properties: Record<string, { title: string; relation: string; operation: string }>;
+  permissions: Record<string, unknown>;
+  entity_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComputedPropertyItem {
+  kind: "mirror" | "calculation" | "aggregation";
+  title: string;
+  value: unknown;
+  unit?: string;
+}
+
+export interface CatalogEntityRecord {
+  entity_id: string;
+  tenant_id: string;
+  blueprint_id: string;
+  identifier: string;
+  title: string;
+  team: string;
+  properties: Record<string, unknown>;
+  relations: Record<string, string | string[]>;
+  docs_markdown: string;
+  ttl_expires_at: string | null;
+  ttl_expired?: boolean;
+  computed_properties?: Record<string, ComputedPropertyItem>;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScorecardRuleCheck {
+  rule_id: string;
+  title: string;
+  level: string;
+  passed: boolean;
+  actual: unknown;
+}
+
+export interface ScorecardEntityResult {
+  identifier: string;
+  title: string;
+  team: string;
+  level: string;
+  passed_count: number;
+  total_rules: number;
+  checks: ScorecardRuleCheck[];
+}
+
+export interface ScorecardRecord {
+  scorecard_id: string;
+  tenant_id: string;
+  blueprint_id: string;
+  title: string;
+  description: string;
+  levels: Array<{ name: string; color: string }>;
+  rules: Array<{
+    id: string;
+    title: string;
+    level: string;
+    property: string;
+    operator: string;
+    value: unknown;
+  }>;
+}
+
+export interface ScorecardEvalResponse {
+  scorecard: ScorecardRecord;
+  entity_count: number;
+  rules_tested: number;
+  rules_passed: number;
+  pass_rate_pct: number;
+  level_distribution: Record<string, number>;
+  rule_summary: Array<{
+    id: string;
+    title: string;
+    level: string;
+    passed: number;
+    failed: number;
+  }>;
+  rule_results_by_team: Array<{
+    team: string;
+    entities: number;
+    rules_passed: number;
+    rules_total: number;
+    pass_rate_pct: number;
+  }>;
+  entities: ScorecardEntityResult[];
+}
+
+export interface CampaignRecord {
+  campaign_id: string;
+  tenant_id: string;
+  title: string;
+  description: string;
+  blueprint_id: string;
+  scorecard_id: string;
+  target_level: string;
+  due_date: string;
+  owner_team: string;
+  status: string;
+}
+
+export interface CampaignProgressResponse {
+  campaign: CampaignRecord;
+  days_remaining: number;
+  total_entities: number;
+  compliant_entities: number;
+  compliance_pct: number;
+  leaderboard: Array<{
+    team: string;
+    compliant: number;
+    total: number;
+    compliance_pct: number;
+  }>;
+  failing_entities: Array<{
+    identifier: string;
+    title: string;
+    team: string;
+    current_level: string;
+    missing_rules: string[];
+  }>;
+}
+
+export interface ActionInputProperty {
+  type: "string" | "number" | "boolean" | "entity";
+  title?: string;
+  enum?: string[];
+  default?: unknown;
+  required?: boolean;
+  blueprint?: string;
+}
+
+export interface SelfServiceActionRecord {
+  action_id: string;
+  tenant_id: string;
+  identifier: string;
+  title: string;
+  description: string;
+  icon: string;
+  category: string;
+  operation: "create" | "day-2" | "delete";
+  blueprint_id: string | null;
+  cta_label: string;
+  input_schema: { properties?: Record<string, ActionInputProperty> };
+  execution_backend: string;
+  execution_config: Record<string, unknown>;
+  require_approval: boolean;
+  approver_roles: string[];
+  allowed_roles: string[];
+  ttl_hours: number | null;
+}
+
+export interface ActionRunRecord {
+  action_run_id: string;
+  tenant_id: string;
+  action_id: string;
+  action_title: string;
+  entity_identifier: string | null;
+  status: "pending_approval" | "running" | "succeeded" | "failed" | "rejected";
+  inputs: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+  logs: Array<{ ts: string; msg: string }>;
+  triggered_by: string;
+  approved_by: string | null;
+  linked_run_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EntityDetailResponse {
+  entity: CatalogEntityRecord;
+  blueprint: BlueprintRecord | null;
+  relation_graph: {
+    nodes: Array<{
+      id: string;
+      blueprint_id: string;
+      identifier: string;
+      title: string;
+      team: string;
+      is_root: boolean;
+    }>;
+    edges: Array<{ id: string; source: string; target: string; label: string }>;
+  };
+  scorecards: Array<{
+    scorecard_id: string;
+    title: string;
+    result: ScorecardEntityResult | null;
+  }>;
+  actions: SelfServiceActionRecord[];
+  action_runs: ActionRunRecord[];
+}
+
+export interface AutomationRecord {
+  automation_id: string;
+  tenant_id: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  trigger_type: string;
+  trigger_blueprint_id: string | null;
+  condition: Record<string, unknown>;
+  dag_nodes: Array<{ id: string; type: string; label: string; x: number; y: number }>;
+  dag_edges: Array<{ id: string; source: string; target: string; label?: string }>;
+  action_config: Record<string, unknown>;
+  run_count: number;
+  last_triggered_at: string | null;
+}
+
+export interface DashboardWidgetConfig {
+  id: string;
+  type: "number_alert" | "scorecard_donut" | "scorecard_bar" | "entity_table" | "action_shortcuts" | "markdown";
+  title: string;
+  metric?: string;
+  tone?: string;
+  scorecard_id?: string;
+  blueprint_id?: string;
+  content?: string;
+}
+
+export interface DashboardRecord {
+  dashboard_id: string;
+  tenant_id: string;
+  slug: string;
+  title: string;
+  persona: string;
+  description: string;
+  widgets: DashboardWidgetConfig[];
+  is_private: boolean;
+  created_by: string;
+}
+
+export interface IntegrationRecord {
+  integration_id: string;
+  tenant_id: string;
+  kind: string;
+  title: string;
+  status: string;
+  target_blueprint_id: string;
+  mapping_yaml: string;
+  sample_payload: Record<string, unknown>;
+  entities_synced: number;
+  last_sync_at: string | null;
+  last_error: string;
+  event_log: Array<{ ts?: string; level: string; message: string }>;
+}
+
+export interface SpotlightItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  route: string;
+  category: string;
+}
+
+export interface SpotlightResponse {
+  query: string;
+  total: number;
+  groups: Record<string, SpotlightItem[]>;
+}
+
+export interface MyWorkInboxResponse {
+  counts: {
+    waiting_for_me: number;
+    shipped_without_me: number;
+    expired_ttls: number;
+    catalog_services: number;
+    pending_approvals: number;
+    active_campaigns: number;
+    connected_integrations: number;
+  };
+  waiting_for_me: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    why_needs_human: string;
+    route: string;
+    created_at: string;
+  }>;
+  shipped_without_me: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    summary: string;
+    route: string;
+    timestamp: string;
+  }>;
+  sla_alerts: Array<{
+    id: string;
+    severity: string;
+    title: string;
+    detail: string;
+    route: string;
+  }>;
+}
+
+export interface BlueprintPermSimResponse {
+  blueprint_id: string;
+  role: string;
+  operation: string;
+  allowed: boolean;
+  reason: string;
+  hidden_properties: string[];
+  visible_properties: string[];
+}
+
+export interface IntegrationMappingPreviewResponse {
+  valid: boolean;
+  errors: Array<{ line: number; message: string }>;
+  entities: Array<{
+    blueprint_id: string;
+    identifier: string;
+    title: string;
+    team: string;
+    properties: Record<string, unknown>;
+  }>;
+}

@@ -118,3 +118,13 @@ Conversational AG-UI Co-Pilot & Product Platform
 .. autoclass:: product_value_system.persistence.delivery_store.SQLiteDeliveryStore
    :members:
    :show-inheritance:
+
+Agentic IDP Context Lake & Operations (v5.3.0)
+----------------------------------------------
+
+.. autoclass:: product_value_system.persistence.idp_store.SQLiteIDPStore
+   :members:
+   :show-inheritance:
+
+.. automodule:: product_value_system.idp.evaluator
+   :members:

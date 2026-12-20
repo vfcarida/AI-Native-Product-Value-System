@@ -94,6 +94,19 @@
         "title": "A2ASendTaskRequest",
         "type": "object"
       },
+      "ActionDecisionRequest": {
+        "description": "Payload to approve or reject a pending Self-Service Action Run.",
+        "properties": {
+          "comment": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Comment",
+            "type": "string"
+          }
+        },
+        "title": "ActionDecisionRequest",
+        "type": "object"
+      },
       "ApprovalDecisionRequest": {
         "description": "Validation schema for approval decision request configuration and payloads.",
         "properties": {
@@ -248,6 +261,183 @@
           "title"
         ],
         "title": "CreateADRRequest",
+        "type": "object"
+      },
+      "CreateActionRequest": {
+        "description": "Payload to define a new Self-Service Action.",
+        "properties": {
+          "action_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Action Id",
+            "type": "string"
+          },
+          "allowed_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Roles",
+            "type": "array"
+          },
+          "approver_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approver Roles",
+            "type": "array"
+          },
+          "blueprint_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blueprint Id"
+          },
+          "category": {
+            "default": "1. Feature Release Line",
+            "maxLength": 80,
+            "title": "Category",
+            "type": "string"
+          },
+          "cta_label": {
+            "default": "Execute",
+            "maxLength": 40,
+            "title": "Cta Label",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "execution_backend": {
+            "default": "catalog_upsert",
+            "maxLength": 40,
+            "title": "Execution Backend",
+            "type": "string"
+          },
+          "execution_config": {
+            "additionalProperties": true,
+            "title": "Execution Config",
+            "type": "object"
+          },
+          "icon": {
+            "default": "zap",
+            "maxLength": 40,
+            "title": "Icon",
+            "type": "string"
+          },
+          "identifier": {
+            "maxLength": 64,
+            "minLength": 2,
+            "pattern": "^[a-z0-9_-]+$",
+            "title": "Identifier",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "operation": {
+            "default": "create",
+            "pattern": "^(create|day-2|delete)$",
+            "title": "Operation",
+            "type": "string"
+          },
+          "require_approval": {
+            "default": false,
+            "title": "Require Approval",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          },
+          "ttl_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Hours"
+          }
+        },
+        "required": [
+          "identifier",
+          "title"
+        ],
+        "title": "CreateActionRequest",
+        "type": "object"
+      },
+      "CreateCampaignRequest": {
+        "description": "Payload to create a time-bound Engineering Standards Campaign.",
+        "properties": {
+          "blueprint_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Blueprint Id",
+            "type": "string"
+          },
+          "campaign_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Due Date",
+            "type": "string"
+          },
+          "owner_team": {
+            "default": "platform",
+            "maxLength": 128,
+            "title": "Owner Team",
+            "type": "string"
+          },
+          "scorecard_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Scorecard Id",
+            "type": "string"
+          },
+          "target_level": {
+            "default": "Gold",
+            "maxLength": 64,
+            "title": "Target Level",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "blueprint_id",
+          "scorecard_id"
+        ],
+        "title": "CreateCampaignRequest",
         "type": "object"
       },
       "CreateCopilotSessionRequest": {
@@ -547,6 +737,57 @@
         "title": "CreateRunRequest",
         "type": "object"
       },
+      "CreateScorecardRequest": {
+        "description": "Payload to define a Maturity Scorecard attached to a Blueprint.",
+        "properties": {
+          "blueprint_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Blueprint Id",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "levels": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "scorecard_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Scorecard Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blueprint_id",
+          "title"
+        ],
+        "title": "CreateScorecardRequest",
+        "type": "object"
+      },
       "CreateSpecRequest": {
         "description": "Payload to author a new Executable Product Specification.",
         "properties": {
@@ -765,6 +1006,29 @@
           "claims"
         ],
         "title": "EvidenceContradictionsRequest",
+        "type": "object"
+      },
+      "ExecuteActionRequest": {
+        "description": "Payload to execute a Self-Service Action with dynamic form inputs.",
+        "properties": {
+          "entity_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Identifier"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          }
+        },
+        "title": "ExecuteActionRequest",
         "type": "object"
       },
       "FlagCreate": {
@@ -1068,6 +1332,33 @@
         "title": "GDPRExportRequest",
         "type": "object"
       },
+      "GenerateAIWidgetRequest": {
+        "description": "Natural-language prompt for generating a Dashboard Widget.",
+        "properties": {
+          "dashboard_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboard Id"
+          },
+          "prompt": {
+            "maxLength": 400,
+            "minLength": 3,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "GenerateAIWidgetRequest",
+        "type": "object"
+      },
       "GrantBudgetOverrideRequest": {
         "description": "Validation schema for grant budget override request configuration and payloads.",
         "properties": {
@@ -1196,6 +1487,140 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "PatchAutomationRequest": {
+        "description": "Partial update payload to toggle or update an Automation.",
+        "properties": {
+          "dag_edges": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dag Edges"
+          },
+          "dag_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dag Nodes"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PatchAutomationRequest",
+        "type": "object"
+      },
+      "PatchEntityRequest": {
+        "description": "Partial update payload for a Software Catalog Entity.",
+        "properties": {
+          "docs_markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docs Markdown"
+          },
+          "properties": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Properties"
+          },
+          "relations": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relations"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "ttl_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Expires At"
+          }
+        },
+        "title": "PatchEntityRequest",
         "type": "object"
       },
       "PowerAnalysisRequest": {
@@ -1610,6 +2035,26 @@
         "title": "SendCopilotMessageRequest",
         "type": "object"
       },
+      "SimulateBlueprintPermRequest": {
+        "description": "Payload for Blueprint RBAC & field-level sensitive property masking simulator.",
+        "properties": {
+          "operation": {
+            "default": "read",
+            "pattern": "^(read|write|delete)$",
+            "title": "Operation",
+            "type": "string"
+          },
+          "role": {
+            "default": "developer",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "title": "SimulateBlueprintPermRequest",
+        "type": "object"
+      },
       "SimulateCedarPolicyRequest": {
         "description": "Interactive Cedar authorization simulation payload for AppSec & Platform Admins.",
         "properties": {
@@ -1818,6 +2263,36 @@
         "title": "TargetingRuleInput",
         "type": "object"
       },
+      "TestMappingRequest": {
+        "description": "Test JQ/path mapping rules against an optional override payload.",
+        "properties": {
+          "mapping_yaml": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Yaml"
+          },
+          "sample_payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Payload"
+          }
+        },
+        "title": "TestMappingRequest",
+        "type": "object"
+      },
       "ToggleRequest": {
         "additionalProperties": false,
         "description": "Validation schema for toggle request configuration and payloads.",
@@ -1972,6 +2447,47 @@
           }
         },
         "title": "UpdateInitiativeRequest",
+        "type": "object"
+      },
+      "UpdateIntegrationRequest": {
+        "description": "Update Ocean-style exporter mapping YAML, sample payload, or status.",
+        "properties": {
+          "mapping_yaml": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Yaml"
+          },
+          "sample_payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Payload"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "UpdateIntegrationRequest",
         "type": "object"
       },
       "UpdateMemoryRequest": {
@@ -2189,6 +2705,265 @@
           }
         },
         "title": "UpdateWorkItemRequest",
+        "type": "object"
+      },
+      "UpsertAutomationRequest": {
+        "description": "Payload to create or update an event-driven Automation / Visual DAG.",
+        "properties": {
+          "action_config": {
+            "additionalProperties": true,
+            "title": "Action Config",
+            "type": "object"
+          },
+          "automation_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Automation Id",
+            "type": "string"
+          },
+          "condition": {
+            "additionalProperties": true,
+            "title": "Condition",
+            "type": "object"
+          },
+          "dag_edges": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Dag Edges",
+            "type": "array"
+          },
+          "dag_nodes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Dag Nodes",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          },
+          "trigger_blueprint_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Blueprint Id"
+          },
+          "trigger_type": {
+            "default": "entity_updated",
+            "maxLength": 40,
+            "title": "Trigger Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "UpsertAutomationRequest",
+        "type": "object"
+      },
+      "UpsertBlueprintRequest": {
+        "description": "Payload to create or update an extensible Software Catalog Blueprint.",
+        "properties": {
+          "aggregation_properties": {
+            "additionalProperties": true,
+            "title": "Aggregation Properties",
+            "type": "object"
+          },
+          "blueprint_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "pattern": "^[a-z0-9_-]+$",
+            "title": "Blueprint Id",
+            "type": "string"
+          },
+          "calculation_properties": {
+            "additionalProperties": true,
+            "title": "Calculation Properties",
+            "type": "object"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "icon": {
+            "default": "box",
+            "maxLength": 40,
+            "title": "Icon",
+            "type": "string"
+          },
+          "mirror_properties": {
+            "additionalProperties": true,
+            "title": "Mirror Properties",
+            "type": "object"
+          },
+          "permissions": {
+            "additionalProperties": true,
+            "title": "Permissions",
+            "type": "object"
+          },
+          "relations": {
+            "additionalProperties": true,
+            "title": "Relations",
+            "type": "object"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "title": "Schema",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blueprint_id",
+          "title"
+        ],
+        "title": "UpsertBlueprintRequest",
+        "type": "object"
+      },
+      "UpsertDashboardRequest": {
+        "description": "Payload to create or update a Customizable Dashboard.",
+        "properties": {
+          "dashboard_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Dashboard Id",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Description",
+            "type": "string"
+          },
+          "is_private": {
+            "default": false,
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "persona": {
+            "default": "all",
+            "maxLength": 40,
+            "title": "Persona",
+            "type": "string"
+          },
+          "slug": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          },
+          "widgets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "UpsertDashboardRequest",
+        "type": "object"
+      },
+      "UpsertEntityRequest": {
+        "description": "Payload to create or update a generic Software Catalog Entity.",
+        "properties": {
+          "blueprint_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Blueprint Id",
+            "type": "string"
+          },
+          "docs_markdown": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Docs Markdown",
+            "type": "string"
+          },
+          "identifier": {
+            "maxLength": 128,
+            "minLength": 2,
+            "pattern": "^[a-zA-Z0-9._-]+$",
+            "title": "Identifier",
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          },
+          "relations": {
+            "additionalProperties": true,
+            "title": "Relations",
+            "type": "object"
+          },
+          "team": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Team",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          },
+          "ttl_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Expires At"
+          }
+        },
+        "required": [
+          "blueprint_id",
+          "identifier",
+          "title"
+        ],
+        "title": "UpsertEntityRequest",
         "type": "object"
       },
       "UpsertRepositoryRequest": {
@@ -2442,7 +3217,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.2.0"
+    "version": "5.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5531,6 +6306,1532 @@
         "summary": "Get Governance Posture",
         "tags": [
           "outcomes-and-governance"
+        ]
+      }
+    },
+    "/api/v1/idp/action-runs": {
+      "get": {
+        "description": "List Self-Service Action execution history & approval queue.",
+        "operationId": "list_action_runs_api_v1_idp_action_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Action Runs Api V1 Idp Action Runs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Action Runs",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/action-runs/{action_run_id}/approve": {
+      "post": {
+        "description": "Approve a pending Self-Service Action Run and execute its backend.",
+        "operationId": "approve_action_run_api_v1_idp_action_runs__action_run_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_run_id",
+            "required": true,
+            "schema": {
+              "title": "Action Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Action Run Api V1 Idp Action Runs  Action Run Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Action Run",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/action-runs/{action_run_id}/reject": {
+      "post": {
+        "description": "Reject a pending Self-Service Action Run.",
+        "operationId": "reject_action_run_api_v1_idp_action_runs__action_run_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_run_id",
+            "required": true,
+            "schema": {
+              "title": "Action Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reject Action Run Api V1 Idp Action Runs  Action Run Id  Reject Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Action Run",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/actions": {
+      "get": {
+        "description": "List Self-Service Actions grouped by Factory Line category.",
+        "operationId": "list_actions_api_v1_idp_actions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "blueprint_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Blueprint Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Actions Api V1 Idp Actions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Actions",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      },
+      "post": {
+        "description": "Create or update a Self-Service Action with dynamic JSON-Schema inputs.",
+        "operationId": "create_action_api_v1_idp_actions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Action Api V1 Idp Actions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Action",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/actions/{action_id}/execute": {
+      "post": {
+        "description": "Execute a Self-Service Action, enforcing RBAC and optional HITL approval gate.",
+        "operationId": "execute_action_api_v1_idp_actions__action_id__execute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Execute Action Api V1 Idp Actions  Action Id  Execute Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Execute Action",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/automations": {
+      "get": {
+        "description": "List event-driven Automations and Visual Workflow DAGs.",
+        "operationId": "list_automations_api_v1_idp_automations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Automations Api V1 Idp Automations Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Automations",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      },
+      "post": {
+        "description": "Create or update an event-driven Automation.",
+        "operationId": "upsert_automation_api_v1_idp_automations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertAutomationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upsert Automation Api V1 Idp Automations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Automation",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/automations/{automation_id}": {
+      "patch": {
+        "description": "Toggle or update an Automation workflow DAG.",
+        "operationId": "patch_automation_api_v1_idp_automations__automation_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchAutomationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Automation Api V1 Idp Automations  Automation Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Automation",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/automations/{automation_id}/trigger": {
+      "post": {
+        "description": "Execute an Automation immediately (including expired ephemeral TTL sweep).",
+        "operationId": "trigger_automation_api_v1_idp_automations__automation_id__trigger_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Automation Api V1 Idp Automations  Automation Id  Trigger Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Automation",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/blueprints": {
+      "get": {
+        "description": "List all Software Catalog Blueprints with live entity counts.",
+        "operationId": "list_blueprints_api_v1_idp_blueprints_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Blueprints Api V1 Idp Blueprints Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Blueprints",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "post": {
+        "description": "Create or update an extensible Software Catalog Blueprint.",
+        "operationId": "upsert_blueprint_api_v1_idp_blueprints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertBlueprintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upsert Blueprint Api V1 Idp Blueprints Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Blueprint",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/blueprints/{blueprint_id}": {
+      "delete": {
+        "description": "Delete a custom Blueprint from the tenant catalog.",
+        "operationId": "delete_blueprint_api_v1_idp_blueprints__blueprint_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Blueprint Api V1 Idp Blueprints  Blueprint Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Blueprint",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/blueprints/{blueprint_id}/simulate-permissions": {
+      "post": {
+        "description": "Simulate Blueprint RBAC & field-level sensitive property visibility for a role.",
+        "operationId": "simulate_permissions_api_v1_idp_blueprints__blueprint_id__simulate_permissions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateBlueprintPermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Simulate Permissions Api V1 Idp Blueprints  Blueprint Id  Simulate Permissions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate Permissions",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/campaigns": {
+      "get": {
+        "description": "List time-bound Engineering Campaigns with live compliance & Team Leaderboards.",
+        "operationId": "list_campaigns_api_v1_idp_campaigns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Campaigns Api V1 Idp Campaigns Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Campaigns",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "post": {
+        "description": "Create a time-bound Engineering Standards Campaign.",
+        "operationId": "create_campaign_api_v1_idp_campaigns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCampaignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Campaign Api V1 Idp Campaigns Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Campaign",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/dashboards": {
+      "get": {
+        "description": "List customizable persona Dashboards.",
+        "operationId": "list_dashboards_api_v1_idp_dashboards_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Dashboards Api V1 Idp Dashboards Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Dashboards",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      },
+      "post": {
+        "description": "Create or update a Customizable Dashboard.",
+        "operationId": "upsert_dashboard_api_v1_idp_dashboards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDashboardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upsert Dashboard Api V1 Idp Dashboards Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Dashboard",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/dashboards/ai-widget": {
+      "post": {
+        "description": "Generate a Dashboard Widget from natural language and optionally attach it.",
+        "operationId": "create_ai_widget_api_v1_idp_dashboards_ai_widget_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateAIWidgetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Ai Widget Api V1 Idp Dashboards Ai Widget Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Ai Widget",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/entities": {
+      "get": {
+        "description": "List Software Catalog Entities enriched with Mirror, Calculation & Aggregation props.",
+        "operationId": "list_entities_api_v1_idp_entities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "blueprint_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Blueprint Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Entities Api V1 Idp Entities Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Entities",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "post": {
+        "description": "Create or update a Software Catalog Entity.",
+        "operationId": "upsert_entity_api_v1_idp_entities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertEntityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upsert Entity Api V1 Idp Entities Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Entity",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/entities/{blueprint_id}/{identifier}": {
+      "delete": {
+        "description": "Delete a Software Catalog Entity.",
+        "operationId": "delete_entity_api_v1_idp_entities__blueprint_id___identifier__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "title": "Identifier",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Entity Api V1 Idp Entities  Blueprint Id   Identifier  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Entity",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "get": {
+        "description": "Fetch full Entity Detail view: computed props, Relation Graph, Scorecards & Actions.",
+        "operationId": "get_entity_detail_api_v1_idp_entities__blueprint_id___identifier__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "title": "Identifier",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Entity Detail Api V1 Idp Entities  Blueprint Id   Identifier  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Entity Detail",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "patch": {
+        "description": "Partially update an existing Catalog Entity (properties, relations, Markdown docs).",
+        "operationId": "patch_entity_api_v1_idp_entities__blueprint_id___identifier__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "title": "Identifier",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchEntityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Entity Api V1 Idp Entities  Blueprint Id   Identifier  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Entity",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/integrations": {
+      "get": {
+        "description": "List Ocean-style Exporters and Data Ingestion Connectors.",
+        "operationId": "list_integrations_api_v1_idp_integrations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Integrations Api V1 Idp Integrations Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Integrations",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/integrations/{integration_id}": {
+      "patch": {
+        "description": "Update an exporter's JQ/path mapping YAML or sample payload.",
+        "operationId": "update_integration_api_v1_idp_integrations__integration_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Integration Api V1 Idp Integrations  Integration Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Integration",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/integrations/{integration_id}/sync": {
+      "post": {
+        "description": "Run Ocean-style exporter mapping and upsert resulting entities into the Catalog.",
+        "operationId": "sync_integration_api_v1_idp_integrations__integration_id__sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Integration Api V1 Idp Integrations  Integration Id  Sync Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Integration",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/integrations/{integration_id}/test-mapping": {
+      "post": {
+        "description": "Validate JQ/path mapping YAML against sample payload and preview entities.",
+        "operationId": "test_integration_mapping_api_v1_idp_integrations__integration_id__test_mapping_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestMappingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Integration Mapping Api V1 Idp Integrations  Integration Id  Test Mapping Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Integration Mapping",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/my-work": {
+      "get": {
+        "description": "Return Port-style 'My Work' inbox: waiting on human, shipped autonomously, SLA alerts.",
+        "operationId": "get_my_work_inbox_api_v1_idp_my_work_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get My Work Inbox Api V1 Idp My Work Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Work Inbox",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/scorecards": {
+      "get": {
+        "description": "List all Maturity Scorecards with live summary evaluation metrics.",
+        "operationId": "list_scorecards_api_v1_idp_scorecards_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "blueprint_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Blueprint Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Scorecards Api V1 Idp Scorecards Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scorecards",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "post": {
+        "description": "Create or update a Maturity Scorecard with ordered levels and rules.",
+        "operationId": "create_scorecard_api_v1_idp_scorecards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScorecardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Scorecard Api V1 Idp Scorecards Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Scorecard",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/scorecards/{scorecard_id}/evaluate": {
+      "get": {
+        "description": "Evaluate a specific Scorecard across all matching Catalog entities.",
+        "operationId": "evaluate_scorecard_route_api_v1_idp_scorecards__scorecard_id__evaluate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scorecard_id",
+            "required": true,
+            "schema": {
+              "title": "Scorecard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Scorecard Route Api V1 Idp Scorecards  Scorecard Id  Evaluate Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Scorecard Route",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/seed": {
+      "post": {
+        "description": "Idempotently populate default Blueprints, Entities, Scorecards & Actions.",
+        "operationId": "seed_idp_workspace_api_v1_idp_seed_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Seed Idp Workspace Api V1 Idp Seed Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Seed Idp Workspace",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/spotlight": {
+      "get": {
+        "description": "Global categorized Spotlight Search across Catalog, Actions, Scorecards & Docs.",
+        "operationId": "spotlight_search_api_v1_idp_spotlight_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Spotlight Search Api V1 Idp Spotlight Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Spotlight Search",
+        "tags": [
+          "idp-catalog"
         ]
       }
     },

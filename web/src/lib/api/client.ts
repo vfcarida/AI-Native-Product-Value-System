@@ -1,20 +1,29 @@
 import type {
+  ActionRunRecord,
   AGUIStreamEvent,
   AuditSearchResponse,
   AuditVerifyResponse,
+  AutomationRecord,
   BlastRadiusResponse,
+  BlueprintPermSimResponse,
+  BlueprintRecord,
   BoardColumnName,
+  CampaignProgressResponse,
+  CatalogEntityRecord,
   CedarSimulationPayload,
   CedarSimulationResponse,
   ContextGraphQueryResponse,
   CopilotMessageRecord,
   CopilotSessionRecord,
   CreateRunPayload,
+  DashboardRecord,
+  DashboardWidgetConfig,
   DevXSummaryResponse,
   DigitalTwinPersona,
   DigitalTwinScenario,
   DiscoveryArtifactRecord,
   DurableRunRecord,
+  EntityDetailResponse,
   FabricConfigResponse,
   FeatureFlagAnalyticsResponse,
   FeatureFlagAuditResponse,
@@ -30,7 +39,10 @@ import type {
   GreenLaneEvaluateResponse,
   HealthReadyResponse,
   InitiativeRecord,
+  IntegrationMappingPreviewResponse,
+  IntegrationRecord,
   MemoryListResponse,
+  MyWorkInboxResponse,
   OutcomesListResponse,
   PowerAnalysisResponse,
   ProductADRRecord,
@@ -42,8 +54,11 @@ import type {
   RepositoryRecord,
   RunListResponse,
   RunSSEEvent,
+  ScorecardEvalResponse,
+  SelfServiceActionRecord,
   SessionInfoResponse,
   SimulationSessionRecord,
+  SpotlightResponse,
   SquadListResponse,
   SquadRecord,
   StreamConnectionState,
@@ -921,6 +936,268 @@ export const pvsApi = {
     return requestJson<CedarSimulationResponse>(
       "/api/proxy/api/v1/governance/policy/simulate",
       { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  spotlightSearch(q = ""): Promise<SpotlightResponse> {
+    const suffix = q ? `?q=${encodeURIComponent(q)}` : "";
+    return requestJson<SpotlightResponse>(`/api/proxy/api/v1/idp/spotlight${suffix}`);
+  },
+
+  getMyWorkInbox(): Promise<MyWorkInboxResponse> {
+    return requestJson<MyWorkInboxResponse>("/api/proxy/api/v1/idp/my-work");
+  },
+
+  listBlueprints(): Promise<{ count: number; blueprints: BlueprintRecord[] }> {
+    return requestJson("/api/proxy/api/v1/idp/blueprints");
+  },
+
+  upsertBlueprint(payload: {
+    blueprint_id: string;
+    title: string;
+    icon?: string;
+    description?: string;
+    schema?: Record<string, unknown>;
+    relations?: Record<string, unknown>;
+    mirror_properties?: Record<string, unknown>;
+    calculation_properties?: Record<string, unknown>;
+    aggregation_properties?: Record<string, unknown>;
+    permissions?: Record<string, unknown>;
+  }): Promise<BlueprintRecord> {
+    return requestJson<BlueprintRecord>("/api/proxy/api/v1/idp/blueprints", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  simulateBlueprintPermissions(
+    blueprintId: string,
+    payload: { role: string; operation: "read" | "write" | "delete" }
+  ): Promise<BlueprintPermSimResponse> {
+    return requestJson<BlueprintPermSimResponse>(
+      `/api/proxy/api/v1/idp/blueprints/${encodeURIComponent(blueprintId)}/simulate-permissions`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  listCatalogEntities(params?: {
+    blueprintId?: string;
+    team?: string;
+    q?: string;
+  }): Promise<{ count: number; entities: CatalogEntityRecord[] }> {
+    const qs = new URLSearchParams();
+    if (params?.blueprintId) qs.set("blueprint_id", params.blueprintId);
+    if (params?.team) qs.set("team", params.team);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson(`/api/proxy/api/v1/idp/entities${suffix}`);
+  },
+
+  upsertCatalogEntity(payload: {
+    blueprint_id: string;
+    identifier: string;
+    title: string;
+    team?: string;
+    properties?: Record<string, unknown>;
+    relations?: Record<string, unknown>;
+    docs_markdown?: string;
+    ttl_expires_at?: string | null;
+  }): Promise<CatalogEntityRecord> {
+    return requestJson<CatalogEntityRecord>("/api/proxy/api/v1/idp/entities", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getCatalogEntityDetail(
+    blueprintId: string,
+    identifier: string
+  ): Promise<EntityDetailResponse> {
+    return requestJson<EntityDetailResponse>(
+      `/api/proxy/api/v1/idp/entities/${encodeURIComponent(blueprintId)}/${encodeURIComponent(
+        identifier
+      )}`
+    );
+  },
+
+  patchCatalogEntity(
+    blueprintId: string,
+    identifier: string,
+    payload: {
+      title?: string;
+      team?: string;
+      properties?: Record<string, unknown>;
+      docs_markdown?: string;
+    }
+  ): Promise<CatalogEntityRecord> {
+    return requestJson<CatalogEntityRecord>(
+      `/api/proxy/api/v1/idp/entities/${encodeURIComponent(blueprintId)}/${encodeURIComponent(
+        identifier
+      )}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  listScorecards(
+    blueprintId?: string
+  ): Promise<{ count: number; scorecards: ScorecardEvalResponse[] }> {
+    const suffix = blueprintId ? `?blueprint_id=${encodeURIComponent(blueprintId)}` : "";
+    return requestJson(`/api/proxy/api/v1/idp/scorecards${suffix}`);
+  },
+
+  createScorecard(payload: {
+    blueprint_id: string;
+    title: string;
+    description?: string;
+    rules: Array<Record<string, unknown>>;
+  }): Promise<ScorecardEvalResponse> {
+    return requestJson<ScorecardEvalResponse>("/api/proxy/api/v1/idp/scorecards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listCampaigns(): Promise<{ count: number; campaigns: CampaignProgressResponse[] }> {
+    return requestJson("/api/proxy/api/v1/idp/campaigns");
+  },
+
+  createCampaign(payload: {
+    title: string;
+    description?: string;
+    blueprint_id: string;
+    scorecard_id: string;
+    target_level: string;
+    due_date: string;
+    owner_team?: string;
+  }): Promise<CampaignProgressResponse> {
+    return requestJson<CampaignProgressResponse>("/api/proxy/api/v1/idp/campaigns", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listSelfServiceActions(
+    blueprintId?: string
+  ): Promise<{ count: number; actions: SelfServiceActionRecord[] }> {
+    const suffix = blueprintId ? `?blueprint_id=${encodeURIComponent(blueprintId)}` : "";
+    return requestJson(`/api/proxy/api/v1/idp/actions${suffix}`);
+  },
+
+  executeSelfServiceAction(
+    actionId: string,
+    payload: { inputs: Record<string, unknown>; entity_identifier?: string | null }
+  ): Promise<ActionRunRecord> {
+    return requestJson<ActionRunRecord>(
+      `/api/proxy/api/v1/idp/actions/${encodeURIComponent(actionId)}/execute`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  listActionRuns(status?: string): Promise<{ count: number; runs: ActionRunRecord[] }> {
+    const suffix = status ? `?status=${encodeURIComponent(status)}` : "";
+    return requestJson(`/api/proxy/api/v1/idp/action-runs${suffix}`);
+  },
+
+  approveActionRun(actionRunId: string, comment = ""): Promise<ActionRunRecord> {
+    return requestJson<ActionRunRecord>(
+      `/api/proxy/api/v1/idp/action-runs/${encodeURIComponent(actionRunId)}/approve`,
+      { method: "POST", body: JSON.stringify({ comment }) }
+    );
+  },
+
+  rejectActionRun(actionRunId: string, comment = ""): Promise<ActionRunRecord> {
+    return requestJson<ActionRunRecord>(
+      `/api/proxy/api/v1/idp/action-runs/${encodeURIComponent(actionRunId)}/reject`,
+      { method: "POST", body: JSON.stringify({ comment }) }
+    );
+  },
+
+  listAutomations(): Promise<{ count: number; automations: AutomationRecord[] }> {
+    return requestJson("/api/proxy/api/v1/idp/automations");
+  },
+
+  patchAutomation(
+    automationId: string,
+    payload: { enabled?: boolean; title?: string }
+  ): Promise<AutomationRecord> {
+    return requestJson<AutomationRecord>(
+      `/api/proxy/api/v1/idp/automations/${encodeURIComponent(automationId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  triggerAutomation(automationId: string): Promise<{
+    triggered: boolean;
+    automation: AutomationRecord;
+    affected_entities: string[];
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/idp/automations/${encodeURIComponent(automationId)}/trigger`,
+      { method: "POST" }
+    );
+  },
+
+  listDashboards(): Promise<{ count: number; dashboards: DashboardRecord[] }> {
+    return requestJson("/api/proxy/api/v1/idp/dashboards");
+  },
+
+  upsertDashboard(payload: {
+    dashboard_id?: string;
+    slug?: string;
+    title: string;
+    persona?: string;
+    description?: string;
+    widgets: DashboardWidgetConfig[];
+    is_private?: boolean;
+  }): Promise<DashboardRecord> {
+    return requestJson<DashboardRecord>("/api/proxy/api/v1/idp/dashboards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  generateAiDashboardWidget(
+    prompt: string,
+    dashboardId?: string
+  ): Promise<{ widget: DashboardWidgetConfig; dashboard: DashboardRecord | null }> {
+    return requestJson("/api/proxy/api/v1/idp/dashboards/ai-widget", {
+      method: "POST",
+      body: JSON.stringify({ prompt, dashboard_id: dashboardId }),
+    });
+  },
+
+  listIntegrations(): Promise<{ count: number; integrations: IntegrationRecord[] }> {
+    return requestJson("/api/proxy/api/v1/idp/integrations");
+  },
+
+  updateIntegration(
+    integrationId: string,
+    payload: { mapping_yaml?: string; sample_payload?: Record<string, unknown>; status?: string }
+  ): Promise<IntegrationRecord> {
+    return requestJson<IntegrationRecord>(
+      `/api/proxy/api/v1/idp/integrations/${encodeURIComponent(integrationId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  testIntegrationMapping(
+    integrationId: string,
+    payload: { mapping_yaml?: string; sample_payload?: Record<string, unknown> }
+  ): Promise<IntegrationMappingPreviewResponse> {
+    return requestJson<IntegrationMappingPreviewResponse>(
+      `/api/proxy/api/v1/idp/integrations/${encodeURIComponent(integrationId)}/test-mapping`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  syncIntegration(integrationId: string): Promise<{
+    synced: boolean;
+    synced_identifiers: string[];
+    integration: IntegrationRecord;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/idp/integrations/${encodeURIComponent(integrationId)}/sync`,
+      { method: "POST" }
     );
   },
 };

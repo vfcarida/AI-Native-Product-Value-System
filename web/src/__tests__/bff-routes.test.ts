@@ -166,6 +166,7 @@ describe("BFF Route Handlers & CSRF Hardening", () => {
       "board",
       "outcomes",
       "governance",
+      "idp",
     ]) {
       const target = buildTargetUrl(["api", "v1", prefix], "");
       expect(target).toContain(`/api/v1/${prefix}`);

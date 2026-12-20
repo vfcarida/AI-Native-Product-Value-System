@@ -5,30 +5,41 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
+  Award,
+  Bell,
+  Boxes,
   Brain,
   CheckSquare,
+  ChevronRight,
   Compass,
   Cpu,
   DollarSign,
+  Eye,
   FileText,
   Flag,
   FlaskConical,
   FolderGit2,
+  GitFork,
   Kanban,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   Moon,
   PlayCircle,
+  Plug,
+  Search,
   ShieldCheck,
   Sparkles,
   Sun,
   TrendingUp,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import { CopilotDrawer } from "@/components/CopilotDrawer";
+import { SpotlightModal } from "@/components/SpotlightModal";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
 import type { InitiativeRecord, SessionInfoResponse } from "@/lib/api/types";
@@ -44,7 +55,14 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  { href: "/dashboards", label: "My Work & Dashboards", icon: LayoutGrid, group: "studio", focus: ["all", "product", "engineering", "governance"] },
   { href: "/studio", label: "Product Studio", icon: Sparkles, group: "studio", focus: ["all", "product", "engineering", "governance"] },
+  { href: "/software-catalog", label: "Software Catalog", icon: Boxes, group: "discover", focus: ["all", "engineering", "governance"] },
+  { href: "/blueprints", label: "Blueprints & Model", icon: GitFork, group: "discover", focus: ["all", "engineering", "governance"] },
+  { href: "/scorecards", label: "Scorecards & Campaigns", icon: Award, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/self-service", label: "Self-Service Hub", icon: Zap, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/automations", label: "Workflows & Automations", icon: Cpu, group: "build", focus: ["all", "engineering"] },
+  { href: "/integrations", label: "Integrations & Exporters", icon: Plug, group: "discover", focus: ["all", "engineering", "governance"] },
   { href: "/discovery", label: "Discovery & OST", icon: Compass, group: "discover", focus: ["all", "product"] },
   { href: "/simulations", label: "Digital Twin Lab", icon: Users, group: "discover", focus: ["all", "product"] },
   { href: "/experiments", label: "Experiments A/B", icon: FlaskConical, group: "discover", focus: ["all", "product", "engineering"] },
@@ -112,6 +130,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [activeInitiativeId, setActiveInitiativeId] = useState<string | null>(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotInitialPrompt, setCopilotInitialPrompt] = useState<string | null>(null);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [viewAsPersona, setViewAsPersona] = useState<string>("");
 
   const [showDevModal, setShowDevModal] = useState(false);
   const [submittingAuth, setSubmittingAuth] = useState(false);
@@ -187,16 +207,20 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Keyboard shortcuts: Escape closes overlays, Cmd/Ctrl+K toggles AI Co-Pilot
+  // Keyboard shortcuts: Escape closes overlays, Cmd/Ctrl+K toggles Co-Pilot, Cmd/Ctrl+P Spotlight
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setShowDevModal(false);
         setMobileMenuOpen(false);
         setCopilotOpen(false);
+        setSpotlightOpen(false);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCopilotOpen((v) => !v);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setSpotlightOpen((v) => !v);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -399,7 +423,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Product Value Platform v5.2
+                    Agentic Product &amp; IDP v5.3
                   </div>
                 </div>
               </div>
@@ -417,8 +441,22 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {/* Perspective Filter & Quick Co-Pilot Button */}
+            {/* Perspective Filter, Spotlight & Quick Co-Pilot Buttons */}
             <div className="px-3 pt-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => setSpotlightOpen(true)}
+                data-testid="open-spotlight-button"
+                className="w-full inline-flex items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-300 hover:border-indigo-400/50 hover:text-white transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  Spotlight Search
+                </span>
+                <kbd className="rounded bg-slate-950 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                  ⌘P
+                </kbd>
+              </button>
               <button
                 type="button"
                 onClick={() => openCopilot()}
@@ -571,13 +609,102 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        {/* Main Content */}
-        <main
-          id="main-content"
-          className="flex-1 min-w-0 p-5 md:p-8 max-w-7xl mx-auto w-full"
-        >
-          {children}
-        </main>
+        {/* Main Column: Top Context Bar (Breadcrumbs, View-As Persona, Inbox) + Main Content */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {viewAsPersona && (
+            <div className="bg-indigo-600 px-5 py-1.5 text-xs text-white flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Viewing Platform as <strong>{viewAsPersona}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewAsPersona("");
+                  setPersonaFocus("all");
+                }}
+                className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-semibold hover:bg-white/25"
+              >
+                Stop viewing as persona
+              </button>
+            </div>
+          )}
+
+          <div className="hidden md:flex items-center justify-between gap-4 border-b border-[var(--pvs-border)] bg-[var(--pvs-surface)]/80 px-6 py-2.5 text-xs">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-slate-400 min-w-0">
+              <Link href="/dashboards" className="hover:text-white">
+                Platform
+              </Link>
+              {pathname
+                .split("/")
+                .filter(Boolean)
+                .map((seg, idx, arr) => {
+                  const href = "/" + arr.slice(0, idx + 1).join("/");
+                  const isLast = idx === arr.length - 1;
+                  return (
+                    <React.Fragment key={href}>
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-600 shrink-0" aria-hidden="true" />
+                      {isLast ? (
+                        <span className="font-medium text-slate-100 truncate">
+                          {decodeURIComponent(seg)}
+                        </span>
+                      ) : (
+                        <Link href={href} className="hover:text-white truncate">
+                          {decodeURIComponent(seg)}
+                        </Link>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+            </nav>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                aria-label="View Platform as persona"
+                value={viewAsPersona}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setViewAsPersona(val);
+                  if (val === "Product Manager") setPersonaFocus("product");
+                  else if (val === "Staff Engineer") setPersonaFocus("engineering");
+                  else if (val === "Platform / Leadership") setPersonaFocus("governance");
+                  else setPersonaFocus("all");
+                }}
+                className="pvs-input px-2 py-1 text-[11px]"
+              >
+                <option value="">View as: Current User</option>
+                <option value="Product Manager">View as: Product Manager</option>
+                <option value="Staff Engineer">View as: Staff Engineer</option>
+                <option value="Platform / Leadership">View as: Platform / Leadership</option>
+              </select>
+              <Link
+                href="/dashboards"
+                aria-label="My Work Inbox"
+                className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+              >
+                <Bell className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                My Inbox
+                {pendingApprovals > 0 && (
+                  <span className="rounded-full bg-amber-500/25 px-1.5 text-[10px] font-bold text-amber-200">
+                    {pendingApprovals}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </div>
+
+          <main
+            id="main-content"
+            className="flex-1 min-w-0 p-5 md:p-8 max-w-7xl mx-auto w-full"
+          >
+            {children}
+          </main>
+        </div>
+
+        <SpotlightModal
+          open={spotlightOpen}
+          onClose={() => setSpotlightOpen(false)}
+        />
 
         <CopilotDrawer
           open={copilotOpen}

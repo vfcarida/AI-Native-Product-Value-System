@@ -496,12 +496,105 @@ def _build_delivery_store(database_url: str, store: DurableRunStore) -> Any:
     return SQLiteDeliveryStore(database_url.removeprefix("sqlite:///"))
 
 
+class _CatalogSearchTool:
+    """Built-in read-only MCP tool querying the Agentic IDP Software Catalog (Context Lake)."""
+
+    name = "catalog.search_entities"
+    description = "Search Software Catalog Blueprints & Entities with computed properties."
+    parameters: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "blueprint_id": {"type": "string", "description": "Optional blueprint filter"},
+            "query": {"type": "string", "description": "Search keyword", "default": ""},
+            "tenant_id": {"type": "string", "default": "default"},
+        },
+    }
+
+    def __init__(self, idp_store: Any) -> None:
+        self._store = idp_store
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Return matching catalog entities from the tenant Context Lake."""
+        tenant_id = str(kwargs.get("tenant_id", "default"))
+        bp = kwargs.get("blueprint_id")
+        q = str(kwargs.get("query", "")).lower().strip()
+        await self._store.ensure_seeded(tenant_id)
+        ents = await self._store.list_entities(tenant_id=tenant_id, blueprint_id=bp or None)
+        matches = [
+            e.to_dict()
+            for e in ents
+            if not q or q in e.title.lower() or q in e.identifier.lower() or q in e.team.lower()
+        ]
+        return {"count": len(matches), "entities": matches[:20]}
+
+
+class _CatalogScorecardsTool:
+    """Built-in read-only MCP tool returning Maturity Scorecard evaluations."""
+
+    name = "catalog.get_scorecards"
+    description = "Evaluate Bronze/Silver/Gold Maturity Scorecards across Catalog entities."
+    parameters: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "blueprint_id": {"type": "string", "description": "Optional blueprint filter"},
+            "tenant_id": {"type": "string", "default": "default"},
+        },
+    }
+
+    def __init__(self, idp_store: Any) -> None:
+        self._store = idp_store
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Return evaluated Maturity Scorecards for the tenant."""
+        from product_value_system.idp.evaluator import evaluate_scorecard
+
+        tenant_id = str(kwargs.get("tenant_id", "default"))
+        bp = kwargs.get("blueprint_id")
+        await self._store.ensure_seeded(tenant_id)
+        scs = await self._store.list_scorecards(tenant_id=tenant_id, blueprint_id=bp or None)
+        ents = await self._store.list_entities(tenant_id=tenant_id)
+        return {"count": len(scs), "scorecards": [evaluate_scorecard(sc, ents) for sc in scs]}
+
+
+def _build_idp_store(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate ``SQLiteIDPStore`` sharing the active SQLite path when local."""
+    from product_value_system.persistence.idp_store import SQLiteIDPStore
+
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteIDPStore(str(store_path))
+    if not database_url or database_url == ":memory:" or database_url.startswith(
+        ("postgresql://", "postgres://")
+    ):
+        return SQLiteIDPStore(":memory:")
+    return SQLiteIDPStore(database_url.removeprefix("sqlite:///"))
+
+
+def _resolve_platform_stores(
+    cfg: ProductionSettings,
+    store: DurableRunStore,
+    product_store: Any | None,
+    delivery_store: Any | None,
+    idp_store: Any | None,
+) -> tuple[Any | None, Any | None, Any | None]:
+    """Resolve optional Product Platform, Delivery, and Agentic IDP SQLite stores."""
+    if not cfg.enable_product_platform:
+        return product_store, delivery_store, idp_store
+    active_prod = product_store or _build_product_store(cfg.database_url, store)
+    active_deliv = delivery_store or _build_delivery_store(cfg.database_url, store)
+    active_idp = idp_store or _build_idp_store(cfg.database_url, store)
+    return active_prod, active_deliv, active_idp
+
+
 def _mount_product_platform_routers(
     app: FastAPI,
     *,
     cfg: ProductionSettings,
     product_store: Any | None,
     delivery_store: Any | None,
+    idp_store: Any | None,
+    mcp_server: Any | None,
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
     context_graph: Any | None,
@@ -509,11 +602,15 @@ def _mount_product_platform_routers(
     rate_limiter: DistributedRateLimiter,
     audit: AuditLogger | None,
 ) -> None:
-    """Mount Wave 11 Product Platform, Copilot, Specs/Board, and Outcomes/Posture routers."""
+    """Mount Wave 11–12 Product Platform, Copilot, Specs/Board, Outcomes & Agentic IDP routers."""
     if not cfg.enable_product_platform or product_store is None:
         return
     from product_value_system.api.routes.copilot import create_copilot_router
     from product_value_system.api.routes.discovery_lab import create_discovery_lab_router
+    from product_value_system.api.routes.idp_actions_and_ops import (
+        create_idp_actions_and_ops_router,
+    )
+    from product_value_system.api.routes.idp_catalog import create_idp_catalog_router
     from product_value_system.api.routes.outcomes_and_posture import (
         create_outcomes_and_posture_router,
     )
@@ -564,6 +661,31 @@ def _mount_product_platform_routers(
                 rate_limiter=rate_limiter,
             )
         )
+    if idp_store is not None:
+        app.include_router(
+            create_idp_catalog_router(
+                idp_store=idp_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                run_store=run_store,
+                product_store=product_store,
+                delivery_store=delivery_store,
+            )
+        )
+        app.include_router(
+            create_idp_actions_and_ops_router(
+                idp_store=idp_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                run_store=run_store,
+                workflow_engine=workflow_engine,
+            )
+        )
+        reg_fn = getattr(mcp_server, "register_platform_tool", None)
+        if callable(reg_fn):
+            reg_fn(_CatalogSearchTool(idp_store), tags=("catalog", "context-lake"))
+            reg_fn(_CatalogScorecardsTool(idp_store), tags=("scorecards", "context-lake"))
 
 
 async def _maybe_await(obj: Any, *method_names: str) -> None:
@@ -839,6 +961,7 @@ def _build_lifespan(
     context_graph: Any | None = None,
     product_store: Any | None = None,
     delivery_store: Any | None = None,
+    idp_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -858,6 +981,7 @@ def _build_lifespan(
         await _maybe_await(context_graph, "initialize")
         await _maybe_await(product_store, "initialize")
         await _maybe_await(delivery_store, "initialize")
+        await _maybe_await(idp_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -870,6 +994,7 @@ def _build_lifespan(
             state["started"] = False
             await _maybe_await(worker, "stop")
             await job_queue.close()
+            await _maybe_await(idp_store, "close")
             await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
@@ -972,6 +1097,7 @@ def create_production_app(
     context_graph: Any | None = None,
     product_store: Any | None = None,
     delivery_store: Any | None = None,
+    idp_store: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
@@ -1047,23 +1173,8 @@ def create_production_app(
         if context_graph is not None
         else (_build_context_graph(cfg.database_url, store) if cfg.enable_fabric else None)
     )
-    active_product_store = (
-        product_store
-        if product_store is not None
-        else (
-            _build_product_store(cfg.database_url, store)
-            if cfg.enable_product_platform
-            else None
-        )
-    )
-    active_delivery_store = (
-        delivery_store
-        if delivery_store is not None
-        else (
-            _build_delivery_store(cfg.database_url, store)
-            if cfg.enable_product_platform
-            else None
-        )
+    active_product_store, active_delivery_store, active_idp_store = _resolve_platform_stores(
+        cfg, store, product_store, delivery_store, idp_store
     )
     app = create_app(
         metrics=active_metrics,
@@ -1105,6 +1216,8 @@ def create_production_app(
         cfg=cfg,
         product_store=active_product_store,
         delivery_store=active_delivery_store,
+        idp_store=active_idp_store,
+        mcp_server=active_mcp,
         run_store=store,
         workflow_engine=active_workflow_engine,
         context_graph=active_context_graph,
@@ -1127,6 +1240,7 @@ def create_production_app(
         context_graph=active_context_graph,
         product_store=active_product_store,
         delivery_store=active_delivery_store,
+        idp_store=active_idp_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1145,6 +1259,7 @@ def create_production_app(
     app.state.context_graph = active_context_graph
     app.state.product_store = active_product_store
     app.state.delivery_store = active_delivery_store
+    app.state.idp_store = active_idp_store
     return app
 
 

@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.3.0] - 2026-12-19
+
+### Added (Wave 12 — Agentic IDP & Context Lake Core: Blueprints, Software Catalog, Scorecards, Campaigns, Self-Service Actions, Automations, Dashboards & Ocean Mapping Studio)
+
+- **Alembic `012`, IDP Models, Seed Fixtures & Async Store**:
+  - Added Alembic revision `012_idp_catalog_scorecards_actions_automations.py` (`5c6d7e8f9012`) creating 9 tenant-scoped tables (`idp_blueprints`, `idp_entities`, `idp_scorecards`, `idp_campaigns`, `idp_actions`, `idp_action_runs`, `idp_automations`, `idp_dashboards`, `idp_integrations`).
+  - Added `persistence/idp_models.py`, `persistence/idp_seed.py` (idempotent AI Software Factory bootstrapper with 6 blueprints, 12 connected entities, scorecards, campaigns, self-service actions, DAG automations, persona dashboards, and 5 exporters), and non-blocking async `SQLiteIDPStore` (`persistence/idp_store.py`).
+- **Deterministic Context Lake Evaluation Engines (`src/product_value_system/idp/evaluator.py`)**:
+  - Computed **Mirror**, safe AST **Calculation**, and **Aggregation** entity properties, **Basic/Bronze/Silver/Gold Maturity Scorecards** + Team Matrix, **Time-Bound Engineering Campaigns** + Squad Leaderboards, **Blueprint RBAC & Sensitive Field-Masking Simulator**, declarative **Ocean JQ/Path Mapping** validator, and **Natural-Language AI Dashboard Widget Generator**.
+- **25 New Control Plane API Endpoints + Context Lake MCP Tools**:
+  - Mounted `api/routes/idp_catalog.py` and `api/routes/idp_actions_and_ops.py` (`/api/v1/idp/*`), registered `catalog.search_entities` and `catalog.get_scorecards` on `MCPGateway`, and added `catalog`, `scorecard`, `self_service`, and `automation` Co-Pilot intents.
+- **8 New Next.js 15 Workbenches + Global Portal UX Upgrades**:
+  - Added `SpotlightModal.tsx` (`⌘P` global search across Entities, Actions, Blueprints, Scorecards & Pages) and upgraded `PortalShell.tsx` with clickable **Breadcrumbs**, **"View As" Persona Switcher**, and **My Inbox** bell.
+  - Shipped `/software-catalog`, `/software-catalog/[blueprint]/[identifier]` (Overview + Related Entities `@xyflow/react` Topology Graph + Scorecards + Day-2 Actions + Tech Docs), `/blueprints` (ER Graph + Permissions Simulator), `/scorecards` (Donut/Treegrid/Team Matrix + Campaigns Leaderboard), `/self-service` (Dynamic JSON-Schema Forms + HITL Approvals + Run Log), `/automations` (Visual ReactFlow DAG + live TTL cleanup trigger), `/integrations` (Ocean JQ Mapping Studio + live Catalog sync), and `/dashboards` ("My Work" Inbox + Customizable Widgets + AI Widget Builder).
+
 ## [5.2.0] - 2026-12-18
 
 ### Added (Wave 11.3 + 11.4 — Spec Studio & ADRs, Product Delivery Board, Outcomes & Causal ROI, OWASP 10/10 & Cedar Simulator)

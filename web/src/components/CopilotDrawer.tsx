@@ -63,6 +63,24 @@ const ROUTE_QUICK_PROMPTS: Record<string, string[]> = {
   "/outcomes": [
     "Explique como calcular Causal Lift (DiD) e calibrar Gêmeos Digitais vs. Realidade",
   ],
+  "/software-catalog": [
+    "Explique como funcionam Blueprints, Mirror, Calculation e Aggregation properties",
+  ],
+  "/blueprints": [
+    "Como testar permissões por campo sensível no Simulador de Blueprint?",
+  ],
+  "/scorecards": [
+    "Como evoluir serviços do nível Bronze para Gold nas Campanhas de Engenharia?",
+  ],
+  "/self-service": [
+    "Quero criar um ambiente efêmero com TTL automático e aprovação HITL",
+  ],
+  "/automations": [
+    "Como configurar automações de limpeza TTL e alertas de queda de Scorecard?",
+  ],
+  "/dashboards": [
+    "Crie um widget de pizza com a distribuição do Scorecard Production Readiness",
+  ],
 };
 
 export function CopilotDrawer({
