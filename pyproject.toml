@@ -172,7 +172,7 @@ diagnostics = [
 ]
 quality = [
     "radon>=6.0.1",
-    "mutmut>=2.4.4,<3.0",
+    "mutmut>=2.4.4,<4.0",
     "matplotlib>=3.8.0",
 ]
 all = [
