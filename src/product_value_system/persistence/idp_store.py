@@ -689,6 +689,19 @@ class SQLiteIDPStore:
 
         return await self._run(_op)
 
+    async def delete_scorecard(self, scorecard_id: str, *, tenant_id: str) -> bool:
+        """Delete a Scorecard by ID."""
+
+        def _op(conn: sqlite3.Connection) -> bool:
+            cur = conn.execute(
+                "DELETE FROM idp_scorecards WHERE tenant_id = ? AND scorecard_id = ?",
+                (tenant_id, scorecard_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+        return await self._run(_op)
+
     async def upsert_campaign(self, rec: CampaignRecord) -> CampaignRecord:
         """Insert or update a time-bound Engineering Standards Campaign."""
         rec.updated_at = now_iso()
@@ -841,6 +854,19 @@ class SQLiteIDPStore:
                 (tenant_id, action_id, action_id),
             ).fetchone()
             return _row_to_action(row) if row else None
+
+        return await self._run(_op)
+
+    async def delete_action(self, action_id: str, *, tenant_id: str) -> bool:
+        """Delete a Self-Service Action by ID or identifier."""
+
+        def _op(conn: sqlite3.Connection) -> bool:
+            cur = conn.execute(
+                "DELETE FROM idp_actions WHERE tenant_id = ? AND (action_id = ? OR identifier = ?)",
+                (tenant_id, action_id, action_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
 
         return await self._run(_op)
 

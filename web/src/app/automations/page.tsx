@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Background, Controls, Edge, Node, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Cpu, Play, Power, RefreshCw } from "lucide-react";
+import { Cpu, Play, Plus, Power, RefreshCw } from "lucide-react";
 import { usePortalSession } from "@/components/PortalShell";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
@@ -11,6 +11,7 @@ import type { AutomationRecord } from "@/lib/api/types";
 
 const NODE_COLORS: Record<string, string> = {
   trigger: "#0369a1",
+  condition: "#4338ca",
   policy: "#4338ca",
   ai: "#7e22ce",
   hitl: "#b45309",
@@ -25,6 +26,20 @@ export default function AutomationsWorkflowPage() {
   const [selectedId, setSelectedId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
+
+  // Reactive Automation Rule & DAG Builder state (Wave 14)
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newAuto, setNewAuto] = useState({
+    title: "",
+    description: "",
+    trigger_type: "entity_updated",
+    trigger_blueprint_id: "service",
+    condition_property: "critical_vulns",
+    condition_operator: "gte",
+    condition_value: "1",
+    operation: "create_board_item",
+  });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -71,6 +86,64 @@ export default function AutomationsWorkflowPage() {
         "Falha ao alternar automação",
         err instanceof Error ? err.message : "Erro."
       );
+    }
+  }
+
+  async function handleCreateAutomation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newAuto.title.trim()) return;
+    setCreating(true);
+    try {
+      const rawVal = newAuto.condition_value.trim();
+      const parsedVal =
+        rawVal === "true"
+          ? true
+          : rawVal === "false"
+          ? false
+          : rawVal !== "" && !Number.isNaN(Number(rawVal))
+          ? Number(rawVal)
+          : rawVal;
+      const created = await pvsApi.createAutomation({
+        title: newAuto.title.trim(),
+        description: newAuto.description.trim(),
+        enabled: true,
+        trigger_type: newAuto.trigger_type,
+        trigger_blueprint_id: newAuto.trigger_blueprint_id,
+        condition: newAuto.condition_property.trim()
+          ? {
+              property: newAuto.condition_property.trim(),
+              operator: newAuto.condition_operator,
+              value: parsedVal,
+            }
+          : {},
+        action_config: {
+          operation: newAuto.operation,
+          column_name: "queued",
+          label:
+            newAuto.operation === "create_board_item"
+              ? "Auto-Create Delivery Board Card"
+              : newAuto.operation === "cleanup_expired_ttl"
+              ? "Sweep Expired Ephemeral TTL"
+              : "Emit Governance Alert",
+        },
+      });
+      setShowBuilder(false);
+      setNewAuto({ ...newAuto, title: "", description: "" });
+      await loadData();
+      setSelectedId(created.automation_id);
+      pushToast(
+        "success",
+        "Automação Reativa criada",
+        `DAG visual sintetizado para '${created.title}'.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao criar automação",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -140,18 +213,149 @@ export default function AutomationsWorkflowPage() {
             <code>Changes Requested</code> / <code>On Timeout</code>).
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Atualizar
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="open-automation-builder-btn"
+            onClick={() => setShowBuilder((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Nova Automação
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            Atualizar
+          </button>
+        </div>
       </header>
+
+      {showBuilder && (
+        <form
+          onSubmit={handleCreateAutomation}
+          data-testid="automation-builder-form"
+          className="pvs-card p-5 space-y-4 text-xs border-indigo-500/40"
+        >
+          <div className="font-semibold text-white">
+            Visual Reactive Automation Builder (auto-gera DAG ReactFlow)
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="block space-y-1">
+              <span className="text-slate-300">Título da Automação</span>
+              <input
+                className="pvs-input w-full px-3 py-1.5"
+                placeholder="Ex.: Abrir Card no Board se CVE Crítico >= 1"
+                value={newAuto.title}
+                onChange={(e) => setNewAuto({ ...newAuto, title: e.target.value })}
+                required
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-300">Evento Trigger</span>
+              <select
+                className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                value={newAuto.trigger_type}
+                onChange={(e) =>
+                  setNewAuto({ ...newAuto, trigger_type: e.target.value })
+                }
+              >
+                <option value="entity_updated">entity_updated</option>
+                <option value="entity_created">entity_created</option>
+                <option value="ttl_expired">ttl_expired</option>
+                <option value="scorecard_degraded">scorecard_degraded</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-300">Blueprint Alvo</span>
+              <select
+                className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                value={newAuto.trigger_blueprint_id}
+                onChange={(e) =>
+                  setNewAuto({ ...newAuto, trigger_blueprint_id: e.target.value })
+                }
+              >
+                <option value="service">service</option>
+                <option value="environment">environment</option>
+                <option value="ai_agent">ai_agent</option>
+                <option value="cloud_resource">cloud_resource</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-300">Condição: Propriedade</span>
+              <input
+                className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                value={newAuto.condition_property}
+                onChange={(e) =>
+                  setNewAuto({ ...newAuto, condition_property: e.target.value })
+                }
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-300">Operador &amp; Valor</span>
+              <div className="flex gap-1.5">
+                <select
+                  className="pvs-input w-28 px-2 py-1.5 font-mono"
+                  value={newAuto.condition_operator}
+                  onChange={(e) =>
+                    setNewAuto({ ...newAuto, condition_operator: e.target.value })
+                  }
+                >
+                  <option value="equals">equals</option>
+                  <option value="gte">gte</option>
+                  <option value="lte">lte</option>
+                  <option value="contains">contains</option>
+                </select>
+                <input
+                  className="pvs-input flex-1 px-2.5 py-1.5 font-mono"
+                  value={newAuto.condition_value}
+                  onChange={(e) =>
+                    setNewAuto({ ...newAuto, condition_value: e.target.value })
+                  }
+                />
+              </div>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-300">Ação Reativa</span>
+              <select
+                className="pvs-input w-full px-2.5 py-1.5"
+                value={newAuto.operation}
+                onChange={(e) => setNewAuto({ ...newAuto, operation: e.target.value })}
+              >
+                <option value="create_board_item">
+                  Criar Card no Delivery Board
+                </option>
+                <option value="cleanup_expired_ttl">
+                  Limpar Ambientes TTL Expirados
+                </option>
+                <option value="notify_event">Registrar Alerta &amp; Auditoria</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBuilder(false)}
+              className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="rounded-lg bg-emerald-600 px-4 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {creating ? "Criando DAG..." : "Criar Automação Reativa"}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         <aside className="lg:col-span-4 space-y-2.5 text-xs">

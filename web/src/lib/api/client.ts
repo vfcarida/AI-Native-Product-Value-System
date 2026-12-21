@@ -55,6 +55,8 @@ import type {
   RunListResponse,
   RunSSEEvent,
   ScorecardEvalResponse,
+  ScorecardPreviewResponse,
+  ScorecardRuleDefinition,
   SelfServiceActionRecord,
   SessionInfoResponse,
   SimulationSessionRecord,
@@ -970,6 +972,26 @@ export const pvsApi = {
     });
   },
 
+  patchBlueprint(
+    blueprintId: string,
+    payload: {
+      title?: string;
+      icon?: string;
+      description?: string;
+      schema?: Record<string, unknown>;
+      relations?: Record<string, unknown>;
+      mirror_properties?: Record<string, unknown>;
+      calculation_properties?: Record<string, unknown>;
+      aggregation_properties?: Record<string, unknown>;
+      permissions?: Record<string, unknown>;
+    }
+  ): Promise<BlueprintRecord> {
+    return requestJson<BlueprintRecord>(
+      `/api/proxy/api/v1/idp/blueprints/${encodeURIComponent(blueprintId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
   simulateBlueprintPermissions(
     blueprintId: string,
     payload: { role: string; operation: "read" | "write" | "delete" }
@@ -1057,6 +1079,41 @@ export const pvsApi = {
     });
   },
 
+  previewScorecard(payload: {
+    scorecard_id?: string | null;
+    blueprint_id: string;
+    title?: string;
+    levels?: Array<{ name: string; color: string }>;
+    rules: ScorecardRuleDefinition[];
+  }): Promise<ScorecardPreviewResponse> {
+    return requestJson<ScorecardPreviewResponse>(
+      "/api/proxy/api/v1/idp/scorecards/preview",
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  patchScorecard(
+    scorecardId: string,
+    payload: {
+      title?: string;
+      description?: string;
+      levels?: Array<{ name: string; color: string }>;
+      rules?: ScorecardRuleDefinition[];
+    }
+  ): Promise<ScorecardEvalResponse> {
+    return requestJson<ScorecardEvalResponse>(
+      `/api/proxy/api/v1/idp/scorecards/${encodeURIComponent(scorecardId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    );
+  },
+
+  deleteScorecard(scorecardId: string): Promise<{ deleted: boolean; scorecard_id: string }> {
+    return requestJson(
+      `/api/proxy/api/v1/idp/scorecards/${encodeURIComponent(scorecardId)}`,
+      { method: "DELETE" }
+    );
+  },
+
   listCampaigns(): Promise<{ count: number; campaigns: CampaignProgressResponse[] }> {
     return requestJson("/api/proxy/api/v1/idp/campaigns");
   },
@@ -1081,6 +1138,33 @@ export const pvsApi = {
   ): Promise<{ count: number; actions: SelfServiceActionRecord[] }> {
     const suffix = blueprintId ? `?blueprint_id=${encodeURIComponent(blueprintId)}` : "";
     return requestJson(`/api/proxy/api/v1/idp/actions${suffix}`);
+  },
+
+  createSelfServiceAction(payload: {
+    identifier: string;
+    title: string;
+    description?: string;
+    category?: string;
+    operation?: "create" | "day-2" | "delete";
+    blueprint_id?: string | null;
+    cta_label?: string;
+    input_schema?: Record<string, unknown>;
+    execution_backend?: string;
+    execution_config?: Record<string, unknown>;
+    require_approval?: boolean;
+    ttl_hours?: number | null;
+  }): Promise<SelfServiceActionRecord> {
+    return requestJson<SelfServiceActionRecord>("/api/proxy/api/v1/idp/actions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteSelfServiceAction(actionId: string): Promise<{ deleted: boolean; action_id: string }> {
+    return requestJson(
+      `/api/proxy/api/v1/idp/actions/${encodeURIComponent(actionId)}`,
+      { method: "DELETE" }
+    );
   },
 
   executeSelfServiceAction(
@@ -1114,6 +1198,30 @@ export const pvsApi = {
 
   listAutomations(): Promise<{ count: number; automations: AutomationRecord[] }> {
     return requestJson("/api/proxy/api/v1/idp/automations");
+  },
+
+  createAutomation(payload: {
+    title: string;
+    description?: string;
+    enabled?: boolean;
+    trigger_type: string;
+    trigger_blueprint_id?: string | null;
+    condition?: Record<string, unknown>;
+    action_config?: Record<string, unknown>;
+  }): Promise<AutomationRecord> {
+    return requestJson<AutomationRecord>("/api/proxy/api/v1/idp/automations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteAutomation(
+    automationId: string
+  ): Promise<{ deleted: boolean; automation_id: string }> {
+    return requestJson(
+      `/api/proxy/api/v1/idp/automations/${encodeURIComponent(automationId)}`,
+      { method: "DELETE" }
+    );
   },
 
   patchAutomation(

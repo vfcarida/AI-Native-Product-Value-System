@@ -25,6 +25,7 @@ from product_value_system.api.auth import (
 from product_value_system.compliance.audit_logger import AuditEvent, AuditEventType, AuditLogger
 from product_value_system.idp.evaluator import (
     apply_integration_mapping,
+    build_default_automation_dag,
     generate_ai_dashboard_widget,
 )
 from product_value_system.persistence.idp_models import (
@@ -64,6 +65,20 @@ class CreateActionRequest(BaseModel):
     require_approval: bool = False
     approver_roles: list[str] = Field(default_factory=list)
     allowed_roles: list[str] = Field(default_factory=list)
+    ttl_hours: int | None = None
+
+
+class PatchActionRequest(BaseModel):
+    """Partial update payload for the visual Self-Service Action Form Builder."""
+
+    title: str | None = Field(default=None, min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=1000)
+    category: str | None = Field(default=None, max_length=80)
+    cta_label: str | None = Field(default=None, max_length=40)
+    input_schema: dict[str, Any] | None = None
+    execution_backend: str | None = Field(default=None, max_length=40)
+    execution_config: dict[str, Any] | None = None
+    require_approval: bool | None = None
     ttl_hours: int | None = None
 
 
@@ -366,6 +381,49 @@ def _register_action_routes(
         )
         return dict(rec.to_dict())
 
+    @router.patch("/actions/{action_id}")
+    async def patch_action(
+        action_id: str,
+        body: PatchActionRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Update a Self-Service Action schema, metadata, HITL gate, or TTL."""
+        ctx = await require_fn(request, response, "runs:write")
+        await idp_store.ensure_seeded(ctx.tenant_id)
+        act = await idp_store.get_action(action_id, tenant_id=ctx.tenant_id)
+        if act is None:
+            raise HTTPException(status_code=404, detail="Self-Service Action not found")
+        if body.title is not None:
+            act.title = body.title.strip()
+        if body.description is not None:
+            act.description = body.description.strip()
+        if body.category is not None:
+            act.category = body.category.strip()
+        if body.cta_label is not None:
+            act.cta_label = body.cta_label.strip()
+        if body.input_schema is not None:
+            act.input_schema = body.input_schema
+        if body.execution_backend is not None:
+            act.execution_backend = body.execution_backend
+        if body.execution_config is not None:
+            act.execution_config = body.execution_config
+        if body.require_approval is not None:
+            act.require_approval = body.require_approval
+        if body.ttl_hours is not None:
+            act.ttl_hours = body.ttl_hours
+        saved = await idp_store.upsert_action(act)
+        return dict(saved.to_dict())
+
+    @router.delete("/actions/{action_id}")
+    async def delete_action(action_id: str, request: Request, response: Response) -> dict[str, Any]:
+        """Delete a Self-Service Action."""
+        ctx = await require_fn(request, response, "runs:write")
+        deleted = await idp_store.delete_action(action_id, tenant_id=ctx.tenant_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Self-Service Action not found")
+        return {"deleted": True, "action_id": action_id}
+
     @router.post("/actions/{action_id}/execute", status_code=201)
     async def execute_action(
         action_id: str,
@@ -564,8 +622,17 @@ def _register_automations_dashboards_integrations(
     async def upsert_automation(
         body: UpsertAutomationRequest, request: Request, response: Response
     ) -> dict[str, Any]:
-        """Create or update an event-driven Automation."""
+        """Create or update an event-driven Automation, auto-synthesizing DAG nodes when empty."""
         ctx = await require_fn(request, response, "runs:write")
+        dag_nodes, dag_edges = body.dag_nodes, body.dag_edges
+        if not dag_nodes:
+            dag_nodes, dag_edges = build_default_automation_dag(
+                title=body.title.strip(),
+                trigger_type=body.trigger_type,
+                trigger_blueprint_id=body.trigger_blueprint_id,
+                condition=body.condition,
+                action_config=body.action_config,
+            )
         rec = await idp_store.upsert_automation(
             AutomationRecord(
                 automation_id=body.automation_id.strip() or new_idp_id("auto"),
@@ -576,12 +643,23 @@ def _register_automations_dashboards_integrations(
                 trigger_type=body.trigger_type,
                 trigger_blueprint_id=body.trigger_blueprint_id,
                 condition=body.condition,
-                dag_nodes=body.dag_nodes,
-                dag_edges=body.dag_edges,
+                dag_nodes=dag_nodes,
+                dag_edges=dag_edges,
                 action_config=body.action_config,
             )
         )
         return dict(rec.to_dict())
+
+    @router.delete("/automations/{automation_id}")
+    async def delete_automation(
+        automation_id: str, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Delete an event-driven Automation."""
+        ctx = await require_fn(request, response, "runs:write")
+        deleted = await idp_store.delete_automation(automation_id, tenant_id=ctx.tenant_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Automation not found")
+        return {"deleted": True, "automation_id": automation_id}
 
     @router.patch("/automations/{automation_id}")
     async def patch_automation(

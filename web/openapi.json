@@ -1489,6 +1489,120 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "PatchActionRequest": {
+        "description": "Partial update payload for the visual Self-Service Action Form Builder.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "cta_label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Label"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "execution_backend": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Backend"
+          },
+          "execution_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Config"
+          },
+          "input_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Schema"
+          },
+          "require_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Approval"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "ttl_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Hours"
+          }
+        },
+        "title": "PatchActionRequest",
+        "type": "object"
+      },
       "PatchAutomationRequest": {
         "description": "Partial update payload to toggle or update an Automation.",
         "properties": {
@@ -1546,6 +1660,122 @@
           }
         },
         "title": "PatchAutomationRequest",
+        "type": "object"
+      },
+      "PatchBlueprintRequest": {
+        "description": "Partial update payload for the visual Blueprint Schema & Computed Props Builder.",
+        "properties": {
+          "aggregation_properties": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregation Properties"
+          },
+          "calculation_properties": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculation Properties"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
+          },
+          "mirror_properties": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mirror Properties"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          },
+          "relations": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relations"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PatchBlueprintRequest",
         "type": "object"
       },
       "PatchEntityRequest": {
@@ -1621,6 +1851,68 @@
           }
         },
         "title": "PatchEntityRequest",
+        "type": "object"
+      },
+      "PatchScorecardRequest": {
+        "description": "Partial update payload to add, edit, reorder, or remove Scorecard rules.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PatchScorecardRequest",
         "type": "object"
       },
       "PowerAnalysisRequest": {
@@ -1988,6 +2280,55 @@
           }
         },
         "title": "RunSimulationRequest",
+        "type": "object"
+      },
+      "ScorecardPreviewRequest": {
+        "description": "Dry-run payload for live Scorecard Rules Studio evaluation before persisting.",
+        "properties": {
+          "blueprint_id": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Blueprint Id",
+            "type": "string"
+          },
+          "levels": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "scorecard_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorecard Id"
+          },
+          "title": {
+            "default": "Draft Scorecard Preview",
+            "maxLength": 160,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blueprint_id"
+        ],
+        "title": "ScorecardPreviewRequest",
         "type": "object"
       },
       "SendCopilotMessageRequest": {
@@ -3217,7 +3558,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.4.0"
+    "version": "5.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6565,6 +6906,104 @@
         ]
       }
     },
+    "/api/v1/idp/actions/{action_id}": {
+      "delete": {
+        "description": "Delete a Self-Service Action.",
+        "operationId": "delete_action_api_v1_idp_actions__action_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Action Api V1 Idp Actions  Action Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Action",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      },
+      "patch": {
+        "description": "Update a Self-Service Action schema, metadata, HITL gate, or TTL.",
+        "operationId": "patch_action_api_v1_idp_actions__action_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Action Api V1 Idp Actions  Action Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Action",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
     "/api/v1/idp/actions/{action_id}/execute": {
       "post": {
         "description": "Execute a Self-Service Action, enforcing RBAC and optional HITL approval gate.",
@@ -6644,7 +7083,7 @@
         ]
       },
       "post": {
-        "description": "Create or update an event-driven Automation.",
+        "description": "Create or update an event-driven Automation, auto-synthesizing DAG nodes when empty.",
         "operationId": "upsert_automation_api_v1_idp_automations_post",
         "requestBody": {
           "content": {
@@ -6687,6 +7126,49 @@
       }
     },
     "/api/v1/idp/automations/{automation_id}": {
+      "delete": {
+        "description": "Delete an event-driven Automation.",
+        "operationId": "delete_automation_api_v1_idp_automations__automation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Automation Api V1 Idp Automations  Automation Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Automation",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      },
       "patch": {
         "description": "Toggle or update an Automation workflow DAG.",
         "operationId": "patch_automation_api_v1_idp_automations__automation_id__patch",
@@ -6892,6 +7374,59 @@
           }
         },
         "summary": "Delete Blueprint",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "patch": {
+        "description": "Update Blueprint properties, relations, computed props, or RBAC rules.",
+        "operationId": "patch_blueprint_api_v1_idp_blueprints__blueprint_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blueprint_id",
+            "required": true,
+            "schema": {
+              "title": "Blueprint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchBlueprintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Blueprint Api V1 Idp Blueprints  Blueprint Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Blueprint",
         "tags": [
           "idp-catalog"
         ]
@@ -7714,6 +8249,148 @@
           }
         },
         "summary": "Create Scorecard",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/scorecards/preview": {
+      "post": {
+        "description": "Dry-run draft Scorecard rules against live entities without mutating storage.",
+        "operationId": "preview_scorecard_api_v1_idp_scorecards_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScorecardPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Scorecard Api V1 Idp Scorecards Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Scorecard",
+        "tags": [
+          "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/scorecards/{scorecard_id}": {
+      "delete": {
+        "description": "Delete a Maturity Scorecard.",
+        "operationId": "delete_scorecard_api_v1_idp_scorecards__scorecard_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scorecard_id",
+            "required": true,
+            "schema": {
+              "title": "Scorecard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Scorecard Api V1 Idp Scorecards  Scorecard Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Scorecard",
+        "tags": [
+          "idp-catalog"
+        ]
+      },
+      "patch": {
+        "description": "Update Scorecard title, description, maturity levels, or rule definitions.",
+        "operationId": "patch_scorecard_api_v1_idp_scorecards__scorecard_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scorecard_id",
+            "required": true,
+            "schema": {
+              "title": "Scorecard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchScorecardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Scorecard Api V1 Idp Scorecards  Scorecard Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Scorecard",
         "tags": [
           "idp-catalog"
         ]

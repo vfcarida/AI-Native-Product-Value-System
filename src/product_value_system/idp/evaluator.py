@@ -573,11 +573,127 @@ def generate_ai_dashboard_widget(prompt: str) -> dict[str, Any]:
     }
 
 
+def preview_scorecard_rules(
+    *,
+    blueprint_id: str,
+    title: str,
+    levels: list[dict[str, Any]],
+    rules: list[dict[str, Any]],
+    entities: list[CatalogEntityRecord],
+    existing_scorecard: ScorecardRecord | None = None,
+) -> dict[str, Any]:
+    """Dry-run draft Scorecard rules against live Catalog entities and compute level diffs."""
+    draft = ScorecardRecord(
+        scorecard_id=existing_scorecard.scorecard_id if existing_scorecard else "preview-draft",
+        tenant_id=existing_scorecard.tenant_id if existing_scorecard else "preview",
+        blueprint_id=blueprint_id,
+        title=title or "Draft Scorecard Preview",
+        levels=levels
+        or [
+            {"name": "Basic", "color": "slate"},
+            {"name": "Bronze", "color": "amber"},
+            {"name": "Silver", "color": "sky"},
+            {"name": "Gold", "color": "emerald"},
+        ],
+        rules=rules,
+    )
+    after_eval = evaluate_scorecard(draft, entities)
+    before_levels: dict[str, str] = {}
+    if existing_scorecard is not None:
+        before_eval = evaluate_scorecard(existing_scorecard, entities)
+        before_levels = {e["identifier"]: str(e["level"]) for e in before_eval["entities"]}
+
+    diffs: list[dict[str, Any]] = []
+    for ent_res in after_eval["entities"]:
+        ident = str(ent_res["identifier"])
+        before_lv = before_levels.get(ident)
+        after_lv = str(ent_res["level"])
+        diffs.append(
+            {
+                "identifier": ident,
+                "title": str(ent_res["title"]),
+                "before_level": before_lv,
+                "after_level": after_lv,
+                "changed": before_lv is not None and before_lv != after_lv,
+            }
+        )
+    return {
+        **after_eval,
+        "dry_run": True,
+        "changed_count": sum(1 for d in diffs if d["changed"]),
+        "diffs": diffs,
+    }
+
+
+def matches_automation_condition(
+    entity: CatalogEntityRecord,
+    condition: dict[str, Any],
+) -> bool:
+    """Evaluate a declarative Automation condition against a Catalog entity."""
+    if not condition:
+        return True
+    prop = str(condition.get("property", "")).strip()
+    if not prop:
+        return True
+    actual = entity.properties.get(prop)
+    if "operator" in condition:
+        return _eval_rule_operator(actual, str(condition["operator"]), condition.get("value"))
+    if "equals" in condition:
+        return _eval_rule_operator(actual, "equals", condition["equals"])
+    return _eval_rule_operator(actual, "exists", True)
+
+
+def build_default_automation_dag(
+    *,
+    title: str,
+    trigger_type: str,
+    trigger_blueprint_id: str | None,
+    condition: dict[str, Any],
+    action_config: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Synthesize visual ReactFlow DAG nodes and edges from a declarative Automation rule."""
+    bp_label = trigger_blueprint_id or "any"
+    prop = str(condition.get("property", "")).strip()
+    cond_label = (
+        f"Check: {prop} {condition.get('operator', 'equals')} "
+        f"{condition.get('value', condition.get('equals', '*'))}"
+        if prop
+        else "Condition: Always Match"
+    )
+    op = str(action_config.get("operation", "notify_event"))
+    action_label = str(action_config.get("label") or f"Action: {op}")
+    nodes: list[dict[str, Any]] = [
+        {
+            "id": "n1",
+            "type": "trigger",
+            "label": f"Trigger: {trigger_type} ({bp_label})",
+            "x": 30,
+            "y": 110,
+        },
+        {"id": "n2", "type": "condition", "label": cond_label, "x": 280, "y": 110},
+        {
+            "id": "n3",
+            "type": "action",
+            "label": f"{action_label}\n({title[:28]})",
+            "x": 540,
+            "y": 110,
+        },
+    ]
+    edges: list[dict[str, Any]] = [
+        {"id": "e1-2", "source": "n1", "target": "n2", "label": "event"},
+        {"id": "e2-3", "source": "n2", "target": "n3", "label": "matched"},
+    ]
+    return nodes, edges
+
+
 __all__ = [
     "apply_integration_mapping",
+    "build_default_automation_dag",
     "enrich_entity",
     "evaluate_campaign",
     "evaluate_scorecard",
     "generate_ai_dashboard_widget",
+    "matches_automation_condition",
+    "preview_scorecard_rules",
     "simulate_blueprint_permissions",
 ]

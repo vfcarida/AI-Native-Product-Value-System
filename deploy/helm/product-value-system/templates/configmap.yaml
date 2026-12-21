@@ -34,6 +34,7 @@ data:
   AZURE_OPENAI_API_VERSION: {{ .Values.config.azureOpenaiApiVersion | quote }}
   {{- end }}
   PVS_MODEL_PROVIDER: {{ .Values.config.modelProvider | default "auto" | quote }}
+  PVS_LIVE_LLM_ENABLED: {{ .Values.config.liveLlmEnabled | default "true" | quote }}
   {{- if .Values.config.bedrock }}
   {{- if .Values.config.bedrock.enabled }}
   AWS_BEDROCK_ENABLED: "true"

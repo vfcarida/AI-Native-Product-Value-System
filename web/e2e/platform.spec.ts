@@ -156,10 +156,80 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     );
     await drawer.getByRole("button", { name: "Enviar mensagem" }).click();
 
-    await expect(drawer.getByText("Painel Sugerido de Gêmeos Digitais")).toBeVisible();
+    await expect(drawer.getByText("Painel Sugerido de Gêmeos Digitais")).toBeVisible({
+      timeout: 25_000,
+    });
     await expect(drawer.getByText("Memory Inbox Proposal")).toBeVisible();
 
     await drawer.getByRole("button", { name: "Aprovar na Memória" }).click();
     await expect(drawer.getByText("Status: Aprovada na memória")).toBeVisible();
+  });
+
+  test("07 — Scorecard Rules Studio: Add Rule, Live Dry-Run Preview & Persist", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/scorecards");
+
+    await page.getByTestId("tab-rules-studio").click();
+    await expect(page.getByTestId("scorecard-rules-studio")).toBeVisible();
+
+    const addForm = page.getByTestId("add-scorecard-rule-form");
+    await addForm.getByPlaceholder(/Cobertura de Testes/i).fill("Cobertura Mínima E2E >= 85%");
+    await addForm.getByLabel(/Propriedade da Entidade/i).fill("test_coverage_pct");
+    await addForm.getByLabel(/Operador/i).selectOption("gte");
+    await addForm.getByLabel(/Valor Esperado/i).fill("85");
+    await addForm.getByRole("button", { name: "Adicionar Regra" }).click();
+
+    await expect(
+      page.getByTestId("scorecard-rules-studio").getByText("Cobertura Mínima E2E >= 85%")
+    ).toBeVisible();
+
+    await page.getByTestId("scorecard-dry-run-btn").click();
+    const previewPanel = page.getByTestId("scorecard-dry-run-panel");
+    await expect(previewPanel).toContainText("projected");
+    await expect(previewPanel).toContainText("Impacto por Entidade");
+
+    await page.getByTestId("scorecard-save-rules-btn").click();
+    await expect(page.getByText("Regras do Scorecard salvas")).toBeVisible();
+
+    await page.reload();
+    await page.getByTestId("tab-rules-studio").click();
+    await expect(
+      page.getByTestId("scorecard-rules-studio").getByText("Cobertura Mínima E2E >= 85%")
+    ).toBeVisible();
+  });
+
+  test("08 — Blueprint Property Builder, Self-Service Form Builder & Reactive Automation Builder", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/blueprints");
+
+    await page.getByTestId("toggle-blueprint-prop-builder").click();
+    const bpBuilder = page.getByTestId("blueprint-prop-builder");
+    await expect(bpBuilder).toBeVisible();
+    await bpBuilder.getByPlaceholder(/compliance_tier/i).fill("compliance_tier");
+    await bpBuilder.getByRole("button", { name: "Salvar no Blueprint" }).click();
+    await expect(page.getByText("compliance_tier").first()).toBeVisible();
+
+    await page.goto("/self-service");
+    await page.getByTestId("open-action-builder-btn").click();
+    const actionModal = page.getByTestId("action-builder-modal");
+    await expect(actionModal).toBeVisible();
+    await expect(actionModal).toContainText("Live Developer Form Preview");
+    await actionModal.getByPlaceholder("rotate_service_secrets").fill("e2e_rotate_keys");
+    await actionModal.getByPlaceholder("Rotate Service Secrets").fill("Rotate Keys E2E");
+    await actionModal.getByRole("button", { name: "Publicar Self-Service Action" }).click();
+    await expect(actionModal).toBeHidden();
+    await expect(page.getByTestId("action-card-e2e_rotate_keys")).toBeVisible();
+
+    await page.goto("/automations");
+    await page.getByTestId("open-automation-builder-btn").click();
+    const autoForm = page.getByTestId("automation-builder-form");
+    await expect(autoForm).toBeVisible();
+    await autoForm.getByPlaceholder(/Abrir Card no Board/i).fill("Auto-Board Card CVE E2E");
+    await autoForm.getByRole("button", { name: "Criar Automação Reativa" }).click();
+    await expect(autoForm).toBeHidden();
+    await expect(page.getByText("Auto-Board Card CVE E2E").first()).toBeVisible();
+    await expect(page.locator(".react-flow")).toBeVisible();
   });
 });

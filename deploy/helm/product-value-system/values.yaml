@@ -182,6 +182,7 @@ config:
   azureOpenaiDeployment: ""
   azureOpenaiApiVersion: "2024-10-21"
   modelProvider: "auto"
+  liveLlmEnabled: "true"
   bedrock:
     enabled: false
     region: "us-east-1"

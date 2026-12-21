@@ -973,6 +973,15 @@ export interface ScorecardEntityResult {
   checks: ScorecardRuleCheck[];
 }
 
+export interface ScorecardRuleDefinition {
+  id: string;
+  title: string;
+  level: string;
+  property: string;
+  operator: string;
+  value: unknown;
+}
+
 export interface ScorecardRecord {
   scorecard_id: string;
   tenant_id: string;
@@ -980,14 +989,21 @@ export interface ScorecardRecord {
   title: string;
   description: string;
   levels: Array<{ name: string; color: string }>;
-  rules: Array<{
-    id: string;
-    title: string;
-    level: string;
-    property: string;
-    operator: string;
-    value: unknown;
-  }>;
+  rules: ScorecardRuleDefinition[];
+}
+
+export interface ScorecardPreviewDiff {
+  identifier: string;
+  title: string;
+  before_level: string | null;
+  after_level: string;
+  changed: boolean;
+}
+
+export interface ScorecardPreviewResponse extends ScorecardEvalResponse {
+  dry_run: boolean;
+  changed_count: number;
+  diffs: ScorecardPreviewDiff[];
 }
 
 export interface ScorecardEvalResponse {

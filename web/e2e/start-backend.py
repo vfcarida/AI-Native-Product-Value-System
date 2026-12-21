@@ -35,6 +35,7 @@ def main() -> None:
     os.environ["PVS_ENABLE_WORKER"] = "false"
     os.environ["PVS_MODEL_PROVIDER"] = "mock"
     os.environ["PVS_LIVE_LLM_ENABLED"] = "false"
+    os.environ["PVS_RATE_LIMIT_PER_MINUTE"] = "1000"
     os.environ["PVS_AUDIT_SIGNING_KEY"] = "pvs-e2e-audit-signing-key-local"
     os.environ["PVS_API_KEYS_JSON"] = json.dumps(
         {

@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.5.0] - 2026-12-20
+
+### Added (Wave 14 — Port.io-Grade IDP Visual Builders, Reactive Automations & Real-Stack PostgreSQL 16 RLS + Playwright CI)
+
+- **Visual Builder Backend APIs & Reactive Automation Engine**:
+  - Added `POST /api/v1/idp/scorecards/preview` (`preview_scorecard_rules`), `PATCH/DELETE /api/v1/idp/scorecards/{scorecard_id}`, `PATCH /api/v1/idp/blueprints/{blueprint_id}`, `PATCH/DELETE /api/v1/idp/actions/{action_id}`, and `DELETE /api/v1/idp/automations/{automation_id}` with full `SQLiteIDPStore` + `PostgresIDPStore` parity.
+  - Added `build_default_automation_dag` (auto-synthesizing 3-node ReactFlow DAGs from declarative rules) and `_dispatch_entity_automations` (evaluating enabled reactive automations on Catalog `POST/PATCH /api/v1/idp/entities`, including automatic `create_board_item` dispatch to the Product Delivery Board).
+- **4 Port.io-Grade Visual Builders in Next.js 15 (`web/`)**:
+  - **Scorecard Rules Studio (`/scorecards`)**: Visual + JSON editor toggle, rule CRUD across Bronze/Silver/Gold, and **Live Dry-Run Impact Preview** showing projected pass rate and entity level diffs (`before_level → after_level`) before saving.
+  - **Blueprint Schema & Computed Properties Builder (`/blueprints`)**: Visual form for adding schema properties (with RBAC sensitive-field masking), AST-safe calculation properties, and entity relations.
+  - **Self-Service Action Form Builder (`/self-service`)**: Side-by-side JSON-Schema field builder + **Live Developer Form Preview** modal with HITL & TTL controls.
+  - **Reactive Automation Builder (`/automations`)**: Declarative trigger/condition/action studio generating live ReactFlow DAGs automatically.
+- **Real-Stack CI/CD Gates, Helm LLM Hardening & Expanded Playwright E2E**:
+  - Added `tests/integration/test_postgres_rls_live.py` verifying PostgreSQL 16 `relrowsecurity` & `pg_policies` across all 24 Wave 10–12 tables and kernel-level cross-tenant isolation under a dedicated `NOSUPERUSER NOBYPASSRLS` role, wired into `.github/workflows/ci.yml` (`real-infra-integration`).
+  - Added dedicated `web-playwright-e2e` GitHub Actions job executing the expanded **8-scenario Chromium Playwright E2E suite** (`web/e2e/platform.spec.ts`) with trace/report upload on failure.
+  - Exposed `PVS_LIVE_LLM_ENABLED` in Helm `values.yaml` & `templates/configmap.yaml` and synced `.git/hooks/pre-commit` to `HybridSecretDetector`.
+
 ## [5.4.0] - 2026-12-20
 
 ### Added (Wave 13 — Production Multi-Pod PostgreSQL RLS Parity, Persistent Feature Flags, Live LLM via ModelGateway & Real Browser Playwright E2E)

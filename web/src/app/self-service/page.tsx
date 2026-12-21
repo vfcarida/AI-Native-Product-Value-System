@@ -7,8 +7,10 @@ import {
   Clock,
   ExternalLink,
   History,
+  Plus,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   X,
   XCircle,
   Zap,
@@ -43,6 +45,30 @@ export default function SelfServiceHubPage() {
   );
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [executing, setExecuting] = useState(false);
+
+  // Visual Self-Service Action Form Builder state (Wave 14)
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [savingAction, setSavingAction] = useState(false);
+  const [builderMeta, setBuilderMeta] = useState({
+    identifier: "",
+    title: "",
+    description: "",
+    category: "1. Feature Release Line",
+    operation: "day-2" as "create" | "day-2" | "delete",
+    blueprint_id: "service",
+    cta_label: "Run Action",
+    require_approval: false,
+    ttl_hours: "",
+  });
+  const [builderFields, setBuilderFields] = useState<
+    Array<{ key: string; title: string; type: "string" | "number" | "entity"; required: boolean }>
+  >([
+    { key: "entity_identifier", title: "Target Service", type: "entity", required: true },
+    { key: "notes", title: "Execution Notes", type: "string", required: false },
+  ]);
+  const [newFieldKey, setNewFieldKey] = useState("");
+  const [newFieldTitle, setNewFieldTitle] = useState("");
+  const [newFieldType, setNewFieldType] = useState<"string" | "number" | "entity">("string");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -113,6 +139,65 @@ export default function SelfServiceHubPage() {
     }
   }
 
+  function handleAddBuilderField() {
+    const clean = newFieldKey.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    if (!clean) return;
+    setBuilderFields((prev) => [
+      ...prev,
+      {
+        key: clean,
+        title: newFieldTitle.trim() || clean,
+        type: newFieldType,
+        required: true,
+      },
+    ]);
+    setNewFieldKey("");
+    setNewFieldTitle("");
+  }
+
+  async function handleSaveNewAction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!builderMeta.identifier.trim() || !builderMeta.title.trim()) return;
+    setSavingAction(true);
+    try {
+      const properties: Record<string, unknown> = {};
+      for (const fld of builderFields) {
+        properties[fld.key] = {
+          type: fld.type,
+          title: fld.title,
+          required: fld.required,
+          ...(fld.type === "entity" ? { blueprint: builderMeta.blueprint_id } : {}),
+        };
+      }
+      const created = await pvsApi.createSelfServiceAction({
+        identifier: builderMeta.identifier.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_"),
+        title: builderMeta.title.trim(),
+        description: builderMeta.description.trim(),
+        category: builderMeta.category,
+        operation: builderMeta.operation,
+        blueprint_id: builderMeta.blueprint_id,
+        cta_label: builderMeta.cta_label.trim() || "Execute",
+        input_schema: { properties },
+        execution_backend: builderMeta.operation === "create" ? "catalog_upsert" : "pvs_run",
+        execution_config: { target_blueprint: builderMeta.blueprint_id },
+        require_approval: builderMeta.require_approval,
+        ttl_hours: builderMeta.ttl_hours ? Number(builderMeta.ttl_hours) : null,
+      });
+      setShowBuilder(false);
+      setBuilderMeta({ ...builderMeta, identifier: "", title: "", description: "" });
+      await loadData();
+      pushToast("success", "Self-Service Action criada", `${created.title} publicada no Hub.`);
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao criar ação",
+        err instanceof Error ? err.message : "Erro ao salvar ação."
+      );
+    } finally {
+      setSavingAction(false);
+    }
+  }
+
   async function handleDecision(runId: string, approve: boolean) {
     try {
       const res = approve
@@ -156,17 +241,28 @@ export default function SelfServiceHubPage() {
             dinâmicos JSON-Schema, ambientes efêmeros com TTL automático e guardrails HITL.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Atualizar
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="open-action-builder-btn"
+            onClick={() => setShowBuilder(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Nova Ação (Form Builder)
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            Atualizar
+          </button>
+        </div>
       </header>
 
       {/* Factory Line Categorized Action Cards */}
@@ -442,6 +538,264 @@ export default function SelfServiceHubPage() {
                 className="rounded-lg bg-indigo-600 px-4 py-1.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
               >
                 {executing ? "Executando..." : activeAction.cta_label}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Visual Self-Service Action Form Builder Modal with Live Preview */}
+      {showBuilder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowBuilder(false);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            onSubmit={handleSaveNewAction}
+            data-testid="action-builder-modal"
+            className="pvs-card w-full max-w-4xl max-h-[88vh] overflow-y-auto p-6 space-y-5 text-xs shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-white">
+                  Self-Service Action Form Builder (JSON-Schema + Live Preview)
+                </h2>
+                <p className="text-slate-400">
+                  Modele golden paths com campos dinâmicos, guardrails HITL e TTL automático.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar Form Builder"
+                onClick={() => setShowBuilder(false)}
+                className="rounded p-1 text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Left: Builder Configuration */}
+              <div className="lg:col-span-7 space-y-3">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Identifier</span>
+                    <input
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      placeholder="rotate_service_secrets"
+                      value={builderMeta.identifier}
+                      onChange={(e) =>
+                        setBuilderMeta({ ...builderMeta, identifier: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Título</span>
+                    <input
+                      className="pvs-input w-full px-2.5 py-1.5"
+                      placeholder="Rotate Service Secrets"
+                      value={builderMeta.title}
+                      onChange={(e) =>
+                        setBuilderMeta({ ...builderMeta, title: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Operação</span>
+                    <select
+                      className="pvs-input w-full px-2.5 py-1.5"
+                      value={builderMeta.operation}
+                      onChange={(e) =>
+                        setBuilderMeta({
+                          ...builderMeta,
+                          operation: e.target.value as "create" | "day-2" | "delete",
+                        })
+                      }
+                    >
+                      <option value="create">create (Day-1)</option>
+                      <option value="day-2">day-2 (Ops)</option>
+                      <option value="delete">delete</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Blueprint Alvo</span>
+                    <select
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      value={builderMeta.blueprint_id}
+                      onChange={(e) =>
+                        setBuilderMeta({ ...builderMeta, blueprint_id: e.target.value })
+                      }
+                    >
+                      <option value="service">service</option>
+                      <option value="environment">environment</option>
+                      <option value="ai_agent">ai_agent</option>
+                      <option value="cloud_resource">cloud_resource</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="text-slate-300">Descrição</span>
+                  <input
+                    className="pvs-input w-full px-2.5 py-1.5"
+                    placeholder="Rotaciona segredos no Vault/ESO com auditoria HMAC."
+                    value={builderMeta.description}
+                    onChange={(e) =>
+                      setBuilderMeta({ ...builderMeta, description: e.target.value })
+                    }
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={builderMeta.require_approval}
+                      onChange={(e) =>
+                        setBuilderMeta({
+                          ...builderMeta,
+                          require_approval: e.target.checked,
+                        })
+                      }
+                    />
+                    Exigir Aprovação Humana (HITL)
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-slate-300">
+                    <span>TTL (h):</span>
+                    <input
+                      type="number"
+                      min="1"
+                      className="pvs-input w-20 px-2 py-1 font-mono"
+                      placeholder="opcional"
+                      value={builderMeta.ttl_hours}
+                      onChange={(e) =>
+                        setBuilderMeta({ ...builderMeta, ttl_hours: e.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+
+                {/* Schema Fields Editor */}
+                <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+                  <div className="font-semibold text-white">
+                    Campos JSON-Schema ({builderFields.length})
+                  </div>
+                  {builderFields.map((fld) => (
+                    <div
+                      key={fld.key}
+                      className="flex items-center justify-between rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5"
+                    >
+                      <span>
+                        <strong className="text-white">{fld.title}</strong>{" "}
+                        <code className="text-indigo-300">
+                          ({fld.key}: {fld.type})
+                        </code>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remover campo ${fld.key}`}
+                        onClick={() =>
+                          setBuilderFields((prev) =>
+                            prev.filter((x) => x.key !== fld.key)
+                          )
+                        }
+                        className="text-slate-500 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <input
+                      className="pvs-input px-2 py-1 font-mono"
+                      placeholder="field_key"
+                      value={newFieldKey}
+                      onChange={(e) => setNewFieldKey(e.target.value)}
+                    />
+                    <input
+                      className="pvs-input px-2 py-1"
+                      placeholder="Label do campo"
+                      value={newFieldTitle}
+                      onChange={(e) => setNewFieldTitle(e.target.value)}
+                    />
+                    <div className="flex gap-1">
+                      <select
+                        className="pvs-input flex-1 px-2 py-1 font-mono"
+                        value={newFieldType}
+                        onChange={(e) =>
+                          setNewFieldType(
+                            e.target.value as "string" | "number" | "entity"
+                          )
+                        }
+                      >
+                        <option value="string">string</option>
+                        <option value="number">number</option>
+                        <option value="entity">entity</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddBuilderField}
+                        className="rounded bg-slate-800 px-2 py-1 text-indigo-200 hover:bg-slate-700"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Live Modal Preview */}
+              <div className="lg:col-span-5 rounded-xl border border-indigo-500/35 bg-slate-950/70 p-4 space-y-3">
+                <div className="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">
+                  Live Developer Form Preview
+                </div>
+                <div className="font-bold text-sm text-white">
+                  {builderMeta.title || "Título da Ação"}
+                </div>
+                <p className="text-slate-400">
+                  {builderMeta.description || "Descrição exibida ao desenvolvedor."}
+                </p>
+                <div className="space-y-2">
+                  {builderFields.map((fld) => (
+                    <div key={fld.key} className="space-y-1">
+                      <div className="text-slate-200 font-medium">
+                        {fld.title}
+                        {fld.required && <span className="text-rose-400"> *</span>}
+                      </div>
+                      <div className="rounded border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-slate-500">
+                        [{fld.type}] {fld.key}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="pt-2">
+                  <div className="w-full rounded-lg bg-indigo-600/80 py-1.5 text-center font-semibold text-white">
+                    ⚡ {builderMeta.cta_label || "Execute"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowBuilder(false)}
+                className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingAction}
+                className="rounded-lg bg-emerald-600 px-4 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {savingAction ? "Publicando..." : "Publicar Self-Service Action"}
               </button>
             </div>
           </form>

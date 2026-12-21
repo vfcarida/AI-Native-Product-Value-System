@@ -1,3 +1,19 @@
+# Release Notes: v5.5.0 (Wave 14 — Port.io-Grade IDP Visual Builders, Reactive Automations & Real-Stack PostgreSQL 16 RLS + Playwright CI)
+
+**Date**: 2026-12-20  
+**Status**: v5.5.0 Interactive Agentic Product & IDP Platform (Visual Rules/Schema/Action/Automation Studios + Live PostgreSQL 16 Non-Superuser RLS & 8-Scenario Chromium E2E CI)
+
+## Highlights Since v5.4.0 (Wave 14)
+
+1. **Scorecard Rules Studio with Live Dry-Run Impact Preview (`/scorecards`)**:
+   - Edit Bronze/Silver/Gold rules visually or in raw JSON, run non-mutating **Dry-Run Previews (`POST /api/v1/idp/scorecards/preview`)** displaying exact entity level diffs (`before → after`) before saving, and persist changes via `PATCH /api/v1/idp/scorecards/{id}`.
+2. **Blueprint Schema Builder, Self-Service Form Builder & Reactive Automation Studio (`/blueprints`, `/self-service`, `/automations`)**:
+   - Visually extend Blueprint schemas (with sensitive-field RBAC masking), AST-safe calculation properties, and entity relations; design Self-Service Action JSON-Schema modals with a side-by-side **Live Developer Form Preview**; and create Reactive Automations that auto-synthesize ReactFlow DAGs and fire automatically on entity mutations (e.g., auto-opening Delivery Board cards on Critical CVEs).
+3. **Real-Stack CI/CD Verification (`.github/workflows/ci.yml`, `tests/integration/test_postgres_rls_live.py`)**:
+   - Wired authentic PostgreSQL 16 non-superuser (`NOSUPERUSER NOBYPASSRLS`) cross-tenant RLS isolation tests across all 24 Wave 10–12 tables into `real-infra-integration`, added a dedicated `web-playwright-e2e` Chromium CI job running all **8 real-browser E2E specs**, exposed `PVS_LIVE_LLM_ENABLED` in Helm Charts, and synced `.git/hooks/pre-commit` to `HybridSecretDetector`.
+
+---
+
 # Release Notes: v5.4.0 (Wave 13 — Production Multi-Pod PostgreSQL RLS, Persistent Feature Flags, Live LLM via ModelGateway & Real Browser Playwright E2E)
 
 **Date**: 2026-12-20  

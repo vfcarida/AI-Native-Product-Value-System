@@ -336,6 +336,16 @@ class PostgresIDPStore(_PostgresTenantMixin):
         )
         return self._row_to_sc(r) if r else None
 
+    async def delete_scorecard(self, scorecard_id: str, *, tenant_id: str) -> bool:
+        """Delete a Scorecard by ID."""
+        res = await self._exec(
+            tenant_id,
+            "DELETE FROM idp_scorecards WHERE tenant_id = $1 AND scorecard_id = $2",
+            tenant_id,
+            scorecard_id,
+        )
+        return not res.endswith(" 0")
+
     async def upsert_campaign(self, rec: CampaignRecord) -> CampaignRecord:
         """Insert or update an Engineering Campaign."""
         now = _now_dt()
@@ -492,6 +502,16 @@ class PostgresIDPStore(_PostgresTenantMixin):
             action_id,
         )
         return self._row_to_action(r) if r else None
+
+    async def delete_action(self, action_id: str, *, tenant_id: str) -> bool:
+        """Delete a Self-Service Action by ID or identifier."""
+        res = await self._exec(
+            tenant_id,
+            "DELETE FROM idp_actions WHERE tenant_id = $1 AND (action_id = $2 OR identifier = $2)",
+            tenant_id,
+            action_id,
+        )
+        return not res.endswith(" 0")
 
     async def save_action_run(self, rec: ActionRunRecord) -> ActionRunRecord:
         """Insert or update a Self-Service Action Run."""
@@ -660,6 +680,16 @@ class PostgresIDPStore(_PostgresTenantMixin):
         )
         return self._row_to_auto(r) if r else None
 
+    async def delete_automation(self, automation_id: str, *, tenant_id: str) -> bool:
+        """Delete an Automation by ID."""
+        res = await self._exec(
+            tenant_id,
+            "DELETE FROM idp_automations WHERE tenant_id = $1 AND automation_id = $2",
+            tenant_id,
+            automation_id,
+        )
+        return not res.endswith(" 0")
+
     async def upsert_dashboard(self, rec: DashboardRecord) -> DashboardRecord:
         """Insert or update a Customizable Dashboard."""
         now = _now_dt()
@@ -724,6 +754,16 @@ class PostgresIDPStore(_PostgresTenantMixin):
             dashboard_id,
         )
         return self._row_to_dash(r) if r else None
+
+    async def delete_dashboard(self, dashboard_id: str, *, tenant_id: str) -> bool:
+        """Delete a Dashboard by ID."""
+        res = await self._exec(
+            tenant_id,
+            "DELETE FROM idp_dashboards WHERE tenant_id = $1 AND dashboard_id = $2",
+            tenant_id,
+            dashboard_id,
+        )
+        return not res.endswith(" 0")
 
     async def upsert_integration(self, rec: IntegrationRecord) -> IntegrationRecord:
         """Insert or update an Ocean Integration."""

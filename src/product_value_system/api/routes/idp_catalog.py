@@ -27,18 +27,22 @@ from product_value_system.idp.evaluator import (
     enrich_entity,
     evaluate_campaign,
     evaluate_scorecard,
+    matches_automation_condition,
+    preview_scorecard_rules,
     simulate_blueprint_permissions,
 )
-from product_value_system.persistence.delivery_store import SQLiteDeliveryStore
+from product_value_system.persistence.delivery_store import (
+    WorkItemRecord,
+    new_work_item_id,
+)
 from product_value_system.persistence.idp_models import (
     BlueprintRecord,
     CampaignRecord,
     CatalogEntityRecord,
     ScorecardRecord,
     new_idp_id,
+    now_iso,
 )
-from product_value_system.persistence.idp_store import SQLiteIDPStore
-from product_value_system.persistence.product_store import SQLiteProductPlatformStore
 from product_value_system.persistence.run_store import DurableRunStore
 
 
@@ -55,6 +59,22 @@ class UpsertBlueprintRequest(BaseModel):
     calculation_properties: dict[str, Any] = Field(default_factory=dict)
     aggregation_properties: dict[str, Any] = Field(default_factory=dict)
     permissions: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True}
+
+
+class PatchBlueprintRequest(BaseModel):
+    """Partial update payload for the visual Blueprint Schema & Computed Props Builder."""
+
+    title: str | None = Field(default=None, min_length=2, max_length=120)
+    icon: str | None = Field(default=None, max_length=40)
+    description: str | None = Field(default=None, max_length=1000)
+    schema_def: dict[str, Any] | None = Field(default=None, alias="schema")
+    relations: dict[str, Any] | None = None
+    mirror_properties: dict[str, Any] | None = None
+    calculation_properties: dict[str, Any] | None = None
+    aggregation_properties: dict[str, Any] | None = None
+    permissions: dict[str, Any] | None = None
 
     model_config = {"populate_by_name": True}
 
@@ -99,6 +119,25 @@ class CreateScorecardRequest(BaseModel):
     description: str = Field(default="", max_length=1000)
     levels: list[dict[str, Any]] = Field(default_factory=list)
     rules: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ScorecardPreviewRequest(BaseModel):
+    """Dry-run payload for live Scorecard Rules Studio evaluation before persisting."""
+
+    scorecard_id: str | None = None
+    blueprint_id: str = Field(min_length=2, max_length=64)
+    title: str = Field(default="Draft Scorecard Preview", max_length=160)
+    levels: list[dict[str, Any]] = Field(default_factory=list)
+    rules: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class PatchScorecardRequest(BaseModel):
+    """Partial update payload to add, edit, reorder, or remove Scorecard rules."""
+
+    title: str | None = Field(default=None, min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=1000)
+    levels: list[dict[str, Any]] | None = None
+    rules: list[dict[str, Any]] | None = None
 
 
 class CreateCampaignRequest(BaseModel):
@@ -205,10 +244,10 @@ def _build_entity_relation_graph(
 def _register_spotlight_and_my_work(
     router: APIRouter,
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
     run_store: DurableRunStore | None,
-    product_store: SQLiteProductPlatformStore | None,
-    delivery_store: SQLiteDeliveryStore | None,
+    product_store: Any | None,
+    delivery_store: Any | None,
     require_fn: Any,
 ) -> None:
     @router.post("/seed")
@@ -429,10 +468,69 @@ def _register_spotlight_and_my_work(
         }
 
 
+async def _dispatch_entity_automations(
+    *,
+    idp_store: Any,
+    delivery_store: Any | None,
+    entity: CatalogEntityRecord,
+    trigger_type: str,
+    tenant_id: str,
+) -> list[dict[str, Any]]:
+    """Evaluate enabled reactive automations on entity mutation and run matching actions."""
+    automations = await idp_store.list_automations(tenant_id=tenant_id)
+    triggered: list[dict[str, Any]] = []
+    for auto in automations:
+        if not auto.enabled or auto.trigger_type != trigger_type:
+            continue
+        if auto.trigger_blueprint_id and auto.trigger_blueprint_id != entity.blueprint_id:
+            continue
+        if not matches_automation_condition(entity, auto.condition):
+            continue
+        created_item_id: str | None = None
+        if (
+            auto.action_config.get("operation") == "create_board_item"
+            and delivery_store is not None
+        ):
+            col = str(auto.action_config.get("column_name", "queued"))
+            card = await delivery_store.upsert_work_item(
+                WorkItemRecord(
+                    item_id=new_work_item_id(),
+                    tenant_id=tenant_id,
+                    title=f"[Automation] {auto.title}: {entity.title}",
+                    description=(
+                        f"Triggered automatically by '{auto.automation_id}' on "
+                        f"{entity.blueprint_id}/{entity.identifier}."
+                    ),
+                    column_name=col,
+                    assignee_type="human",
+                    assignee_id=entity.team,
+                    metadata={
+                        "source": "idp_automation",
+                        "automation_id": auto.automation_id,
+                        "entity_identifier": entity.identifier,
+                    },
+                )
+            )
+            created_item_id = card.item_id
+        auto.run_count += 1
+        auto.last_triggered_at = now_iso()
+        await idp_store.upsert_automation(auto)
+        triggered.append(
+            {
+                "automation_id": auto.automation_id,
+                "title": auto.title,
+                "operation": str(auto.action_config.get("operation", "notify_event")),
+                "created_board_item_id": created_item_id,
+            }
+        )
+    return triggered
+
+
 def _register_blueprints_and_entities(
     router: APIRouter,
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
+    delivery_store: Any | None,
     require_fn: Any,
 ) -> None:
     @router.get("/blueprints")
@@ -473,7 +571,41 @@ def _register_blueprints_and_entities(
                 permissions=body.permissions,
             )
         )
-        return rec.to_dict()
+        return dict(rec.to_dict())
+
+    @router.patch("/blueprints/{blueprint_id}")
+    async def patch_blueprint(
+        blueprint_id: str,
+        body: PatchBlueprintRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Update Blueprint properties, relations, computed props, or RBAC rules."""
+        ctx = await require_fn(request, response, "runs:write")
+        await idp_store.ensure_seeded(ctx.tenant_id)
+        bp = await idp_store.get_blueprint(blueprint_id, tenant_id=ctx.tenant_id)
+        if bp is None:
+            raise HTTPException(status_code=404, detail="Blueprint not found")
+        if body.title is not None:
+            bp.title = body.title.strip()
+        if body.icon is not None:
+            bp.icon = body.icon.strip() or bp.icon
+        if body.description is not None:
+            bp.description = body.description.strip()
+        if body.schema_def is not None:
+            bp.schema = body.schema_def
+        if body.relations is not None:
+            bp.relations = body.relations
+        if body.mirror_properties is not None:
+            bp.mirror_properties = body.mirror_properties
+        if body.calculation_properties is not None:
+            bp.calculation_properties = body.calculation_properties
+        if body.aggregation_properties is not None:
+            bp.aggregation_properties = body.aggregation_properties
+        if body.permissions is not None:
+            bp.permissions = body.permissions
+        saved = await idp_store.upsert_blueprint(bp)
+        return dict(saved.to_dict())
 
     @router.delete("/blueprints/{blueprint_id}")
     async def delete_blueprint(
@@ -548,6 +680,9 @@ def _register_blueprints_and_entities(
             raise HTTPException(
                 status_code=404, detail=f"Blueprint '{body.blueprint_id}' not found"
             )
+        existing = await idp_store.get_entity(
+            body.blueprint_id, body.identifier.strip(), tenant_id=ctx.tenant_id
+        )
         rec = await idp_store.upsert_entity(
             CatalogEntityRecord(
                 entity_id=f"{ctx.tenant_id}:{body.blueprint_id}:{body.identifier}",
@@ -563,8 +698,18 @@ def _register_blueprints_and_entities(
                 created_by=ctx.user_id,
             )
         )
+        fired = await _dispatch_entity_automations(
+            idp_store=idp_store,
+            delivery_store=delivery_store,
+            entity=rec,
+            trigger_type="entity_updated" if existing is not None else "entity_created",
+            tenant_id=ctx.tenant_id,
+        )
         all_ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
-        return enrich_entity(rec, bp, all_ents)
+        enriched = enrich_entity(rec, bp, all_ents)
+        if fired:
+            enriched["triggered_automations"] = fired
+        return enriched
 
     @router.get("/entities/{blueprint_id}/{identifier}")
     async def get_entity_detail(
@@ -624,6 +769,7 @@ def _register_blueprints_and_entities(
     ) -> dict[str, Any]:
         """Partially update an existing Catalog Entity (properties, relations, Markdown docs)."""
         ctx = await require_fn(request, response, "runs:write")
+        await idp_store.ensure_seeded(ctx.tenant_id)
         ent = await idp_store.get_entity(blueprint_id, identifier, tenant_id=ctx.tenant_id)
         if ent is None:
             raise HTTPException(status_code=404, detail="Entity not found")
@@ -640,9 +786,19 @@ def _register_blueprints_and_entities(
         if body.ttl_expires_at is not None:
             ent.ttl_expires_at = body.ttl_expires_at
         saved = await idp_store.upsert_entity(ent)
+        fired = await _dispatch_entity_automations(
+            idp_store=idp_store,
+            delivery_store=delivery_store,
+            entity=saved,
+            trigger_type="entity_updated",
+            tenant_id=ctx.tenant_id,
+        )
         bp = await idp_store.get_blueprint(blueprint_id, tenant_id=ctx.tenant_id)
         all_ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
-        return enrich_entity(saved, bp, all_ents)
+        enriched = enrich_entity(saved, bp, all_ents)
+        if fired:
+            enriched["triggered_automations"] = fired
+        return enriched
 
     @router.delete("/entities/{blueprint_id}/{identifier}")
     async def delete_entity(
@@ -659,7 +815,7 @@ def _register_blueprints_and_entities(
 def _register_scorecards_and_campaigns(
     router: APIRouter,
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
     require_fn: Any,
 ) -> None:
     @router.get("/scorecards")
@@ -702,6 +858,64 @@ def _register_scorecards_and_campaigns(
         )
         ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
         return evaluate_scorecard(rec, ents)
+
+    @router.post("/scorecards/preview")
+    async def preview_scorecard(
+        body: ScorecardPreviewRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Dry-run draft Scorecard rules against live entities without mutating storage."""
+        ctx = await require_fn(request, response, "agents:read")
+        await idp_store.ensure_seeded(ctx.tenant_id)
+        existing = (
+            await idp_store.get_scorecard(body.scorecard_id, tenant_id=ctx.tenant_id)
+            if body.scorecard_id
+            else None
+        )
+        ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
+        return preview_scorecard_rules(
+            blueprint_id=body.blueprint_id.strip(),
+            title=body.title.strip(),
+            levels=body.levels,
+            rules=body.rules,
+            entities=ents,
+            existing_scorecard=existing,
+        )
+
+    @router.patch("/scorecards/{scorecard_id}")
+    async def patch_scorecard(
+        scorecard_id: str,
+        body: PatchScorecardRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Update Scorecard title, description, maturity levels, or rule definitions."""
+        ctx = await require_fn(request, response, "runs:write")
+        await idp_store.ensure_seeded(ctx.tenant_id)
+        sc = await idp_store.get_scorecard(scorecard_id, tenant_id=ctx.tenant_id)
+        if sc is None:
+            raise HTTPException(status_code=404, detail="Scorecard not found")
+        if body.title is not None:
+            sc.title = body.title.strip()
+        if body.description is not None:
+            sc.description = body.description.strip()
+        if body.levels is not None:
+            sc.levels = body.levels
+        if body.rules is not None:
+            sc.rules = body.rules
+        saved = await idp_store.upsert_scorecard(sc)
+        ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
+        return evaluate_scorecard(saved, ents)
+
+    @router.delete("/scorecards/{scorecard_id}")
+    async def delete_scorecard(
+        scorecard_id: str, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Delete a Maturity Scorecard."""
+        ctx = await require_fn(request, response, "runs:write")
+        deleted = await idp_store.delete_scorecard(scorecard_id, tenant_id=ctx.tenant_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Scorecard not found")
+        return {"deleted": True, "scorecard_id": scorecard_id}
 
     @router.get("/scorecards/{scorecard_id}/evaluate")
     async def evaluate_scorecard_route(
@@ -753,12 +967,12 @@ def _register_scorecards_and_campaigns(
 
 def create_idp_catalog_router(
     *,
-    idp_store: SQLiteIDPStore,
+    idp_store: Any,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter | None = None,
     run_store: DurableRunStore | None = None,
-    product_store: SQLiteProductPlatformStore | None = None,
-    delivery_store: SQLiteDeliveryStore | None = None,
+    product_store: Any | None = None,
+    delivery_store: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Agentic IDP Catalog, Scorecards, Campaigns & My Work router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -783,7 +997,9 @@ def create_idp_catalog_router(
         delivery_store=delivery_store,
         require_fn=_require,
     )
-    _register_blueprints_and_entities(router, idp_store=idp_store, require_fn=_require)
+    _register_blueprints_and_entities(
+        router, idp_store=idp_store, delivery_store=delivery_store, require_fn=_require
+    )
     _register_scorecards_and_campaigns(router, idp_store=idp_store, require_fn=_require)
     return router
 
@@ -791,7 +1007,10 @@ def create_idp_catalog_router(
 __all__ = [
     "CreateCampaignRequest",
     "CreateScorecardRequest",
+    "PatchBlueprintRequest",
     "PatchEntityRequest",
+    "PatchScorecardRequest",
+    "ScorecardPreviewRequest",
     "SimulateBlueprintPermRequest",
     "UpsertBlueprintRequest",
     "UpsertEntityRequest",

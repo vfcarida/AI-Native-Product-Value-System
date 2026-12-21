@@ -24,6 +24,17 @@ export default function BlueprintsDataModelPage() {
     description: "",
   });
 
+  // Visual Schema / Computed Property / Relation Builder state (Wave 14)
+  const [showPropBuilder, setShowPropBuilder] = useState(false);
+  const [propKind, setPropKind] = useState<"schema" | "calculation" | "relation">("schema");
+  const [propKey, setPropKey] = useState("");
+  const [propType, setPropType] = useState<"string" | "number" | "boolean">("string");
+  const [propSensitive, setPropSensitive] = useState(false);
+  const [calcExpr, setCalcExpr] = useState("replicas * memory_mb");
+  const [calcUnit, setCalcUnit] = useState("MB");
+  const [relTarget, setRelTarget] = useState("environment");
+  const [savingProp, setSavingProp] = useState(false);
+
   // Permissions simulator state
   const [simRole, setSimRole] = useState("developer");
   const [simOp, setSimOp] = useState<"read" | "write" | "delete">("read");
@@ -112,6 +123,68 @@ export default function BlueprintsDataModelPage() {
         "Falha ao criar Blueprint",
         err instanceof Error ? err.message : "Erro."
       );
+    }
+  }
+
+  async function handleAddBlueprintProperty(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedBp || !propKey.trim()) return;
+    const cleanKey = propKey.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    setSavingProp(true);
+    try {
+      if (propKind === "schema") {
+        const nextProps = {
+          ...(selectedBp.schema?.properties ?? {}),
+          [cleanKey]: {
+            type: propType,
+            ...(propSensitive ? { sensitive: true } : {}),
+          },
+        };
+        await pvsApi.patchBlueprint(selectedBp.blueprint_id, {
+          schema: { ...(selectedBp.schema ?? {}), properties: nextProps },
+        });
+      } else if (propKind === "calculation") {
+        const nextCalc = {
+          ...(selectedBp.calculation_properties ?? {}),
+          [cleanKey]: {
+            title: cleanKey,
+            expression: calcExpr.trim(),
+            unit: calcUnit.trim(),
+          },
+        };
+        await pvsApi.patchBlueprint(selectedBp.blueprint_id, {
+          calculation_properties: nextCalc,
+        });
+      } else {
+        const nextRels = {
+          ...(selectedBp.relations ?? {}),
+          [cleanKey]: {
+            target: relTarget,
+            title: cleanKey,
+            many: false,
+          },
+        };
+        await pvsApi.patchBlueprint(selectedBp.blueprint_id, {
+          relations: nextRels,
+        });
+      }
+      setPropKey("");
+      setPropSensitive(false);
+      setShowPropBuilder(false);
+      await loadBlueprints();
+      pushToast(
+        "success",
+        "Blueprint atualizado",
+        `Campo '${cleanKey}' (${propKind}) adicionado a ${selectedBp.blueprint_id}.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao atualizar Blueprint",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setSavingProp(false);
     }
   }
 
@@ -241,17 +314,151 @@ export default function BlueprintsDataModelPage() {
       {selectedBp && (
         <div className="grid gap-6 lg:grid-cols-12 text-xs">
           <section className="lg:col-span-7 pvs-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-white">
                   {selectedBp.title} (<code>{selectedBp.blueprint_id}</code>)
                 </h2>
                 <p className="text-slate-400">{selectedBp.description}</p>
               </div>
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-slate-300">
-                {Object.keys(selectedBp.schema?.properties ?? {}).length} props
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-slate-300">
+                  {Object.keys(selectedBp.schema?.properties ?? {}).length} props
+                </span>
+                <button
+                  type="button"
+                  data-testid="toggle-blueprint-prop-builder"
+                  onClick={() => setShowPropBuilder((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  Propriedade / Computada
+                </button>
+              </div>
             </div>
+
+            {showPropBuilder && (
+              <form
+                onSubmit={handleAddBlueprintProperty}
+                data-testid="blueprint-prop-builder"
+                className="rounded-xl border border-indigo-500/40 bg-slate-950/70 p-4 space-y-3"
+              >
+                <div className="font-semibold text-indigo-200">
+                  Visual Schema &amp; Computed Property Builder
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Tipo de Extensão</span>
+                    <select
+                      className="pvs-input w-full px-2.5 py-1.5"
+                      value={propKind}
+                      onChange={(e) =>
+                        setPropKind(
+                          e.target.value as "schema" | "calculation" | "relation"
+                        )
+                      }
+                    >
+                      <option value="schema">Schema Property</option>
+                      <option value="calculation">Computed Calculation</option>
+                      <option value="relation">Entity Relation</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Chave (identifier)</span>
+                    <input
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      placeholder="ex.: compliance_tier"
+                      value={propKey}
+                      onChange={(e) => setPropKey(e.target.value)}
+                      required
+                    />
+                  </label>
+
+                  {propKind === "schema" && (
+                    <>
+                      <label className="block space-y-1">
+                        <span className="text-slate-300">Tipo</span>
+                        <select
+                          className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                          value={propType}
+                          onChange={(e) =>
+                            setPropType(
+                              e.target.value as "string" | "number" | "boolean"
+                            )
+                          }
+                        >
+                          <option value="string">string</option>
+                          <option value="number">number</option>
+                          <option value="boolean">boolean</option>
+                        </select>
+                      </label>
+                      <label className="inline-flex items-center gap-2 self-end pb-1.5 text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={propSensitive}
+                          onChange={(e) => setPropSensitive(e.target.checked)}
+                        />
+                        Campo sensível (mascarar via RBAC)
+                      </label>
+                    </>
+                  )}
+
+                  {propKind === "calculation" && (
+                    <>
+                      <label className="block space-y-1">
+                        <span className="text-slate-300">Expressão AST Segura</span>
+                        <input
+                          className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                          value={calcExpr}
+                          onChange={(e) => setCalcExpr(e.target.value)}
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-slate-300">Unidade</span>
+                        <input
+                          className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                          value={calcUnit}
+                          onChange={(e) => setCalcUnit(e.target.value)}
+                        />
+                      </label>
+                    </>
+                  )}
+
+                  {propKind === "relation" && (
+                    <label className="block space-y-1 sm:col-span-2">
+                      <span className="text-slate-300">Blueprint Destino</span>
+                      <select
+                        className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                        value={relTarget}
+                        onChange={(e) => setRelTarget(e.target.value)}
+                      >
+                        {blueprints.map((bp) => (
+                          <option key={bp.blueprint_id} value={bp.blueprint_id}>
+                            {bp.title} ({bp.blueprint_id})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPropBuilder(false)}
+                    className="rounded-lg border border-slate-700 px-3 py-1 text-slate-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProp}
+                    className="rounded-lg bg-indigo-600 px-3.5 py-1 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  >
+                    {savingProp ? "Salvando..." : "Salvar no Blueprint"}
+                  </button>
+                </div>
+              </form>
+            )}
 
             <div className="space-y-1.5">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
