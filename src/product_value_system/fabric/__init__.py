@@ -28,11 +28,24 @@ if TYPE_CHECKING:
         SubdirectoryRule,
         ValidationCheckConfig,
     )
+    from product_value_system.fabric.context_xray import (
+        ContextXRayBuilder,
+        ContextXRayReport,
+        CostPerPRBreakdown,
+        compute_cost_per_pr,
+    )
     from product_value_system.fabric.green_lane import (
         GreenLaneDecision,
         GreenLaneEngine,
         GreenLaneInput,
         GreenLanePolicy,
+    )
+    from product_value_system.fabric.initializer import (
+        AI_PLAYBOOKS_CATALOG,
+        FactoryInitializer,
+        InitFactoryResult,
+        RepoStackProfile,
+        load_or_synthesize_factory_blueprint,
     )
     from product_value_system.fabric.inner_loop import (
         InnerLoopReport,
@@ -45,6 +58,11 @@ if TYPE_CHECKING:
         PRSizeClass,
         QueueAction,
         VerifiedMainState,
+    )
+    from product_value_system.fabric.readiness import (
+        PillarScore,
+        ReadinessReport,
+        RepositoryReadinessGrader,
     )
     from product_value_system.fabric.review_harness import (
         ReadOnlyCodeToolBox,
@@ -126,6 +144,24 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     ),
     "ValidationCheckResult": ("product_value_system.fabric.inner_loop", "ValidationCheckResult"),
     "VerifiedMainState": ("product_value_system.fabric.merge_queue", "VerifiedMainState"),
+    "AI_PLAYBOOKS_CATALOG": ("product_value_system.fabric.initializer", "AI_PLAYBOOKS_CATALOG"),
+    "ContextXRayBuilder": ("product_value_system.fabric.context_xray", "ContextXRayBuilder"),
+    "ContextXRayReport": ("product_value_system.fabric.context_xray", "ContextXRayReport"),
+    "CostPerPRBreakdown": ("product_value_system.fabric.context_xray", "CostPerPRBreakdown"),
+    "FactoryInitializer": ("product_value_system.fabric.initializer", "FactoryInitializer"),
+    "InitFactoryResult": ("product_value_system.fabric.initializer", "InitFactoryResult"),
+    "PillarScore": ("product_value_system.fabric.readiness", "PillarScore"),
+    "ReadinessReport": ("product_value_system.fabric.readiness", "ReadinessReport"),
+    "RepoStackProfile": ("product_value_system.fabric.initializer", "RepoStackProfile"),
+    "RepositoryReadinessGrader": (
+        "product_value_system.fabric.readiness",
+        "RepositoryReadinessGrader",
+    ),
+    "compute_cost_per_pr": ("product_value_system.fabric.context_xray", "compute_cost_per_pr"),
+    "load_or_synthesize_factory_blueprint": (
+        "product_value_system.fabric.initializer",
+        "load_or_synthesize_factory_blueprint",
+    ),
 }
 
 
@@ -140,26 +176,36 @@ def __dir__() -> list[str]:
 
 
 __all__ = [
+    "AI_PLAYBOOKS_CATALOG",
     "AutonomousBuildBlueprint",
     "BlueprintNodeKind",
     "BlueprintStepResult",
     "BuildBlueprintResult",
     "CIFailureClassifier",
+    "ContextXRayBuilder",
+    "ContextXRayReport",
+    "CostPerPRBreakdown",
     "FactoryConfigLoader",
+    "FactoryInitializer",
     "FactoryRepoConfig",
     "FailureCategory",
     "GreenLaneDecision",
     "GreenLaneEngine",
     "GreenLaneInput",
     "GreenLanePolicy",
+    "InitFactoryResult",
     "InnerLoopReport",
     "InnerLoopValidator",
     "MergeQueueDecision",
     "MergeQueueTrafficController",
     "PRSizeClass",
+    "PillarScore",
     "QueueAction",
     "ReadOnlyCodeToolBox",
     "ReadOnlyReviewHarness",
+    "ReadinessReport",
+    "RepoStackProfile",
+    "RepositoryReadinessGrader",
     "ResolvedFactoryContext",
     "ReviewFeedbackRecord",
     "ReviewHarnessBudget",
@@ -175,4 +221,6 @@ __all__ = [
     "ValidationCheckConfig",
     "ValidationCheckResult",
     "VerifiedMainState",
+    "compute_cost_per_pr",
+    "load_or_synthesize_factory_blueprint",
 ]

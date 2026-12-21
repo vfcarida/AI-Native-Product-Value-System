@@ -1031,6 +1031,23 @@
         "title": "ExecuteActionRequest",
         "type": "object"
       },
+      "FactoryInitRequest": {
+        "description": "Request payload for Zero-FDE ``pvs init --factory`` preview or scaffold.",
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          }
+        },
+        "title": "FactoryInitRequest",
+        "type": "object"
+      },
       "FlagCreate": {
         "additionalProperties": false,
         "description": "Validation schema for flag create configuration and payloads.",
@@ -1955,6 +1972,30 @@
           }
         },
         "title": "PowerAnalysisRequest",
+        "type": "object"
+      },
+      "ReadinessScanRequest": {
+        "description": "Request payload for 7-pillar Repository Agent Readiness scan & Catalog/Board sync.",
+        "properties": {
+          "create_board_items": {
+            "default": false,
+            "title": "Create Board Items",
+            "type": "boolean"
+          },
+          "entity_identifier": {
+            "default": "pvs-core-repo",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Entity Identifier",
+            "type": "string"
+          },
+          "sync_catalog": {
+            "default": true,
+            "title": "Sync Catalog",
+            "type": "boolean"
+          }
+        },
+        "title": "ReadinessScanRequest",
         "type": "object"
       },
       "RecordOutcomeRequest": {
@@ -3576,7 +3617,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.6.0"
+    "version": "5.7.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5345,6 +5386,30 @@
         ]
       }
     },
+    "/api/v1/fabric/blueprint": {
+      "get": {
+        "description": "Return ``factory.yaml`` Open Factory Spec, visual Blueprint DAG graph & AI Playbooks.",
+        "operationId": "get_factory_blueprint_api_v1_fabric_blueprint_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Factory Blueprint Api V1 Fabric Blueprint Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Factory Blueprint",
+        "tags": [
+          "ai-fabric"
+        ]
+      }
+    },
     "/api/v1/fabric/config": {
       "get": {
         "description": "Return repository Factory Config as Code, optionally resolved for ``paths``.",
@@ -5604,6 +5669,94 @@
         ]
       }
     },
+    "/api/v1/fabric/init": {
+      "post": {
+        "description": "Scan repository stack and preview (or write) Zero-FDE factory configuration files.",
+        "operationId": "run_zero_fde_factory_init_api_v1_fabric_init_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactoryInitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Zero Fde Factory Init Api V1 Fabric Init Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Zero Fde Factory Init",
+        "tags": [
+          "ai-fabric"
+        ]
+      }
+    },
+    "/api/v1/fabric/readiness/scan": {
+      "post": {
+        "description": "Grade repository across 7 Agent Readiness pillars and optionally sync Catalog/Board.",
+        "operationId": "scan_repository_readiness_api_v1_fabric_readiness_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadinessScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Scan Repository Readiness Api V1 Fabric Readiness Scan Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan Repository Readiness",
+        "tags": [
+          "ai-fabric"
+        ]
+      }
+    },
     "/api/v1/fabric/review/feedback": {
       "get": {
         "description": "Return aggregated review rule signal quality and pruning candidates.",
@@ -5733,6 +5886,84 @@
           }
         },
         "summary": "List Factory Skills",
+        "tags": [
+          "ai-fabric"
+        ]
+      }
+    },
+    "/api/v1/fabric/xray": {
+      "get": {
+        "description": "Return transparent Context X-Ray Manifest and real-USD Cost-per-PR breakdown.",
+        "operationId": "get_context_xray_api_v1_fabric_xray_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paths",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Paths"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Context Xray Api V1 Fabric Xray Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Context Xray",
         "tags": [
           "ai-fabric"
         ]

@@ -70,7 +70,29 @@ def load_config(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def init_command(args: argparse.Namespace) -> int:
-    """Initialize new project."""
+    """Initialize new project or Zero-FDE Software Factory (``pvs init --factory``)."""
+    if getattr(args, "factory", False):
+        from product_value_system.fabric.initializer import FactoryInitializer
+
+        target = Path(getattr(args, "path", Path(".")))
+        result = FactoryInitializer().run(
+            target,
+            dry_run=bool(getattr(args, "dry_run", False)),
+            force=bool(getattr(args, "force", False)),
+        )
+        if getattr(args, "as_json", False):
+            print(json.dumps(result.to_dict(), indent=2))
+            return 0
+        print_success(
+            f"Zero-FDE Factory {'preview' if result.dry_run else 'initialized'} for "
+            f"{result.profile.repo_name} (stacks: {', '.join(result.profile.stacks)})"
+        )
+        for rel in result.files_written or result.files_planned:
+            print(f"  + {rel}")
+        for rel in result.files_skipped:
+            print(f"  = {rel} (kept existing)")
+        return 0
+
     output_path = Path(args.output)
 
     if output_path.exists():

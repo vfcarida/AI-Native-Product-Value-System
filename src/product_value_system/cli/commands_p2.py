@@ -307,6 +307,25 @@ def register_p2_subparsers(subparsers: argparse._SubParsersAction[argparse.Argum
         help="Expose only Progressive Discovery meta-tools on tools/list",
     )
 
+    # 10. pvs readiness (Wave 16 — 7-Pillar Repository Agent Readiness Grader)
+    readiness_parser = subparsers.add_parser(
+        "readiness",
+        help="Grade repository across 7 Agent Readiness pillars (Levels 1-4)",
+    )
+    readiness_parser.add_argument(
+        "--path",
+        type=Path,
+        default=Path("."),
+        help="Repository root directory to scan (default: .)",
+    )
+    readiness_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        default=False,
+        help="Emit machine-readable JSON readiness report",
+    )
+
 
 def doctor_command(args: argparse.Namespace) -> int:
     """Execute ``pvs doctor`` diagnostics."""
@@ -757,4 +776,23 @@ def mcp_serve_command(args: argparse.Namespace) -> int:
             tenant_id=str(getattr(args, "tenant_id", "default")),
         )
     )
+    return EXIT_OK
+
+
+def readiness_command(args: argparse.Namespace) -> int:
+    """Execute ``pvs readiness`` 7-pillar Agent Readiness repository grader."""
+    from product_value_system.fabric.readiness import RepositoryReadinessGrader
+
+    target = Path(getattr(args, "path", Path(".")))
+    report = RepositoryReadinessGrader().grade(target)
+    if getattr(args, "as_json", False):
+        print(json.dumps(report.to_dict(), indent=2))
+        return EXIT_OK
+
+    print(
+        f"Agent Readiness [{report.repo_name}]: {report.overall_score}/100 "
+        f"({report.maturity_label})"
+    )
+    for pillar in report.pillars:
+        print(f"  - {pillar.title}: {pillar.score}/100 [{pillar.status}]")
     return EXIT_OK

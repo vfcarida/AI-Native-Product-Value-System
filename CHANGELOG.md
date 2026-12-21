@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.0] - 2026-12-21
+
+### Added (Wave 16 — Zero-FDE Onboarding, Open Factory Spec `factory.yaml`, 7-Pillar Agent Readiness Grader & Context X-Ray / Cost-per-PR)
+
+- **Repository Agent Readiness Grader — 7 Pillars, L1–L4 (`fabric/readiness.py`)**:
+  - Added deterministic 7-pillar grader (`style_linting`, `testing_infrastructure`, `docs_and_context`, `dev_environment`, `ci_cd_pipelines`, `code_health_modularity`, `security_and_secrets`) computing `overall_score` (`0–100`), maturity tier (`L1_UNSTRUCTURED` → `L4_AUTONOMOUS`), evidence, gaps, and prioritized remediation actions.
+  - Seeded native **`agent-readiness` ("Repository Agent Readiness (7 Pillars)")** Maturity Scorecard in `persistence/idp_seed.py` (`Basic → Bronze → Silver → Gold`) and enriched the `repository` blueprint (`agent_readiness_score`, `agent_readiness_level`, `has_factory_yaml`).
+- **Zero-FDE Onboarding & Open Factory Spec `factory.yaml` (`fabric/initializer.py`)**:
+  - Added `FactoryInitializer`, `detect_repo_profile`, `build_factory_yaml_dict`, `factory_yaml_to_blueprint_graph`, and 5 canonical **AI Factory Playbooks** (`keep-ci-green`, `catch-bugs-before-merge`, `review-comments-resolved`, `cve-remediation`, `ticket-to-spec`).
+  - Dogfooded root `AGENTS.md` (with `<!-- paths: ... -->` subdirectory rules) and root `factory.yaml` (`apiVersion: pvs.io/v1alpha1`, `kind: SoftwareFactory`).
+  - Extended CLI with `pvs init --factory [--path] [--dry-run] [--force] [--json]` (preserving legacy `problem.yaml` behavior) and standalone `pvs readiness [--path] [--json]`.
+- **Context X-Ray Manifest & Transparent Real-USD Cost-per-PR (`fabric/context_xray.py`)**:
+  - Added `ContextXRayBuilder` and `compute_cost_per_pr` exposing exact `AGENTS.md` tokens, matched subdirectory rules, loaded skills, active review rules, validation checks, Context Graph symbols, MCP tools, context window utilization %, and real-USD Cost-per-PR decomposition (`inference_usd`, `compute_sandbox_usd`, `retry_overhead_usd`, `cache_savings_usd`, `total_usd`, `transparency_mode="real_usd_no_multipliers"`).
+- **Control Plane API Routes & Next.js Factory Studio UI**:
+  - Added `GET /api/v1/fabric/blueprint`, `POST /api/v1/fabric/init`, `POST /api/v1/fabric/readiness/scan` (with optional Catalog sync and Delivery Board remediation card creation), and `GET /api/v1/fabric/xray` in `api/routes/fabric.py`.
+  - Upgraded `/fabric` with **Factory Blueprint Studio** (`@xyflow/react` Canvas ↔ `factory.yaml` toggle, Zero-FDE `pvs init` Preview, 5 AI Playbooks Gallery), **7-Pillar Agent Readiness RadarChart (`recharts`)**, and **Context X-Ray & Cost-per-PR Inspector**; added live **Context X-Ray & Cost-per-PR** panel to `/runs/[id]`.
+  - Added `tests/unit/test_wave17_readiness_init_xray.py` and expanded Playwright Chromium E2E (`web/e2e/platform.spec.ts`) to **10 scenarios**.
+
 ## [5.6.0] - 2026-12-21
 
 ### Added (Wave 15 — Production Execution Backends, Live Ocean Ingestion, Autonomous IDP Scheduler & Enterprise OIDC PKCE E2E)

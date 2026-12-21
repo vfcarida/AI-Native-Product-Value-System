@@ -1,15 +1,32 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { Background, Controls, Edge, Node, ReactFlow } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 import {
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+} from "recharts";
+import {
+  Award,
   CheckCircle2,
+  Code2,
   Cpu,
+  DollarSign,
+  Eye,
   GitCommit,
+  Layers,
   Network,
   RefreshCw,
+  Rocket,
   Search,
   ShieldAlert,
   Sparkles,
+  Wrench,
 } from "lucide-react";
 import { usePortalSession } from "@/components/PortalShell";
 import { useToast } from "@/components/ToastProvider";
@@ -17,15 +34,40 @@ import { pvsApi } from "@/lib/api/client";
 import type {
   BlastRadiusResponse,
   ContextGraphQueryResponse,
+  ContextXRayResponse,
   FabricConfigResponse,
+  FactoryBlueprintResponse,
+  FactoryInitResponse,
   GreenLaneEvaluateResponse,
+  ReadinessScanResponse,
 } from "@/lib/api/types";
+
+const STAGE_COLORS: Record<string, string> = {
+  trigger: "#0284c7",
+  policy: "#4f46e5",
+  ai: "#9333ea",
+  hitl: "#d97706",
+  action: "#059669",
+};
 
 export default function AIFabricPage() {
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
   const [config, setConfig] = useState<FabricConfigResponse | null>(null);
+  const [blueprint, setBlueprint] = useState<FactoryBlueprintResponse | null>(null);
+  const [blueprintMode, setBlueprintMode] = useState<"canvas" | "yaml">("canvas");
+  const [initPreview, setInitPreview] = useState<FactoryInitResponse | null>(null);
+  const [readiness, setReadiness] = useState<ReadinessScanResponse | null>(null);
+  const [scanningReadiness, setScanningReadiness] = useState(false);
+
+  const [xrayPaths, setXrayPaths] = useState(
+    "src/product_value_system/api/routes/fabric.py, web/src/app/fabric/page.tsx"
+  );
+  const [xrayQuery, setXrayQuery] = useState("readiness");
+  const [xray, setXray] = useState<ContextXRayResponse | null>(null);
+  const [loadingXray, setLoadingXray] = useState(false);
+
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,12 +90,16 @@ export default function AIFabricPage() {
   });
   const [glResult, setGlResult] = useState<GreenLaneEvaluateResponse | null>(null);
 
-  const loadConfig = useCallback(async () => {
+  const loadFabricState = useCallback(async () => {
     setLoadingConfig(true);
     setError(null);
     try {
-      const cfg = await pvsApi.getFabricConfig();
+      const [cfg, bp] = await Promise.all([
+        pvsApi.getFabricConfig(),
+        pvsApi.getFactoryBlueprint(),
+      ]);
       setConfig(cfg);
+      setBlueprint(bp);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load AI Fabric configuration"
@@ -64,8 +110,74 @@ export default function AIFabricPage() {
   }, []);
 
   useEffect(() => {
-    void loadConfig();
-  }, [loadConfig, sessionVersion]);
+    void loadFabricState();
+  }, [loadFabricState, sessionVersion]);
+
+  async function handleRunInitPreview() {
+    try {
+      const res = await pvsApi.runFactoryInit({ dry_run: true, force: false });
+      setInitPreview(res);
+      pushToast(
+        "success",
+        "Zero-FDE Factory Preview (pvs init)",
+        `Stacks: ${res.profile.stacks.join(", ")} · ${res.files_planned.length} pendente(s), ${res.files_skipped.length} já configurado(s).`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no preview pvs init",
+        err instanceof Error ? err.message : "Erro."
+      );
+    }
+  }
+
+  async function handleScanReadiness(createBoardItems = false) {
+    setScanningReadiness(true);
+    try {
+      const res = await pvsApi.scanRepositoryReadiness({
+        sync_catalog: true,
+        entity_identifier: "pvs-core-repo",
+        create_board_items: createBoardItems,
+      });
+      setReadiness(res);
+      pushToast(
+        "success",
+        `Agent Readiness: ${res.overall_score}/100 (${res.maturity_level})`,
+        res.catalog_synced
+          ? "Score sincronizado no Software Catalog (pvs-core-repo)."
+          : "Avaliação dos 7 pilares concluída."
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no scan de Agent Readiness",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setScanningReadiness(false);
+    }
+  }
+
+  async function handleInspectXRay(e?: React.FormEvent) {
+    e?.preventDefault();
+    setLoadingXray(true);
+    try {
+      const paths = xrayPaths
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await pvsApi.getContextXRay({ paths, q: xrayQuery.trim() });
+      setXray(res);
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no Context X-Ray",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setLoadingXray(false);
+    }
+  }
 
   async function handleIndexGraph() {
     setIndexing(true);
@@ -140,27 +252,68 @@ export default function AIFabricPage() {
     }
   }
 
+  const bpNodes: Node[] = (blueprint?.blueprint_graph.nodes ?? []).map((n) => ({
+    id: n.id,
+    position: { x: n.x, y: n.y },
+    data: { label: `${n.type.toUpperCase()} · ${n.worker}\n${n.label}` },
+    style: {
+      background: "#0f172a",
+      color: "#f8fafc",
+      border: `2px solid ${STAGE_COLORS[n.type] ?? "#6366f1"}`,
+      borderRadius: "10px",
+      fontSize: "11px",
+      padding: "10px 14px",
+      whiteSpace: "pre-line",
+      minWidth: "200px",
+    },
+  }));
+
+  const bpEdges: Edge[] = (blueprint?.blueprint_graph.edges ?? []).map((e) => ({
+    id: e.id,
+    source: e.source,
+    target: e.target,
+    animated: true,
+    style: { stroke: "#818cf8" },
+  }));
+
+  const radarData = (readiness?.pillars ?? []).map((p) => ({
+    pillar: p.title.split(" ")[0],
+    score: p.score,
+    fullMark: 100,
+  }));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <Cpu className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            AI Fabric & Nested Factory Loops
+            AI Fabric Studio &amp; Software Factory Control Plane
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Factory Config as Code, Engineering Context Graph, Blast Radius, and
-            Commit-SHA-Bound Green Lane Governance (v5.0).
+            Factories as Code (<code>factory.yaml</code>), Agent Readiness (7 Pilares),
+            Context X-Ray &amp; Cost-per-PR, AI Playbooks, Context Graph e Green Lane.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void loadConfig()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            data-testid="run-factory-init-preview-btn"
+            onClick={() => void handleRunInitPreview()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh Config
+            <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
+            Zero-FDE pvs init Preview
+          </button>
+          <button
+            type="button"
+            data-testid="scan-readiness-btn"
+            disabled={scanningReadiness}
+            onClick={() => void handleScanReadiness(false)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+          >
+            <Award className="h-3.5 w-3.5" aria-hidden="true" />
+            {scanningReadiness ? "Scanning 7 Pillars..." : "Scan Agent Readiness"}
           </button>
           <button
             type="button"
@@ -170,6 +323,14 @@ export default function AIFabricPage() {
           >
             <Network className="h-3.5 w-3.5" aria-hidden="true" />
             {indexing ? "Indexing..." : "Index Context Graph"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadFabricState()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
           </button>
         </div>
       </div>
@@ -183,16 +344,309 @@ export default function AIFabricPage() {
         </div>
       )}
 
+      {/* Wave 16: Factory Blueprint Canvas <-> factory.yaml Definition + AI Playbooks */}
+      <section className="pvs-card p-5 space-y-4" data-testid="factory-blueprint-studio">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Layers className="h-4 w-4 text-purple-400" aria-hidden="true" />
+              Factory Blueprint Studio (Open Factory Spec ·{" "}
+              <code>{blueprint?.source ?? "factory.yaml"}</code>)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Alterne entre o grafo visual de estágios/workers e a definição declarativa{" "}
+              <code>factory.yaml</code> versionada no Git.
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+            <button
+              type="button"
+              data-testid="toggle-blueprint-canvas-btn"
+              onClick={() => setBlueprintMode("canvas")}
+              className={`rounded-md px-3 py-1 font-medium ${
+                blueprintMode === "canvas"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Blueprint Canvas
+            </button>
+            <button
+              type="button"
+              data-testid="toggle-factory-yaml-btn"
+              onClick={() => setBlueprintMode("yaml")}
+              className={`inline-flex items-center gap-1 rounded-md px-3 py-1 font-medium ${
+                blueprintMode === "yaml"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+              factory.yaml
+            </button>
+          </div>
+        </div>
+
+        {blueprintMode === "canvas" ? (
+          <div className="h-64 rounded-lg border border-slate-800 bg-slate-950/80 overflow-hidden">
+            <ReactFlow nodes={bpNodes} edges={bpEdges} fitView>
+              <Background color="#1e293b" gap={18} />
+              <Controls />
+            </ReactFlow>
+          </div>
+        ) : (
+          <pre
+            data-testid="factory-yaml-code"
+            className="max-h-72 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 font-mono text-[11px] text-emerald-200"
+          >
+            {blueprint?.factory_yaml ?? "# Loading factory.yaml..."}
+          </pre>
+        )}
+
+        {initPreview && (
+          <div
+            data-testid="factory-init-preview-panel"
+            className="rounded-lg border border-sky-500/35 bg-sky-950/20 p-3.5 text-xs space-y-1.5"
+          >
+            <div className="font-semibold text-sky-200">
+              Zero-FDE Preview (<code>pvs init --factory --dry-run</code>) — Stacks:{" "}
+              {initPreview.profile.stacks.join(", ")}
+            </div>
+            <div className="text-slate-300 font-mono text-[11px]">
+              Planejados: {initPreview.files_planned.join(", ") || "nenhum"} · Já existentes:{" "}
+              {initPreview.files_skipped.join(", ") || "nenhum"}
+            </div>
+          </div>
+        )}
+
+        {/* AI Playbooks Gallery (Overcut-grade starter playbooks) */}
+        {blueprint && blueprint.playbooks.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="text-xs font-semibold text-slate-300">
+              AI Factory Playbooks ({blueprint.playbooks.length} prontos para ativação)
+            </div>
+            <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-5 text-xs">
+              {blueprint.playbooks.map((pb) => (
+                <div
+                  key={pb.playbook_id}
+                  className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300">
+                      {pb.category}
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-300">
+                      {pb.budget_tier}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-white leading-snug">{pb.title}</div>
+                  <p className="text-[11px] text-slate-400 line-clamp-2">{pb.description}</p>
+                  <div className="font-mono text-[10px] text-sky-300 truncate">
+                    trigger: {pb.trigger}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Wave 16: Repository Agent Readiness Grader (7 Pillars, L1-L4) */}
+      {readiness && (
+        <section
+          data-testid="agent-readiness-panel"
+          className="pvs-card p-5 space-y-4 border-emerald-500/35"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Award className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Repository Agent Readiness — {readiness.repo_name}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {readiness.maturity_label} ·{" "}
+                {readiness.catalog_synced
+                  ? "Sincronizado no Scorecard IDP (agent-readiness)"
+                  : "Avaliação local"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-sm font-bold text-emerald-200">
+                {readiness.overall_score}/100 · {readiness.maturity_level}
+              </span>
+              {readiness.remediation_actions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleScanReadiness(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
+                >
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  Enviar Remediações ao Board
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12 items-center">
+            <div className="lg:col-span-5 h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarData}>
+                  <PolarGrid stroke="#334155" />
+                  <PolarAngleAxis dataKey="pillar" tick={{ fill: "#cbd5e1", fontSize: 11 }} />
+                  <PolarRadiusAxis domain={[0, 100]} tick={{ fill: "#64748b", fontSize: 10 }} />
+                  <Radar
+                    name="Readiness"
+                    dataKey="score"
+                    stroke="#10b981"
+                    fill="#10b981"
+                    fillOpacity={0.35}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="lg:col-span-7 grid gap-2.5 sm:grid-cols-2 text-xs">
+              {readiness.pillars.map((p) => (
+                <div
+                  key={p.pillar_id}
+                  className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-white">{p.title}</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        p.score >= 80
+                          ? "text-emerald-300"
+                          : p.score >= 50
+                          ? "text-amber-300"
+                          : "text-rose-300"
+                      }`}
+                    >
+                      {p.score}/100
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full ${
+                        p.score >= 80
+                          ? "bg-emerald-500"
+                          : p.score >= 50
+                          ? "bg-amber-500"
+                          : "bg-rose-500"
+                      }`}
+                      style={{ width: `${p.score}%` }}
+                    />
+                  </div>
+                  {p.evidence[0] && (
+                    <div className="text-[11px] text-slate-400 truncate">✓ {p.evidence[0]}</div>
+                  )}
+                  {p.gaps[0] && (
+                    <div className="text-[11px] text-amber-300 truncate">! {p.gaps[0]}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Wave 16: Context X-Ray Manifest & Transparent Cost-per-PR Inspector */}
+      <section className="pvs-card p-5 space-y-4" data-testid="context-xray-section">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Eye className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              Context X-Ray Manifest &amp; Transparent Cost-per-PR
+            </h2>
+            <p className="text-xs text-slate-400">
+              Inspecione exatamente quais regras <code>AGENTS.md</code>, skills, símbolos do
+              Context Graph e ferramentas MCP entram na sessão do agente (zero caixa-preta).
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleInspectXRay} className="grid gap-2.5 md:grid-cols-12 text-xs">
+          <input
+            aria-label="X-Ray target paths"
+            className="pvs-input md:col-span-6 px-3 py-2 font-mono"
+            value={xrayPaths}
+            onChange={(e) => setXrayPaths(e.target.value)}
+            placeholder="Paths CSV (ex: src/product_value_system/api/routes/fabric.py)"
+          />
+          <input
+            aria-label="X-Ray context query"
+            className="pvs-input md:col-span-4 px-3 py-2"
+            value={xrayQuery}
+            onChange={(e) => setXrayQuery(e.target.value)}
+            placeholder="Query semântica no Context Graph..."
+          />
+          <button
+            type="submit"
+            data-testid="run-context-xray-btn"
+            disabled={loadingXray}
+            className="md:col-span-2 rounded-lg bg-sky-600 px-3 py-2 font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            {loadingXray ? "Analisando..." : "Run Context X-Ray"}
+          </button>
+        </form>
+
+        {xray && (
+          <div data-testid="context-xray-results" className="grid gap-4 md:grid-cols-4 text-xs">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
+              <div className="text-slate-400">Context Budget</div>
+              <div className="text-lg font-bold font-mono text-white">
+                {xray.total_context_tokens.toLocaleString()} tok
+              </div>
+              <div className="text-[11px] text-sky-300">
+                {xray.budget_utilization_pct}% de {xray.context_window_limit.toLocaleString()} ·{" "}
+                AGENTS.md: {xray.agents_md_tokens} tok
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
+              <div className="text-slate-400">Regras &amp; Skills Ativas</div>
+              <div className="text-lg font-bold font-mono text-emerald-300">
+                {xray.subdirectory_rules.length} regras · {xray.loaded_skills.length} skills
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {xray.loaded_skills.map((s) => s.name).join(", ") || "sem skills específicas"}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1">
+              <div className="text-slate-400">MCP Tools &amp; Checks</div>
+              <div className="text-lg font-bold font-mono text-purple-300">
+                {xray.mcp_tools_available.length} MCP · {xray.active_validation_checks.length}{" "}
+                checks
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {xray.mcp_tools_available.slice(0, 3).join(", ") || "default gateway"}
+              </div>
+            </div>
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 space-y-1">
+              <div className="text-slate-300 flex items-center gap-1">
+                <DollarSign className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                Cost-per-PR (USD Real)
+              </div>
+              <div className="text-lg font-bold font-mono text-emerald-200">
+                ${xray.cost_per_pr.total_usd.toFixed(4)}
+              </div>
+              <div className="text-[11px] text-slate-400 font-mono">
+                LLM ${xray.cost_per_pr.inference_usd.toFixed(4)} · Sandbox $
+                {xray.cost_per_pr.compute_sandbox_usd.toFixed(4)}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Factory Config as Code Summary */}
       <section className="pvs-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-indigo-400" aria-hidden="true" />
-            Factory Config as Code (.pvs/ & AGENTS.md)
+            Factory Config as Code (.pvs/ &amp; AGENTS.md)
           </h2>
           {config && (
             <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-xs font-mono text-indigo-300">
-              budget {config.budget_tier} · max_auto_fixes={config.max_auto_fixes}
+              budget {config.budget_tier} · max_auto_fixes={config.max_auto_fixes} · AGENTS.md:{" "}
+              {config.has_agents_md ? "OK" : "missing"}
             </span>
           )}
         </div>
@@ -217,8 +671,7 @@ export default function AIFabricPage() {
               </div>
               {config.review_rules.map((r) => (
                 <div key={r.rule_id} className="text-slate-400 truncate">
-                  <span className="font-mono text-amber-300">[{r.severity}]</span>{" "}
-                  {r.rule_id}
+                  <span className="font-mono text-amber-300">[{r.severity}]</span> {r.rule_id}
                 </div>
               ))}
             </div>
@@ -228,8 +681,7 @@ export default function AIFabricPage() {
               </div>
               {config.skills.map((sk) => (
                 <div key={sk.name} className="text-slate-400 truncate">
-                  <span className="font-mono text-emerald-300">{sk.name}</span> —{" "}
-                  {sk.description}
+                  <span className="font-mono text-emerald-300">{sk.name}</span> — {sk.description}
                 </div>
               ))}
             </div>
@@ -398,9 +850,7 @@ export default function AIFabricPage() {
                 <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden="true" />
               )}
               <span>
-                {glResult.decision.approved
-                  ? "GREEN LANE APPROVED"
-                  : "ROUTED TO HUMAN REVIEW"}{" "}
+                {glResult.decision.approved ? "GREEN LANE APPROVED" : "ROUTED TO HUMAN REVIEW"}{" "}
                 — SHA {glResult.decision.commit_sha} (risk: {glResult.decision.risk_tier})
               </span>
             </div>

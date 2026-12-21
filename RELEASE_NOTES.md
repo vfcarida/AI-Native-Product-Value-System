@@ -1,3 +1,21 @@
+# Release Notes: v5.7.0 (Wave 16 — Zero-FDE Onboarding, Open Factory Spec `factory.yaml`, 7-Pillar Agent Readiness Grader & Context X-Ray / Cost-per-PR)
+
+**Date**: 2026-12-21  
+**Status**: v5.7.0 Open-Standard Agentic Software Factory & IDP Platform (Zero-FDE Onboarding + 7-Pillar Readiness Radar + Transparent Context X-Ray & Real-USD Cost-per-PR)
+
+## Highlights Since v5.6.0 (Wave 16)
+
+1. **Zero-FDE Onboarding & Open Factory Spec (`factory.yaml`, `pvs init --factory`)**:
+   - Inspect any repository stack in seconds (`python`, `typescript-node`, `go`, `rust`, `docker`, `helm-k8s`, `terraform`) and scaffold `factory.yaml` (`pvs.io/v1alpha1`), `AGENTS.md`, `.pvs/validation.yaml`, and `.pvs/review-rules.yaml` with zero consulting overhead, plus 5 out-of-the-box AI Factory Playbooks.
+2. **Repository Agent Readiness Grader (7 Pillars, L1–L4) & Native IDP Scorecard**:
+   - Deterministically grade any repository across 7 engineering pillars via `pvs readiness` or `POST /api/v1/fabric/readiness/scan`, sync scores directly into the Software Catalog (`pvs-core-repo`), evaluate the native **`agent-readiness` IDP Maturity Scorecard**, and optionally create Delivery Board remediation cards.
+3. **Context X-Ray Manifest & Transparent Real-USD Cost-per-PR (`GET /api/v1/fabric/xray`)**:
+   - Inspect every `AGENTS.md` token, matched subdirectory rule, loaded skill, Context Graph symbol, and MCP tool entering an agent session alongside real-USD Cost-per-PR telemetry (`inference_usd`, `compute_sandbox_usd`, `retry_overhead_usd`, `cache_savings_usd`, zero credit multipliers).
+4. **Factory Blueprint Studio & Run Inspector UI (`/fabric`, `/runs/[id]`)**:
+   - Toggle live between the interactive `@xyflow/react` Factory Blueprint Canvas and `factory.yaml`, view the 7-pillar `recharts` Readiness Radar, inspect Context X-Ray & Cost-per-PR on `/fabric` and `/runs/[id]`, verified end-to-end across **10 Chromium Playwright scenarios**.
+
+---
+
 # Release Notes: v5.6.0 (Wave 15 — Production Execution Backends, Live Ocean Ingestion, Autonomous IDP Scheduler & Enterprise OIDC PKCE E2E)
 
 **Date**: 2026-12-21  

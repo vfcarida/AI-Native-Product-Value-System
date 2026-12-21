@@ -1297,3 +1297,146 @@ export interface IDPSweepResponse {
     webhook_delivered: boolean;
   }>;
 }
+
+export interface AIPlaybookItem {
+  playbook_id: string;
+  title: string;
+  category: string;
+  trigger: string;
+  description: string;
+  workers: string[];
+  hitl_mode: string;
+  budget_tier: string;
+}
+
+export interface FactoryBlueprintResponse {
+  source: string;
+  profile: {
+    repo_name: string;
+    stacks: string[];
+    lint_command: string;
+    test_command: string;
+    typecheck_command: string;
+    has_agents_md: boolean;
+    has_factory_yaml: boolean;
+    has_validation_yaml: boolean;
+    has_review_rules: boolean;
+    has_ci_workflows: boolean;
+  };
+  factory_yaml: string;
+  spec: Record<string, unknown>;
+  blueprint_graph: {
+    nodes: Array<{
+      id: string;
+      type: string;
+      label: string;
+      worker: string;
+      x: number;
+      y: number;
+    }>;
+    edges: Array<{
+      id: string;
+      source: string;
+      target: string;
+      label?: string;
+    }>;
+  };
+  playbooks: AIPlaybookItem[];
+}
+
+export interface FactoryInitResponse {
+  dry_run: boolean;
+  profile: FactoryBlueprintResponse["profile"];
+  factory_yaml: string;
+  blueprint_graph: FactoryBlueprintResponse["blueprint_graph"];
+  recommended_playbooks: AIPlaybookItem[];
+  files_planned: string[];
+  files_written: string[];
+  files_skipped: string[];
+  file_previews: Record<string, string>;
+}
+
+export interface ReadinessPillarScore {
+  pillar_id: string;
+  title: string;
+  score: number;
+  status: "strong" | "moderate" | "weak";
+  evidence: string[];
+  gaps: string[];
+  remediations: Array<{ title: string; priority: string; pillar: string }>;
+}
+
+export interface ReadinessScanResponse {
+  repo_name: string;
+  repo_root: string;
+  overall_score: number;
+  maturity_level: string;
+  maturity_label: string;
+  evaluated_at: string;
+  pillars: ReadinessPillarScore[];
+  remediation_actions: Array<{
+    title: string;
+    priority: string;
+    pillar: string;
+    current_pillar_score: number;
+  }>;
+  catalog_synced: boolean;
+  created_board_items: string[];
+}
+
+export interface CostPerPRBreakdown {
+  inference_usd: number;
+  compute_sandbox_usd: number;
+  retry_overhead_usd: number;
+  cache_savings_usd: number;
+  total_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  transparency_mode: string;
+  stage_breakdown: Array<{
+    stage: string;
+    status: string;
+    cost_usd: number;
+    duration_ms: number;
+  }>;
+}
+
+export interface ContextXRayResponse {
+  tenant_id: string;
+  run_id: string | null;
+  changed_paths: string[];
+  has_agents_md: boolean;
+  agents_md_tokens: number;
+  subdirectory_rules: Array<{
+    source: string;
+    paths: string[];
+    est_tokens: number;
+  }>;
+  loaded_skills: Array<{
+    name: string;
+    version: string;
+    source_path: string;
+    paths: string[];
+    est_tokens: number;
+  }>;
+  active_review_rules: Array<{
+    rule_id: string;
+    title: string;
+    severity: string;
+  }>;
+  active_validation_checks: Array<{
+    name: string;
+    command: string;
+    required: boolean;
+  }>;
+  context_graph_symbols: Array<{
+    name: string;
+    path: string;
+    node_type: string;
+  }>;
+  mcp_tools_available: string[];
+  total_context_tokens: number;
+  context_window_limit: number;
+  budget_utilization_pct: number;
+  cost_per_pr: CostPerPRBreakdown;
+}

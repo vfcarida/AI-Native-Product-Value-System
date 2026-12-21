@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, DollarSign } from "lucide-react";
+import { ArrowLeft, DollarSign, Eye } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
 import { usePortalSession } from "@/components/PortalShell";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -11,6 +11,7 @@ import { StageTimeline } from "@/components/StageTimeline";
 import { QuorumBadge, RunStatusBadge, TierBadge } from "@/components/StatusBadges";
 import { pvsApi, subscribeRunEvents } from "@/lib/api/client";
 import type {
+  ContextXRayResponse,
   DurableRunRecord,
   RunSSEEvent,
   StreamConnectionState,
@@ -24,6 +25,7 @@ export default function RunTimelinePage() {
   const { sessionVersion } = usePortalSession();
 
   const [run, setRun] = useState<DurableRunRecord | null>(null);
+  const [xray, setXray] = useState<ContextXRayResponse | null>(null);
   const [events, setEvents] = useState<RunSSEEvent[]>([]);
   const [streamStatus, setStreamStatus] =
     useState<StreamConnectionState>("connecting");
@@ -32,8 +34,12 @@ export default function RunTimelinePage() {
   const loadRun = useCallback(async () => {
     if (!runId) return;
     try {
-      const data = await pvsApi.getRun(runId);
+      const [data, xrayData] = await Promise.all([
+        pvsApi.getRun(runId),
+        pvsApi.getContextXRay({ runId }).catch(() => null),
+      ]);
       setRun(data);
+      setXray(xrayData);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to fetch run");
@@ -190,6 +196,51 @@ export default function RunTimelinePage() {
           onApprove={handleApprove}
           onReject={handleReject}
         />
+      )}
+
+      {xray && (
+        <section
+          data-testid="run-context-xray-panel"
+          className="pvs-card p-4 space-y-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-white flex items-center gap-2">
+              <Eye className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              Context X-Ray &amp; Transparent Cost-per-PR (Real USD)
+            </h2>
+            <span className="font-mono text-[11px] text-slate-400">
+              {xray.total_context_tokens.toLocaleString()} tokens ({xray.budget_utilization_pct}%
+              window) · {xray.loaded_skills.length} skill(s) · {xray.mcp_tools_available.length}{" "}
+              MCP tool(s)
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-4 font-mono">
+            <div className="rounded border border-slate-800 bg-slate-900/60 p-2.5">
+              <div className="text-[10px] text-slate-400">Inference LLM</div>
+              <div className="text-sm font-bold text-white">
+                ${xray.cost_per_pr.inference_usd.toFixed(4)}
+              </div>
+            </div>
+            <div className="rounded border border-slate-800 bg-slate-900/60 p-2.5">
+              <div className="text-[10px] text-slate-400">Sandbox Compute</div>
+              <div className="text-sm font-bold text-sky-300">
+                ${xray.cost_per_pr.compute_sandbox_usd.toFixed(4)}
+              </div>
+            </div>
+            <div className="rounded border border-slate-800 bg-slate-900/60 p-2.5">
+              <div className="text-[10px] text-slate-400">Retry Overhead</div>
+              <div className="text-sm font-bold text-amber-300">
+                ${xray.cost_per_pr.retry_overhead_usd.toFixed(4)}
+              </div>
+            </div>
+            <div className="rounded border border-emerald-500/30 bg-emerald-950/20 p-2.5">
+              <div className="text-[10px] text-emerald-300">Total Real Cost / PR</div>
+              <div className="text-sm font-bold text-emerald-200">
+                ${xray.cost_per_pr.total_usd.toFixed(4)}
+              </div>
+            </div>
+          </div>
+        </section>
       )}
 
       <StageTimeline run={run} events={events} streamStatus={streamStatus} />

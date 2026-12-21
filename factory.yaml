@@ -1,0 +1,57 @@
+apiVersion: pvs.io/v1alpha1
+kind: SoftwareFactory
+metadata:
+  name: AI-Native-Product-Value-System
+  stacks:
+    - python
+    - typescript-node
+    - docker
+    - helm-k8s
+    - terraform
+  control_plane: pvs-agentic-idp
+governance:
+  budget_tier: "$$"
+  hitl_merge_policy: human_only_draft_pr
+  cedar_policy: policies/agent_authorization.cedar
+  sandbox_runtime: gvisor
+  rls_isolation: postgres16_non_superuser
+  oidc_bff: zero_token_httponly_pkce
+stages:
+  - id: intake
+    title: Intake, Discovery & Context X-Ray
+    worker: context-architect
+    type: trigger
+    next:
+      - spec-review
+  - id: spec-review
+    title: Spec Studio & 4-Agent Independent Review
+    worker: 4-agent-reviewer
+    type: policy
+    next:
+      - build-sandbox
+  - id: build-sandbox
+    title: Sandboxed Build & Inner Loop Validation
+    worker: pvs-blueprint-agent
+    type: ai
+    commands:
+      - ruff check --line-length 100 src tests
+      - pytest -q
+    next:
+      - readonly-review
+  - id: readonly-review
+    title: Loop 3 Read-Only Review & Green Lane
+    worker: diff-reviewer
+    type: hitl
+    next:
+      - draft-pr-ship
+  - id: draft-pr-ship
+    title: Verified Draft PR & Causal Outcome Loop
+    worker: merge-queue-controller
+    type: action
+    next: []
+playbooks:
+  - keep-ci-green
+  - catch-bugs-before-merge
+  - review-comments-resolved
+  - cve-remediation
+  - ticket-to-spec

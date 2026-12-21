@@ -13,6 +13,7 @@ import type {
   CedarSimulationPayload,
   CedarSimulationResponse,
   ContextGraphQueryResponse,
+  ContextXRayResponse,
   CopilotMessageRecord,
   CopilotSessionRecord,
   CreateRunPayload,
@@ -25,6 +26,8 @@ import type {
   DurableRunRecord,
   EntityDetailResponse,
   FabricConfigResponse,
+  FactoryBlueprintResponse,
+  FactoryInitResponse,
   FeatureFlagAnalyticsResponse,
   FeatureFlagAuditResponse,
   FeatureFlagCreateInput,
@@ -53,6 +56,7 @@ import type {
   ProductMemoryRecord,
   ProductOutcomeRecord,
   ProductSpecRecord,
+  ReadinessScanResponse,
   RepositoryListResponse,
   RepositoryRecord,
   RunListResponse,
@@ -1341,6 +1345,49 @@ export const pvsApi = {
     user: NonNullable<SessionInfoResponse["user"]>;
   }> {
     return requestJson("/api/auth/refresh", { method: "POST" });
+  },
+
+  getFactoryBlueprint(): Promise<FactoryBlueprintResponse> {
+    return requestJson<FactoryBlueprintResponse>("/api/proxy/api/v1/fabric/blueprint");
+  },
+
+  runFactoryInit(payload?: {
+    dry_run?: boolean;
+    force?: boolean;
+  }): Promise<FactoryInitResponse> {
+    return requestJson<FactoryInitResponse>("/api/proxy/api/v1/fabric/init", {
+      method: "POST",
+      body: JSON.stringify(payload ?? { dry_run: true, force: false }),
+    });
+  },
+
+  scanRepositoryReadiness(payload?: {
+    sync_catalog?: boolean;
+    entity_identifier?: string;
+    create_board_items?: boolean;
+  }): Promise<ReadinessScanResponse> {
+    return requestJson<ReadinessScanResponse>(
+      "/api/proxy/api/v1/fabric/readiness/scan",
+      {
+        method: "POST",
+        body: JSON.stringify(payload ?? { sync_catalog: true }),
+      }
+    );
+  },
+
+  getContextXRay(params?: {
+    paths?: string[];
+    q?: string;
+    runId?: string;
+  }): Promise<ContextXRayResponse> {
+    const qs = new URLSearchParams();
+    if (params?.paths && params.paths.length > 0) {
+      qs.set("paths", params.paths.join(","));
+    }
+    if (params?.q) qs.set("q", params.q);
+    if (params?.runId) qs.set("run_id", params.runId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<ContextXRayResponse>(`/api/proxy/api/v1/fabric/xray${suffix}`);
   },
 };
 

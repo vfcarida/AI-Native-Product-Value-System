@@ -272,4 +272,46 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await page.getByRole("button", { name: /Save & Sync Catalog/i }).click();
     await expect(page.getByText(/Sincronização Ocean concluída/i)).toBeVisible();
   });
+
+  test("10 — Factory Blueprint Studio, Zero-FDE Preview, 7-Pillar Agent Readiness Radar & Context X-Ray", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/fabric");
+
+    // 1. Factory Blueprint Studio renders ReactFlow DAG and toggles cleanly to factory.yaml
+    const studio = page.getByTestId("factory-blueprint-studio");
+    await expect(studio).toBeVisible();
+    await expect(studio.locator(".react-flow")).toBeVisible();
+    await page.getByTestId("toggle-factory-yaml-btn").click();
+    const yamlBlock = page.getByTestId("factory-yaml-code");
+    await expect(yamlBlock).toBeVisible();
+    await expect(yamlBlock).toContainText("apiVersion: pvs.io/v1alpha1");
+    await expect(yamlBlock).toContainText("SoftwareFactory");
+    await page.getByTestId("toggle-blueprint-canvas-btn").click();
+
+    // 2. Zero-FDE pvs init Preview
+    await page.getByTestId("run-factory-init-preview-btn").click();
+    const previewPanel = page.getByTestId("factory-init-preview-panel");
+    await expect(previewPanel).toBeVisible();
+    await expect(previewPanel).toContainText("python");
+
+    // 3. 7-Pillar Repository Agent Readiness Radar + Catalog Sync
+    await page.getByTestId("scan-readiness-btn").click();
+    const readinessPanel = page.getByTestId("agent-readiness-panel");
+    await expect(readinessPanel).toBeVisible();
+    await expect(readinessPanel).toContainText("L4_AUTONOMOUS");
+    await expect(readinessPanel).toContainText("Style & Linting");
+    await expect(readinessPanel).toContainText("Security & Secrets Management");
+
+    // 4. Context X-Ray Manifest & Transparent Cost-per-PR Inspector
+    await page.getByTestId("run-context-xray-btn").click();
+    const xrayResults = page.getByTestId("context-xray-results");
+    await expect(xrayResults).toBeVisible();
+    await expect(xrayResults).toContainText("AGENTS.md:");
+    await expect(xrayResults).toContainText("Cost-per-PR (USD Real)");
+
+    // 5. IDP Maturity Scorecards exposes native agent-readiness 7-Pillar Scorecard
+    await page.goto("/scorecards");
+    await expect(page.getByText(/Repository Agent Readiness/i).first()).toBeVisible();
+  });
 });

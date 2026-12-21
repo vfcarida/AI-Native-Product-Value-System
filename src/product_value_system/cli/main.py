@@ -33,6 +33,7 @@ from product_value_system.cli.commands_p2 import (
     governance_command,
     mcp_serve_command,
     ops_command,
+    readiness_command,
     register_p2_subparsers,
     route_command,
     serve_command,
@@ -71,13 +72,44 @@ def create_parser() -> argparse.ArgumentParser:
     # pvs init
     init_parser = subparsers.add_parser(
         "init",
-        help="Initialize new project",
+        help="Initialize new project or Zero-FDE AI Software Factory (--factory)",
     )
     init_parser.add_argument(
         "--output",
         type=Path,
         default=Path("problem.yaml"),
         help="Output file (default: problem.yaml)",
+    )
+    init_parser.add_argument(
+        "--factory",
+        action="store_true",
+        default=False,
+        help="Run Zero-FDE Software Factory bootstrap (factory.yaml, AGENTS.md, .pvs/)",
+    )
+    init_parser.add_argument(
+        "--path",
+        type=Path,
+        default=Path("."),
+        help="Target repository directory for --factory (default: .)",
+    )
+    init_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Preview files that --factory would generate without writing to disk",
+    )
+    init_parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="Overwrite existing factory files when using --factory",
+    )
+    init_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        default=False,
+        help="Emit machine-readable JSON output",
     )
 
     # pvs run
@@ -1287,6 +1319,7 @@ def main(argv: list[str] | None = None) -> int:
         "governance": governance_command,
         "ops": ops_command,
         "mcp-serve": mcp_serve_command,
+        "readiness": readiness_command,
     }
 
     try:

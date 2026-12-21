@@ -862,6 +862,7 @@ def _mount_control_plane_routers(
     context_graph: Any | None,
     repo_root: Path,
     idp_store: Any | None = None,
+    delivery_store: Any | None = None,
     idp_event_bus: Any | None = None,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
@@ -961,6 +962,10 @@ def _mount_control_plane_routers(
                 audit_logger=audit,
                 context_graph=context_graph,
                 default_repo_root=repo_root,
+                idp_store=idp_store,
+                delivery_store=delivery_store,
+                run_store=store,
+                mcp_server=active_mcp,
             )
         )
 
@@ -1301,6 +1306,7 @@ def create_production_app(
         context_graph=active_context_graph,
         repo_root=resolved_repo_root,
         idp_store=active_idp_store,
+        delivery_store=active_delivery_store,
         idp_event_bus=active_idp_event_bus,
     )
     from product_value_system.gateway.live_assist import LiveModelAssist
