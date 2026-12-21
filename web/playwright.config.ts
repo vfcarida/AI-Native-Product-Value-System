@@ -6,6 +6,7 @@ const E2E_API_KEY = process.env.PVS_E2E_API_KEY ?? "pvs-e2e-test-key";
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: /oidc\.spec\.ts$/,
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,

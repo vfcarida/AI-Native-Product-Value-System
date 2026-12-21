@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseRunSsePayload } from "@/lib/api/client";
 import {
   generatePkcePair,
+  resolveOidcGroupContext,
   sealSession,
+  selectOidcBearerToken,
   unsealSession,
   type WebSession,
 } from "@/lib/auth/session";
@@ -73,5 +75,26 @@ describe("BFF HttpOnly session signing and PKCE", () => {
     expect(evt?.seq).toBe(7);
     expect(evt?.event_type).toBe("hitl.approval_progress");
     expect(parseRunSsePayload("not-json")).toBeNull();
+  });
+
+  it("maps OIDC group conventions (pvs-squad-*-*, pvs-role-*) and selects JWT bearer tokens", () => {
+    const adminCtx = resolveOidcGroupContext({}, [
+      "pvs-squad-payments-core-lead",
+      "pvs-role-platform-admin",
+    ]);
+    expect(adminCtx.squadId).toBe("payments-core");
+    expect(adminCtx.role).toBe("platform_admin");
+
+    const viewerCtx = resolveOidcGroupContext({}, ["pvs-squad-checkout-viewer"]);
+    expect(viewerCtx.squadId).toBe("checkout");
+    expect(viewerCtx.role).toBe("viewer");
+
+    const fakeJwt = "aaa.bbb.ccc";
+    expect(
+      selectOidcBearerToken({ access_token: "opaque-dex-tok", id_token: fakeJwt })
+    ).toBe(fakeJwt);
+    expect(
+      selectOidcBearerToken({ access_token: fakeJwt, id_token: "ddd.eee.fff" })
+    ).toBe(fakeJwt);
   });
 });

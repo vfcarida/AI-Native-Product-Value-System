@@ -1,13 +1,16 @@
-# Full Local Internal Engineering Platform Stack (v5.4)
+# Full Local & Staging Internal Engineering Platform Stack (v5.6)
 # Usage:
-#   docker compose up --build          # PostgreSQL + pgvector + RLS, Redis, Alembic, API, Worker, Web Portal
-#   ANTHROPIC_API_KEY=sk-... docker compose up --build  # Enable Live LLM via ModelGateway
-#   docker compose down -v             # Stop and wipe ephemeral volumes
+#   docker compose up --build                               # Core stack: Postgres 16 RLS, Redis, Alembic, API, Worker, Web Portal
+#   docker compose --profile oidc up --build                # Core + Enterprise Dex OIDC IdP (PKCE + RS256 JWKS)
+#   docker compose --profile staging up --build             # Full staging: Core + Dex OIDC + OTel Collector + Prometheus + Grafana
+#   ANTHROPIC_API_KEY=sk-... docker compose up --build      # Enable Live LLM via ModelGateway
+#   docker compose down -v                                  # Stop and wipe ephemeral volumes
 #
 # Local endpoints:
 #   - Internal Engineering Portal (Next.js): http://localhost:3000
 #   - Control Plane API & OpenAPI Docs:      http://localhost:8000/docs
-#   - Health / Metrics / DevX:               http://localhost:8000/health/ready | /devx
+#   - Enterprise OIDC IdP (Dex):             http://localhost:5556/dex/.well-known/openid-configuration
+#   - Prometheus / Grafana (staging):        http://localhost:9090 | http://localhost:3001
 
 services:
   postgres:
@@ -30,6 +33,20 @@ services:
       - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.41.1
+    profiles: ["oidc", "staging"]
+    ports:
+      - "5556:5556"
+    volumes:
+      - ./deploy/oidc/dex-config.yaml:/etc/dex/config.docker.yaml:ro
+    command: ["dex", "serve", "/etc/dex/config.docker.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5556/dex/healthz"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -63,6 +80,8 @@ services:
       DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
       REDIS_URL: redis://redis:6379/0
       PVS_ENABLE_WORKER: "false"
+      PVS_ENABLE_IDP_SCHEDULER: ${PVS_ENABLE_IDP_SCHEDULER:-true}
+      PVS_IDP_SCHEDULER_INTERVAL_SECONDS: ${PVS_IDP_SCHEDULER_INTERVAL_SECONDS:-60}
       PVS_WORKFLOW_ENGINE: local
       PVS_WORKER_EXECUTOR: orchestrated
       PVS_MODEL_PROVIDER: ${PVS_MODEL_PROVIDER:-auto}
@@ -70,9 +89,17 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      PVS_ALLOW_ANONYMOUS_DEV: "true"
+      PVS_ALLOW_ANONYMOUS_DEV: ${PVS_ALLOW_ANONYMOUS_DEV:-true}
+      PVS_JWKS_URL: ${PVS_JWKS_URL:-}
+      PVS_JWT_ISSUER: ${PVS_JWT_ISSUER:-}
+      PVS_JWT_AUDIENCE: ${PVS_JWT_AUDIENCE:-}
+      PVS_OIDC_GROUP_MAP_JSON: ${PVS_OIDC_GROUP_MAP_JSON:-}
+      PVS_ACTION_WEBHOOK_SECRET: ${PVS_ACTION_WEBHOOK_SECRET:-dev-local}
+      PVS_OCEAN_WEBHOOK_SECRET: ${PVS_OCEAN_WEBHOOK_SECRET:-dev-local}
+      PVS_PUBLIC_API_URL: ${PVS_PUBLIC_API_URL:-http://localhost:8000}
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
-      OTEL_SDK_DISABLED: "true"
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
       interval: 10s
@@ -97,7 +124,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
-      OTEL_SDK_DISABLED: "true"
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
     command: ["python", "-m", "product_value_system", "worker", "--engine", "local", "--executor", "orchestrated"]
 
   pvs-web:
@@ -112,5 +139,38 @@ services:
       PVS_API_BASE_URL: http://pvs-api:8000
       PVS_WEB_PUBLIC_ORIGIN: http://localhost:3000
       PVS_WEB_SESSION_SECRET: ${PVS_WEB_SESSION_SECRET:-dev-local}
-      PVS_ALLOW_DEV_LOGIN: "true"
+      PVS_WEB_COOKIE_SECURE: ${PVS_WEB_COOKIE_SECURE:-false}
+      PVS_ALLOW_DEV_LOGIN: ${PVS_ALLOW_DEV_LOGIN:-true}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_INTERNAL_ISSUER: ${OIDC_INTERNAL_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       PVS_WEB_FRAME_ANCESTORS: "'self'"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    profiles: ["staging"]
+    volumes:
+      - ./deploy/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["staging"]
+    volumes:
+      - ./config/prometheus:/etc/prometheus:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["staging"]
+    ports:
+      - "3001:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"

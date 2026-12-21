@@ -375,6 +375,7 @@ class SQLiteIDPStore:
         self._lock = threading.RLock()
         self._conn: sqlite3.Connection | None = None
         self._seeded_tenants: set[str] = set()
+        self._seed_locks: dict[str, asyncio.Lock] = {}
 
     def _connect(self) -> sqlite3.Connection:
         if self._conn is None:
@@ -414,30 +415,34 @@ class SQLiteIDPStore:
         """Idempotently seed default AI Software Factory data if tenant has no blueprints."""
         if tenant_id in self._seeded_tenants:
             return False
-        existing = await self.list_blueprints(tenant_id=tenant_id)
-        if existing:
-            self._seeded_tenants.add(tenant_id)
-            return False
+        seed_lock = self._seed_locks.setdefault(tenant_id, asyncio.Lock())
+        async with seed_lock:
+            if tenant_id in self._seeded_tenants:
+                return False
+            existing = await self.list_blueprints(tenant_id=tenant_id)
+            if existing:
+                self._seeded_tenants.add(tenant_id)
+                return False
 
-        seed = build_default_seed_data(tenant_id)
-        for bp in seed["blueprints"]:
-            await self.upsert_blueprint(bp)
-        for ent in seed["entities"]:
-            await self.upsert_entity(ent)
-        for sc in seed["scorecards"]:
-            await self.upsert_scorecard(sc)
-        for camp in seed["campaigns"]:
-            await self.upsert_campaign(camp)
-        for act in seed["actions"]:
-            await self.upsert_action(act)
-        for auto in seed["automations"]:
-            await self.upsert_automation(auto)
-        for dash in seed["dashboards"]:
-            await self.upsert_dashboard(dash)
-        for integ in seed["integrations"]:
-            await self.upsert_integration(integ)
-        self._seeded_tenants.add(tenant_id)
-        return True
+            seed = build_default_seed_data(tenant_id)
+            for bp in seed["blueprints"]:
+                await self.upsert_blueprint(bp)
+            for ent in seed["entities"]:
+                await self.upsert_entity(ent)
+            for sc in seed["scorecards"]:
+                await self.upsert_scorecard(sc)
+            for camp in seed["campaigns"]:
+                await self.upsert_campaign(camp)
+            for act in seed["actions"]:
+                await self.upsert_action(act)
+            for auto in seed["automations"]:
+                await self.upsert_automation(auto)
+            for dash in seed["dashboards"]:
+                await self.upsert_dashboard(dash)
+            for integ in seed["integrations"]:
+                await self.upsert_integration(integ)
+            self._seeded_tenants.add(tenant_id)
+            return True
 
     # ---- Blueprints ----
 
@@ -1175,6 +1180,24 @@ class SQLiteIDPStore:
                 (tenant_id, integration_id),
             ).fetchone()
             return _row_to_integration(row) if row else None
+
+        return await self._run(_op)
+
+    async def list_tenant_ids(self) -> list[str]:
+        """Return distinct tenant identifiers with seeded or active IDP records."""
+
+        def _op(conn: sqlite3.Connection) -> list[str]:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT tenant_id FROM idp_entities
+                UNION
+                SELECT DISTINCT tenant_id FROM idp_campaigns
+                UNION
+                SELECT DISTINCT tenant_id FROM idp_blueprints
+                ORDER BY tenant_id ASC
+                """
+            ).fetchall()
+            return [str(r["tenant_id"]) for r in rows if r["tenant_id"]]
 
         return await self._run(_op)
 

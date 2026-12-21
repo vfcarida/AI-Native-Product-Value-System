@@ -1,3 +1,21 @@
+# Release Notes: v5.6.0 (Wave 15 — Production Execution Backends, Live Ocean Ingestion, Autonomous IDP Scheduler & Enterprise OIDC PKCE E2E)
+
+**Date**: 2026-12-21  
+**Status**: v5.6.0 Enterprise-Ready Agentic Product & IDP Platform (Real External Action Backends + Live Ocean Pull/Webhook + Autonomous Scheduler & SSE + Real RS256 OIDC PKCE E2E)
+
+## Highlights Since v5.5.0 (Wave 15)
+
+1. **Real External Self-Service Execution Backends & Signed Async Callbacks (`idp/executors.py`)**:
+   - Execute Self-Service Actions against real external systems via SSRF-hardened HMAC-SHA256 signed **Webhooks (`webhook`)**, **GitHub Actions `workflow_dispatch` (`github_workflow`)**, and **GitOps Draft PR Scaffolder (`gitops_pr`)**, receiving async logs/outputs and Catalog updates at `POST /api/v1/idp/action-runs/{id}/callback`.
+2. **Live Ocean Pull & Real-Time Signed Webhook Ingestion (`idp/ocean_ingestor.py`)**:
+   - Pull real upstream inventory from GitHub, Prometheus `/api/v1/query`, or SSRF-validated HTTP JSON endpoints (`POST /api/v1/idp/integrations/{id}/sync`) or push signed live events directly into `POST /api/v1/webhooks/ocean/{integration_id}`.
+3. **Autonomous Background Scheduler & Real-Time Tenant SSE Push (`idp/runtime.py`)**:
+   - Periodic background sweeps clean expired ephemeral TTL environments and fire overdue Campaign SLA alerts (with optional signed webhook delivery), broadcasting live updates to browser clients over `GET /api/v1/idp/events/stream` (`SSE: live` badge + `POST /api/v1/idp/ops/sweep`).
+4. **Enterprise OIDC PKCE + RS256 JWKS Verification & Full-Stack Staging (`deploy/oidc/dex-config.yaml`, `web/e2e/oidc.spec.ts`)**:
+   - Added `POST /api/auth/refresh`, split-horizon `OIDC_INTERNAL_ISSUER`, Dex/Okta/Entra JWT bearer selection, group-to-squad/role parity, `docker compose --profile staging up`, and live Chromium OIDC PKCE + RS256 JWKS E2E verification (`test:e2e:oidc`) wired into GitHub Actions CI.
+
+---
+
 # Release Notes: v5.5.0 (Wave 14 — Port.io-Grade IDP Visual Builders, Reactive Automations & Real-Stack PostgreSQL 16 RLS + Playwright CI)
 
 **Date**: 2026-12-20  

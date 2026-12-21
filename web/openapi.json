@@ -2484,6 +2484,24 @@
         "title": "SyncExternalTrackerRequest",
         "type": "object"
       },
+      "SyncIntegrationRequest": {
+        "description": "Optional parameters controlling live Ocean pull vs sample payload fallback.",
+        "properties": {
+          "mode": {
+            "default": "auto",
+            "pattern": "^(auto|live|sample)$",
+            "title": "Mode",
+            "type": "string"
+          },
+          "pull_config": {
+            "additionalProperties": true,
+            "title": "Pull Config",
+            "type": "object"
+          }
+        },
+        "title": "SyncIntegrationRequest",
+        "type": "object"
+      },
       "SynthesizeInterviewRequest": {
         "description": "Payload for PII-redacted interview synthesis and Opportunity Map extraction.",
         "properties": {
@@ -3558,7 +3576,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.5.0"
+    "version": "5.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6757,6 +6775,51 @@
         ]
       }
     },
+    "/api/v1/idp/action-runs/{action_run_id}/callback": {
+      "post": {
+        "description": "Accept HMAC-signed or authenticated async completion callbacks for an Action Run.",
+        "operationId": "action_run_callback_api_v1_idp_action_runs__action_run_id__callback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_run_id",
+            "required": true,
+            "schema": {
+              "title": "Action Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Action Run Callback Api V1 Idp Action Runs  Action Run Id  Callback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Action Run Callback",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
     "/api/v1/idp/action-runs/{action_run_id}/reject": {
       "post": {
         "description": "Reject a pending Self-Service Action Run.",
@@ -7957,6 +8020,68 @@
         ]
       }
     },
+    "/api/v1/idp/events/stream": {
+      "get": {
+        "description": "Stream live tenant-scoped IDP Catalog, Action, Automation & SLA events via SSE.",
+        "operationId": "stream_idp_events_api_v1_idp_events_stream_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "max_events",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Events"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heartbeat_seconds",
+            "required": false,
+            "schema": {
+              "default": 15.0,
+              "maximum": 60.0,
+              "minimum": 0.2,
+              "title": "Heartbeat Seconds",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Idp Events",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
     "/api/v1/idp/integrations": {
       "get": {
         "description": "List Ocean-style Exporters and Data Ingestion Connectors.",
@@ -8038,7 +8163,7 @@
     },
     "/api/v1/idp/integrations/{integration_id}/sync": {
       "post": {
-        "description": "Run Ocean-style exporter mapping and upsert resulting entities into the Catalog.",
+        "description": "Run Ocean-style exporter (live pull or sample fallback) and upsert Catalog entities.",
         "operationId": "sync_integration_api_v1_idp_integrations__integration_id__sync_post",
         "parameters": [
           {
@@ -8051,6 +8176,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SyncIntegrationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -8157,6 +8299,54 @@
         "summary": "Get My Work Inbox",
         "tags": [
           "idp-catalog"
+        ]
+      }
+    },
+    "/api/v1/idp/ops/scheduler-status": {
+      "get": {
+        "description": "Return autonomous IDP background scheduler & live SSE event bus telemetry.",
+        "operationId": "get_scheduler_status_api_v1_idp_ops_scheduler_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Scheduler Status Api V1 Idp Ops Scheduler Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Scheduler Status",
+        "tags": [
+          "idp-actions-and-ops"
+        ]
+      }
+    },
+    "/api/v1/idp/ops/sweep": {
+      "post": {
+        "description": "Run an immediate autonomous TTL cleanup and Campaign SLA alert sweep for the tenant.",
+        "operationId": "trigger_scheduler_sweep_api_v1_idp_ops_sweep_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Scheduler Sweep Api V1 Idp Ops Sweep Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Trigger Scheduler Sweep",
+        "tags": [
+          "idp-actions-and-ops"
         ]
       }
     },
@@ -10225,6 +10415,51 @@
           }
         },
         "summary": "Jira Issue Trigger Webhook",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v1/webhooks/ocean/{integration_id}": {
+      "post": {
+        "description": "Ingest HMAC-SHA256 signed live Ocean exporter payloads directly into the Catalog.",
+        "operationId": "ocean_webhook_ingest_api_v1_webhooks_ocean__integration_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ocean Webhook Ingest Api V1 Webhooks Ocean  Integration Id  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ocean Webhook Ingest",
         "tags": [
           "integrations"
         ]

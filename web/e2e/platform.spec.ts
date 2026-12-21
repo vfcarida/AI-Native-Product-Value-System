@@ -232,4 +232,44 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(page.getByText("Auto-Board Card CVE E2E").first()).toBeVisible();
     await expect(page.locator(".react-flow")).toBeVisible();
   });
+
+  test("09 — Live IDP SSE Stream, Autonomous TTL+SLA Sweep, External Backends & Ocean Live Webhook Panel", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/automations");
+
+    // 1. Live SSE indicator connects over authenticated BFF proxy
+    await expect(page.getByTestId("idp-live-stream-pill")).toContainText(
+      /SSE:\s*live/i,
+      { timeout: 15_000 }
+    );
+
+    // 2. Autonomous Scheduler status bar & manual TTL + SLA sweep
+    const schedBar = page.getByTestId("idp-scheduler-status-bar");
+    await expect(schedBar).toBeVisible();
+    await page.getByTestId("run-idp-sweep-btn").click();
+    await expect(
+      page.getByText(/Sweep Autônomo \(TTL \+ SLA\) concluído/i)
+    ).toBeVisible();
+
+    // 3. Self-Service Action Form Builder exposes real external Execution Backends
+    await page.goto("/self-service");
+    await page.getByTestId("open-action-builder-btn").click();
+    const backendSel = page.getByTestId("action-backend-select");
+    await expect(backendSel).toBeVisible();
+    await backendSel.selectOption("webhook");
+    await expect(
+      page.getByPlaceholder("https://hooks.internal.corp/deploy")
+    ).toBeVisible();
+    await backendSel.selectOption("github_workflow");
+    await expect(page.getByPlaceholder("deploy-service.yml")).toBeVisible();
+    await page.getByTestId("action-builder-modal").getByRole("button", { name: "Cancelar" }).click();
+
+    // 4. Integrations Hub exposes Ocean Live Pull mode & Signed Webhook endpoint
+    await page.goto("/integrations");
+    await expect(page.getByTestId("ocean-sync-mode-select")).toBeVisible();
+    await expect(page.getByText(/\/api\/v1\/webhooks\/ocean\//)).toBeVisible();
+    await page.getByRole("button", { name: /Save & Sync Catalog/i }).click();
+    await expect(page.getByText(/Sincronização Ocean concluída/i)).toBeVisible();
+  });
 });

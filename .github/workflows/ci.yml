@@ -373,10 +373,11 @@ jobs:
           npm --prefix web ci --no-audit --no-fund
           npx --prefix web playwright install --with-deps chromium
 
-      - name: Build Next.js portal and execute live Playwright Chromium E2E suite
+      - name: Build Next.js portal and execute live Playwright Chromium E2E suites (Platform + Enterprise OIDC PKCE)
         run: |
           npm --prefix web run build
           npm --prefix web run test:e2e
+          npm --prefix web run test:e2e:oidc
 
       - name: Upload Playwright report & failure traces
         if: failure()

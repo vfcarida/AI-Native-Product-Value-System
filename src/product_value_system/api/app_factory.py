@@ -113,6 +113,12 @@ class ProductionSettings:
     slack_signing_secret: str = ""
     jira_webhook_secret: str = ""
     jira_trigger_label: str = "pvs-ready"
+    action_webhook_secret: str = ""
+    ocean_webhook_secret: str = ""
+    public_api_url: str = ""
+    sla_alert_webhook_url: str = ""
+    enable_idp_scheduler: bool = True
+    idp_scheduler_interval_seconds: float = 60.0
     enable_devx: bool = True
     enable_audit: bool = True
     enable_tracing: bool = True
@@ -237,6 +243,14 @@ class ProductionSettings:
             slack_signing_secret=environ.get("PVS_SLACK_SIGNING_SECRET", ""),
             jira_webhook_secret=environ.get("PVS_JIRA_WEBHOOK_SECRET", ""),
             jira_trigger_label=environ.get("PVS_JIRA_TRIGGER_LABEL", "pvs-ready"),
+            action_webhook_secret=environ.get("PVS_ACTION_WEBHOOK_SECRET", ""),
+            ocean_webhook_secret=environ.get("PVS_OCEAN_WEBHOOK_SECRET", ""),
+            public_api_url=environ.get("PVS_PUBLIC_API_URL", ""),
+            sla_alert_webhook_url=environ.get("PVS_SLA_ALERT_WEBHOOK_URL", ""),
+            enable_idp_scheduler=_parse_bool(environ.get("PVS_ENABLE_IDP_SCHEDULER"), True),
+            idp_scheduler_interval_seconds=float(
+                environ.get("PVS_IDP_SCHEDULER_INTERVAL_SECONDS", "60")
+            ),
             enable_devx=_parse_bool(environ.get("PVS_ENABLE_DEVX"), True),
             enable_audit=_parse_bool(environ.get("PVS_ENABLE_AUDIT"), True),
             enable_tracing=_parse_bool(environ.get("PVS_ENABLE_TRACING"), True),
@@ -636,6 +650,9 @@ def _mount_product_platform_routers(
     workflow_engine: Any | None,
     context_graph: Any | None,
     live_assist: Any | None,
+    github_app: Any | None,
+    idp_event_bus: Any | None,
+    idp_scheduler: Any | None,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter,
     audit: AuditLogger | None,
@@ -711,6 +728,7 @@ def _mount_product_platform_routers(
                 run_store=run_store,
                 product_store=product_store,
                 delivery_store=delivery_store,
+                idp_event_bus=idp_event_bus,
             )
         )
         app.include_router(
@@ -722,6 +740,11 @@ def _mount_product_platform_routers(
                 run_store=run_store,
                 workflow_engine=workflow_engine,
                 live_assist=live_assist,
+                github_app=github_app,
+                action_webhook_secret=cfg.action_webhook_secret,
+                public_api_url=cfg.public_api_url,
+                idp_event_bus=idp_event_bus,
+                idp_scheduler=idp_scheduler,
             )
         )
         reg_fn = getattr(mcp_server, "register_platform_tool", None)
@@ -838,6 +861,8 @@ def _mount_control_plane_routers(
     mcp_server: MCPServer | None,
     context_graph: Any | None,
     repo_root: Path,
+    idp_store: Any | None = None,
+    idp_event_bus: Any | None = None,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
     if cfg.enable_control_plane:
@@ -950,6 +975,7 @@ def _mount_control_plane_routers(
                 github_webhook_secret=cfg.github_webhook_secret,
                 slack_signing_secret=cfg.slack_signing_secret,
                 jira_webhook_secret=cfg.jira_webhook_secret,
+                ocean_webhook_secret=cfg.ocean_webhook_secret,
                 jira_trigger_label=cfg.jira_trigger_label,
                 job_queue=job_queue,
                 event_bus=event_bus,
@@ -958,6 +984,8 @@ def _mount_control_plane_routers(
                 finops_budget=finops,
                 workflow_engine=workflow_engine,
                 github_app_client=github_app,
+                idp_store=idp_store,
+                idp_event_bus=idp_event_bus,
             )
         )
     return active_mcp, a2a_registry, active_flag_repo
@@ -1004,6 +1032,7 @@ def _build_lifespan(
     product_store: Any | None = None,
     delivery_store: Any | None = None,
     idp_store: Any | None = None,
+    idp_scheduler: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -1028,6 +1057,8 @@ def _build_lifespan(
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
+        if cfg.enable_worker and cfg.enable_idp_scheduler and idp_scheduler is not None:
+            idp_scheduler.start()
 
         state["started"] = True
         logger.info("PVS production control plane started (%s)", store.get_pool_stats())
@@ -1035,6 +1066,7 @@ def _build_lifespan(
             yield
         finally:
             state["started"] = False
+            await _maybe_await(idp_scheduler, "stop")
             await _maybe_await(worker, "stop")
             await job_queue.close()
             await _maybe_await(idp_store, "close")
@@ -1221,6 +1253,19 @@ def create_production_app(
     active_product_store, active_delivery_store, active_idp_store = _resolve_platform_stores(
         cfg, store, product_store, delivery_store, idp_store
     )
+    active_idp_event_bus: Any | None = None
+    active_idp_scheduler: Any | None = None
+    if active_idp_store is not None:
+        from product_value_system.idp.runtime import IDPBackgroundScheduler, IDPEventBus
+
+        active_idp_event_bus = IDPEventBus()
+        active_idp_scheduler = IDPBackgroundScheduler(
+            idp_store=active_idp_store,
+            event_bus=active_idp_event_bus,
+            interval_seconds=cfg.idp_scheduler_interval_seconds,
+            sla_alert_webhook_url=cfg.sla_alert_webhook_url,
+            webhook_signing_secret=cfg.action_webhook_secret,
+        )
     app = create_app(
         metrics=active_metrics,
         metrics_api_key=cfg.metrics_api_key,
@@ -1255,6 +1300,8 @@ def create_production_app(
         mcp_server=mcp_server,
         context_graph=active_context_graph,
         repo_root=resolved_repo_root,
+        idp_store=active_idp_store,
+        idp_event_bus=active_idp_event_bus,
     )
     from product_value_system.gateway.live_assist import LiveModelAssist
 
@@ -1273,6 +1320,9 @@ def create_production_app(
         workflow_engine=active_workflow_engine,
         context_graph=active_context_graph,
         live_assist=active_live_assist,
+        github_app=active_github_app,
+        idp_event_bus=active_idp_event_bus,
+        idp_scheduler=active_idp_scheduler,
         authenticator=authenticator,
         rate_limiter=rate_limiter,
         audit=active_audit,
@@ -1294,6 +1344,7 @@ def create_production_app(
         product_store=active_product_store,
         delivery_store=active_delivery_store,
         idp_store=active_idp_store,
+        idp_scheduler=active_idp_scheduler,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1313,6 +1364,8 @@ def create_production_app(
     app.state.product_store = active_product_store
     app.state.delivery_store = active_delivery_store
     app.state.idp_store = active_idp_store
+    app.state.idp_event_bus = active_idp_event_bus
+    app.state.idp_scheduler = active_idp_scheduler
     app.state.live_assist = active_live_assist
     return app
 

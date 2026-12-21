@@ -4,11 +4,14 @@ import {
   cookieOptions,
   isOidcConfigured,
   PKCE_COOKIE_NAME,
+  resolveOidcGroupContext,
+  resolveOidcServerIssuer,
   sealSession,
+  selectOidcBearerToken,
   SESSION_COOKIE_NAME,
+  toInternalOidcUrl,
   unsealSignedCookie,
   type PkceStatePayload,
-  type PlatformRole,
   type WebSession,
 } from "@/lib/auth/session";
 
@@ -27,32 +30,6 @@ function decodeJwtPayload(jwtToken: string): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-function inferRole(claims: Record<string, unknown>, groups: string[]): PlatformRole {
-  const directRole = String(claims.role ?? "").toLowerCase();
-  const validRoles: PlatformRole[] = [
-    "platform_admin",
-    "admin",
-    "appsec",
-    "approver",
-    "developer",
-    "viewer",
-  ];
-  if (validRoles.includes(directRole as PlatformRole)) {
-    return directRole as PlatformRole;
-  }
-  const lowered = groups.map((g) => g.toLowerCase());
-  if (lowered.some((g) => g.includes("platform-admin") || g.includes("platform_admin"))) {
-    return "platform_admin";
-  }
-  if (lowered.some((g) => g.includes("appsec") || g.includes("security"))) {
-    return "appsec";
-  }
-  if (lowered.some((g) => g.includes("lead") || g.includes("approver"))) {
-    return "approver";
-  }
-  return "developer";
 }
 
 export async function GET(request: NextRequest) {
@@ -94,7 +71,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const issuer = process.env.OIDC_ISSUER!.trim().replace(/\/+$/, "");
+  const serverIssuer = resolveOidcServerIssuer();
   const clientId = process.env.OIDC_CLIENT_ID!.trim();
   const clientSecret = process.env.OIDC_CLIENT_SECRET?.trim() || "";
   const externalOrigin = resolveExternalOrigin(request);
@@ -103,7 +80,7 @@ export async function GET(request: NextRequest) {
     `${externalOrigin}/api/auth/callback`;
 
   try {
-    const discRes = await fetch(`${issuer}/.well-known/openid-configuration`, {
+    const discRes = await fetch(`${serverIssuer}/.well-known/openid-configuration`, {
       cache: "no-store",
     });
     if (!discRes.ok) {
@@ -125,7 +102,7 @@ export async function GET(request: NextRequest) {
       form.set("client_secret", clientSecret);
     }
 
-    const tokenRes = await fetch(disc.token_endpoint, {
+    const tokenRes = await fetch(toInternalOidcUrl(disc.token_endpoint), {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: form.toString(),
@@ -138,9 +115,10 @@ export async function GET(request: NextRequest) {
     const tokens = (await tokenRes.json()) as {
       access_token?: string;
       id_token?: string;
+      refresh_token?: string;
       expires_in?: number;
     };
-    const bearer = tokens.access_token || tokens.id_token;
+    const bearer = selectOidcBearerToken(tokens);
     if (!bearer) {
       throw new Error("OIDC token endpoint did not return an access or ID token");
     }
@@ -152,16 +130,18 @@ export async function GET(request: NextRequest) {
     const groups = Array.isArray(claims.groups)
       ? claims.groups.map((g) => String(g))
       : [];
+    const { squadId, role } = resolveOidcGroupContext(claims, groups);
     const ttlSeconds = Math.min(Math.max(Number(tokens.expires_in ?? 3600), 300), 28800);
 
     const session: WebSession = {
       userId: String(claims.sub ?? claims.preferred_username ?? "oidc-user"),
       email: String(claims.email ?? claims.preferred_username ?? ""),
       name: String(claims.name ?? claims.preferred_username ?? "Engineer"),
-      squadId: String(claims.tenant_id ?? claims.squad_id ?? "default"),
-      role: inferRole(claims, groups),
+      squadId,
+      role,
       groups,
       accessToken: bearer,
+      refreshToken: tokens.refresh_token || undefined,
       authMode: "oidc",
       expiresAt: nowSec + ttlSeconds,
     };

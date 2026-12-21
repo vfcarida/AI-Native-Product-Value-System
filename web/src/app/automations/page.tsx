@@ -7,7 +7,7 @@ import { Cpu, Play, Plus, Power, RefreshCw } from "lucide-react";
 import { usePortalSession } from "@/components/PortalShell";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
-import type { AutomationRecord } from "@/lib/api/types";
+import type { AutomationRecord, IDPSchedulerStatusResponse } from "@/lib/api/types";
 
 const NODE_COLORS: Record<string, string> = {
   trigger: "#0369a1",
@@ -26,6 +26,9 @@ export default function AutomationsWorkflowPage() {
   const [selectedId, setSelectedId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
+  const [schedulerStatus, setSchedulerStatus] =
+    useState<IDPSchedulerStatusResponse | null>(null);
+  const [sweeping, setSweeping] = useState(false);
 
   // Reactive Automation Rule & DAG Builder state (Wave 14)
   const [showBuilder, setShowBuilder] = useState(false);
@@ -44,8 +47,12 @@ export default function AutomationsWorkflowPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await pvsApi.listAutomations();
+      const [res, schedRes] = await Promise.all([
+        pvsApi.listAutomations(),
+        pvsApi.getIdpSchedulerStatus().catch(() => null),
+      ]);
       setAutomations(res.automations);
+      setSchedulerStatus(schedRes);
       if (res.automations.length > 0) {
         setSelectedId((prev) =>
           res.automations.some((a) => a.automation_id === prev)
@@ -147,6 +154,27 @@ export default function AutomationsWorkflowPage() {
     }
   }
 
+  async function handleRunSweep() {
+    setSweeping(true);
+    try {
+      const res = await pvsApi.triggerIdpSweep();
+      await loadData();
+      pushToast(
+        "success",
+        "Sweep Autônomo (TTL + SLA) concluído",
+        `${res.expired_cleaned.length} TTL(s) limpo(s) · ${res.sla_alerts.length} alerta(s) de SLA.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao executar sweep autônomo",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setSweeping(false);
+    }
+  }
+
   async function handleTrigger(auto: AutomationRecord) {
     setTriggering(true);
     try {
@@ -216,6 +244,16 @@ export default function AutomationsWorkflowPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            data-testid="run-idp-sweep-btn"
+            disabled={sweeping}
+            onClick={() => void handleRunSweep()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            {sweeping ? "Executando Sweep..." : "Sweep Autônomo (TTL + SLA)"}
+          </button>
+          <button
+            type="button"
             data-testid="open-automation-builder-btn"
             onClick={() => setShowBuilder((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
@@ -236,6 +274,37 @@ export default function AutomationsWorkflowPage() {
           </button>
         </div>
       </header>
+
+      {schedulerStatus && (
+        <div
+          data-testid="idp-scheduler-status-bar"
+          className="pvs-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-3 text-slate-300">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  schedulerStatus.running ? "bg-emerald-400" : "bg-amber-400"
+                }`}
+                aria-hidden="true"
+              />
+              Autonomous Scheduler ({schedulerStatus.running ? "loop ativo" : "on-demand"})
+            </span>
+            <span>Sweeps: <strong>{schedulerStatus.total_sweeps ?? 0}</strong></span>
+            <span>TTLs limpos: <strong>{schedulerStatus.total_expired_cleaned ?? 0}</strong></span>
+            <span>Alertas SLA: <strong>{schedulerStatus.total_sla_alerts ?? 0}</strong></span>
+            <span>
+              Subscribers SSE:{" "}
+              <strong>{schedulerStatus.event_bus?.active_subscribers ?? 0}</strong>
+            </span>
+          </div>
+          {schedulerStatus.last_sweep_at && (
+            <span className="font-mono text-[11px] text-slate-400">
+              Último sweep: {new Date(schedulerStatus.last_sweep_at).toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+      )}
 
       {showBuilder && (
         <form

@@ -41,8 +41,12 @@ import {
 import { CopilotDrawer } from "@/components/CopilotDrawer";
 import { SpotlightModal } from "@/components/SpotlightModal";
 import { useToast } from "@/components/ToastProvider";
-import { pvsApi } from "@/lib/api/client";
-import type { InitiativeRecord, SessionInfoResponse } from "@/lib/api/types";
+import { pvsApi, subscribeIdpEvents } from "@/lib/api/client";
+import type {
+  InitiativeRecord,
+  SessionInfoResponse,
+  StreamConnectionState,
+} from "@/lib/api/types";
 
 type PersonaFocus = "all" | "product" | "engineering" | "governance";
 
@@ -132,6 +136,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [copilotInitialPrompt, setCopilotInitialPrompt] = useState<string | null>(null);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [viewAsPersona, setViewAsPersona] = useState<string>("");
+  const [idpStreamState, setIdpStreamState] = useState<StreamConnectionState>("closed");
+  const [refreshingOidc, setRefreshingOidc] = useState(false);
 
   const [showDevModal, setShowDevModal] = useState(false);
   const [submittingAuth, setSubmittingAuth] = useState(false);
@@ -154,6 +160,52 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     setTheme(saved);
     document.documentElement.setAttribute("data-theme", saved);
   }, [urlTheme]);
+
+  // Live tenant-scoped IDP SSE stream when authenticated
+  useEffect(() => {
+    if (!session?.authenticated || typeof EventSource === "undefined") {
+      setIdpStreamState("closed");
+      return;
+    }
+    const stop = subscribeIdpEvents(
+      (ev) => {
+        if (ev.event_type === "campaign.sla_alert") {
+          pushToast(
+            "warning",
+            "Campaign SLA Alert",
+            String(ev.payload.title ?? "Campanha fora do SLA")
+          );
+        } else if (ev.event_type === "automation.triggered") {
+          pushToast(
+            "info",
+            "Automação executada em tempo real",
+            String(ev.payload.title ?? "Automação IDP")
+          );
+        }
+      },
+      (status) => setIdpStreamState(status)
+    );
+    return stop;
+  }, [session?.authenticated, pushToast]);
+
+  async function handleRefreshOidc() {
+    setRefreshingOidc(true);
+    try {
+      await pvsApi.refreshOidcSession();
+      const updated = await pvsApi.getSession();
+      setSession(updated);
+      setSessionVersion((v) => v + 1);
+      pushToast("success", "Sessão OIDC renovada", "Token HttpOnly rotacionado com sucesso.");
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao renovar sessão OIDC",
+        err instanceof Error ? err.message : "Erro ao renovar token."
+      );
+    } finally {
+      setRefreshingOidc(false);
+    }
+  }
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -423,7 +475,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Agentic Product &amp; IDP v5.5
+                    Agentic Product &amp; IDP v5.6
                   </div>
                 </div>
               </div>
@@ -574,8 +626,21 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     {session.user.role} ({session.user.authMode})
                   </div>
                 </div>
+                {session.user.authMode === "oidc" && (
+                  <button
+                    type="button"
+                    data-testid="oidc-refresh-btn"
+                    disabled={refreshingOidc}
+                    onClick={() => void handleRefreshOidc()}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                  >
+                    <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                    {refreshingOidc ? "Refreshing SSO..." : "Refresh SSO Token"}
+                  </button>
+                )}
                 <button
                   type="button"
+                  data-testid="sign-out-btn"
                   onClick={handleLogout}
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
                 >
@@ -588,6 +653,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 {session?.oidc_configured && (
                   <a
                     href="/api/auth/login"
+                    data-testid="oidc-sso-login-btn"
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
                   >
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -659,6 +725,24 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
+              {session?.authenticated && (
+                <span
+                  data-testid="idp-live-stream-pill"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-mono ${
+                    idpStreamState === "live"
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      : "border-slate-700 bg-slate-900/70 text-slate-400"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      idpStreamState === "live" ? "bg-emerald-400 animate-pulse" : "bg-slate-500"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  SSE: {idpStreamState}
+                </span>
+              )}
               <select
                 aria-label="View Platform as persona"
                 value={viewAsPersona}

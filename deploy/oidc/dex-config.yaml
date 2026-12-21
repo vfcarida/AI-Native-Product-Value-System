@@ -1,0 +1,34 @@
+# Dex Enterprise OIDC Identity Provider for Local & Staging Full-Stack Verification (Wave 15)
+# Used by `docker compose --profile oidc up --build` or `--profile staging up --build`
+# Secrets and hashes are injected via environment variables (zero credentials stored in Git).
+# For local staging, generate a bcrypt hash and export DEX_USER_HASH and DEX_CLIENT_SECRET.
+
+issuer: http://localhost:5556/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+
+staticClients:
+  - id: pvs-web-portal
+    redirectURIs:
+      - http://localhost:3000/api/auth/callback
+    name: AI-Native Product Value Platform
+    secretEnv: DEX_CLIENT_SECRET
+
+enablePasswordDB: true
+
+staticPasswords:
+  - email: tech-lead-1@internal.corp
+    hashFromEnv: DEX_USER_HASH
+    username: tech-lead-1
+    userID: "oidc-tech-lead-1"
+  - email: viewer-1@internal.corp
+    hashFromEnv: DEX_USER_HASH
+    username: viewer-1
+    userID: "oidc-viewer-1"

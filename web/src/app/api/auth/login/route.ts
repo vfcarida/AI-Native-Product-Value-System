@@ -5,12 +5,14 @@ import {
   generatePkcePair,
   isOidcConfigured,
   PKCE_COOKIE_NAME,
+  resolveOidcServerIssuer,
   sealSignedCookie,
+  toExternalOidcUrl,
   type PkceStatePayload,
 } from "@/lib/auth/session";
 
-async function discoverAuthorizationEndpoint(issuer: string): Promise<string> {
-  const normalized = issuer.replace(/\/+$/, "");
+async function discoverAuthorizationEndpoint(serverIssuer: string): Promise<string> {
+  const normalized = serverIssuer.replace(/\/+$/, "");
   const discoveryUrl = `${normalized}/.well-known/openid-configuration`;
   const res = await fetch(discoveryUrl, { cache: "no-store" });
   if (!res.ok) {
@@ -20,7 +22,7 @@ async function discoverAuthorizationEndpoint(issuer: string): Promise<string> {
   if (!metadata.authorization_endpoint) {
     throw new Error("OIDC discovery document missing authorization_endpoint");
   }
-  return metadata.authorization_endpoint;
+  return toExternalOidcUrl(metadata.authorization_endpoint);
 }
 
 export async function GET(request: NextRequest) {
@@ -34,14 +36,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const issuer = process.env.OIDC_ISSUER!.trim();
+  const serverIssuer = resolveOidcServerIssuer();
   const clientId = process.env.OIDC_CLIENT_ID!.trim();
   const externalOrigin = resolveExternalOrigin(request);
   const redirectUri =
     process.env.OIDC_REDIRECT_URI?.trim() ||
     `${externalOrigin}/api/auth/callback`;
   const scopes =
-    process.env.OIDC_SCOPES?.trim() || "openid profile email groups";
+    process.env.OIDC_SCOPES?.trim() || "openid profile email groups offline_access";
 
   const requestedReturn = request.nextUrl.searchParams.get("returnTo") || "/";
   const safeReturnTo =
@@ -50,7 +52,7 @@ export async function GET(request: NextRequest) {
       : "/";
 
   try {
-    const authEndpoint = await discoverAuthorizationEndpoint(issuer);
+    const authEndpoint = await discoverAuthorizationEndpoint(serverIssuer);
     const { state, codeVerifier, codeChallenge } = generatePkcePair();
 
     const authorizeUrl = new URL(authEndpoint);

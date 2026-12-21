@@ -38,6 +38,9 @@ import type {
   GreenLaneEvaluatePayload,
   GreenLaneEvaluateResponse,
   HealthReadyResponse,
+  IDPLiveEvent,
+  IDPSchedulerStatusResponse,
+  IDPSweepResponse,
   InitiativeRecord,
   IntegrationMappingPreviewResponse,
   IntegrationRecord,
@@ -1298,15 +1301,46 @@ export const pvsApi = {
     );
   },
 
-  syncIntegration(integrationId: string): Promise<{
+  syncIntegration(
+    integrationId: string,
+    payload?: {
+      mode?: "auto" | "live" | "sample";
+      pull_config?: Record<string, unknown>;
+    }
+  ): Promise<{
     synced: boolean;
+    source?: string;
+    warning?: string;
     synced_identifiers: string[];
     integration: IntegrationRecord;
   }> {
     return requestJson(
       `/api/proxy/api/v1/idp/integrations/${encodeURIComponent(integrationId)}/sync`,
-      { method: "POST" }
+      {
+        method: "POST",
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      }
     );
+  },
+
+  getIdpSchedulerStatus(): Promise<IDPSchedulerStatusResponse> {
+    return requestJson<IDPSchedulerStatusResponse>(
+      "/api/proxy/api/v1/idp/ops/scheduler-status"
+    );
+  },
+
+  triggerIdpSweep(): Promise<IDPSweepResponse> {
+    return requestJson<IDPSweepResponse>("/api/proxy/api/v1/idp/ops/sweep", {
+      method: "POST",
+    });
+  },
+
+  refreshOidcSession(): Promise<{
+    refreshed: boolean;
+    expiresAt: number;
+    user: NonNullable<SessionInfoResponse["user"]>;
+  }> {
+    return requestJson("/api/auth/refresh", { method: "POST" });
   },
 };
 
@@ -1394,6 +1428,56 @@ export function subscribeRunEvents(
     } else {
       onStatusChange?.("reconnecting");
     }
+  };
+
+  return () => {
+    es.close();
+    onStatusChange?.("closed");
+  };
+}
+
+const KNOWN_IDP_SSE_EVENT_TYPES: readonly string[] = [
+  "idp.connected",
+  "entity.upserted",
+  "entity.deleted",
+  "action_run.updated",
+  "automation.triggered",
+  "campaign.sla_alert",
+  "integration.synced",
+];
+
+/**
+ * Subscribe to real-time tenant-scoped IDP lifecycle events via the BFF SSE proxy.
+ */
+export function subscribeIdpEvents(
+  onEvent: (event: IDPLiveEvent) => void,
+  onStatusChange?: (status: StreamConnectionState) => void
+): () => void {
+  const url = "/api/proxy/api/v1/idp/events/stream?heartbeat_seconds=20";
+  onStatusChange?.("connecting");
+  const es = new EventSource(url);
+
+  es.onopen = () => onStatusChange?.("live");
+
+  const handleMessage = (msg: MessageEvent<string>) => {
+    try {
+      const parsed = JSON.parse(msg.data) as IDPLiveEvent;
+      if (parsed && typeof parsed.event_type === "string") {
+        onEvent(parsed);
+      }
+    } catch {
+      // ignore malformed frames
+    }
+  };
+
+  es.onmessage = handleMessage;
+  for (const evtType of KNOWN_IDP_SSE_EVENT_TYPES) {
+    es.addEventListener(evtType, handleMessage as EventListener);
+  }
+  es.onerror = () => {
+    onStatusChange?.(
+      es.readyState === EventSource.CLOSED ? "closed" : "reconnecting"
+    );
   };
 
   return () => {

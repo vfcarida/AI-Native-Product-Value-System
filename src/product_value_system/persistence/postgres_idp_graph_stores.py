@@ -9,6 +9,7 @@ Provides multi-pod PostgreSQL parity (binding ``app.current_tenant`` via
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import Sequence
@@ -44,33 +45,38 @@ class PostgresIDPStore(_PostgresTenantMixin):
     def __init__(self, database: Any) -> None:
         super().__init__(database)
         self._seeded_tenants: set[str] = set()
+        self._seed_locks: dict[str, asyncio.Lock] = {}
 
     async def ensure_seeded(self, tenant_id: str) -> bool:
         """Idempotently populate default AI Software Factory data if tenant has no blueprints."""
         if tenant_id in self._seeded_tenants:
             return False
-        if await self.list_blueprints(tenant_id=tenant_id):
+        seed_lock = self._seed_locks.setdefault(tenant_id, asyncio.Lock())
+        async with seed_lock:
+            if tenant_id in self._seeded_tenants:
+                return False
+            if await self.list_blueprints(tenant_id=tenant_id):
+                self._seeded_tenants.add(tenant_id)
+                return False
+            seed = build_default_seed_data(tenant_id)
+            for bp in seed["blueprints"]:
+                await self.upsert_blueprint(bp)
+            for ent in seed["entities"]:
+                await self.upsert_entity(ent)
+            for sc in seed["scorecards"]:
+                await self.upsert_scorecard(sc)
+            for camp in seed["campaigns"]:
+                await self.upsert_campaign(camp)
+            for act in seed["actions"]:
+                await self.upsert_action(act)
+            for auto in seed["automations"]:
+                await self.upsert_automation(auto)
+            for dash in seed["dashboards"]:
+                await self.upsert_dashboard(dash)
+            for integ in seed["integrations"]:
+                await self.upsert_integration(integ)
             self._seeded_tenants.add(tenant_id)
-            return False
-        seed = build_default_seed_data(tenant_id)
-        for bp in seed["blueprints"]:
-            await self.upsert_blueprint(bp)
-        for ent in seed["entities"]:
-            await self.upsert_entity(ent)
-        for sc in seed["scorecards"]:
-            await self.upsert_scorecard(sc)
-        for camp in seed["campaigns"]:
-            await self.upsert_campaign(camp)
-        for act in seed["actions"]:
-            await self.upsert_action(act)
-        for auto in seed["automations"]:
-            await self.upsert_automation(auto)
-        for dash in seed["dashboards"]:
-            await self.upsert_dashboard(dash)
-        for integ in seed["integrations"]:
-            await self.upsert_integration(integ)
-        self._seeded_tenants.add(tenant_id)
-        return True
+            return True
 
     # ---- Blueprints ----
 
@@ -840,6 +846,10 @@ class PostgresIDPStore(_PostgresTenantMixin):
             integration_id,
         )
         return self._row_to_int(r) if r else None
+
+    async def list_tenant_ids(self) -> list[str]:
+        """Return tenants initialized in this worker pod for RLS-safe background sweeps."""
+        return sorted(self._seeded_tenants) if self._seeded_tenants else ["default"]
 
 
 class PostgresContextGraphStore(_PostgresTenantMixin):

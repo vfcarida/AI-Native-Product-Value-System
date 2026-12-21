@@ -10,11 +10,13 @@ Exposes:
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from product_value_system.api.auth import (
@@ -27,6 +29,16 @@ from product_value_system.idp.evaluator import (
     apply_integration_mapping,
     build_default_automation_dag,
     generate_ai_dashboard_widget,
+)
+from product_value_system.idp.executors import (
+    execute_github_workflow_backend,
+    execute_gitops_pr_backend,
+    execute_webhook_backend,
+    verify_hmac_signature,
+)
+from product_value_system.idp.ocean_ingestor import (
+    ingest_mapped_payloads,
+    pull_live_integration_payloads,
 )
 from product_value_system.persistence.idp_models import (
     ActionRunRecord,
@@ -151,6 +163,23 @@ class TestMappingRequest(BaseModel):
 
     mapping_yaml: str | None = None
     sample_payload: dict[str, Any] | None = None
+
+
+class ActionRunCallbackRequest(BaseModel):
+    """Signed external callback payload reporting async Self-Service Action progress."""
+
+    status: str = Field(default="succeeded", pattern="^(running|in_progress|succeeded|failed)$")
+    tenant_id: str = Field(default="default", min_length=1, max_length=128)
+    logs: list[str] = Field(default_factory=list)
+    outputs: dict[str, Any] = Field(default_factory=dict)
+    upsert_entity: dict[str, Any] | None = None
+
+
+class SyncIntegrationRequest(BaseModel):
+    """Optional parameters controlling live Ocean pull vs sample payload fallback."""
+
+    mode: str = Field(default="auto", pattern="^(auto|live|sample)$")
+    pull_config: dict[str, Any] = Field(default_factory=dict)
 
 
 async def _audit_idp(
@@ -287,6 +316,81 @@ async def _backend_launch_pvs_run(
     logs.append({"ts": now_iso(), "msg": f"Launched governed Value Stream Run {pvs_run_id}."})
 
 
+async def _execute_external_backend(
+    *,
+    action: SelfServiceActionRecord,
+    run_rec: ActionRunRecord,
+    ctx: TenantContext,
+    github_app: Any | None,
+    action_webhook_secret: str,
+    public_api_url: str,
+    http_transport: Any | None,
+) -> tuple[str | None, dict[str, Any], list[dict[str, Any]]]:
+    """Dispatch real external Self-Service backends (webhook, github_workflow, gitops_pr)."""
+    backend = action.execution_backend
+    if backend == "webhook":
+        res = await execute_webhook_backend(
+            action_id=action.action_id,
+            action_identifier=action.identifier,
+            action_run_id=run_rec.action_run_id,
+            tenant_id=ctx.tenant_id,
+            triggered_by=ctx.user_id,
+            inputs=run_rec.inputs,
+            execution_config=action.execution_config,
+            signing_secret=action_webhook_secret,
+            public_api_url=public_api_url,
+            transport=http_transport,
+        )
+    elif backend == "github_workflow":
+        res = await execute_github_workflow_backend(
+            action_run_id=run_rec.action_run_id,
+            inputs=run_rec.inputs,
+            execution_config=action.execution_config,
+            github_app=github_app,
+            public_api_url=public_api_url,
+            transport=http_transport,
+        )
+    elif backend == "gitops_pr":
+        res = await execute_gitops_pr_backend(
+            action_title=action.title,
+            action_run_id=run_rec.action_run_id,
+            inputs=run_rec.inputs,
+            execution_config=action.execution_config,
+            github_app=github_app,
+        )
+    else:
+        return None, {}, []
+    return res.status, res.outputs, [{"ts": now_iso(), "msg": line} for line in res.logs]
+
+
+async def _execute_catalog_backend(
+    action: SelfServiceActionRecord,
+    run_rec: ActionRunRecord,
+    ctx: TenantContext,
+    idp_store: SQLiteIDPStore,
+    target_bp: str,
+    logs: list[dict[str, Any]],
+    outputs: dict[str, Any],
+) -> str:
+    """Apply catalog_upsert, catalog_patch, or catalog_delete side effects."""
+    if not target_bp:
+        return "succeeded"
+    if action.execution_backend == "catalog_upsert":
+        await _backend_catalog_upsert(action, run_rec, ctx, idp_store, target_bp, logs, outputs)
+        return "succeeded"
+    if action.execution_backend == "catalog_patch":
+        ok = await _backend_catalog_patch(action, run_rec, ctx, idp_store, target_bp, logs, outputs)
+        return "succeeded" if ok else "failed"
+    if action.execution_backend == "catalog_delete":
+        ident = str(
+            run_rec.entity_identifier or run_rec.inputs.get("entity_identifier") or ""
+        ).strip()
+        deleted = await idp_store.delete_entity(target_bp, ident, tenant_id=ctx.tenant_id)
+        outputs["deleted"] = deleted
+        logs.append({"ts": now_iso(), "msg": f"Decommissioned {target_bp}/{ident} (ok={deleted})."})
+    return "succeeded"
+
+
 async def _execute_action_backend(
     *,
     action: SelfServiceActionRecord,
@@ -295,40 +399,61 @@ async def _execute_action_backend(
     idp_store: SQLiteIDPStore,
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
+    github_app: Any | None = None,
+    action_webhook_secret: str = "",
+    public_api_url: str = "",
+    idp_event_bus: Any | None = None,
+    http_transport: Any | None = None,
 ) -> ActionRunRecord:
-    """Execute the Self-Service Action side effect against the Catalog or Value Stream engine."""
+    """Execute the Self-Service Action side effect against Catalog, PVS, or external backends."""
     target_bp = str(action.execution_config.get("target_blueprint") or action.blueprint_id or "")
     logs = list(run_rec.logs)
     outputs: dict[str, Any] = {}
 
-    if action.execution_backend == "catalog_upsert" and target_bp:
-        await _backend_catalog_upsert(action, run_rec, ctx, idp_store, target_bp, logs, outputs)
-    elif action.execution_backend == "catalog_patch" and target_bp:
-        ok = await _backend_catalog_patch(action, run_rec, ctx, idp_store, target_bp, logs, outputs)
-        if not ok:
-            run_rec.status = "failed"
-            run_rec.logs = logs
-            return await idp_store.save_action_run(run_rec)
-    elif action.execution_backend == "catalog_delete" and target_bp:
-        ident = str(
-            run_rec.entity_identifier or run_rec.inputs.get("entity_identifier") or ""
-        ).strip()
-        deleted = await idp_store.delete_entity(target_bp, ident, tenant_id=ctx.tenant_id)
-        outputs["deleted"] = deleted
-        logs.append({"ts": now_iso(), "msg": f"Decommissioned {target_bp}/{ident} (ok={deleted})."})
+    if action.execution_backend in {"webhook", "github_workflow", "gitops_pr"}:
+        ext_status, ext_out, ext_logs = await _execute_external_backend(
+            action=action,
+            run_rec=run_rec,
+            ctx=ctx,
+            github_app=github_app,
+            action_webhook_secret=action_webhook_secret,
+            public_api_url=public_api_url,
+            http_transport=http_transport,
+        )
+        outputs.update(ext_out)
+        logs.extend(ext_logs)
+        final_status = ext_status or "failed"
+        if final_status == "succeeded" and target_bp and action.execution_backend == "gitops_pr":
+            await _backend_catalog_upsert(action, run_rec, ctx, idp_store, target_bp, logs, outputs)
+    else:
+        final_status = await _execute_catalog_backend(
+            action, run_rec, ctx, idp_store, target_bp, logs, outputs
+        )
 
     wants_run = action.execution_backend == "pvs_run" or bool(
         action.execution_config.get("launch_pvs_run")
     )
-    if wants_run and run_store is not None:
+    if wants_run and run_store is not None and final_status != "failed":
         await _backend_launch_pvs_run(
             action, run_rec, ctx, run_store, workflow_engine, logs, outputs
         )
 
-    run_rec.status = "succeeded"
+    run_rec.status = final_status
     run_rec.outputs = outputs
     run_rec.logs = logs
-    return await idp_store.save_action_run(run_rec)
+    saved = await idp_store.save_action_run(run_rec)
+    if idp_event_bus is not None:
+        idp_event_bus.publish(
+            ctx.tenant_id,
+            "action_run.updated",
+            {
+                "action_run_id": saved.action_run_id,
+                "action_id": saved.action_id,
+                "action_title": saved.action_title,
+                "status": saved.status,
+            },
+        )
+    return saved
 
 
 def _register_action_routes(
@@ -338,6 +463,12 @@ def _register_action_routes(
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
     audit_logger: AuditLogger | None,
+    github_app: Any | None,
+    action_webhook_secret: str,
+    public_api_url: str,
+    idp_event_bus: Any | None,
+    http_transport: Any | None,
+    authenticator: ControlPlaneAuthenticator,
     require_fn: Any,
 ) -> None:
     @router.get("/actions")
@@ -479,6 +610,11 @@ def _register_action_routes(
                 idp_store=idp_store,
                 run_store=run_store,
                 workflow_engine=workflow_engine,
+                github_app=github_app,
+                action_webhook_secret=action_webhook_secret,
+                public_api_url=public_api_url,
+                idp_event_bus=idp_event_bus,
+                http_transport=http_transport,
             )
         else:
             run_rec.logs.append(
@@ -488,6 +624,17 @@ def _register_action_routes(
                 }
             )
             await idp_store.save_action_run(run_rec)
+            if idp_event_bus is not None:
+                idp_event_bus.publish(
+                    ctx.tenant_id,
+                    "action_run.updated",
+                    {
+                        "action_run_id": run_rec.action_run_id,
+                        "action_id": action.action_id,
+                        "action_title": action.title,
+                        "status": run_rec.status,
+                    },
+                )
 
         await _audit_idp(
             audit_logger,
@@ -542,6 +689,11 @@ def _register_action_routes(
             idp_store=idp_store,
             run_store=run_store,
             workflow_engine=workflow_engine,
+            github_app=github_app,
+            action_webhook_secret=action_webhook_secret,
+            public_api_url=public_api_url,
+            idp_event_bus=idp_event_bus,
+            http_transport=http_transport,
         )
         return completed.to_dict()
 
@@ -563,6 +715,90 @@ def _register_action_routes(
             {"ts": now_iso(), "msg": f"Rejected by {ctx.user_id}: {body.comment or 'denied'}"}
         )
         saved = await idp_store.save_action_run(run_rec)
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                ctx.tenant_id,
+                "action_run.updated",
+                {
+                    "action_run_id": saved.action_run_id,
+                    "action_id": saved.action_id,
+                    "action_title": saved.action_title,
+                    "status": saved.status,
+                },
+            )
+        return saved.to_dict()
+
+    @router.post("/action-runs/{action_run_id}/callback")
+    async def action_run_callback(action_run_id: str, request: Request) -> dict[str, Any]:
+        """Accept HMAC-signed or authenticated async completion callbacks for an Action Run."""
+        raw_body = await request.body()
+        sig = request.headers.get("x-pvs-signature-256")
+        tenant_override = (request.headers.get("x-pvs-tenant-id") or "").strip()
+        if sig:
+            if not action_webhook_secret or not verify_hmac_signature(
+                raw_body, sig, action_webhook_secret
+            ):
+                raise HTTPException(status_code=401, detail="Invalid callback HMAC signature")
+            caller_id = "external-callback"
+        else:
+            ctx = authenticator.authenticate(request)
+            if not ctx.has_permission("runs:write"):
+                raise HTTPException(status_code=403, detail="Missing permission 'runs:write'")
+            tenant_override = ctx.tenant_id
+            caller_id = ctx.user_id
+
+        try:
+            payload = ActionRunCallbackRequest.model_validate(json.loads(raw_body.decode("utf-8")))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid callback payload: {exc}") from exc
+
+        tenant_id = tenant_override or payload.tenant_id
+        run_rec = await idp_store.get_action_run(action_run_id, tenant_id=tenant_id)
+        if run_rec is None:
+            raise HTTPException(status_code=404, detail="Action run not found")
+
+        run_rec.status = payload.status
+        run_rec.outputs = {**run_rec.outputs, **payload.outputs}
+        for line in payload.logs:
+            run_rec.logs.append({"ts": now_iso(), "msg": str(line)})
+        if not payload.logs:
+            run_rec.logs.append(
+                {"ts": now_iso(), "msg": f"Callback from {caller_id}: status={payload.status}."}
+            )
+        if payload.upsert_entity and isinstance(payload.upsert_entity, dict):
+            ent_data = payload.upsert_entity
+            bp_id = str(ent_data.get("blueprint_id") or "").strip()
+            ident = str(ent_data.get("identifier") or "").strip()
+            if bp_id and ident:
+                saved_ent = await idp_store.upsert_entity(
+                    CatalogEntityRecord(
+                        entity_id=f"{tenant_id}:{bp_id}:{ident}",
+                        tenant_id=tenant_id,
+                        blueprint_id=bp_id,
+                        identifier=ident,
+                        title=str(ent_data.get("title") or ident),
+                        team=str(ent_data.get("team") or tenant_id),
+                        properties=dict(ent_data.get("properties") or {}),
+                        relations=dict(ent_data.get("relations") or {}),
+                        created_by=caller_id,
+                    )
+                )
+                run_rec.entity_identifier = saved_ent.identifier
+                run_rec.outputs["entity"] = saved_ent.to_dict()
+
+        saved = await idp_store.save_action_run(run_rec)
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                tenant_id,
+                "action_run.updated",
+                {
+                    "action_run_id": saved.action_run_id,
+                    "action_id": saved.action_id,
+                    "action_title": saved.action_title,
+                    "status": saved.status,
+                    "source": "callback",
+                },
+            )
         return saved.to_dict()
 
 
@@ -608,6 +844,10 @@ def _register_automations_dashboards_integrations(
     *,
     idp_store: Any,
     live_assist: Any | None,
+    github_app: Any | None,
+    idp_event_bus: Any | None,
+    idp_scheduler: Any | None,
+    http_transport: Any | None,
     require_fn: Any,
 ) -> None:
     @router.get("/automations")
@@ -817,66 +1057,101 @@ def _register_automations_dashboards_integrations(
 
     @router.post("/integrations/{integration_id}/sync")
     async def sync_integration(
-        integration_id: str, request: Request, response: Response
+        integration_id: str,
+        request: Request,
+        response: Response,
+        body: SyncIntegrationRequest | None = Body(default=None),
     ) -> dict[str, Any]:
-        """Run Ocean-style exporter mapping and upsert resulting entities into the Catalog."""
+        """Run Ocean-style exporter (live pull or sample fallback) and upsert Catalog entities."""
         ctx = await require_fn(request, response, "runs:write")
         await idp_store.ensure_seeded(ctx.tenant_id)
         rec = await idp_store.get_integration(integration_id, tenant_id=ctx.tenant_id)
         if rec is None:
             raise HTTPException(status_code=404, detail="Integration not found")
-        result = apply_integration_mapping(
-            rec.mapping_yaml, rec.sample_payload, target_blueprint_id=rec.target_blueprint_id
-        )
-        if not result["valid"]:
-            rec.last_error = str(result["errors"][0]["message"])
-            rec.event_log.append({"ts": now_iso(), "level": "error", "message": rec.last_error})
-            await idp_store.upsert_integration(rec)
-            raise HTTPException(status_code=400, detail=result["errors"])
+        mode = body.mode if body is not None else "auto"
+        pull_cfg = body.pull_config if body is not None else {}
+        try:
+            pulled = await pull_live_integration_payloads(
+                rec,
+                mode=mode,
+                pull_config=pull_cfg,
+                github_app=github_app,
+                transport=http_transport,
+            )
+            synced_ids, saved_int = await ingest_mapped_payloads(
+                idp_store=idp_store,
+                integration=rec,
+                tenant_id=ctx.tenant_id,
+                payloads=pulled.payloads,
+                source_label=pulled.source,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Live Ocean pull failed: {exc}") from exc
 
-        synced_ids: list[str] = []
-        for item in result["entities"]:
-            existing = await idp_store.get_entity(
-                item["blueprint_id"], item["identifier"], tenant_id=ctx.tenant_id
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                ctx.tenant_id,
+                "integration.synced",
+                {
+                    "integration_id": rec.integration_id,
+                    "kind": rec.kind,
+                    "source": pulled.source,
+                    "synced_identifiers": synced_ids,
+                },
             )
-            merged_props = (
-                {**existing.properties, **item["properties"]}
-                if existing is not None
-                else item["properties"]
-            )
-            saved_ent = await idp_store.upsert_entity(
-                CatalogEntityRecord(
-                    entity_id=f"{ctx.tenant_id}:{item['blueprint_id']}:{item['identifier']}",
-                    tenant_id=ctx.tenant_id,
-                    blueprint_id=item["blueprint_id"],
-                    identifier=item["identifier"],
-                    title=item["title"],
-                    team=item["team"] or (existing.team if existing else ""),
-                    properties=merged_props,
-                    relations=existing.relations if existing else {},
-                    docs_markdown=existing.docs_markdown if existing else "",
-                    ttl_expires_at=existing.ttl_expires_at if existing else None,
-                    created_by=f"integration:{rec.kind}",
-                )
-            )
-            synced_ids.append(saved_ent.identifier)
-
-        rec.entities_synced = len(synced_ids)
-        rec.last_sync_at = now_iso()
-        rec.last_error = ""
-        rec.event_log.append(
-            {
-                "ts": rec.last_sync_at,
-                "level": "info",
-                "message": f"Synced {len(synced_ids)} entity(ies): {', '.join(synced_ids)}",
-            }
-        )
-        saved_int = await idp_store.upsert_integration(rec)
         return {
             "synced": True,
+            "source": pulled.source,
+            "warning": pulled.warning,
             "synced_identifiers": synced_ids,
             "integration": saved_int.to_dict(),
         }
+
+    @router.get("/events/stream")
+    async def stream_idp_events(
+        request: Request,
+        response: Response,
+        max_events: int | None = Query(default=None, ge=1, le=500),
+        heartbeat_seconds: float = Query(default=15.0, ge=0.2, le=60.0),
+    ) -> StreamingResponse:
+        """Stream live tenant-scoped IDP Catalog, Action, Automation & SLA events via SSE."""
+        ctx = await require_fn(request, response, "agents:read")
+        if idp_event_bus is None:
+            raise HTTPException(status_code=503, detail="IDP live event bus is not initialized")
+        raw_last = request.headers.get("last-event-id")
+        last_id = int(raw_last) if raw_last and raw_last.isdigit() else None
+        return StreamingResponse(
+            idp_event_bus.subscribe_sse(
+                ctx.tenant_id,
+                last_event_id=last_id,
+                max_events=max_events,
+                heartbeat_seconds=heartbeat_seconds,
+            ),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache, no-transform",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    @router.get("/ops/scheduler-status")
+    async def get_scheduler_status(request: Request, response: Response) -> dict[str, Any]:
+        """Return autonomous IDP background scheduler & live SSE event bus telemetry."""
+        await require_fn(request, response, "agents:read")
+        if idp_scheduler is None:
+            return {"running": False, "configured": False}
+        return {"configured": True, **idp_scheduler.get_status()}
+
+    @router.post("/ops/sweep")
+    async def trigger_scheduler_sweep(request: Request, response: Response) -> dict[str, Any]:
+        """Run an immediate autonomous TTL cleanup and Campaign SLA alert sweep for the tenant."""
+        ctx = await require_fn(request, response, "runs:write")
+        await idp_store.ensure_seeded(ctx.tenant_id)
+        if idp_scheduler is None:
+            raise HTTPException(status_code=503, detail="IDP background scheduler not initialized")
+        return dict(await idp_scheduler.run_sweep(tenant_id=ctx.tenant_id))
 
 
 def create_idp_actions_and_ops_router(
@@ -888,6 +1163,12 @@ def create_idp_actions_and_ops_router(
     run_store: DurableRunStore | None = None,
     workflow_engine: Any | None = None,
     live_assist: Any | None = None,
+    github_app: Any | None = None,
+    action_webhook_secret: str = "",
+    public_api_url: str = "",
+    idp_event_bus: Any | None = None,
+    idp_scheduler: Any | None = None,
+    http_transport: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Self-Service Actions, Automations, Dashboards & Integrations router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -910,20 +1191,36 @@ def create_idp_actions_and_ops_router(
         run_store=run_store,
         workflow_engine=workflow_engine,
         audit_logger=audit_logger,
+        github_app=github_app,
+        action_webhook_secret=action_webhook_secret,
+        public_api_url=public_api_url,
+        idp_event_bus=idp_event_bus,
+        http_transport=http_transport,
+        authenticator=authenticator,
         require_fn=_require,
     )
     _register_automations_dashboards_integrations(
-        router, idp_store=idp_store, live_assist=live_assist, require_fn=_require
+        router,
+        idp_store=idp_store,
+        live_assist=live_assist,
+        github_app=github_app,
+        idp_event_bus=idp_event_bus,
+        idp_scheduler=idp_scheduler,
+        http_transport=http_transport,
+        require_fn=_require,
     )
     return router
 
 
 __all__ = [
     "ActionDecisionRequest",
+    "ActionRunCallbackRequest",
     "CreateActionRequest",
     "ExecuteActionRequest",
     "GenerateAIWidgetRequest",
+    "PatchActionRequest",
     "PatchAutomationRequest",
+    "SyncIntegrationRequest",
     "TestMappingRequest",
     "UpdateIntegrationRequest",
     "UpsertAutomationRequest",

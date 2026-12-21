@@ -130,13 +130,13 @@ async function handleProxy(
           }
         },
         cancel() {
-          void reader.cancel();
+          void reader.cancel().catch(() => {});
         },
       });
       request.signal.addEventListener(
         "abort",
         () => {
-          void reader.cancel();
+          void reader.cancel().catch(() => {});
         },
         { once: true }
       );

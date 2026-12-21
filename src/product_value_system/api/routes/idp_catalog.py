@@ -531,6 +531,7 @@ def _register_blueprints_and_entities(
     *,
     idp_store: Any,
     delivery_store: Any | None,
+    idp_event_bus: Any | None,
     require_fn: Any,
 ) -> None:
     @router.get("/blueprints")
@@ -705,6 +706,17 @@ def _register_blueprints_and_entities(
             trigger_type="entity_updated" if existing is not None else "entity_created",
             tenant_id=ctx.tenant_id,
         )
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                ctx.tenant_id,
+                "entity.upserted",
+                {
+                    "blueprint_id": rec.blueprint_id,
+                    "identifier": rec.identifier,
+                    "title": rec.title,
+                    "triggered_automations": len(fired),
+                },
+            )
         all_ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
         enriched = enrich_entity(rec, bp, all_ents)
         if fired:
@@ -793,6 +805,17 @@ def _register_blueprints_and_entities(
             trigger_type="entity_updated",
             tenant_id=ctx.tenant_id,
         )
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                ctx.tenant_id,
+                "entity.upserted",
+                {
+                    "blueprint_id": saved.blueprint_id,
+                    "identifier": saved.identifier,
+                    "title": saved.title,
+                    "triggered_automations": len(fired),
+                },
+            )
         bp = await idp_store.get_blueprint(blueprint_id, tenant_id=ctx.tenant_id)
         all_ents = await idp_store.list_entities(tenant_id=ctx.tenant_id)
         enriched = enrich_entity(saved, bp, all_ents)
@@ -809,6 +832,12 @@ def _register_blueprints_and_entities(
         deleted = await idp_store.delete_entity(blueprint_id, identifier, tenant_id=ctx.tenant_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Entity not found")
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                ctx.tenant_id,
+                "entity.deleted",
+                {"blueprint_id": blueprint_id, "identifier": identifier},
+            )
         return {"deleted": True, "blueprint_id": blueprint_id, "identifier": identifier}
 
 
@@ -973,6 +1002,7 @@ def create_idp_catalog_router(
     run_store: DurableRunStore | None = None,
     product_store: Any | None = None,
     delivery_store: Any | None = None,
+    idp_event_bus: Any | None = None,
 ) -> APIRouter:
     """Create authenticated Agentic IDP Catalog, Scorecards, Campaigns & My Work router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -998,7 +1028,11 @@ def create_idp_catalog_router(
         require_fn=_require,
     )
     _register_blueprints_and_entities(
-        router, idp_store=idp_store, delivery_store=delivery_store, require_fn=_require
+        router,
+        idp_store=idp_store,
+        delivery_store=delivery_store,
+        idp_event_bus=idp_event_bus,
+        require_fn=_require,
     )
     _register_scorecards_and_campaigns(router, idp_store=idp_store, require_fn=_require)
     return router

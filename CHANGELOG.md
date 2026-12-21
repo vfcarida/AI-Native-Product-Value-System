@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.6.0] - 2026-12-21
+
+### Added (Wave 15 — Production Execution Backends, Live Ocean Ingestion, Autonomous IDP Scheduler & Enterprise OIDC PKCE E2E)
+
+- **Real Self-Service External Execution Backends & Signed Async Callbacks (`idp/executors.py`)**:
+  - Added SSRF-protected (`validate_outbound_url`), HMAC-SHA256 signed `webhook` executor (with transient 5xx retry & callback URL injection), real GitHub Actions `workflow_dispatch` executor (`github_workflow`), and real GitOps Draft PR scaffolder (`gitops_pr` via `GitHubAppClient`).
+  - Added `POST /api/v1/idp/action-runs/{action_run_id}/callback` accepting HMAC-signed (`X-PVS-Signature-256`) or authenticated async progress logs, outputs, status transitions, and optional Catalog entity upserts.
+- **Live Ocean Pull Connectors & Signed Webhook Ingestor (`idp/ocean_ingestor.py`)**:
+  - Upgraded `POST /api/v1/idp/integrations/{integration_id}/sync` with optional `mode=auto|live|sample` and `pull_config` supporting live GitHub REST API, Prometheus `/api/v1/query`, and SSRF-validated HTTP JSON / Kubernetes pulls.
+  - Added `POST /api/v1/webhooks/ocean/{integration_id}` verifying `X-PVS-Signature-256` / `X-Hub-Signature-256` HMAC signatures and upserting mapped payloads straight into the Software Catalog.
+- **Real-Time IDP SSE Event Bus & Autonomous Background Scheduler (`idp/runtime.py`)**:
+  - Added tenant-isolated `IDPEventBus` + `GET /api/v1/idp/events/stream` (W3C SSE with `Last-Event-ID` replay) and `IDPBackgroundScheduler` (lifespan-managed periodic ephemeral TTL cleanup + overdue Campaign SLA alerting with signed webhook delivery), exposed via `GET /api/v1/idp/ops/scheduler-status` and `POST /api/v1/idp/ops/sweep`.
+  - Fixed concurrent first-load `ensure_seeded()` race condition with per-tenant `asyncio.Lock` in both `SQLiteIDPStore` and `PostgresIDPStore`, and hardened Next.js BFF SSE disconnect handling.
+- **Enterprise OIDC PKCE End-to-End Hardening, Dex Staging Stack & Chromium OIDC E2E**:
+  - Upgraded Next.js BFF (`web/src/lib/auth/session.ts`, `/api/auth/{login,callback,refresh}`) with split-horizon `OIDC_INTERNAL_ISSUER` support, Dex/Okta/Entra JWT bearer selection (`selectOidcBearerToken`), Python-parity `pvs-squad-*-*` / `pvs-role-*` group mapping (`resolveOidcGroupContext`), explicit `PVS_WEB_COOKIE_SECURE` override for local HTTP staging, and `POST /api/auth/refresh` token rotation.
+  - Added `deploy/oidc/dex-config.yaml` (env-injected credentials, zero secrets in Git) and `oidc` / `staging` full-stack profiles (`dex`, `otel-collector`, `prometheus`, `grafana`) in `docker-compose.yml`.
+  - Added real ephemeral RSA-2048 OIDC + PKCE S256 test harness (`web/e2e/oidc_idp.py`, `web/e2e/oidc.spec.ts`, `npm run test:e2e:oidc`) wired into `.github/workflows/ci.yml` alongside the expanded 9-scenario `platform.spec.ts`.
+
 ## [5.5.0] - 2026-12-20
 
 ### Added (Wave 14 — Port.io-Grade IDP Visual Builders, Reactive Automations & Real-Stack PostgreSQL 16 RLS + Playwright CI)

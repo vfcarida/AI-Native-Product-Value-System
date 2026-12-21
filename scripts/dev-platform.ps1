@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    1-Click zero-Docker local launcher for the AI-Native Product Value Platform (v5.5.0).
+    1-Click zero-Docker local launcher for the AI-Native Product Value Platform (v5.6.0).
 .DESCRIPTION
     Starts the persistent SQLite FastAPI Control Plane (uvicorn) and Next.js 15 Web Portal
     with BFF local dev login enabled, automatically forwarding any configured LLM API keys

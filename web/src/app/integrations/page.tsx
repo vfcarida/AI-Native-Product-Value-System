@@ -29,6 +29,8 @@ export default function IntegrationsHubPage() {
     useState<IntegrationMappingPreviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [syncMode, setSyncMode] = useState<"auto" | "live" | "sample">("auto");
+  const [liveSourceTarget, setLiveSourceTarget] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -91,7 +93,21 @@ export default function IntegrationsHubPage() {
         mapping_yaml: mappingDraft,
         sample_payload: parsedPayload,
       });
-      const res = await pvsApi.syncIntegration(active.integration_id);
+      const pullConfig: Record<string, unknown> = {};
+      if (liveSourceTarget.trim()) {
+        if (active.kind.toLowerCase().includes("github")) {
+          if (liveSourceTarget.includes("/")) pullConfig.repo = liveSourceTarget.trim();
+          else pullConfig.org = liveSourceTarget.trim();
+        } else if (active.kind.toLowerCase().includes("prometheus") || active.kind.toLowerCase().includes("datadog")) {
+          pullConfig.prometheus_url = liveSourceTarget.trim();
+        } else {
+          pullConfig.endpoint_url = liveSourceTarget.trim();
+        }
+      }
+      const res = await pvsApi.syncIntegration(active.integration_id, {
+        mode: syncMode,
+        pull_config: pullConfig,
+      });
       setIntegrations((prev) =>
         prev.map((i) =>
           i.integration_id === res.integration.integration_id
@@ -101,7 +117,7 @@ export default function IntegrationsHubPage() {
       );
       pushToast(
         "success",
-        "Sincronização Ocean concluída",
+        `Sincronização Ocean concluída (${res.source ?? syncMode})`,
         `Entidades ingeridas no Catalog: ${res.synced_identifiers.join(", ")}`
       );
     } catch (err) {
@@ -203,6 +219,50 @@ export default function IntegrationsHubPage() {
                     {syncing ? "Sincronizando..." : "Save & Sync Catalog"}
                   </button>
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-white">
+                    Live Pull &amp; Signed Webhook Ingestion (Ocean Protocol)
+                  </span>
+                  <span className="font-mono text-[10px] text-sky-300">
+                    POST /api/v1/webhooks/ocean/{active.integration_id}
+                  </span>
+                </div>
+                <div className="grid gap-2.5 md:grid-cols-3">
+                  <label className="block space-y-1">
+                    <span className="text-slate-400">Modo de Sync</span>
+                    <select
+                      data-testid="ocean-sync-mode-select"
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      value={syncMode}
+                      onChange={(e) =>
+                        setSyncMode(e.target.value as "auto" | "live" | "sample")
+                      }
+                    >
+                      <option value="auto">auto (Live Pull → Sample Fallback)</option>
+                      <option value="live">live (Exigir Pull Real)</option>
+                      <option value="sample">sample (Payload Local)</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1 md:col-span-2">
+                    <span className="text-slate-400">
+                      Live Target (GitHub org/repo, Prometheus URL ou HTTP JSON Endpoint)
+                    </span>
+                    <input
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      placeholder="Ex.: acme/payments-api ou https://prometheus.internal:9090"
+                      value={liveSourceTarget}
+                      onChange={(e) => setLiveSourceTarget(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Webhooks externos devem enviar assinatura HMAC-SHA256 no header{" "}
+                  <code>X-PVS-Signature-256</code> (ou <code>X-Hub-Signature-256</code>) com{" "}
+                  <code>X-Tenant-Id</code>.
+                </p>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">

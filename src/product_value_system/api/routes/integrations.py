@@ -155,6 +155,7 @@ def create_integrations_router(
     github_webhook_secret: str = "",
     slack_signing_secret: str = "",
     jira_webhook_secret: str = "",
+    ocean_webhook_secret: str = "",
     jira_trigger_label: str = "pvs-ready",
     job_queue: Any | None = None,
     event_bus: Any | None = None,
@@ -164,6 +165,8 @@ def create_integrations_router(
     workflow_engine: Any | None = None,
     github_app_client: Any | None = None,
     ci_autofix_controller: SelfHealingCIController | None = None,
+    idp_store: Any | None = None,
+    idp_event_bus: Any | None = None,
 ) -> APIRouter:
     """Create cryptographically verified webhook router for GitHub, Slack HITL & Jira."""
     router = APIRouter(prefix="/api/v1/webhooks", tags=["integrations"])
@@ -468,5 +471,72 @@ def create_integrations_router(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/ocean/{integration_id}")
+    async def ocean_webhook_ingest(integration_id: str, request: Request) -> dict[str, Any]:
+        """Ingest HMAC-SHA256 signed live Ocean exporter payloads directly into the Catalog."""
+        from product_value_system.idp.executors import verify_hmac_signature
+        from product_value_system.idp.ocean_ingestor import ingest_mapped_payloads
+
+        if idp_store is None:
+            raise HTTPException(status_code=503, detail="IDP catalog store is not initialized")
+        effective_secret = ocean_webhook_secret or github_webhook_secret
+        if not effective_secret:
+            raise HTTPException(status_code=503, detail="Ocean webhook secret is not configured")
+
+        raw_body = await _read_bounded_webhook_body(request)
+        sig = request.headers.get("x-pvs-signature-256") or request.headers.get(
+            "x-hub-signature-256"
+        )
+        if not verify_hmac_signature(raw_body, sig, effective_secret):
+            raise HTTPException(status_code=401, detail="Invalid Ocean webhook HMAC signature")
+
+        try:
+            parsed = json.loads(raw_body.decode("utf-8"))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Malformed Ocean JSON payload") from exc
+
+        payloads = (
+            [p for p in parsed if isinstance(p, dict)]
+            if isinstance(parsed, list)
+            else ([parsed] if isinstance(parsed, dict) else [])
+        )
+        if not payloads:
+            raise HTTPException(status_code=400, detail="Webhook body must be a JSON object/array")
+
+        tenant_id = (request.headers.get("x-tenant-id") or "default").strip() or "default"
+        await idp_store.ensure_seeded(tenant_id)
+        rec = await idp_store.get_integration(integration_id, tenant_id=tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Ocean integration not found")
+
+        try:
+            synced_ids, saved_int = await ingest_mapped_payloads(
+                idp_store=idp_store,
+                integration=rec,
+                tenant_id=tenant_id,
+                payloads=payloads,
+                source_label="webhook",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if idp_event_bus is not None:
+            idp_event_bus.publish(
+                tenant_id,
+                "integration.synced",
+                {
+                    "integration_id": integration_id,
+                    "source": "webhook",
+                    "synced_identifiers": synced_ids,
+                },
+            )
+        return {
+            "ingested": True,
+            "tenant_id": tenant_id,
+            "integration_id": integration_id,
+            "synced_identifiers": synced_ids,
+            "integration": saved_int.to_dict(),
+        }
 
     return router

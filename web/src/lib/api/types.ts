@@ -1257,3 +1257,43 @@ export interface IntegrationMappingPreviewResponse {
     properties: Record<string, unknown>;
   }>;
 }
+
+export interface IDPLiveEvent {
+  seq: number;
+  tenant_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface IDPSchedulerStatusResponse {
+  configured: boolean;
+  running: boolean;
+  interval_seconds?: number;
+  sla_warning_days?: number;
+  last_sweep_at?: string | null;
+  total_sweeps?: number;
+  total_expired_cleaned?: number;
+  total_sla_alerts?: number;
+  event_bus?: {
+    total_events?: number;
+    active_subscribers?: number;
+    active_tenants?: string[];
+  };
+}
+
+export interface IDPSweepResponse {
+  swept_at: string;
+  tenants_checked: string[];
+  expired_cleaned: string[];
+  sla_alerts: Array<{
+    tenant_id: string;
+    campaign_id: string;
+    title: string;
+    days_remaining: number;
+    overdue: boolean;
+    compliance_pct: number;
+    failing_entities: unknown[];
+    webhook_delivered: boolean;
+  }>;
+}

@@ -54,6 +54,11 @@ data:
   PVS_ENABLE_INTEGRATIONS: {{ .Values.config.enableIntegrations | default "true" | quote }}
   PVS_ENABLE_TRACING: {{ .Values.config.enableTracing | default "true" | quote }}
   PVS_ENABLE_WORKER: {{ .Values.config.enableWorker | default "true" | quote }}
+  PVS_ENABLE_IDP_SCHEDULER: {{ .Values.config.enableIdpScheduler | default "true" | quote }}
+  PVS_IDP_SCHEDULER_INTERVAL_SECONDS: {{ .Values.config.idpSchedulerIntervalSeconds | default "60" | quote }}
+  {{- if .Values.config.publicApiUrl }}
+  PVS_PUBLIC_API_URL: {{ .Values.config.publicApiUrl | quote }}
+  {{- end }}
   PVS_WORKER_EXECUTOR: {{ .Values.config.workerExecutor | default "mock" | quote }}
   PVS_WORKFLOW_ENGINE: {{ .Values.temporal.enabled | ternary "temporal" "local" | quote }}
   {{- if .Values.temporal.enabled }}

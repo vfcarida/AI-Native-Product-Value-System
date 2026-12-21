@@ -57,6 +57,16 @@ export default function SelfServiceHubPage() {
     operation: "day-2" as "create" | "day-2" | "delete",
     blueprint_id: "service",
     cta_label: "Run Action",
+    execution_backend: "pvs_run" as
+      | "catalog_upsert"
+      | "catalog_patch"
+      | "pvs_run"
+      | "webhook"
+      | "github_workflow"
+      | "gitops_pr",
+    webhook_url: "",
+    github_repo: "",
+    workflow_id: "",
     require_approval: false,
     ttl_hours: "",
   });
@@ -169,6 +179,22 @@ export default function SelfServiceHubPage() {
           ...(fld.type === "entity" ? { blueprint: builderMeta.blueprint_id } : {}),
         };
       }
+      const executionConfig: Record<string, unknown> = {
+        target_blueprint: builderMeta.blueprint_id,
+      };
+      if (builderMeta.execution_backend === "webhook" && builderMeta.webhook_url.trim()) {
+        executionConfig.webhook_url = builderMeta.webhook_url.trim();
+      }
+      if (
+        (builderMeta.execution_backend === "github_workflow" ||
+          builderMeta.execution_backend === "gitops_pr") &&
+        builderMeta.github_repo.trim()
+      ) {
+        executionConfig.repo = builderMeta.github_repo.trim();
+      }
+      if (builderMeta.execution_backend === "github_workflow" && builderMeta.workflow_id.trim()) {
+        executionConfig.workflow_id = builderMeta.workflow_id.trim();
+      }
       const created = await pvsApi.createSelfServiceAction({
         identifier: builderMeta.identifier.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_"),
         title: builderMeta.title.trim(),
@@ -178,8 +204,8 @@ export default function SelfServiceHubPage() {
         blueprint_id: builderMeta.blueprint_id,
         cta_label: builderMeta.cta_label.trim() || "Execute",
         input_schema: { properties },
-        execution_backend: builderMeta.operation === "create" ? "catalog_upsert" : "pvs_run",
-        execution_config: { target_blueprint: builderMeta.blueprint_id },
+        execution_backend: builderMeta.execution_backend,
+        execution_config: executionConfig,
         require_approval: builderMeta.require_approval,
         ttl_hours: builderMeta.ttl_hours ? Number(builderMeta.ttl_hours) : null,
       });
@@ -651,6 +677,70 @@ export default function SelfServiceHubPage() {
                     }
                   />
                 </label>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Execution Backend</span>
+                    <select
+                      data-testid="action-backend-select"
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      value={builderMeta.execution_backend}
+                      onChange={(e) =>
+                        setBuilderMeta({
+                          ...builderMeta,
+                          execution_backend: e.target.value as typeof builderMeta.execution_backend,
+                        })
+                      }
+                    >
+                      <option value="catalog_upsert">catalog_upsert (Catalog Entity)</option>
+                      <option value="catalog_patch">catalog_patch (Day-2 Update)</option>
+                      <option value="pvs_run">pvs_run (Governed Value Stream)</option>
+                      <option value="webhook">webhook (HMAC Signed HTTP + Callback)</option>
+                      <option value="github_workflow">github_workflow (Actions Dispatch)</option>
+                      <option value="gitops_pr">gitops_pr (GitHub Draft PR Scaffolder)</option>
+                    </select>
+                  </label>
+                  {builderMeta.execution_backend === "webhook" && (
+                    <label className="block space-y-1">
+                      <span className="text-slate-300">Webhook URL (HTTPS)</span>
+                      <input
+                        className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                        placeholder="https://hooks.internal.corp/deploy"
+                        value={builderMeta.webhook_url}
+                        onChange={(e) =>
+                          setBuilderMeta({ ...builderMeta, webhook_url: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
+                  {(builderMeta.execution_backend === "github_workflow" ||
+                    builderMeta.execution_backend === "gitops_pr") && (
+                    <label className="block space-y-1">
+                      <span className="text-slate-300">GitHub Repo (owner/repo)</span>
+                      <input
+                        className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                        placeholder="acme/platform-infra"
+                        value={builderMeta.github_repo}
+                        onChange={(e) =>
+                          setBuilderMeta({ ...builderMeta, github_repo: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+                {builderMeta.execution_backend === "github_workflow" && (
+                  <label className="block space-y-1">
+                    <span className="text-slate-300">Workflow File / ID</span>
+                    <input
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono"
+                      placeholder="deploy-service.yml"
+                      value={builderMeta.workflow_id}
+                      onChange={(e) =>
+                        setBuilderMeta({ ...builderMeta, workflow_id: e.target.value })
+                      }
+                    />
+                  </label>
+                )}
 
                 <div className="flex flex-wrap items-center gap-4">
                   <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
