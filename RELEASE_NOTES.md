@@ -1,3 +1,21 @@
+# Release Notes: v5.8.0 (Wave 17 — Skills & Context Tiles Registry, Empirical Task Evals, MCP AutoCrawler Governance & Spec-Anchored Hybrid Sync)
+
+**Date**: 2026-12-21  
+**Status**: v5.8.0 Eval-Driven Context Control Plane & Spec-Anchored Software Factory (Portable `tile.json` Registry + Baseline vs. With-Skill Evals + MCP AutoCrawler Console + Spec Interview & PR Eval)
+
+## Highlights Since v5.7.0 (Wave 17)
+
+1. **Versioned Skills & Context Tiles Registry (`fabric/skill_registry.py`, `pvs skill`, Alembic `014`)**:
+   - Package **Skills**, **Rules**, **Playbooks**, and **Open-Source Library Usage Specs** (FastAPI/Pydantic v2, Next.js 15 BFF, Alembic RLS) as portable `tile.json` + `SKILL.md` + SHA-256 `pvs-skills.lock` with automated linting and OWASP prompt-injection/exfiltration quarantine.
+2. **Empirical `Baseline vs. With-Skill` Task Evals (`evaluation/skill_eval.py`)**:
+   - Prove measurable pass-rate lift (`delta_success_pct`, `delta_tokens`, `delta_turns`) before promoting any tile to `verified` in the Registry, while tracking real activation counts across sessions.
+3. **MCP AutoCrawler Governance Console (`/registry`, `/api/v1/registry/mcp-tools/*`)**:
+   - Crawl OpenAPI 3.x specs directly into a fail-closed pending queue (`approved=false`) and Approve or Revoke discovered MCP tools with HMAC audit logging.
+4. **Spec-Anchored Hybrid Sync, Clarifying Interview Gate & `spec-driven-eval` (`/specs`, `spec_kit/anchored_sync.py`)**:
+   - Close ambiguity gaps via targeted clarifying interviews before decomposition, evaluate PRs criterion-by-criterion against Spec Acceptance Criteria, and sync DB Specs ↔ Git `docs/specs/SPEC-*.md` bidirectionally without restricting direct code editing — verified across **11 Chromium Playwright E2E scenarios**.
+
+---
+
 # Release Notes: v5.7.0 (Wave 16 — Zero-FDE Onboarding, Open Factory Spec `factory.yaml`, 7-Pillar Agent Readiness Grader & Context X-Ray / Cost-per-PR)
 
 **Date**: 2026-12-21  

@@ -201,6 +201,45 @@
         "title": "ContextIndexRequest",
         "type": "object"
       },
+      "CrawlOpenAPIRequest": {
+        "description": "Payload to auto-discover pending MCP tools from an OpenAPI 3.x specification.",
+        "properties": {
+          "base_url": {
+            "default": "https://api.internal.corp",
+            "maxLength": 256,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "namespace": {
+            "default": "internal_payments",
+            "maxLength": 48,
+            "minLength": 2,
+            "title": "Namespace",
+            "type": "string"
+          },
+          "openapi_spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openapi Spec"
+          },
+          "owner": {
+            "default": "payments-core",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Owner",
+            "type": "string"
+          }
+        },
+        "title": "CrawlOpenAPIRequest",
+        "type": "object"
+      },
       "CreateADRRequest": {
         "description": "Payload to create an Architecture Decision Record linked to a Spec/Initiative.",
         "properties": {
@@ -786,6 +825,76 @@
           "title"
         ],
         "title": "CreateScorecardRequest",
+        "type": "object"
+      },
+      "CreateSkillTileRequest": {
+        "description": "Payload to publish a versioned Skill, Rule, Playbook, or Library Usage-Spec Tile.",
+        "properties": {
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
+          },
+          "instructions": {
+            "maxLength": 16000,
+            "minLength": 20,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "kind": {
+            "default": "skill",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
+          "version": {
+            "default": "1.0.0",
+            "maxLength": 32,
+            "minLength": 5,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions"
+        ],
+        "title": "CreateSkillTileRequest",
         "type": "object"
       },
       "CreateSpecRequest": {
@@ -1504,6 +1613,18 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InstallTileRequest": {
+        "description": "Payload to preview or install a Context Tile into `.pvs/skills/` and `pvs-skills.lock`.",
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "InstallTileRequest",
         "type": "object"
       },
       "PatchActionRequest": {
@@ -2501,6 +2622,64 @@
           }
         },
         "title": "SimulateCedarPolicyRequest",
+        "type": "object"
+      },
+      "SpecEvalRequest": {
+        "description": "Payload for Wave 17 ``spec-driven-eval`` criterion-by-criterion PR verification.",
+        "properties": {
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "diff_text": {
+            "default": "",
+            "maxLength": 50000,
+            "title": "Diff Text",
+            "type": "string"
+          },
+          "implementation_summary": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Implementation Summary",
+            "type": "string"
+          }
+        },
+        "title": "SpecEvalRequest",
+        "type": "object"
+      },
+      "SpecGitSyncRequest": {
+        "description": "Payload for Wave 17 Spec-Anchored Hybrid sync between DB Specs and ``docs/specs/*.md``.",
+        "properties": {
+          "direction": {
+            "default": "export_to_git",
+            "pattern": "^(export_to_git|import_from_git)$",
+            "title": "Direction",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "SpecGitSyncRequest",
+        "type": "object"
+      },
+      "SpecInterviewRequest": {
+        "description": "Payload for Wave 17 Clarifying Interview Gate (generate questions or apply answers).",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Answers",
+            "type": "object"
+          }
+        },
+        "title": "SpecInterviewRequest",
         "type": "object"
       },
       "SyncExternalTrackerRequest": {
@@ -3617,7 +3796,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.7.0"
+    "version": "5.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9590,6 +9769,520 @@
         ]
       }
     },
+    "/api/v1/registry/mcp-tools": {
+      "get": {
+        "description": "List platform and MCPAutoCrawler discovered tools with approval status.",
+        "operationId": "list_mcp_tools_api_v1_registry_mcp_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Mcp Tools Api V1 Registry Mcp Tools Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Mcp Tools",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/mcp-tools/crawl": {
+      "post": {
+        "description": "Crawl an OpenAPI 3.x spec into the MCPAutoCrawler pending-approval queue.",
+        "operationId": "crawl_openapi_for_mcp_tools_api_v1_registry_mcp_tools_crawl_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrawlOpenAPIRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Crawl Openapi For Mcp Tools Api V1 Registry Mcp Tools Crawl Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crawl Openapi For Mcp Tools",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/mcp-tools/{tool_name}/approve": {
+      "post": {
+        "description": "Owner-approve an auto-discovered MCP tool so agents may invoke it via Cedar.",
+        "operationId": "approve_mcp_tool_api_v1_registry_mcp_tools__tool_name__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_name",
+            "required": true,
+            "schema": {
+              "title": "Tool Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Mcp Tool Api V1 Registry Mcp Tools  Tool Name  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Mcp Tool",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/mcp-tools/{tool_name}/revoke": {
+      "post": {
+        "description": "Revoke approval for an auto-discovered MCP tool immediately.",
+        "operationId": "revoke_mcp_tool_api_v1_registry_mcp_tools__tool_name__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_name",
+            "required": true,
+            "schema": {
+              "title": "Tool Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Revoke Mcp Tool Api V1 Registry Mcp Tools  Tool Name  Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Mcp Tool",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles": {
+      "get": {
+        "description": "List versioned Context Tiles with verification & activation telemetry summary.",
+        "operationId": "list_registry_tiles_api_v1_registry_tiles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Registry Tiles Api V1 Registry Tiles Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Registry Tiles",
+        "tags": [
+          "skill-registry"
+        ]
+      },
+      "post": {
+        "description": "Publish a Context Tile; automatically runs linter and OWASP prompt-injection scan.",
+        "operationId": "create_registry_tile_api_v1_registry_tiles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSkillTileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Registry Tile Api V1 Registry Tiles Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Registry Tile",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles/{tile_id}": {
+      "delete": {
+        "description": "Remove a Context Tile from the tenant's Registry.",
+        "operationId": "delete_registry_tile_api_v1_registry_tiles__tile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Registry Tile Api V1 Registry Tiles  Tile Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Registry Tile",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles/{tile_id}/eval": {
+      "post": {
+        "description": "Run Empirical Baseline vs. With-Skill Task Eval and update tile verification status.",
+        "operationId": "evaluate_registry_tile_api_v1_registry_tiles__tile_id__eval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Registry Tile Api V1 Registry Tiles  Tile Id  Eval Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Registry Tile",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles/{tile_id}/evals": {
+      "get": {
+        "description": "List historical Baseline vs. With-Skill empirical evaluation runs for a tile.",
+        "operationId": "list_tile_eval_runs_api_v1_registry_tiles__tile_id__evals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Tile Eval Runs Api V1 Registry Tiles  Tile Id  Evals Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tile Eval Runs",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles/{tile_id}/install": {
+      "post": {
+        "description": "Preview (``dry_run=True``) or install a verified tile into `.pvs/skills/` & lockfile.",
+        "operationId": "install_registry_tile_api_v1_registry_tiles__tile_id__install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallTileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Install Registry Tile Api V1 Registry Tiles  Tile Id  Install Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Registry Tile",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
+    "/api/v1/registry/tiles/{tile_id}/lint-scan": {
+      "post": {
+        "description": "Run deterministic linter and OWASP ASI01/ASI04 + secret scan on a Registry tile.",
+        "operationId": "lint_and_scan_tile_api_v1_registry_tiles__tile_id__lint_scan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Lint And Scan Tile Api V1 Registry Tiles  Tile Id  Lint Scan Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lint And Scan Tile",
+        "tags": [
+          "skill-registry"
+        ]
+      }
+    },
     "/api/v1/repositories": {
       "get": {
         "operationId": "list_repositories_api_v1_repositories_get",
@@ -10461,6 +11154,116 @@
         ]
       }
     },
+    "/api/v1/specs/{spec_id}/eval": {
+      "post": {
+        "description": "Evaluate a PR diff/files criterion-by-criterion against Spec Acceptance Criteria.",
+        "operationId": "run_spec_driven_eval_api_v1_specs__spec_id__eval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spec_id",
+            "required": true,
+            "schema": {
+              "title": "Spec Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecEvalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Spec Driven Eval Api V1 Specs  Spec Id  Eval Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Spec Driven Eval",
+        "tags": [
+          "specs-and-board"
+        ]
+      }
+    },
+    "/api/v1/specs/{spec_id}/interview": {
+      "post": {
+        "description": "Generate clarifying questions or apply submitted answers to sharpen a Spec.",
+        "operationId": "run_spec_interview_gate_api_v1_specs__spec_id__interview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spec_id",
+            "required": true,
+            "schema": {
+              "title": "Spec Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Spec Interview Gate Api V1 Specs  Spec Id  Interview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Spec Interview Gate",
+        "tags": [
+          "specs-and-board"
+        ]
+      }
+    },
     "/api/v1/specs/{spec_id}/review": {
       "post": {
         "description": "Run independent 4-Agent Review on a Spec and optionally draft a linked ADR.",
@@ -10511,6 +11314,61 @@
           }
         },
         "summary": "Run Four Agent Review",
+        "tags": [
+          "specs-and-board"
+        ]
+      }
+    },
+    "/api/v1/specs/{spec_id}/sync-git": {
+      "post": {
+        "description": "Bidirectionally sync a DB Spec with ``docs/specs/SPEC-*.md`` (Spec-Anchored Hybrid).",
+        "operationId": "sync_spec_git_markdown_api_v1_specs__spec_id__sync_git_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spec_id",
+            "required": true,
+            "schema": {
+              "title": "Spec Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecGitSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Spec Git Markdown Api V1 Specs  Spec Id  Sync Git Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Spec Git Markdown",
         "tags": [
           "specs-and-board"
         ]

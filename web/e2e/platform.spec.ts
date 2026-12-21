@@ -314,4 +314,65 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await page.goto("/scorecards");
     await expect(page.getByText(/Repository Agent Readiness/i).first()).toBeVisible();
   });
+
+  test("11 — Context & Skills Registry, Baseline vs. With-Skill Eval, MCP AutoCrawler & Spec Interview/Eval", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/registry");
+
+    // 1. Seeded Context Tiles & Library Specs render cleanly
+    await expect(page.getByTestId("skills-registry-catalog")).toBeVisible();
+    await expect(page.getByTestId("tile-card-fastapi-async-patterns")).toBeVisible();
+    await expect(page.getByTestId("tile-card-security-guard")).toBeVisible();
+
+    // 2. Run Empirical Baseline vs. With-Skill Task Eval
+    await page.getByTestId("eval-tile-fastapi-async-patterns").click();
+    const evalPanel = page.getByTestId("skill-eval-comparison-panel");
+    await expect(evalPanel).toBeVisible();
+    await expect(evalPanel).toContainText(/approved/i);
+    await expect(evalPanel).toContainText(/With-Skill/i);
+
+    // 3. Install Preview shows pvs-skills.lock + SHA-256
+    await page.getByTestId("install-preview-tile-fastapi-async-patterns").click();
+    const installPanel = page.getByTestId("tile-install-preview-panel");
+    await expect(installPanel).toBeVisible();
+    await expect(installPanel).toContainText("pvs-skills.lock");
+
+    // 4. MCP AutoCrawler: Crawl Sample OpenAPI -> Approve -> Revoke toggle appears
+    await page.getByTestId("crawl-sample-openapi-btn").click();
+    const approveBtn = page.getByTestId("approve-mcp-internal_payments.refund_charge");
+    await expect(approveBtn).toBeVisible();
+    await approveBtn.click();
+    await expect(
+      page.getByTestId("revoke-mcp-internal_payments.refund_charge")
+    ).toBeVisible();
+
+    // 5. Spec Studio: Clarifying Interview Gate, spec-driven-eval & Spec-Anchored Git Sync
+    await page.goto("/specs");
+    await page.getByRole("button", { name: "Nova Spec Executável" }).click();
+    await page
+      .getByPlaceholder(/Cobrança Recorrente via Pix/i)
+      .fill("Wave 17 Spec Interview E2E");
+    await page
+      .getByPlaceholder(/Qual dor do cliente/i)
+      .fill("Proteger API com cota multi-tenant auditável.");
+    await page.getByRole("button", { name: "Criar Spec" }).click();
+
+    const interviewBtn = page.getByTestId("start-spec-interview-btn");
+    await expect(interviewBtn).toBeVisible();
+    await interviewBtn.click();
+    const applyBtn = page.getByTestId("apply-spec-interview-btn");
+    await expect(applyBtn).toBeVisible();
+    await applyBtn.click();
+
+    await page.getByTestId("run-spec-driven-eval-btn").click();
+    const evalRes = page.getByTestId("spec-driven-eval-results");
+    await expect(evalRes).toBeVisible();
+    await expect(evalRes).toContainText(/Compliance:/i);
+
+    await page.getByTestId("sync-spec-git-btn").click();
+    const gitPreview = page.getByTestId("spec-git-sync-preview");
+    await expect(gitPreview).toBeVisible();
+    await expect(gitPreview).toContainText("docs/specs/SPEC-");
+  });
 });

@@ -45,8 +45,10 @@ import type {
   IDPSchedulerStatusResponse,
   IDPSweepResponse,
   InitiativeRecord,
+  InstallTileResponse,
   IntegrationMappingPreviewResponse,
   IntegrationRecord,
+  MCPToolsCatalogResponse,
   MemoryListResponse,
   MyWorkInboxResponse,
   OutcomesListResponse,
@@ -67,10 +69,18 @@ import type {
   SelfServiceActionRecord,
   SessionInfoResponse,
   SimulationSessionRecord,
+  SkillEvalRunRecord,
+  SkillTileListResponse,
+  SkillTileRecord,
+  SpecDrivenEvalResponse,
+  SpecGitSyncResponse,
+  SpecInterviewResponse,
   SpotlightResponse,
   SquadListResponse,
   SquadRecord,
   StreamConnectionState,
+  TileLintReport,
+  TileSecurityScanReport,
   UnifiedMemoryGraphResponse,
   UpsertRepositoryPayload,
   UpsertSquadPayload,
@@ -1388,6 +1398,154 @@ export const pvsApi = {
     if (params?.runId) qs.set("run_id", params.runId);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return requestJson<ContextXRayResponse>(`/api/proxy/api/v1/fabric/xray${suffix}`);
+  },
+
+  listRegistryTiles(params?: {
+    kind?: string;
+    status?: string;
+    q?: string;
+  }): Promise<SkillTileListResponse> {
+    const qs = new URLSearchParams();
+    if (params?.kind) qs.set("kind", params.kind);
+    if (params?.status) qs.set("status", params.status);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<SkillTileListResponse>(`/api/proxy/api/v1/registry/tiles${suffix}`);
+  },
+
+  createRegistryTile(payload: {
+    name: string;
+    version?: string;
+    kind?: SkillTileRecord["kind"];
+    description: string;
+    instructions: string;
+    paths?: string[];
+    triggers?: string[];
+    dependencies?: string[];
+    tags?: string[];
+  }): Promise<{
+    tile: SkillTileRecord;
+    lint: TileLintReport;
+    security_scan: TileSecurityScanReport;
+  }> {
+    return requestJson("/api/proxy/api/v1/registry/tiles", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  lintScanRegistryTile(tileId: string): Promise<{
+    tile_id: string;
+    tile_name: string;
+    lint: TileLintReport;
+    security_scan: TileSecurityScanReport;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/registry/tiles/${encodeURIComponent(tileId)}/lint-scan`,
+      { method: "POST" }
+    );
+  },
+
+  evaluateRegistryTile(tileId: string): Promise<{
+    tile: SkillTileRecord;
+    eval_run: SkillEvalRunRecord;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/registry/tiles/${encodeURIComponent(tileId)}/eval`,
+      { method: "POST" }
+    );
+  },
+
+  listRegistryTileEvals(
+    tileId: string
+  ): Promise<{ count: number; eval_runs: SkillEvalRunRecord[] }> {
+    return requestJson(
+      `/api/proxy/api/v1/registry/tiles/${encodeURIComponent(tileId)}/evals`
+    );
+  },
+
+  installRegistryTile(tileId: string, dryRun = true): Promise<InstallTileResponse> {
+    return requestJson<InstallTileResponse>(
+      `/api/proxy/api/v1/registry/tiles/${encodeURIComponent(tileId)}/install`,
+      { method: "POST", body: JSON.stringify({ dry_run: dryRun }) }
+    );
+  },
+
+  listMcpRegistryTools(): Promise<MCPToolsCatalogResponse> {
+    return requestJson<MCPToolsCatalogResponse>("/api/proxy/api/v1/registry/mcp-tools");
+  },
+
+  crawlOpenApiMcpTools(payload?: {
+    namespace?: string;
+    owner?: string;
+    base_url?: string;
+    openapi_spec?: Record<string, unknown>;
+  }): Promise<{
+    discovered_count: number;
+    discovered: unknown[];
+    catalog: MCPToolsCatalogResponse;
+  }> {
+    return requestJson("/api/proxy/api/v1/registry/mcp-tools/crawl", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    });
+  },
+
+  approveMcpTool(toolName: string): Promise<{
+    approved: boolean;
+    catalog: MCPToolsCatalogResponse;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/registry/mcp-tools/${encodeURIComponent(toolName)}/approve`,
+      { method: "POST" }
+    );
+  },
+
+  revokeMcpTool(toolName: string): Promise<{
+    revoked: boolean;
+    catalog: MCPToolsCatalogResponse;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/registry/mcp-tools/${encodeURIComponent(toolName)}/revoke`,
+      { method: "POST" }
+    );
+  },
+
+  runSpecInterview(
+    specId: string,
+    answers?: Record<string, string>
+  ): Promise<SpecInterviewResponse> {
+    return requestJson<SpecInterviewResponse>(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}/interview`,
+      { method: "POST", body: JSON.stringify({ answers: answers ?? {} }) }
+    );
+  },
+
+  runSpecDrivenEval(
+    specId: string,
+    payload: {
+      diff_text?: string;
+      changed_files?: string[];
+      implementation_summary?: string;
+    }
+  ): Promise<SpecDrivenEvalResponse> {
+    return requestJson<SpecDrivenEvalResponse>(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}/eval`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  syncSpecGit(
+    specId: string,
+    payload?: { direction?: "export_to_git" | "import_from_git"; dry_run?: boolean }
+  ): Promise<SpecGitSyncResponse> {
+    return requestJson<SpecGitSyncResponse>(
+      `/api/proxy/api/v1/specs/${encodeURIComponent(specId)}/sync-git`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload ?? { direction: "export_to_git", dry_run: true }),
+      }
+    );
   },
 };
 

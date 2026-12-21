@@ -80,6 +80,18 @@ if TYPE_CHECKING:
         SelfHealingInvariants,
         SelfHealingResult,
     )
+    from product_value_system.fabric.skill_registry import (
+        PostgresSkillRegistryStore,
+        SkillEvalRunRecord,
+        SkillTileRecord,
+        SQLiteSkillRegistryStore,
+        TileLintReport,
+        TileSecurityScanReport,
+        discover_repo_tiles,
+        install_tile_to_repo,
+        lint_skill_tile,
+        scan_skill_tile_security,
+    )
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "AutonomousBuildBlueprint": (
@@ -162,6 +174,28 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.fabric.initializer",
         "load_or_synthesize_factory_blueprint",
     ),
+    "PostgresSkillRegistryStore": (
+        "product_value_system.fabric.skill_registry",
+        "PostgresSkillRegistryStore",
+    ),
+    "SQLiteSkillRegistryStore": (
+        "product_value_system.fabric.skill_registry",
+        "SQLiteSkillRegistryStore",
+    ),
+    "SkillEvalRunRecord": ("product_value_system.fabric.skill_registry", "SkillEvalRunRecord"),
+    "SkillTileRecord": ("product_value_system.fabric.skill_registry", "SkillTileRecord"),
+    "TileLintReport": ("product_value_system.fabric.skill_registry", "TileLintReport"),
+    "TileSecurityScanReport": (
+        "product_value_system.fabric.skill_registry",
+        "TileSecurityScanReport",
+    ),
+    "discover_repo_tiles": ("product_value_system.fabric.skill_registry", "discover_repo_tiles"),
+    "install_tile_to_repo": ("product_value_system.fabric.skill_registry", "install_tile_to_repo"),
+    "lint_skill_tile": ("product_value_system.fabric.skill_registry", "lint_skill_tile"),
+    "scan_skill_tile_security": (
+        "product_value_system.fabric.skill_registry",
+        "scan_skill_tile_security",
+    ),
 }
 
 
@@ -200,6 +234,7 @@ __all__ = [
     "MergeQueueTrafficController",
     "PRSizeClass",
     "PillarScore",
+    "PostgresSkillRegistryStore",
     "QueueAction",
     "ReadOnlyCodeToolBox",
     "ReadOnlyReviewHarness",
@@ -212,15 +247,24 @@ __all__ = [
     "ReviewHarnessFinding",
     "ReviewHarnessReport",
     "ReviewRuleConfig",
+    "SQLiteSkillRegistryStore",
     "SelfHealingAttemptResult",
     "SelfHealingCIController",
     "SelfHealingInvariants",
     "SelfHealingResult",
     "SkillDefinition",
+    "SkillEvalRunRecord",
+    "SkillTileRecord",
     "SubdirectoryRule",
+    "TileLintReport",
+    "TileSecurityScanReport",
     "ValidationCheckConfig",
     "ValidationCheckResult",
     "VerifiedMainState",
     "compute_cost_per_pr",
+    "discover_repo_tiles",
+    "install_tile_to_repo",
+    "lint_skill_tile",
     "load_or_synthesize_factory_blueprint",
+    "scan_skill_tile_security",
 ]

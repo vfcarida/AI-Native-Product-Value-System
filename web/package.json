@@ -1,6 +1,6 @@
 {
   "name": "@pvs/web-portal",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "description": "Internal Engineering Platform (AI-Native IDP) Web Portal for AI-Native Product Value System",
   "scripts": {

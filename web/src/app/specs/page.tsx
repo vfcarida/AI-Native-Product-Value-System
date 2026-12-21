@@ -8,10 +8,13 @@ import {
   Bot,
   CheckCircle2,
   ExternalLink,
+  FileCode2,
   FileText,
+  FlaskConical,
   Info,
   Kanban,
   Layers,
+  MessageSquareMore,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -25,6 +28,9 @@ import type {
   FourAgentSpecReview,
   ProductADRRecord,
   ProductSpecRecord,
+  SpecDrivenEvalResponse,
+  SpecGitSyncResponse,
+  SpecInterviewResponse,
 } from "@/lib/api/types";
 
 const DEFAULT_UX_STATES = ["loading", "empty", "error", "accessibility", "mobile"];
@@ -102,6 +108,21 @@ export default function SpecStudioPage() {
   const [adrContext, setAdrContext] = useState("");
   const [adrDecision, setAdrDecision] = useState("");
 
+  // Wave 17: Clarifying Interview Gate, spec-driven-eval & Spec-Anchored Git Sync
+  const [interviewRes, setInterviewRes] = useState<SpecInterviewResponse | null>(null);
+  const [interviewAnswers, setInterviewAnswers] = useState<Record<string, string>>({});
+  const [interviewLoading, setInterviewLoading] = useState(false);
+
+  const [evalFiles, setEvalFiles] = useState(
+    "src/product_value_system/api/routes/specs_and_board.py, tests/unit/test_wave18_registry_and_spec_sync.py"
+  );
+  const [evalSummary, setEvalSummary] = useState("");
+  const [specEvalRes, setSpecEvalRes] = useState<SpecDrivenEvalResponse | null>(null);
+  const [evalLoading, setEvalLoading] = useState(false);
+
+  const [gitSyncRes, setGitSyncRes] = useState<SpecGitSyncResponse | null>(null);
+  const [syncingGit, setSyncingGit] = useState(false);
+
   const activeInitiative =
     initiatives.find((i) => i.initiative_id === activeInitiativeId) ?? null;
 
@@ -148,6 +169,108 @@ export default function SpecStudioPage() {
     setSelectedSpecId(spec.spec_id);
     syncEditorFromSpec(spec);
     setLastDecomposedCount(null);
+    setInterviewRes(null);
+    setSpecEvalRes(null);
+    setGitSyncRes(null);
+  }
+
+  async function handleStartInterview() {
+    if (!selectedSpec) return;
+    setInterviewLoading(true);
+    try {
+      const res = await pvsApi.runSpecInterview(selectedSpec.spec_id);
+      setInterviewRes(res);
+      const seeded: Record<string, string> = {};
+      for (const q of res.questions) {
+        seeded[q.question_id] = q.suggested_answer;
+      }
+      setInterviewAnswers(seeded);
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha na Entrevista Clarificadora",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setInterviewLoading(false);
+    }
+  }
+
+  async function handleApplyInterview() {
+    if (!selectedSpec) return;
+    setInterviewLoading(true);
+    try {
+      const res = await pvsApi.runSpecInterview(selectedSpec.spec_id, interviewAnswers);
+      setInterviewRes(res);
+      setSpecs((prev) =>
+        prev.map((s) => (s.spec_id === res.spec.spec_id ? res.spec : s))
+      );
+      syncEditorFromSpec(res.spec);
+      pushToast(
+        "success",
+        `Entrevista aplicada (${res.applied_changes.length} melhorias)`,
+        `Nova completude: ${res.spec.completeness_score}/100.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha ao aplicar respostas",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setInterviewLoading(false);
+    }
+  }
+
+  async function handleRunSpecEval(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedSpec) return;
+    setEvalLoading(true);
+    try {
+      const res = await pvsApi.runSpecDrivenEval(selectedSpec.spec_id, {
+        changed_files: evalFiles
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        implementation_summary:
+          evalSummary.trim() ||
+          `Implemented ${selectedSpec.title}: ${selectedSpec.acceptance_criteria.join(" ")}`,
+      });
+      setSpecEvalRes(res);
+      pushToast(
+        res.recommendation === "ship" ? "success" : "info",
+        `spec-driven-eval: ${res.spec_compliance_score}/100 (${res.recommendation})`,
+        `${res.passed_count} PASS · ${res.partial_count} PARTIAL · ${res.failed_count} FAIL.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no spec-driven-eval",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setEvalLoading(false);
+    }
+  }
+
+  async function handleSyncSpecGit() {
+    if (!selectedSpec) return;
+    setSyncingGit(true);
+    try {
+      const res = await pvsApi.syncSpecGit(selectedSpec.spec_id, {
+        direction: "export_to_git",
+        dry_run: true,
+      });
+      setGitSyncRes(res);
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no Spec-Anchored Git Sync",
+        err instanceof Error ? err.message : "Erro."
+      );
+    } finally {
+      setSyncingGit(false);
+    }
   }
 
   async function handleCreateSpec(e: React.FormEvent) {
@@ -994,6 +1117,180 @@ export default function SpecStudioPage() {
                   </div>
                 </section>
               )}
+
+              {/* Wave 17: Clarifying Interview Gate, spec-driven-eval & Spec-Anchored Git Sync */}
+              <div className="grid gap-5 lg:grid-cols-2">
+                {/* Clarifying Interview Gate */}
+                <section
+                  data-testid="spec-interview-panel"
+                  className="pvs-card p-5 space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <MessageSquareMore
+                        className="h-4 w-4 text-sky-400"
+                        aria-hidden="true"
+                      />
+                      Spec Interview Gate
+                    </h2>
+                    <button
+                      type="button"
+                      data-testid="start-spec-interview-btn"
+                      disabled={interviewLoading}
+                      onClick={() => void handleStartInterview()}
+                      className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                    >
+                      {interviewLoading ? "Analisando..." : "Entrevista Clarificadora"}
+                    </button>
+                  </div>
+                  <p className="text-slate-400">
+                    Fecha ambiguidades de falha, SLO, multi-tenancy e estados de UX antes da
+                    decomposição em tarefas autônomas.
+                  </p>
+                  {interviewRes && (
+                    <div className="space-y-3 pt-1">
+                      <div className="font-mono text-[11px] text-sky-300">
+                        Status: {interviewRes.readiness} · {interviewRes.question_count}{" "}
+                        lacuna(s) detectada(s)
+                      </div>
+                      {interviewRes.questions.map((q) => (
+                        <div
+                          key={q.question_id}
+                          className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1.5"
+                        >
+                          <div className="font-semibold text-slate-100">{q.question}</div>
+                          <div className="text-[11px] text-slate-400">{q.why_it_matters}</div>
+                          <textarea
+                            rows={2}
+                            className="pvs-input w-full px-2.5 py-1.5 text-[11px]"
+                            value={interviewAnswers[q.question_id] ?? ""}
+                            onChange={(e) =>
+                              setInterviewAnswers((prev) => ({
+                                ...prev,
+                                [q.question_id]: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      ))}
+                      {interviewRes.questions.length > 0 && (
+                        <button
+                          type="button"
+                          data-testid="apply-spec-interview-btn"
+                          disabled={interviewLoading}
+                          onClick={() => void handleApplyInterview()}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          Aplicar Respostas na Spec
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* spec-driven-eval + Spec-Anchored Git Sync */}
+                <section
+                  data-testid="spec-driven-eval-panel"
+                  className="pvs-card p-5 space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <FlaskConical
+                        className="h-4 w-4 text-emerald-400"
+                        aria-hidden="true"
+                      />
+                      spec-driven-eval &amp; Git Sync
+                    </h2>
+                    <button
+                      type="button"
+                      data-testid="sync-spec-git-btn"
+                      disabled={syncingGit}
+                      onClick={() => void handleSyncSpecGit()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {syncingGit ? "Syncing..." : "Preview Git Spec"}
+                    </button>
+                  </div>
+                  <form onSubmit={handleRunSpecEval} className="space-y-2">
+                    <input
+                      aria-label="Changed files for spec eval"
+                      className="pvs-input w-full px-2.5 py-1.5 font-mono text-[11px]"
+                      value={evalFiles}
+                      onChange={(e) => setEvalFiles(e.target.value)}
+                      placeholder="Arquivos alterados no PR (CSV)..."
+                    />
+                    <textarea
+                      rows={2}
+                      className="pvs-input w-full px-2.5 py-1.5 text-[11px]"
+                      value={evalSummary}
+                      onChange={(e) => setEvalSummary(e.target.value)}
+                      placeholder="Resumo da implementação ou trecho de diff (vazio usa auto-check dos critérios)..."
+                    />
+                    <button
+                      type="submit"
+                      data-testid="run-spec-driven-eval-btn"
+                      disabled={evalLoading}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      {evalLoading ? "Avaliando PR..." : "Avaliar PR contra Spec"}
+                    </button>
+                  </form>
+
+                  {specEvalRes && (
+                    <div
+                      data-testid="spec-driven-eval-results"
+                      className="rounded-lg border border-emerald-500/35 bg-slate-950/70 p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-emerald-300">
+                          Compliance: {specEvalRes.spec_compliance_score}/100
+                        </span>
+                        <span className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono uppercase text-[10px] text-indigo-200">
+                          {specEvalRes.recommendation}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {specEvalRes.criteria_results.map((cr) => (
+                          <div
+                            key={cr.criterion_index}
+                            className="flex items-center justify-between gap-2 text-[11px]"
+                          >
+                            <span className="text-slate-300 truncate">
+                              AC-{cr.criterion_index}: {cr.criterion}
+                            </span>
+                            <span
+                              className={`font-mono uppercase shrink-0 ${
+                                cr.status === "pass"
+                                  ? "text-emerald-300"
+                                  : cr.status === "partial"
+                                  ? "text-amber-300"
+                                  : "text-rose-300"
+                              }`}
+                            >
+                              {cr.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {gitSyncRes && (
+                    <div
+                      data-testid="spec-git-sync-preview"
+                      className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1.5"
+                    >
+                      <div className="font-mono text-[11px] text-sky-300">
+                        {gitSyncRes.file_path} · drift: {gitSyncRes.drift_status}
+                      </div>
+                      <pre className="max-h-36 overflow-auto font-mono text-[10px] text-slate-300 whitespace-pre-wrap">
+                        {gitSyncRes.markdown_preview}
+                      </pre>
+                    </div>
+                  )}
+                </section>
+              </div>
             </>
           )}
         </section>

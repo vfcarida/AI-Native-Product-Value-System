@@ -1440,3 +1440,176 @@ export interface ContextXRayResponse {
   budget_utilization_pct: number;
   cost_per_pr: CostPerPRBreakdown;
 }
+
+export interface SkillTileRecord {
+  tile_id: string;
+  tenant_id: string;
+  name: string;
+  version: string;
+  kind: "skill" | "rule" | "playbook" | "library_spec";
+  description: string;
+  instructions: string;
+  paths: string[];
+  triggers: string[];
+  dependencies: string[];
+  tags: string[];
+  author: string;
+  sha256: string;
+  status: "draft" | "verified" | "deprecated" | "quarantined";
+  lint_score: number;
+  security_clean: boolean;
+  last_eval_delta_pct: number | null;
+  activation_count: number;
+  est_tokens: number;
+  tile_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SkillTileListResponse {
+  count: number;
+  summary: {
+    total: number;
+    verified: number;
+    quarantined: number;
+    total_activations: number;
+    avg_eval_delta_pct: number;
+  };
+  tiles: SkillTileRecord[];
+}
+
+export interface TileLintReport {
+  tile_name: string;
+  valid: boolean;
+  score: number;
+  errors: string[];
+  warnings: string[];
+  est_tokens: number;
+  sha256: string;
+}
+
+export interface TileSecurityScanReport {
+  tile_name: string;
+  clean: boolean;
+  risk_level: "low" | "medium" | "high" | "critical";
+  findings: Array<{
+    rule_id: string;
+    severity: string;
+    message: string;
+    snippet: string;
+  }>;
+}
+
+export interface SkillEvalScenarioResult {
+  scenario_id: string;
+  title: string;
+  category: string;
+  baseline_passed: boolean;
+  with_skill_passed: boolean;
+  matched_signals: string[];
+  baseline_tokens: number;
+  with_skill_tokens: number;
+  baseline_turns: number;
+  with_skill_turns: number;
+}
+
+export interface SkillEvalRunRecord {
+  eval_id: string;
+  tenant_id: string;
+  tile_id: string;
+  tile_name: string;
+  tile_version: string;
+  baseline_pass_rate: number;
+  with_skill_pass_rate: number;
+  delta_success_pct: number;
+  baseline_avg_tokens: number;
+  with_skill_avg_tokens: number;
+  delta_tokens: number;
+  baseline_avg_turns: number;
+  with_skill_avg_turns: number;
+  delta_turns: number;
+  verdict: "approved" | "rejected";
+  scenarios: SkillEvalScenarioResult[];
+  evaluated_at: string;
+}
+
+export interface InstallTileResponse {
+  dry_run: boolean;
+  tile_name: string;
+  version: string;
+  sha256: string;
+  files: string[];
+  lock_entry: Record<string, unknown>;
+  activation_count: number;
+}
+
+export interface MCPGatewayToolItem {
+  name: string;
+  description: string;
+  namespace: string;
+  owner: string;
+  source_kind: string;
+  source_ref: string;
+  tags: string[];
+  approved: boolean;
+  approved_by: string | null;
+  approved_at: string | null;
+  category: "auto_discovered" | "platform";
+}
+
+export interface MCPToolsCatalogResponse {
+  gateway_available: boolean;
+  pending_count: number;
+  approved_count: number;
+  tools: MCPGatewayToolItem[];
+}
+
+export interface SpecInterviewQuestion {
+  question_id: string;
+  category: string;
+  question: string;
+  why_it_matters: string;
+  suggested_answer: string;
+}
+
+export interface SpecInterviewResponse {
+  spec_id: string;
+  readiness: string;
+  question_count: number;
+  questions: SpecInterviewQuestion[];
+  applied_changes: string[];
+  spec: ProductSpecRecord;
+}
+
+export interface SpecEvalCriterionResult {
+  criterion_index: number;
+  criterion: string;
+  status: "pass" | "partial" | "fail";
+  score: number;
+  matched_keywords: string[];
+  evidence: string;
+}
+
+export interface SpecDrivenEvalResponse {
+  spec_id: string;
+  spec_title: string;
+  spec_compliance_score: number;
+  passed_count: number;
+  partial_count: number;
+  failed_count: number;
+  has_tests: boolean;
+  recommendation: "ship" | "needs_work" | "blocked";
+  criteria_results: SpecEvalCriterionResult[];
+  drift_warnings: string[];
+}
+
+export interface SpecGitSyncResponse {
+  direction: string;
+  dry_run: boolean;
+  file_path: string;
+  exists_in_git: boolean;
+  synced: boolean;
+  drift_status: string;
+  markdown_preview: string;
+  spec: ProductSpecRecord;
+}

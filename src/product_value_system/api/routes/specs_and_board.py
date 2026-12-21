@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -128,6 +129,27 @@ class SyncExternalTrackerRequest(BaseModel):
 
     provider: str = Field(pattern="^(linear|jira|github_issues)$")
     project_key: str = Field(default="PVS", min_length=1, max_length=64)
+
+
+class SpecInterviewRequest(BaseModel):
+    """Payload for Wave 17 Clarifying Interview Gate (generate questions or apply answers)."""
+
+    answers: dict[str, str] = Field(default_factory=dict)
+
+
+class SpecEvalRequest(BaseModel):
+    """Payload for Wave 17 ``spec-driven-eval`` criterion-by-criterion PR verification."""
+
+    diff_text: str = Field(default="", max_length=50000)
+    changed_files: list[str] = Field(default_factory=list)
+    implementation_summary: str = Field(default="", max_length=4000)
+
+
+class SpecGitSyncRequest(BaseModel):
+    """Payload for Wave 17 Spec-Anchored Hybrid sync between DB Specs and ``docs/specs/*.md``."""
+
+    direction: str = Field(default="export_to_git", pattern="^(export_to_git|import_from_git)$")
+    dry_run: bool = True
 
 
 def _score_spec_completeness(spec: ProductSpecRecord) -> tuple[float, list[dict[str, Any]]]:
@@ -769,6 +791,110 @@ def _register_board_routes(
         }
 
 
+def _register_wave17_spec_anchored_routes(
+    router: APIRouter,
+    *,
+    delivery_store: Any,
+    audit_logger: AuditLogger | None,
+    repo_root: Path,
+    require_fn: Any,
+) -> None:
+    """Register Wave 17 Clarifying Interview Gate, spec-driven-eval, and Git Spec Sync routes."""
+    from product_value_system.spec_kit.anchored_sync import (
+        apply_interview_answers,
+        evaluate_spec_driven_pr,
+        generate_spec_interview,
+        sync_spec_with_git_markdown,
+    )
+
+    @router.post("/specs/{spec_id}/interview")
+    async def run_spec_interview_gate(
+        spec_id: str,
+        body: SpecInterviewRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Generate clarifying questions or apply submitted answers to sharpen a Spec."""
+        ctx = await require_fn(request, response, "runs:write")
+        rec = await delivery_store.get_spec(spec_id, tenant_id=ctx.tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Spec not found")
+
+        applied: list[str] = []
+        if body.answers:
+            rec, applied = apply_interview_answers(rec, body.answers)
+            rec.completeness_score, rec.validation_issues = _score_spec_completeness(rec)
+            rec = await delivery_store.upsert_spec(rec)
+            await _audit_delivery_event(
+                audit_logger,
+                ctx,
+                "spec.interview.apply",
+                "spec",
+                rec.spec_id,
+                {"applied_count": len(applied), "completeness": rec.completeness_score},
+            )
+        interview = generate_spec_interview(rec)
+        return {
+            **interview,
+            "applied_changes": applied,
+            "spec": rec.to_dict(),
+        }
+
+    @router.post("/specs/{spec_id}/eval")
+    async def run_spec_driven_eval(
+        spec_id: str,
+        body: SpecEvalRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Evaluate a PR diff/files criterion-by-criterion against Spec Acceptance Criteria."""
+        ctx = await require_fn(request, response, "runs:write")
+        rec = await delivery_store.get_spec(spec_id, tenant_id=ctx.tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Spec not found")
+        report = evaluate_spec_driven_pr(
+            rec,
+            diff_text=body.diff_text,
+            changed_files=body.changed_files,
+            implementation_summary=body.implementation_summary,
+        )
+        await _audit_delivery_event(
+            audit_logger,
+            ctx,
+            "spec.driven_eval",
+            "spec",
+            rec.spec_id,
+            {
+                "score": report["spec_compliance_score"],
+                "recommendation": report["recommendation"],
+            },
+        )
+        return report
+
+    @router.post("/specs/{spec_id}/sync-git")
+    async def sync_spec_git_markdown(
+        spec_id: str,
+        body: SpecGitSyncRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Bidirectionally sync a DB Spec with ``docs/specs/SPEC-*.md`` (Spec-Anchored Hybrid)."""
+        ctx = await require_fn(request, response, "runs:write")
+        rec = await delivery_store.get_spec(spec_id, tenant_id=ctx.tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="Spec not found")
+        sync_result = sync_spec_with_git_markdown(
+            rec,
+            repo_root=repo_root,
+            direction=body.direction,
+            dry_run=body.dry_run,
+        )
+        if body.direction == "import_from_git" and not body.dry_run and sync_result.get("synced"):
+            rec.completeness_score, rec.validation_issues = _score_spec_completeness(rec)
+            rec = await delivery_store.upsert_spec(rec)
+        return {**sync_result, "spec": rec.to_dict()}
+
+
 def create_specs_and_board_router(
     *,
     delivery_store: Any,
@@ -779,9 +905,13 @@ def create_specs_and_board_router(
     workflow_engine: Any | None = None,
     context_graph: EngineeringContextGraph | None = None,
     live_assist: Any | None = None,
+    default_repo_root: Path | str | None = None,
 ) -> APIRouter:
     """Create authenticated Spec Studio, ADR, and Product Delivery Board router."""
     limiter = rate_limiter or DistributedRateLimiter()
+    resolved_root = (
+        Path(default_repo_root).resolve() if default_repo_root is not None else Path.cwd()
+    )
     router = APIRouter(prefix="/api/v1", tags=["specs-and-board"])
 
     async def _require(request: Request, response: Response, permission: str) -> TenantContext:
@@ -800,6 +930,13 @@ def create_specs_and_board_router(
         delivery_store=delivery_store,
         audit_logger=audit_logger,
         live_assist=live_assist,
+        require_fn=_require,
+    )
+    _register_wave17_spec_anchored_routes(
+        router,
+        delivery_store=delivery_store,
+        audit_logger=audit_logger,
+        repo_root=resolved_root,
         require_fn=_require,
     )
     _register_board_routes(

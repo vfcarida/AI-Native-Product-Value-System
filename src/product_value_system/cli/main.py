@@ -37,6 +37,7 @@ from product_value_system.cli.commands_p2 import (
     register_p2_subparsers,
     route_command,
     serve_command,
+    skill_command,
     worker_command,
 )
 
@@ -1320,6 +1321,7 @@ def main(argv: list[str] | None = None) -> int:
         "ops": ops_command,
         "mcp-serve": mcp_serve_command,
         "readiness": readiness_command,
+        "skill": skill_command,
     }
 
     try:

@@ -622,6 +622,24 @@ def _build_idp_store(database_url: str, store: DurableRunStore) -> Any:
     return SQLiteIDPStore(database_url.removeprefix("sqlite:///"))
 
 
+def _build_skill_registry_store(database_url: str, store: DurableRunStore) -> Any:
+    """Instantiate ``PostgresSkillRegistryStore`` or ``SQLiteSkillRegistryStore``."""
+    from product_value_system.fabric.skill_registry import (
+        PostgresSkillRegistryStore,
+        SQLiteSkillRegistryStore,
+    )
+
+    if isinstance(store, PostgresDurableRunStore):
+        return PostgresSkillRegistryStore(database_url)
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            return SQLiteSkillRegistryStore(str(store_path))
+    if not database_url or database_url == ":memory:":
+        return SQLiteSkillRegistryStore(":memory:")
+    return SQLiteSkillRegistryStore(database_url.removeprefix("sqlite:///"))
+
+
 def _resolve_platform_stores(
     cfg: ProductionSettings,
     store: DurableRunStore,
@@ -645,6 +663,7 @@ def _mount_product_platform_routers(
     product_store: Any | None,
     delivery_store: Any | None,
     idp_store: Any | None,
+    skill_registry_store: Any | None,
     mcp_server: Any | None,
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
@@ -653,6 +672,7 @@ def _mount_product_platform_routers(
     github_app: Any | None,
     idp_event_bus: Any | None,
     idp_scheduler: Any | None,
+    repo_root: Path,
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter,
     audit: AuditLogger | None,
@@ -709,6 +729,7 @@ def _mount_product_platform_routers(
                 workflow_engine=workflow_engine,
                 context_graph=context_graph,
                 live_assist=live_assist,
+                default_repo_root=repo_root,
             )
         )
         app.include_router(
@@ -751,6 +772,19 @@ def _mount_product_platform_routers(
         if callable(reg_fn):
             reg_fn(_CatalogSearchTool(idp_store), tags=("catalog", "context-lake"))
             reg_fn(_CatalogScorecardsTool(idp_store), tags=("scorecards", "context-lake"))
+    if skill_registry_store is not None:
+        from product_value_system.api.routes.registry import create_registry_router
+
+        app.include_router(
+            create_registry_router(
+                registry_store=skill_registry_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                mcp_gateway=mcp_server,
+                default_repo_root=repo_root,
+            )
+        )
 
 
 async def _maybe_await(obj: Any, *method_names: str) -> None:
@@ -1038,6 +1072,7 @@ def _build_lifespan(
     delivery_store: Any | None = None,
     idp_store: Any | None = None,
     idp_scheduler: Any | None = None,
+    skill_registry_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -1059,6 +1094,7 @@ def _build_lifespan(
         await _maybe_await(product_store, "initialize")
         await _maybe_await(delivery_store, "initialize")
         await _maybe_await(idp_store, "initialize")
+        await _maybe_await(skill_registry_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -1075,6 +1111,7 @@ def _build_lifespan(
             await _maybe_await(worker, "stop")
             await job_queue.close()
             await _maybe_await(idp_store, "close")
+            await _maybe_await(skill_registry_store, "close")
             await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
@@ -1258,6 +1295,11 @@ def create_production_app(
     active_product_store, active_delivery_store, active_idp_store = _resolve_platform_stores(
         cfg, store, product_store, delivery_store, idp_store
     )
+    active_skill_registry_store = (
+        _build_skill_registry_store(cfg.database_url, store)
+        if cfg.enable_product_platform
+        else None
+    )
     active_idp_event_bus: Any | None = None
     active_idp_scheduler: Any | None = None
     if active_idp_store is not None:
@@ -1321,6 +1363,7 @@ def create_production_app(
         product_store=active_product_store,
         delivery_store=active_delivery_store,
         idp_store=active_idp_store,
+        skill_registry_store=active_skill_registry_store,
         mcp_server=active_mcp,
         run_store=store,
         workflow_engine=active_workflow_engine,
@@ -1329,6 +1372,7 @@ def create_production_app(
         github_app=active_github_app,
         idp_event_bus=active_idp_event_bus,
         idp_scheduler=active_idp_scheduler,
+        repo_root=resolved_repo_root,
         authenticator=authenticator,
         rate_limiter=rate_limiter,
         audit=active_audit,
@@ -1351,6 +1395,7 @@ def create_production_app(
         delivery_store=active_delivery_store,
         idp_store=active_idp_store,
         idp_scheduler=active_idp_scheduler,
+        skill_registry_store=active_skill_registry_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1370,6 +1415,7 @@ def create_production_app(
     app.state.product_store = active_product_store
     app.state.delivery_store = active_delivery_store
     app.state.idp_store = active_idp_store
+    app.state.skill_registry_store = active_skill_registry_store
     app.state.idp_event_bus = active_idp_event_bus
     app.state.idp_scheduler = active_idp_scheduler
     app.state.live_assist = active_live_assist

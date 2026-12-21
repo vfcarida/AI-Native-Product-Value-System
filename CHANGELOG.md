@@ -5,6 +5,23 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.0] - 2026-12-21
+
+### Added (Wave 17 — Skills & Context Tiles Registry, Empirical Task Evals, MCP AutoCrawler Console & Spec-Anchored Hybrid Sync)
+
+- **Versioned Skills & Context Tiles Registry + Alembic `014` RLS (`fabric/skill_registry.py`, `alembic/versions/014_wave17_skill_registry_rls.py`)**:
+  - Added multi-tenant `SQLiteSkillRegistryStore` + `PostgresSkillRegistryStore` (with PostgreSQL 16 Row-Level Security `app.current_tenant` via Alembic `014`) storing portable `tile.json` packages (`skill`, `rule`, `playbook`, `library_spec`) with semver, SHA-256 checksums, deterministic `pvs-skills.lock`, and 6 curated default tiles (including FastAPI/Pydantic v2, Next.js 15 Zero-Token BFF, and Alembic RLS Library Usage Specs).
+  - Added `lint_skill_tile` and `scan_skill_tile_security` (OWASP ASI01/ASI04 prompt injection, exfiltration, unsafe exec, hidden Unicode, and `HybridSecretDetector`), automatically quarantining malicious tiles and blocking install (`HTTP 409`).
+  - Dogfooded `.pvs/skills/security-guard/tile.json` and added CLI subcommand group `pvs skill {list,lint,scan,eval,install}`.
+- **Empirical `Baseline vs. With-Skill` Task Evaluator (`evaluation/skill_eval.py`)**:
+  - Added `SkillTaskEvaluator` comparing Baseline vs. With-Skill pass rate, tokens, and turns across domain scenarios, gating Registry promotion to `verified` on clean security scan and `delta_success_pct >= 0`.
+- **Spec-Anchored Hybrid Sync, Clarifying Interview Gate & `spec-driven-eval` (`spec_kit/anchored_sync.py`, `api/routes/specs_and_board.py`)**:
+  - Added `POST /api/v1/specs/{spec_id}/interview` (sequential clarifying questions closing resilience/SLO/RBAC/UX gaps and applying answers live into the Spec), `POST /api/v1/specs/{spec_id}/eval` (criterion-by-criterion PR compliance evaluation with drift warnings), and `POST /api/v1/specs/{spec_id}/sync-git` (bidirectional DB ↔ `docs/specs/SPEC-*.md` hybrid sync).
+- **Control Plane `/api/v1/registry/*` & Web Portal `/registry` + `/specs` Upgrades**:
+  - Added `/api/v1/registry/tiles/*` and live `MCPAutoCrawler` governance endpoints (`GET /api/v1/registry/mcp-tools`, `POST /api/v1/registry/mcp-tools/crawl`, `POST /api/v1/registry/mcp-tools/{tool_name}/{approve,revoke}`).
+  - Added `/registry` (**Context & Skills Registry Hub + Empirical Task Eval BarChart + MCP AutoCrawler Governance Console**) and upgraded `/specs` with **Spec Interview Gate**, **`spec-driven-eval`**, and **Spec-Anchored Git Sync** panels.
+  - Added `tests/unit/test_wave18_registry_and_spec_sync.py` and expanded Playwright Chromium E2E (`web/e2e/platform.spec.ts`) to **11 scenarios**.
+
 ## [5.7.0] - 2026-12-21
 
 ### Added (Wave 16 — Zero-FDE Onboarding, Open Factory Spec `factory.yaml`, 7-Pillar Agent Readiness Grader & Context X-Ray / Cost-per-PR)

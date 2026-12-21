@@ -326,6 +326,27 @@ def register_p2_subparsers(subparsers: argparse._SubParsersAction[argparse.Argum
         help="Emit machine-readable JSON readiness report",
     )
 
+    # 11. pvs skill (Wave 17 — Versioned Skills & Context Tiles Registry CLI)
+    skill_parser = subparsers.add_parser(
+        "skill",
+        help="Manage, lint, security-scan, eval, and install versioned Skills & Context Tiles",
+    )
+    skill_sub = skill_parser.add_subparsers(dest="skill_action")
+    for act, desc in (
+        ("list", "List in-repo & built-in Context Tiles"),
+        ("lint", "Validate tile.json / SKILL.md structure, semver, and token budget"),
+        ("scan", "Run OWASP prompt-injection, exfiltration, and secret scan on tiles"),
+        ("eval", "Run empirical Baseline vs. With-Skill Task Eval on a tile"),
+        ("install", "Install a curated Context Tile into .pvs/skills/ and pvs-skills.lock"),
+    ):
+        sp = skill_sub.add_parser(act, help=desc)
+        if act in {"eval", "install"}:
+            sp.add_argument("tile_name", help="Target tile slug name (e.g. fastapi-async-patterns)")
+        if act == "install":
+            sp.add_argument("--dry-run", action="store_true", dest="dry_run", default=False)
+        sp.add_argument("--path", type=Path, default=Path("."), help="Repository root (default: .)")
+        sp.add_argument("--json", action="store_true", dest="as_json", default=False)
+
 
 def doctor_command(args: argparse.Namespace) -> int:
     """Execute ``pvs doctor`` diagnostics."""
@@ -489,21 +510,26 @@ def worker_command(args: argparse.Namespace) -> int:
     import sys
 
     engine = (
-        getattr(args, "engine", None) or os.environ.get("PVS_WORKFLOW_ENGINE", "local")
-    ).strip().lower()
+        (getattr(args, "engine", None) or os.environ.get("PVS_WORKFLOW_ENGINE", "local"))
+        .strip()
+        .lower()
+    )
     executor_mode = (
-        getattr(args, "executor", None) or os.environ.get("PVS_WORKER_EXECUTOR", "orchestrated")
-    ).strip().lower()
+        (getattr(args, "executor", None) or os.environ.get("PVS_WORKER_EXECUTOR", "orchestrated"))
+        .strip()
+        .lower()
+    )
     provider = (
-        getattr(args, "provider", None) or os.environ.get("PVS_MODEL_PROVIDER", "auto")
-    ).strip().lower()
+        (getattr(args, "provider", None) or os.environ.get("PVS_MODEL_PROVIDER", "auto"))
+        .strip()
+        .lower()
+    )
     temporal_address = (
         getattr(args, "temporal_address", None)
         or os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
     ).strip()
     temporal_namespace = (
-        getattr(args, "temporal_namespace", None)
-        or os.environ.get("TEMPORAL_NAMESPACE", "default")
+        getattr(args, "temporal_namespace", None) or os.environ.get("TEMPORAL_NAMESPACE", "default")
     ).strip()
     task_queue = (
         getattr(args, "task_queue", None)
@@ -631,8 +657,7 @@ def worker_command(args: argparse.Namespace) -> int:
                 return
             worker_inst.start()
             print(
-                f"PVS local durable worker started (executor={executor_mode}, "
-                f"provider={provider})"
+                f"PVS local durable worker started (executor={executor_mode}, provider={provider})"
             )
             await asyncio.Event().wait()
         finally:
@@ -795,4 +820,101 @@ def readiness_command(args: argparse.Namespace) -> int:
     )
     for pillar in report.pillars:
         print(f"  - {pillar.title}: {pillar.score}/100 [{pillar.status}]")
+    return EXIT_OK
+
+
+def _collect_cli_tiles(repo_root: Path) -> list[Any]:
+    """Merge discovered repo-local tiles with curated built-in Registry tiles."""
+    from product_value_system.fabric.skill_registry import discover_repo_tiles, seed_default_tiles
+
+    by_name = {t.name: t for t in seed_default_tiles("local")}
+    for local_tile in discover_repo_tiles(repo_root, tenant_id="local"):
+        by_name[local_tile.name] = local_tile
+    return sorted(by_name.values(), key=lambda t: t.name)
+
+
+def _skill_eval_or_install(args: argparse.Namespace, action: str, tiles: list[Any]) -> int:
+    """Handle ``pvs skill eval <name>`` and ``pvs skill install <name>``."""
+    from product_value_system.evaluation.skill_eval import SkillTaskEvaluator
+    from product_value_system.fabric.skill_registry import install_tile_to_repo
+
+    target_name = str(getattr(args, "tile_name", "")).strip().lower()
+    tile = next((t for t in tiles if t.name == target_name), None)
+    if tile is None:
+        print(f"ERROR: Unknown tile '{target_name}'.")
+        return 1
+
+    if action == "eval":
+        ev = SkillTaskEvaluator().evaluate(tile)
+        if getattr(args, "as_json", False):
+            print(json.dumps(ev.to_dict(), indent=2))
+        else:
+            print(
+                f"Skill Eval [{tile.name} v{tile.version}]: baseline={ev.baseline_pass_rate:.1f}% "
+                f"-> with_skill={ev.with_skill_pass_rate:.1f}% "
+                f"(delta={ev.delta_success_pct:+.1f}%, verdict={ev.verdict})"
+            )
+        return EXIT_OK if ev.verdict == "approved" else EXIT_HEALTH_FAILURE
+
+    res = install_tile_to_repo(
+        tile, Path(getattr(args, "path", Path("."))), dry_run=bool(getattr(args, "dry_run", False))
+    )
+    if getattr(args, "as_json", False):
+        print(json.dumps(res, indent=2))
+    else:
+        mode = "Preview" if res["dry_run"] else "Installed"
+        print(f"{mode}: {tile.name}@{tile.version} -> {', '.join(res['files'])}")
+    return EXIT_OK
+
+
+def _skill_lint(tiles: list[Any], *, as_json: bool) -> int:
+    """Handle ``pvs skill lint``."""
+    from product_value_system.fabric.skill_registry import lint_skill_tile
+
+    reports = [lint_skill_tile(t).to_dict() for t in tiles]
+    all_ok = all(r["valid"] for r in reports)
+    if as_json:
+        print(json.dumps({"all_valid": all_ok, "reports": reports}, indent=2))
+    else:
+        for r in reports:
+            print(f"  [{'OK' if r['valid'] else 'FAIL'}] {r['tile_name']}: {r['score']}/100")
+    return EXIT_OK if all_ok else EXIT_HEALTH_FAILURE
+
+
+def _skill_scan(tiles: list[Any], *, as_json: bool) -> int:
+    """Handle ``pvs skill scan``."""
+    from product_value_system.fabric.skill_registry import scan_skill_tile_security
+
+    scans = [scan_skill_tile_security(t.instructions, tile_name=t.name).to_dict() for t in tiles]
+    all_clean = all(s["clean"] for s in scans)
+    if as_json:
+        print(json.dumps({"all_clean": all_clean, "scans": scans}, indent=2))
+    else:
+        for s in scans:
+            print(
+                f"  [{'CLEAN' if s['clean'] else 'RISK'}] {s['tile_name']} "
+                f"(risk={s['risk_level']}, findings={len(s['findings'])})"
+            )
+    return EXIT_OK if all_clean else EXIT_HEALTH_FAILURE
+
+
+def skill_command(args: argparse.Namespace) -> int:
+    """Execute ``pvs skill {list,lint,scan,eval,install}`` (Wave 17)."""
+    action = str(getattr(args, "skill_action", None) or "list").strip().lower()
+    tiles = _collect_cli_tiles(Path(getattr(args, "path", Path("."))))
+    as_json = bool(getattr(args, "as_json", False))
+
+    if action in {"eval", "install"}:
+        return _skill_eval_or_install(args, action, tiles)
+    if action == "lint":
+        return _skill_lint(tiles, as_json=as_json)
+    if action == "scan":
+        return _skill_scan(tiles, as_json=as_json)
+
+    if as_json:
+        print(json.dumps({"count": len(tiles), "tiles": [t.to_dict() for t in tiles]}, indent=2))
+    else:
+        print(f"Context & Skills Registry ({len(tiles)} tiles):")
+        for t in tiles:
+            print(f"  - {t.name}@{t.version} [{t.kind}] ({t.status}) — {t.description[:72]}")
     return EXIT_OK

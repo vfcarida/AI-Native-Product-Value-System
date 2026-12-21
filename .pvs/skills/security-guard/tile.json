@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "pvs.tile/v1",
+  "name": "security-guard",
+  "version": "1.1.0",
+  "kind": "skill",
+  "description": "Enforce OWASP LLM Top 10, secret hygiene, and fail-closed authorization checks on changed code.",
+  "author": "appsec-team",
+  "paths": [
+    "src/**/*.py",
+    "web/src/**/*.ts",
+    "web/src/**/*.tsx"
+  ],
+  "triggers": [
+    "security",
+    "auth",
+    "webhook",
+    "cedar"
+  ],
+  "dependencies": [],
+  "tags": [
+    "owasp",
+    "security",
+    "cedar"
+  ],
+  "status": "verified"
+}
