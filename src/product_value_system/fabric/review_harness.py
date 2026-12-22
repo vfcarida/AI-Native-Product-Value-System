@@ -386,9 +386,10 @@ class ReadOnlyReviewHarness:
         skills_loaded: list[str] = []
         wrapped_up = False
 
-        # Stage 1: General Review (changed lines + optional external read-only reviewer)
+        # Stage 1: General Review + Wave 18 Anthropic Anti-Shortcut & AST Assertion Guards
         stages_executed.append("general")
         raw_findings.extend(self._run_stage_general(added_by_file))
+        raw_findings.extend(self._run_stage_verification_guards(file_patches))
         if self.external_reviewer is not None:
             raw_findings.extend(await self.external_reviewer(file_patches, resolved, toolbox))
 
@@ -485,6 +486,30 @@ class ReadOnlyReviewHarness:
                         )
                     )
         return findings
+
+    @staticmethod
+    def _run_stage_verification_guards(
+        file_patches: dict[str, str],
+    ) -> list[ReviewHarnessFinding]:
+        """Run Anthropic Assertion Integrity & Anti-Shortcut guards on PR diffs."""
+        from product_value_system.fabric.verification_guards import VerificationGuardSuite
+
+        report = VerificationGuardSuite.evaluate_patches(file_patches)
+        return [
+            ReviewHarnessFinding(
+                finding_id=_finding_id(v.rule_id, v.file_path, v.line),
+                stage="general",
+                rule_id=v.rule_id,
+                severity=v.severity,
+                file_path=v.file_path,
+                line=v.line,
+                title=v.title,
+                message=v.message,
+                remediation=v.remediation,
+                code_excerpt=v.excerpt,
+            )
+            for v in report.all_violations
+        ]
 
     def _run_stage_global_skills(
         self,

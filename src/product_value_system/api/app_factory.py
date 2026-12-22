@@ -640,6 +640,26 @@ def _build_skill_registry_store(database_url: str, store: DurableRunStore) -> An
     return SQLiteSkillRegistryStore(database_url.removeprefix("sqlite:///"))
 
 
+def _build_wave18_stores(database_url: str, store: DurableRunStore) -> tuple[Any, Any]:
+    """Instantiate Mission and Shadow Parity stores with SQLite/PostgreSQL RLS parity."""
+    from product_value_system.fabric.missions import PostgresMissionStore, SQLiteMissionStore
+    from product_value_system.fabric.shadow_verifier import (
+        PostgresShadowParityStore,
+        SQLiteShadowParityStore,
+    )
+
+    if isinstance(store, PostgresDurableRunStore):
+        return PostgresMissionStore(database_url), PostgresShadowParityStore(database_url)
+    path_str = ":memory:"
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            path_str = str(store_path)
+    elif database_url and database_url != ":memory:":
+        path_str = database_url.removeprefix("sqlite:///")
+    return SQLiteMissionStore(path_str), SQLiteShadowParityStore(path_str)
+
+
 def _resolve_platform_stores(
     cfg: ProductionSettings,
     store: DurableRunStore,
@@ -664,6 +684,7 @@ def _mount_product_platform_routers(
     delivery_store: Any | None,
     idp_store: Any | None,
     skill_registry_store: Any | None,
+    mission_store: Any | None,
     mcp_server: Any | None,
     run_store: DurableRunStore | None,
     workflow_engine: Any | None,
@@ -785,6 +806,19 @@ def _mount_product_platform_routers(
                 default_repo_root=repo_root,
             )
         )
+    if mission_store is not None:
+        from product_value_system.api.routes.missions import create_missions_router
+
+        app.include_router(
+            create_missions_router(
+                mission_store=mission_store,
+                authenticator=authenticator,
+                rate_limiter=rate_limiter,
+                audit_logger=audit,
+                delivery_store=delivery_store,
+                idp_event_bus=idp_event_bus,
+            )
+        )
 
 
 async def _maybe_await(obj: Any, *method_names: str) -> None:
@@ -898,6 +932,7 @@ def _mount_control_plane_routers(
     idp_store: Any | None = None,
     delivery_store: Any | None = None,
     idp_event_bus: Any | None = None,
+    shadow_store: Any | None = None,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
     if cfg.enable_control_plane:
@@ -1000,6 +1035,7 @@ def _mount_control_plane_routers(
                 delivery_store=delivery_store,
                 run_store=store,
                 mcp_server=active_mcp,
+                shadow_store=shadow_store,
             )
         )
 
@@ -1073,6 +1109,8 @@ def _build_lifespan(
     idp_store: Any | None = None,
     idp_scheduler: Any | None = None,
     skill_registry_store: Any | None = None,
+    mission_store: Any | None = None,
+    shadow_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -1095,6 +1133,8 @@ def _build_lifespan(
         await _maybe_await(delivery_store, "initialize")
         await _maybe_await(idp_store, "initialize")
         await _maybe_await(skill_registry_store, "initialize")
+        await _maybe_await(mission_store, "initialize")
+        await _maybe_await(shadow_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -1112,6 +1152,8 @@ def _build_lifespan(
             await job_queue.close()
             await _maybe_await(idp_store, "close")
             await _maybe_await(skill_registry_store, "close")
+            await _maybe_await(mission_store, "close")
+            await _maybe_await(shadow_store, "close")
             await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
@@ -1300,6 +1342,11 @@ def create_production_app(
         if cfg.enable_product_platform
         else None
     )
+    active_mission_store, active_shadow_store = (
+        _build_wave18_stores(cfg.database_url, store)
+        if cfg.enable_product_platform
+        else (None, None)
+    )
     active_idp_event_bus: Any | None = None
     active_idp_scheduler: Any | None = None
     if active_idp_store is not None:
@@ -1350,6 +1397,7 @@ def create_production_app(
         idp_store=active_idp_store,
         delivery_store=active_delivery_store,
         idp_event_bus=active_idp_event_bus,
+        shadow_store=active_shadow_store,
     )
     from product_value_system.gateway.live_assist import LiveModelAssist
 
@@ -1364,6 +1412,7 @@ def create_production_app(
         delivery_store=active_delivery_store,
         idp_store=active_idp_store,
         skill_registry_store=active_skill_registry_store,
+        mission_store=active_mission_store,
         mcp_server=active_mcp,
         run_store=store,
         workflow_engine=active_workflow_engine,
@@ -1396,6 +1445,8 @@ def create_production_app(
         idp_store=active_idp_store,
         idp_scheduler=active_idp_scheduler,
         skill_registry_store=active_skill_registry_store,
+        mission_store=active_mission_store,
+        shadow_store=active_shadow_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1416,6 +1467,8 @@ def create_production_app(
     app.state.delivery_store = active_delivery_store
     app.state.idp_store = active_idp_store
     app.state.skill_registry_store = active_skill_registry_store
+    app.state.mission_store = active_mission_store
+    app.state.shadow_store = active_shadow_store
     app.state.idp_event_bus = active_idp_event_bus
     app.state.idp_scheduler = active_idp_scheduler
     app.state.live_assist = active_live_assist

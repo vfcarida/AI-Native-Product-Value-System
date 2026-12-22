@@ -30,6 +30,7 @@ import {
   Package,
   PlayCircle,
   Plug,
+  Rocket,
   Search,
   ShieldCheck,
   Sparkles,
@@ -74,6 +75,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/memory", label: "Memory & Graph", icon: Brain, group: "discover", focus: ["all", "product", "engineering"] },
   { href: "/specs", label: "Spec Studio & ADRs", icon: FileText, group: "build", focus: ["all", "product", "engineering"] },
   { href: "/board", label: "Delivery Board", icon: Kanban, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/missions", label: "Mission Control", icon: Rocket, group: "build", focus: ["all", "engineering"] },
   { href: "/runs/new", label: "Run Launcher", icon: PlayCircle, group: "build", focus: ["all", "engineering"] },
   { href: "/approvals", label: "HITL Approvals", icon: CheckSquare, group: "build", focus: ["all", "engineering", "governance"] },
   { href: "/fabric", label: "AI Fabric", icon: Cpu, group: "build", focus: ["all", "engineering"] },
@@ -477,7 +479,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Agentic Product &amp; IDP v5.8
+                    Agentic Product &amp; IDP v5.9
                   </div>
                 </div>
               </div>

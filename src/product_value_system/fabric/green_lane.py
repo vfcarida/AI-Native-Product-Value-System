@@ -59,6 +59,7 @@ class GreenLaneInput:
     security_clean: bool = True
     secrets_found: int = 0
     owasp_violations: tuple[str, ...] = ()
+    verification_guard_blocking: int = 0
     tenant_id: str = "default"
     actor: str = "green-lane-bot"
 
@@ -142,6 +143,13 @@ class GreenLaneEngine:
 
         self._check_review_signal(req, checks, reasons)
         self._check_security_signal(req, checks, reasons)
+        guard_ok = req.verification_guard_blocking == 0
+        checks["verification_guards_clean"] = guard_ok
+        if not guard_ok:
+            reasons.append(
+                f"Assertion Integrity / Anti-Shortcut guard flagged "
+                f"{req.verification_guard_blocking} blocking violation(s)"
+            )
         risk_tier = self._check_blast_radius(req, checks, reasons)
         self._check_cedar_policy(req, checks, reasons)
 

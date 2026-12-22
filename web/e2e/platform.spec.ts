@@ -375,4 +375,54 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(gitPreview).toBeVisible();
     await expect(gitPreview).toContainText("docs/specs/SPEC-");
   });
+
+  test("12 — Multiplayer Mission Control, Inline Split-Diff Re-Prompt, Shadow Parity Lab & Loops 2/5", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/missions");
+
+    // 1. Fleet Task Matrix & Seeded Multi-Milestone Mission with Inline Split-Diff Studio
+    await expect(page.getByTestId("fleet-task-matrix")).toBeVisible();
+    await expect(page.getByTestId("inline-split-diff-studio")).toBeVisible();
+
+    // 2. Mid-flight Pause -> Resume controls update mission status deterministically
+    await page.getByTestId("mission-pause-btn").click();
+    await expect(page.getByTestId("selected-mission-status")).toContainText(/paused/i);
+    await page.getByTestId("mission-resume-btn").click();
+    await expect(page.getByTestId("selected-mission-status")).toContainText(/working/i);
+
+    // 3. Moving-Target Parity Drift Watcher detects overlapping upstream change
+    await page.getByTestId("mission-moving-target-btn").click();
+    const driftBox = page.getByTestId("moving-target-alert-box");
+    await expect(driftBox).toBeVisible();
+    await expect(driftBox).toContainText(/main-head-9f2a1c/i);
+
+    // 4. Inline Split-Diff Comment triggers guarded 1-Click Agent Re-Prompt
+    await page.getByTestId("inline-diff-reprompt-btn").click();
+    const commentsList = page.getByTestId("inline-diff-comments-list");
+    await expect(commentsList).toBeVisible();
+    await expect(commentsList).toContainText(/re-prompt verified/i);
+
+    // 5. Navigate to /fabric: Shadow Differential Verification & Privacy-Safe Parity Lab
+    await page.goto("/fabric");
+    await expect(page.getByTestId("shadow-parity-lab")).toBeVisible();
+    await page.getByTestId("run-shadow-parity-btn").click();
+    const shadowResults = page.getByTestId("shadow-parity-results");
+    await expect(shadowResults).toBeVisible();
+    await expect(shadowResults).toContainText(/PRIVACY_SAFE/i);
+    await expect(shadowResults).toContainText(/encoding_mismatch/i);
+    await expect(shadowResults).toContainText(/pii_stripped/i);
+
+    // 6. Live Loop 2 (Self-Healing CI + AST Assertion Guard) & Loop 5 (Merge Queue)
+    await expect(page.getByTestId("loops-235-console")).toBeVisible();
+    await page.getByTestId("run-self-heal-ci-btn").click();
+    const ciResult = page.getByTestId("self-heal-ci-result");
+    await expect(ciResult).toBeVisible();
+    await expect(ciResult).toContainText(/invariants_passed:\s*false/i);
+
+    await page.getByTestId("submit-merge-queue-btn").click();
+    const mqResult = page.getByTestId("merge-queue-result");
+    await expect(mqResult).toBeVisible();
+    await expect(mqResult).toContainText(/verified-main:/i);
+  });
 });

@@ -77,6 +77,9 @@ class StranglerPlan:
     routing_plan: TrafficRoutingPlan
     total_estimated_effort_hours: int
     risk_assessment: str
+    boundary_tax_risk: str = "low"  # low | medium | high (Anthropic FFI boundary lesson)
+    boundary_recommendation: str = "incremental_acl_wrapper"
+    boundary_rationale: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize this ``StranglerPlan`` instance to a plain dictionary.
@@ -93,6 +96,9 @@ class StranglerPlan:
             "routing_plan": self.routing_plan.to_dict(),
             "total_estimated_effort_hours": self.total_estimated_effort_hours,
             "risk_assessment": self.risk_assessment,
+            "boundary_tax_risk": self.boundary_tax_risk,
+            "boundary_recommendation": self.boundary_recommendation,
+            "boundary_rationale": self.boundary_rationale,
         }
 
 
@@ -305,6 +311,7 @@ class StranglerPlanner:
         )
         risk_assessment = self._assess_risk(module, git_insights)
         priority_score = module.compute_priority(self.priority_weights)
+        tax_risk, tax_rec, tax_rationale = self.estimate_boundary_serialization_tax(module)
 
         return StranglerPlan(
             target_module=module,
@@ -315,6 +322,33 @@ class StranglerPlanner:
             routing_plan=routing_plan,
             total_estimated_effort_hours=sum(s.estimated_effort_hours for s in steps),
             risk_assessment=risk_assessment,
+            boundary_tax_risk=tax_risk,
+            boundary_recommendation=tax_rec,
+            boundary_rationale=tax_rationale,
+        )
+
+    @staticmethod
+    def estimate_boundary_serialization_tax(module: Module) -> tuple[str, str, str]:
+        """Flag chatty partial-rewrite boundaries (Anthropic FFI 8-10% boundary-tax lesson)."""
+        if module.coupling_score >= 0.7 and module.lines_of_code < 1500:
+            return (
+                "high",
+                "full_slice_rewrite",
+                "High coupling on a fine-grained slice risks chatty FFI/RPC serialization "
+                "overhead negating gains; prefer a coarse-grained request-slice rewrite "
+                "verified via Shadow Differential Parity.",
+            )
+        if module.coupling_score >= 0.45:
+            return (
+                "medium",
+                "shadow_verified_acl",
+                "Moderate cross-module coupling; deploy behind an Anti-Corruption Layer "
+                "with checkpoint-by-checkpoint Shadow Parity Gate (>= 99.5%) before cutover.",
+            )
+        return (
+            "low",
+            "incremental_acl_wrapper",
+            "Clean low-coupling boundary well suited for incremental Strangler Fig ACL.",
         )
 
     def _assess_risk(self, module: Module, git_insights: GitInsights) -> str:

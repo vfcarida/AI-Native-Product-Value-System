@@ -1,3 +1,21 @@
+# Release Notes: v5.9.0 (Wave 18 — Multiplayer Mission Control, Anthropic AST Verification Guards, Shadow Differential Parity Lab & Live Loops 2/5)
+
+**Date**: 2026-12-21  
+**Status**: v5.9.0 Verified Autonomous Software Factory & Migration Control Plane (Git-Worktree Missions + AST Anti-Shortcut Guards + Zero-PII Shadow Parity Cutover Gate + Live Loops 2/5)
+
+## Highlights Since v5.8.0 (Wave 18)
+
+1. **Anthropic AST Semantic Assertion Integrity & Anti-Shortcut Guards (`fabric/verification_guards.py`)**:
+   - Eliminate false-positive green suites by catching weakened assertions (`==` → `is not None`, `assert True`, dropped dict keys, `@pytest.mark.skip`) and production reward-hacking shortcuts (hardcoded fixture branches, checker suppressions, silent `except: pass`, oversized hardcoded tool/prompt blobs) directly inside **Loops 2, 3, and 4**.
+2. **Shadow Differential Verification & Privacy-Safe Parity Lab (`fabric/shadow_verifier.py`, `/fabric`)**:
+   - Run checkpoint-by-checkpoint differential verification between legacy and candidate implementations with strict side-effect isolation, Unicode escape drift detection, zero-PII SHA-256 structural diff fingerprinting, deduplicated bug clusters, synthetic Inner-Loop reproducers, `>= 99.5%` Cutover Parity Gate, and FFI/RPC **Boundary Serialization Tax** analysis in `StranglerPlanner`.
+3. **Multiplayer Mission Control & Inline Split-Diff Review Studio (`/missions`, `fabric/missions.py`, Alembic `015`)**:
+   - Orchestrate multi-milestone missions in isolated **Git Worktrees / MicroVMs** with clean-context sessions, live **Interactive Plan Editor**, mid-flight `pause / steer / resume / advance`, **Moving-Target Parity Drift Watcher**, and inline diff comments with **1-Click Guarded Agent Re-Prompt**.
+4. **Live Loop 2 (Self-Healing CI) & Loop 5 (Merge Queue `main → verified-main`) APIs & UI (`/fabric`)**:
+   - Execute real-time CI failure classification + AST invariant validation and Merge Queue traffic shaping + `verified-main` batch promotion directly via API and Portal — verified across **12 Chromium Playwright E2E scenarios** and **2 Enterprise OIDC PKCE E2E scenarios**.
+
+---
+
 # Release Notes: v5.8.0 (Wave 17 — Skills & Context Tiles Registry, Empirical Task Evals, MCP AutoCrawler Governance & Spec-Anchored Hybrid Sync)
 
 **Date**: 2026-12-21  

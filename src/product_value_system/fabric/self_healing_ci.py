@@ -199,6 +199,12 @@ class SelfHealingInvariants:
             violations.append(
                 f"Forbidden skip/xfail decorator added to test file '{path}'"
             )
+
+        # Wave 18 (Anthropic lesson): AST semantic assertion integrity check
+        from product_value_system.fabric.verification_guards import AssertionIntegrityGuard
+
+        for v in AssertionIntegrityGuard.inspect_file_pair(path, old_content, new_content):
+            violations.append(f"[{v.rule_id}] {v.title}: {v.message}")
         return violations
 
     @classmethod

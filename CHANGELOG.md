@@ -5,6 +5,24 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.0] - 2026-12-21
+
+### Added (Wave 18 — Multiplayer Mission Control, Anthropic AST Verification Guards, Shadow Differential Parity Lab & Live Loops 2/5)
+
+- **Anthropic AST Semantic Assertion Integrity & Anti-Shortcut Verification Guards (`fabric/verification_guards.py`)**:
+  - Added `AssertionIntegrityGuard` (Python AST comparison + unified-diff inspection) catching semantic assertion weakening (`==` → `is not None`/`isinstance`/`in (...)`), tautologies (`assert True`), dropped expected dictionary keys, and newly added skip/xfail markers.
+  - Added `AntiShortcutGuard` flagging AI reward-hacking in production diffs (hardcoded fixture/test-input branches, newly added `# noqa`/`# type: ignore`/`# nosec`/`// eslint-disable`/`pragma: no cover`, silent `except: pass`, and oversized hardcoded prompt/tool-description blobs).
+  - Embedded `VerificationGuardSuite` natively across **Loop 2** (`SelfHealingInvariants.detect_test_weakening`), **Loop 3** (`ReadOnlyReviewHarness` Stage 1), and **Loop 4** (`GreenLaneEngine` `verification_guards_clean` gate).
+- **Shadow Differential Verification Engine, Zero-PII Fingerprinting & Boundary Serialization Tax (`fabric/shadow_verifier.py`, `brownfield/strangler_planner.py`)**:
+  - Added checkpoint-by-checkpoint `ShadowDifferentialVerifier` with strict `side_effects_isolated` enforcement, Unicode escape (`\uXXXX`) vs. UTF-8 `encoding_mismatch` detection, zero-PII 16-char SHA-256 structural diff fingerprinting, bug cluster deduplication, synthetic Inner-Loop reproducers, `>= 99.5%` Cutover Parity Gate, and multi-tenant `SQLiteShadowParityStore` / `PostgresShadowParityStore`.
+  - Added `StranglerPlanner.estimate_boundary_serialization_tax` flagging chatty partial-rewrite boundaries (`full_slice_rewrite` vs. `shadow_verified_acl` vs. `incremental_acl_wrapper`).
+- **Multi-Milestone Mission Engine, Git-Worktree Isolation & Alembic `015` RLS (`fabric/missions.py`, `alembic/versions/015_wave18_missions_and_shadow_rls.py`)**:
+  - Added multi-tenant `SQLiteMissionStore` + `PostgresMissionStore` (with PostgreSQL 16 RLS on `fabric_missions` and `shadow_parity_runs` via Alembic `015`), clean-context Git-Worktree / MicroVM milestones, mid-flight `pause / resume / steer / advance / cancel`, Inline Split-Diff comments with guarded 1-Click Agent Re-Prompt, and Moving-Target Parity Drift Watcher.
+- **Control Plane APIs & Next.js Portal (`/missions` + `/fabric` Upgrade)**:
+  - Mounted `/api/v1/missions/*` (`api/routes/missions.py`) and Wave 18 endpoints under `/api/v1/fabric/{verify/guards,shadow/verify,shadow/runs,ci/self-heal,merge-queue/status,merge-queue/submit}` with BFF proxy allowlist updates.
+  - Added **`/missions` Multiplayer Mission Control & Inline Split-Diff Studio** and upgraded `/fabric` with **Shadow Differential Verification & Privacy-Safe Parity Lab** and **Live Loop 2 / Loop 5 Consoles**.
+  - Added `tests/unit/test_wave19_missions_shadow_and_guards.py` and expanded Playwright Chromium E2E (`web/e2e/platform.spec.ts`) to **12 scenarios**.
+
 ## [5.8.0] - 2026-12-21
 
 ### Added (Wave 17 — Skills & Context Tiles Registry, Empirical Task Evals, MCP AutoCrawler Console & Spec-Anchored Hybrid Sync)

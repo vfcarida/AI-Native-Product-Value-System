@@ -50,6 +50,10 @@ import type {
   IntegrationRecord,
   MCPToolsCatalogResponse,
   MemoryListResponse,
+  MergeQueueStateResponse,
+  MissionListResponse,
+  MissionMilestone,
+  MissionRecord,
   MyWorkInboxResponse,
   OutcomesListResponse,
   PowerAnalysisResponse,
@@ -66,8 +70,10 @@ import type {
   ScorecardEvalResponse,
   ScorecardPreviewResponse,
   ScorecardRuleDefinition,
+  SelfHealCIResponse,
   SelfServiceActionRecord,
   SessionInfoResponse,
+  ShadowParityReportResponse,
   SimulationSessionRecord,
   SkillEvalRunRecord,
   SkillTileListResponse,
@@ -84,6 +90,7 @@ import type {
   UnifiedMemoryGraphResponse,
   UpsertRepositoryPayload,
   UpsertSquadPayload,
+  VerificationGuardReport,
   WorkItemRecord,
 } from "./types";
 
@@ -1546,6 +1553,149 @@ export const pvsApi = {
         body: JSON.stringify(payload ?? { direction: "export_to_git", dry_run: true }),
       }
     );
+  },
+
+  listMissions(): Promise<MissionListResponse> {
+    return requestJson<MissionListResponse>("/api/proxy/api/v1/missions");
+  },
+
+  createMission(payload: {
+    title: string;
+    objective: string;
+    budget_tier?: string;
+    isolation_mode?: "git_worktree" | "microvm";
+    target_paths?: string[];
+  }): Promise<MissionRecord> {
+    return requestJson<MissionRecord>("/api/proxy/api/v1/missions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  controlMission(
+    missionId: string,
+    payload: {
+      action: "pause" | "resume" | "steer" | "cancel" | "advance";
+      steering_note?: string;
+      milestone_id?: string;
+      updated_plan_steps?: string[];
+    }
+  ): Promise<{ detail: string; mission: MissionRecord }> {
+    return requestJson(`/api/proxy/api/v1/missions/${encodeURIComponent(missionId)}/control`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  commentAndRepromptMilestone(
+    missionId: string,
+    milestoneId: string,
+    payload: {
+      file_path: string;
+      line: number;
+      body: string;
+      trigger_reprompt?: boolean;
+    }
+  ): Promise<{
+    comment: unknown;
+    milestone: MissionMilestone;
+    mission: MissionRecord;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/missions/${encodeURIComponent(
+        missionId
+      )}/milestones/${encodeURIComponent(milestoneId)}/comments`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  checkMissionMovingTarget(
+    missionId: string,
+    payload: {
+      base_commit_sha: string;
+      changed_files: string[];
+      create_board_item?: boolean;
+    }
+  ): Promise<{
+    alert: MissionRecord["moving_target_alerts"][number];
+    created_board_item_id: string | null;
+    mission: MissionRecord;
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/missions/${encodeURIComponent(missionId)}/moving-target-check`,
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+  },
+
+  runVerificationGuards(payload: {
+    file_patches?: Record<string, string>;
+    original_files?: Record<string, string>;
+    new_files?: Record<string, string>;
+  }): Promise<VerificationGuardReport> {
+    return requestJson<VerificationGuardReport>("/api/proxy/api/v1/fabric/verify/guards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  runShadowParityVerify(payload?: {
+    service_name?: string;
+    primary_label?: string;
+    candidate_label?: string;
+    cutover_threshold_pct?: number;
+    create_board_items?: boolean;
+  }): Promise<ShadowParityReportResponse> {
+    return requestJson<ShadowParityReportResponse>("/api/proxy/api/v1/fabric/shadow/verify", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    });
+  },
+
+  listShadowParityRuns(): Promise<{ count: number; runs: ShadowParityReportResponse[] }> {
+    return requestJson("/api/proxy/api/v1/fabric/shadow/runs");
+  },
+
+  evaluateSelfHealingCi(payload: {
+    repo?: string;
+    pr_number?: number;
+    check_name?: string;
+    failure_log: string;
+    proposed_files?: Record<string, string>;
+    original_files?: Record<string, string>;
+    attempt_number?: number;
+  }): Promise<SelfHealCIResponse> {
+    return requestJson<SelfHealCIResponse>("/api/proxy/api/v1/fabric/ci/self-heal", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getMergeQueueStatus(): Promise<MergeQueueStateResponse> {
+    return requestJson<MergeQueueStateResponse>("/api/proxy/api/v1/fabric/merge-queue/status");
+  },
+
+  submitToMergeQueue(payload: {
+    pr_number: number;
+    commit_sha: string;
+    changed_lines: number;
+    blast_radius_tier?: string;
+    utc_hour?: number;
+    promote_batch?: boolean;
+  }): Promise<{
+    decision: {
+      pr_number: number;
+      commit_sha: string;
+      size_class: string;
+      action: string;
+      reason: string;
+    };
+    promoted: boolean;
+    state: MergeQueueStateResponse;
+  }> {
+    return requestJson("/api/proxy/api/v1/fabric/merge-queue/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };
 

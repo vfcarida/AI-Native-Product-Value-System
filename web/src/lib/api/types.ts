@@ -1613,3 +1613,159 @@ export interface SpecGitSyncResponse {
   markdown_preview: string;
   spec: ProductSpecRecord;
 }
+
+export interface GuardViolationItem {
+  rule_id: string;
+  category: "assertion_integrity" | "anti_shortcut";
+  severity: string;
+  file_path: string;
+  line: number;
+  title: string;
+  message: string;
+  remediation: string;
+  excerpt: string;
+}
+
+export interface VerificationGuardReport {
+  passed: boolean;
+  blocking_count: number;
+  assertion_violation_count: number;
+  shortcut_violation_count: number;
+  assertion_violations: GuardViolationItem[];
+  shortcut_violations: GuardViolationItem[];
+  violations: GuardViolationItem[];
+}
+
+export interface ShadowMismatchCluster {
+  cluster_id: string;
+  fingerprint: string;
+  stage: string;
+  json_path: string;
+  mismatch_kind: string;
+  occurrence_count: number;
+  avg_length_delta: number;
+  example_endpoints: string[];
+  remediation_hint: string;
+  synthetic_reproducer: Record<string, unknown>;
+}
+
+export interface ShadowParityReportResponse {
+  run_id: string;
+  tenant_id: string;
+  service_name: string;
+  primary_label: string;
+  candidate_label: string;
+  total_samples: number;
+  matched_samples: number;
+  mismatched_samples: number;
+  unsafe_side_effect_samples: number;
+  parity_pct: number;
+  cutover_threshold_pct: number;
+  cutover_decision: string;
+  privacy_safe: boolean;
+  cluster_count: number;
+  clusters: ShadowMismatchCluster[];
+  evaluated_at: string;
+  created_board_items?: string[];
+}
+
+export interface SelfHealCIResponse {
+  repo: string;
+  pr_number: number;
+  category: string;
+  reason: string;
+  runbook: string;
+  skipped_as_infra_flake: boolean;
+  invariants_passed: boolean;
+  invariant_violations: string[];
+}
+
+export interface MergeQueueStateResponse {
+  main_sha: string;
+  verified_main_sha: string;
+  pending_shas: string[];
+  pending_count: number;
+  last_verified_at: string;
+  last_action: string;
+}
+
+export interface InlineDiffComment {
+  comment_id: string;
+  file_path: string;
+  line: number;
+  author: string;
+  body: string;
+  resolved: boolean;
+  reprompt_triggered: boolean;
+  created_at: string;
+}
+
+export interface MissionMilestone {
+  milestone_id: string;
+  title: string;
+  worker: string;
+  target_paths: string[];
+  worktree_branch: string;
+  worktree_path: string;
+  isolation_mode: "git_worktree" | "microvm";
+  status: string;
+  clean_context_session_id: string;
+  heartbeat_at: string;
+  stall_timeout_seconds: number;
+  plan_steps: string[];
+  diff_patch: string;
+  diff_file: string;
+  diff_comments: InlineDiffComment[];
+  visual_proof: {
+    captured: boolean;
+    kind: string;
+    summary: string;
+  } | null;
+  verification_summary: {
+    passed: boolean;
+    blocking_count: number;
+  } | null;
+}
+
+export interface MissionRecord {
+  mission_id: string;
+  tenant_id: string;
+  title: string;
+  objective: string;
+  status: string;
+  spec_id: string | null;
+  budget_tier: string;
+  base_branch: string;
+  base_commit_sha: string;
+  milestones: MissionMilestone[];
+  moving_target_alerts: Array<{
+    alert_id: string;
+    base_commit_sha: string;
+    previous_base_sha: string;
+    overlapping_files: string[];
+    drift_detected: boolean;
+    recommended_action: string;
+    detected_at: string;
+  }>;
+  participants: string[];
+  steering_notes: Array<{
+    author: string;
+    note: string;
+    created_at: string;
+  }>;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MissionListResponse {
+  count: number;
+  task_matrix: {
+    queued: number;
+    working: number;
+    waiting_human: number;
+    paused: number;
+    shipped: number;
+  };
+  missions: MissionRecord[];
+}

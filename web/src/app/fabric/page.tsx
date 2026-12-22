@@ -18,13 +18,16 @@ import {
   Cpu,
   DollarSign,
   Eye,
+  GitBranch,
   GitCommit,
   Layers,
   Network,
   RefreshCw,
   Rocket,
+  Scale,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -39,7 +42,10 @@ import type {
   FactoryBlueprintResponse,
   FactoryInitResponse,
   GreenLaneEvaluateResponse,
+  MergeQueueStateResponse,
   ReadinessScanResponse,
+  SelfHealCIResponse,
+  ShadowParityReportResponse,
 } from "@/lib/api/types";
 
 const STAGE_COLORS: Record<string, string> = {
@@ -90,16 +96,36 @@ export default function AIFabricPage() {
   });
   const [glResult, setGlResult] = useState<GreenLaneEvaluateResponse | null>(null);
 
+  // Wave 18: Shadow Differential Parity Lab & Live Loop 2 / Loop 5 Consoles
+  const [shadowReport, setShadowReport] = useState<ShadowParityReportResponse | null>(null);
+  const [runningShadow, setRunningShadow] = useState(false);
+  const [ciLogInput, setCiLogInput] = useState(
+    "FAILED tests/unit/test_billing.py::test_unicode_status - AssertionError: assert 200 == 500"
+  );
+  const [selfHealResult, setSelfHealResult] = useState<SelfHealCIResponse | null>(null);
+  const [runningSelfHeal, setRunningSelfHeal] = useState(false);
+  const [mqState, setMqState] = useState<MergeQueueStateResponse | null>(null);
+  const [mqDecision, setMqDecision] = useState<{
+    pr_number: number;
+    commit_sha: string;
+    size_class: string;
+    action: string;
+    reason: string;
+  } | null>(null);
+  const [submittingMq, setSubmittingMq] = useState(false);
+
   const loadFabricState = useCallback(async () => {
     setLoadingConfig(true);
     setError(null);
     try {
-      const [cfg, bp] = await Promise.all([
+      const [cfg, bp, queueStatus] = await Promise.all([
         pvsApi.getFabricConfig(),
         pvsApi.getFactoryBlueprint(),
+        pvsApi.getMergeQueueStatus().catch(() => null),
       ]);
       setConfig(cfg);
       setBlueprint(bp);
+      if (queueStatus) setMqState(queueStatus);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load AI Fabric configuration"
@@ -229,6 +255,96 @@ export default function AIFabricPage() {
         "Blast radius failed",
         err instanceof Error ? err.message : "Analysis error"
       );
+    }
+  }
+
+  async function handleRunShadowParity(createBoardItems = false) {
+    setRunningShadow(true);
+    try {
+      const res = await pvsApi.runShadowParityVerify({
+        service_name: "messages-api-migration",
+        primary_label: "python-v1",
+        candidate_label: "rust-v2",
+        cutover_threshold_pct: 99.5,
+        create_board_items: createBoardItems,
+      });
+      setShadowReport(res);
+      pushToast(
+        res.cutover_decision === "allow_canary_cutover" ? "success" : "info",
+        `Shadow Parity: ${res.parity_pct}% (${res.cutover_decision})`,
+        `${res.cluster_count} cluster(s) privacy-safe detectado(s) sem exposição de PII.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no Shadow Parity Lab",
+        err instanceof Error ? err.message : "Erro ao executar shadow diff."
+      );
+    } finally {
+      setRunningShadow(false);
+    }
+  }
+
+  async function handleRunSelfHealCI(simulateWeakenedAssertion = false) {
+    setRunningSelfHeal(true);
+    try {
+      const res = await pvsApi.evaluateSelfHealingCi({
+        repo: "acme/payments-service",
+        pr_number: 214,
+        check_name: "pytest-unit",
+        failure_log: ciLogInput,
+        original_files: simulateWeakenedAssertion
+          ? {
+              "tests/unit/test_billing.py":
+                "def test_unicode():\n    assert payload['status'] == 'ok'\n",
+            }
+          : undefined,
+        proposed_files: simulateWeakenedAssertion
+          ? {
+              "tests/unit/test_billing.py":
+                "def test_unicode():\n    assert payload is not None\n",
+            }
+          : undefined,
+        attempt_number: 1,
+      });
+      setSelfHealResult(res);
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no Loop 2 Self-Healing CI",
+        err instanceof Error ? err.message : "Erro na classificação CI."
+      );
+    } finally {
+      setRunningSelfHeal(false);
+    }
+  }
+
+  async function handleSubmitMergeQueue() {
+    setSubmittingMq(true);
+    try {
+      const res = await pvsApi.submitToMergeQueue({
+        pr_number: glForm.pr_number,
+        commit_sha: glForm.commit_sha,
+        changed_lines: glForm.changed_lines,
+        blast_radius_tier: "low",
+        utc_hour: 10,
+        promote_batch: true,
+      });
+      setMqDecision(res.decision);
+      setMqState(res.state);
+      pushToast(
+        "success",
+        `Loop 5 Merge Queue: ${res.decision.action}`,
+        `verified-main promovido para ${res.state.verified_main_sha}`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Falha no Loop 5 Merge Queue",
+        err instanceof Error ? err.message : "Erro ao enfileirar PR."
+      );
+    } finally {
+      setSubmittingMq(false);
     }
   }
 
@@ -863,6 +979,214 @@ export default function AIFabricPage() {
             )}
           </div>
         )}
+      </section>
+
+      {/* Wave 18: Shadow Differential Verification & Privacy-Safe Parity Lab */}
+      <section className="pvs-card p-5 space-y-4 border-indigo-500/35" data-testid="shadow-parity-lab">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Scale className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              Shadow Differential Verification &amp; Privacy-Safe Parity Lab (Cutover Gate &gt;= 99.5%)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Compara <code>python-v1</code> vs <code>rust-v2</code> checkpoint-por-checkpoint com
+              fingerprinting estrutural zero-PII, deduplicação de clusters e gerador sintético para o Inner Loop.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="run-shadow-parity-btn"
+              disabled={runningShadow}
+              onClick={() => void handleRunShadowParity(false)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+              {runningShadow ? "Comparando..." : "Run Shadow Parity Diff"}
+            </button>
+            {shadowReport && shadowReport.clusters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleRunShadowParity(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
+              >
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                Enviar Clusters ao Board
+              </button>
+            )}
+          </div>
+        </div>
+
+        {shadowReport && (
+          <div data-testid="shadow-parity-results" className="space-y-4 text-xs">
+            <div className="grid gap-3 md:grid-cols-4">
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <div className="text-slate-400">Parity Score</div>
+                <div className="text-xl font-bold font-mono text-white">
+                  {shadowReport.parity_pct}%
+                </div>
+                <div className="mt-1 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full ${
+                      shadowReport.parity_pct >= shadowReport.cutover_threshold_pct
+                        ? "bg-emerald-500"
+                        : "bg-amber-500"
+                    }`}
+                    style={{ width: `${Math.min(100, shadowReport.parity_pct)}%` }}
+                  />
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <div className="text-slate-400">Cutover Decision</div>
+                <div className="font-mono font-bold text-amber-300 mt-1">
+                  {shadowReport.cutover_decision}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Gate &gt;= {shadowReport.cutover_threshold_pct}%
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
+                <div className="text-slate-400">Samples / Clusters</div>
+                <div className="font-mono font-bold text-sky-300 mt-1">
+                  {shadowReport.matched_samples}/{shadowReport.total_samples} match ·{" "}
+                  {shadowReport.cluster_count} clusters
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Side-effects unsafe: {shadowReport.unsafe_side_effect_samples}
+                </div>
+              </div>
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3">
+                <div className="text-slate-300">Zero-PII Guarantee</div>
+                <div className="font-mono font-bold text-emerald-300 mt-1">
+                  {shadowReport.privacy_safe ? "PRIVACY_SAFE (SHA-256)" : "CHECK REQUIRED"}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Apenas paths, tipos e deltas estruturais
+                </div>
+              </div>
+            </div>
+
+            {shadowReport.clusters.length > 0 && (
+              <div className="grid gap-3 md:grid-cols-2">
+                {shadowReport.clusters.map((cls) => (
+                  <div
+                    key={cls.cluster_id}
+                    className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                        {cls.mismatch_kind}
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        fp:{cls.fingerprint} · {cls.occurrence_count}x
+                      </span>
+                    </div>
+                    <div className="font-mono text-sky-300">
+                      {cls.stage} → {cls.json_path}
+                    </div>
+                    <p className="text-[11px] text-slate-300">{cls.remediation_hint}</p>
+                    <pre className="overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-emerald-200">
+                      {JSON.stringify(cls.synthetic_reproducer)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Wave 18: Live Loop 2 (Self-Healing CI + AST Guard) & Loop 5 (Merge Queue) Console */}
+      <section className="grid gap-6 lg:grid-cols-2" data-testid="loops-235-console">
+        <div className="pvs-card p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            Loop 2 — Live Self-Healing CI &amp; AST Assertion Guard
+          </h2>
+          <p className="text-xs text-slate-400">
+            Classifica falhas de CI (<code>infra_flake</code> vs <code>test_failure</code>) e bloqueia
+            automaticamente patches que enfraquecem assertions (Anthropic AST Guard).
+          </p>
+          <textarea
+            aria-label="CI Failure Log"
+            rows={2}
+            className="pvs-input w-full px-3 py-2 text-xs font-mono"
+            value={ciLogInput}
+            onChange={(e) => setCiLogInput(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="run-self-heal-ci-btn"
+              disabled={runningSelfHeal}
+              onClick={() => void handleRunSelfHealCI(true)}
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {runningSelfHeal ? "Verificando..." : "Testar Loop 2 + Guard AST"}
+            </button>
+          </div>
+          {selfHealResult && (
+            <div
+              data-testid="self-heal-ci-result"
+              className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                selfHealResult.invariants_passed
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                  : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              }`}
+            >
+              <div className="font-mono font-semibold">
+                category: {selfHealResult.category} · invariants_passed:{" "}
+                {String(selfHealResult.invariants_passed)}
+              </div>
+              <div className="text-[11px] text-slate-200">{selfHealResult.reason}</div>
+              {selfHealResult.invariant_violations.length > 0 && (
+                <ul className="list-disc pl-4 text-[11px]">
+                  {selfHealResult.invariant_violations.map((v) => (
+                    <li key={v}>{v}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="pvs-card p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <GitBranch className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            Loop 5 — Merge Queue Traffic Controller (<code>main → verified-main</code>)
+          </h2>
+          <p className="text-xs text-slate-400">
+            Controla admissão por tamanho/blast radius e promove lotes verdes de{" "}
+            <code>main</code> para <code>verified-main</code>.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
+            <span>main: {mqState?.main_sha ?? "0c4197a00000"}</span>
+            <span>verified-main: {mqState?.verified_main_sha ?? "0c4197a00000"}</span>
+            <span>pending: {mqState?.pending_count ?? 0}</span>
+          </div>
+          <button
+            type="button"
+            data-testid="submit-merge-queue-btn"
+            disabled={submittingMq}
+            onClick={() => void handleSubmitMergeQueue()}
+            className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            {submittingMq ? "Processando lote..." : "Enfileirar PR & Promover verified-main"}
+          </button>
+          {mqDecision && mqState && (
+            <div
+              data-testid="merge-queue-result"
+              className="rounded-lg border border-sky-500/40 bg-sky-950/30 p-3 text-xs space-y-1 text-sky-100"
+            >
+              <div className="font-mono font-semibold">
+                action: {mqDecision.action} ({mqDecision.size_class}) · verified-main:{" "}
+                {mqState.verified_main_sha}
+              </div>
+              <div className="text-[11px] text-slate-300">{mqDecision.reason}</div>
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

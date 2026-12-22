@@ -59,6 +59,11 @@ if TYPE_CHECKING:
         QueueAction,
         VerifiedMainState,
     )
+    from product_value_system.fabric.missions import (
+        MissionRecord,
+        PostgresMissionStore,
+        SQLiteMissionStore,
+    )
     from product_value_system.fabric.readiness import (
         PillarScore,
         ReadinessReport,
@@ -80,6 +85,14 @@ if TYPE_CHECKING:
         SelfHealingInvariants,
         SelfHealingResult,
     )
+    from product_value_system.fabric.shadow_verifier import (
+        MismatchCluster,
+        PostgresShadowParityStore,
+        ShadowDifferentialVerifier,
+        ShadowParityReport,
+        ShadowSampleInput,
+        SQLiteShadowParityStore,
+    )
     from product_value_system.fabric.skill_registry import (
         PostgresSkillRegistryStore,
         SkillEvalRunRecord,
@@ -91,6 +104,13 @@ if TYPE_CHECKING:
         install_tile_to_repo,
         lint_skill_tile,
         scan_skill_tile_security,
+    )
+    from product_value_system.fabric.verification_guards import (
+        AntiShortcutGuard,
+        AssertionIntegrityGuard,
+        GuardViolation,
+        VerificationGuardReport,
+        VerificationGuardSuite,
     )
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
@@ -196,6 +216,41 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.fabric.skill_registry",
         "scan_skill_tile_security",
     ),
+    "AntiShortcutGuard": (
+        "product_value_system.fabric.verification_guards",
+        "AntiShortcutGuard",
+    ),
+    "AssertionIntegrityGuard": (
+        "product_value_system.fabric.verification_guards",
+        "AssertionIntegrityGuard",
+    ),
+    "GuardViolation": ("product_value_system.fabric.verification_guards", "GuardViolation"),
+    "VerificationGuardReport": (
+        "product_value_system.fabric.verification_guards",
+        "VerificationGuardReport",
+    ),
+    "VerificationGuardSuite": (
+        "product_value_system.fabric.verification_guards",
+        "VerificationGuardSuite",
+    ),
+    "MismatchCluster": ("product_value_system.fabric.shadow_verifier", "MismatchCluster"),
+    "PostgresShadowParityStore": (
+        "product_value_system.fabric.shadow_verifier",
+        "PostgresShadowParityStore",
+    ),
+    "SQLiteShadowParityStore": (
+        "product_value_system.fabric.shadow_verifier",
+        "SQLiteShadowParityStore",
+    ),
+    "ShadowDifferentialVerifier": (
+        "product_value_system.fabric.shadow_verifier",
+        "ShadowDifferentialVerifier",
+    ),
+    "ShadowParityReport": ("product_value_system.fabric.shadow_verifier", "ShadowParityReport"),
+    "ShadowSampleInput": ("product_value_system.fabric.shadow_verifier", "ShadowSampleInput"),
+    "MissionRecord": ("product_value_system.fabric.missions", "MissionRecord"),
+    "PostgresMissionStore": ("product_value_system.fabric.missions", "PostgresMissionStore"),
+    "SQLiteMissionStore": ("product_value_system.fabric.missions", "SQLiteMissionStore"),
 }
 
 
@@ -211,6 +266,8 @@ def __dir__() -> list[str]:
 
 __all__ = [
     "AI_PLAYBOOKS_CATALOG",
+    "AntiShortcutGuard",
+    "AssertionIntegrityGuard",
     "AutonomousBuildBlueprint",
     "BlueprintNodeKind",
     "BlueprintStepResult",
@@ -227,13 +284,18 @@ __all__ = [
     "GreenLaneEngine",
     "GreenLaneInput",
     "GreenLanePolicy",
+    "GuardViolation",
     "InitFactoryResult",
     "InnerLoopReport",
     "InnerLoopValidator",
     "MergeQueueDecision",
     "MergeQueueTrafficController",
+    "MismatchCluster",
+    "MissionRecord",
     "PRSizeClass",
     "PillarScore",
+    "PostgresMissionStore",
+    "PostgresShadowParityStore",
     "PostgresSkillRegistryStore",
     "QueueAction",
     "ReadOnlyCodeToolBox",
@@ -247,11 +309,16 @@ __all__ = [
     "ReviewHarnessFinding",
     "ReviewHarnessReport",
     "ReviewRuleConfig",
+    "SQLiteMissionStore",
+    "SQLiteShadowParityStore",
     "SQLiteSkillRegistryStore",
     "SelfHealingAttemptResult",
     "SelfHealingCIController",
     "SelfHealingInvariants",
     "SelfHealingResult",
+    "ShadowDifferentialVerifier",
+    "ShadowParityReport",
+    "ShadowSampleInput",
     "SkillDefinition",
     "SkillEvalRunRecord",
     "SkillTileRecord",
@@ -260,6 +327,8 @@ __all__ = [
     "TileSecurityScanReport",
     "ValidationCheckConfig",
     "ValidationCheckResult",
+    "VerificationGuardReport",
+    "VerificationGuardSuite",
     "VerifiedMainState",
     "compute_cost_per_pr",
     "discover_repo_tiles",

@@ -102,6 +102,49 @@ class ReadinessScanRequest(BaseModel):
     create_board_items: bool = False
 
 
+class VerifyGuardsRequest(BaseModel):
+    """Payload to run Anthropic AST Assertion Integrity & Anti-Shortcut verification guards."""
+
+    file_patches: dict[str, str] = Field(default_factory=dict)
+    original_files: dict[str, str] = Field(default_factory=dict)
+    new_files: dict[str, str] = Field(default_factory=dict)
+
+
+class ShadowVerifyRequest(BaseModel):
+    """Payload to run Shadow Differential Verification & Privacy-Safe Diff Fingerprinting."""
+
+    service_name: str = Field(default="messages-api", min_length=2, max_length=128)
+    primary_label: str = Field(default="python-primary", max_length=64)
+    candidate_label: str = Field(default="rust-candidate", max_length=64)
+    cutover_threshold_pct: float = Field(default=99.5, ge=50.0, le=100.0)
+    samples: list[dict[str, Any]] | None = None
+    create_board_items: bool = False
+
+
+class SelfHealCIRequest(BaseModel):
+    """Payload for Live Loop 2 Self-Healing CI classification & safety-invariant check."""
+
+    repo: str = Field(default="acme/payments-service", min_length=1)
+    pr_number: int = Field(default=101, ge=1)
+    check_name: str = Field(default="pytest-unit", max_length=128)
+    failure_log: str = Field(min_length=5, max_length=20000)
+    proposed_files: dict[str, str] = Field(default_factory=dict)
+    original_files: dict[str, str] = Field(default_factory=dict)
+    attempt_number: int = Field(default=1, ge=1, le=5)
+
+
+class MergeQueueSubmitRequest(BaseModel):
+    """Payload for Live Loop 5 Merge Queue admission & verified-main promotion."""
+
+    repo: str = Field(default="acme/payments-service", min_length=1)
+    pr_number: int = Field(ge=1)
+    commit_sha: str = Field(min_length=4, max_length=64)
+    changed_lines: int = Field(default=85, ge=0)
+    blast_radius_tier: str = Field(default="low")
+    utc_hour: int | None = Field(default=None, ge=0, le=23)
+    promote_batch: bool = False
+
+
 async def _emit_fabric_audit(
     audit_logger: AuditLogger | None,
     ctx: TenantContext,
@@ -303,6 +346,237 @@ def _register_wave16_factory_routes(
         return report.to_dict()
 
 
+def _register_wave18_verification_and_loops_routes(
+    router: APIRouter,
+    *,
+    shadow_store: Any | None,
+    delivery_store: Any | None,
+    audit_logger: AuditLogger | None,
+    require_fn: Any,
+) -> None:
+    """Register Wave 18 Anthropic Guards, Shadow Parity Verifier, Loop 2 CI & Loop 5 Merge Queue."""
+    from product_value_system.fabric.merge_queue import MergeQueueTrafficController
+    from product_value_system.fabric.self_healing_ci import (
+        CIFailureClassifier,
+        FailureCategory,
+        SelfHealingInvariants,
+    )
+    from product_value_system.fabric.shadow_verifier import (
+        ShadowDifferentialVerifier,
+        ShadowSampleInput,
+        build_sample_migration_dataset,
+    )
+    from product_value_system.fabric.verification_guards import VerificationGuardSuite
+
+    shadow_verifier = ShadowDifferentialVerifier()
+    merge_queue = MergeQueueTrafficController(initial_verified_sha="0c4197a00000", batch_size=2)
+
+    @router.post("/verify/guards")
+    async def run_verification_guards(
+        body: VerifyGuardsRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Run AST Semantic Assertion Integrity & Anti-Shortcut verification guards on diffs."""
+        ctx = await require_fn(request, response, "runs:write")
+        report = VerificationGuardSuite.evaluate_patches(
+            body.file_patches,
+            original_files=body.original_files or None,
+            new_files=body.new_files or None,
+        )
+        await _emit_fabric_audit(
+            audit_logger,
+            ctx,
+            action="fabric.verify.guards",
+            resource_type="diff_patch",
+            resource_id=f"files:{len(body.file_patches) or len(body.new_files)}",
+            result="success" if report.passed else "denied",
+            metadata={"blocking_count": report.blocking_count},
+        )
+        return report.to_dict()
+
+    @router.post("/shadow/verify")
+    async def run_shadow_differential_verification(
+        body: ShadowVerifyRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Run checkpoint-by-checkpoint Shadow Parity verification with privacy-safe clustering."""
+        ctx = await require_fn(request, response, "runs:write")
+        if body.samples:
+            parsed_samples = [
+                ShadowSampleInput(
+                    sample_id=str(s.get("sample_id") or f"s_{idx}"),
+                    endpoint=str(s.get("endpoint") or "/api"),
+                    primary_checkpoints=dict(s.get("primary_checkpoints") or {}),
+                    candidate_checkpoints=dict(s.get("candidate_checkpoints") or {}),
+                    side_effects_isolated=bool(s.get("side_effects_isolated", True)),
+                )
+                for idx, s in enumerate(body.samples, start=1)
+            ]
+        else:
+            parsed_samples = build_sample_migration_dataset()
+
+        report = shadow_verifier.evaluate(
+            parsed_samples,
+            tenant_id=ctx.tenant_id,
+            service_name=body.service_name,
+            primary_label=body.primary_label,
+            candidate_label=body.candidate_label,
+            cutover_threshold_pct=body.cutover_threshold_pct,
+        )
+        if shadow_store is not None:
+            await shadow_store.save_run(report)
+
+        created_board_items: list[str] = []
+        if body.create_board_items and delivery_store is not None:
+            from product_value_system.persistence.delivery_store import (
+                WorkItemRecord,
+                new_work_item_id,
+            )
+
+            for cls in report.clusters[:5]:
+                card = await delivery_store.upsert_work_item(
+                    WorkItemRecord(
+                        item_id=new_work_item_id(),
+                        tenant_id=ctx.tenant_id,
+                        title=(
+                            f"[Shadow Cluster/{cls.mismatch_kind}] "
+                            f"{cls.stage}:{cls.json_path} ({cls.occurrence_count}x)"
+                        ),
+                        description=(
+                            f"Privacy-safe fingerprint {cls.fingerprint}. {cls.remediation_hint}"
+                        ),
+                        column_name="queued",
+                        assignee_type="agent",
+                        assignee_id="@pvs-blueprint-agent",
+                        metadata={
+                            "source": "shadow_verifier",
+                            "fingerprint": cls.fingerprint,
+                            "reproducer": cls.synthetic_reproducer,
+                        },
+                    )
+                )
+                created_board_items.append(card.item_id)
+
+        await _emit_fabric_audit(
+            audit_logger,
+            ctx,
+            action="fabric.shadow.verify",
+            resource_type="service",
+            resource_id=body.service_name,
+            metadata={
+                "parity_pct": round(report.parity_pct, 2),
+                "cutover_decision": report.cutover_decision,
+                "clusters": len(report.clusters),
+            },
+        )
+        return {**report.to_dict(), "created_board_items": created_board_items}
+
+    @router.get("/shadow/runs")
+    async def list_shadow_parity_runs(request: Request, response: Response) -> dict[str, Any]:
+        """List recent tenant-scoped Shadow Parity verification runs."""
+        ctx = await require_fn(request, response, "agents:read")
+        runs = await shadow_store.list_runs(tenant_id=ctx.tenant_id) if shadow_store else []
+        return {"count": len(runs), "runs": runs}
+
+    @router.post("/ci/self-heal")
+    async def evaluate_self_healing_ci(
+        body: SelfHealCIRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Execute Live Loop 2 Self-Healing CI classification & invariant verification."""
+        ctx = await require_fn(request, response, "runs:write")
+        category, reason = CIFailureClassifier.classify(
+            body.failure_log, check_name=body.check_name
+        )
+        runbook = CIFailureClassifier.runbook_for(category)
+        if category == FailureCategory.INFRA_FLAKE:
+            return {
+                "repo": body.repo,
+                "pr_number": body.pr_number,
+                "category": category.value,
+                "reason": reason,
+                "runbook": runbook,
+                "skipped_as_infra_flake": True,
+                "invariants_passed": True,
+                "invariant_violations": [],
+            }
+
+        invariants_ok = True
+        violations: list[str] = []
+        if body.proposed_files:
+            invariants_ok, violations = SelfHealingInvariants.validate_patch(
+                body.proposed_files,
+                original_files=body.original_files or None,
+                attempt_number=body.attempt_number,
+            )
+        await _emit_fabric_audit(
+            audit_logger,
+            ctx,
+            action="fabric.ci.self_heal",
+            resource_type="github_pr",
+            resource_id=f"{body.repo}#{body.pr_number}",
+            result="success" if invariants_ok else "denied",
+            metadata={"category": category.value, "violations": len(violations)},
+        )
+        return {
+            "repo": body.repo,
+            "pr_number": body.pr_number,
+            "category": category.value,
+            "reason": reason,
+            "runbook": runbook,
+            "skipped_as_infra_flake": False,
+            "invariants_passed": invariants_ok,
+            "invariant_violations": violations,
+        }
+
+    @router.get("/merge-queue/status")
+    async def get_merge_queue_status(request: Request, response: Response) -> dict[str, Any]:
+        """Return Live Loop 5 ``main`` vs ``verified-main`` Merge Queue state."""
+        await require_fn(request, response, "agents:read")
+        return merge_queue.state.to_dict()
+
+    @router.post("/merge-queue/submit")
+    async def submit_to_merge_queue(
+        body: MergeQueueSubmitRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Evaluate PR size/peak-hour traffic rules and optionally promote ``verified-main``."""
+        ctx = await require_fn(request, response, "runs:write")
+        now_override = (
+            datetime(2026, 1, 1, body.utc_hour % 24, 0, tzinfo=UTC)
+            if body.utc_hour is not None
+            else None
+        )
+        decision = merge_queue.evaluate_submission(
+            pr_number=body.pr_number,
+            commit_sha=body.commit_sha,
+            changed_lines=body.changed_lines,
+            blast_radius_tier=body.blast_radius_tier,
+            now_utc=now_override,
+        )
+        promoted = False
+        if body.promote_batch and merge_queue.state.pending_shas:
+
+            async def _green_batch(_shas: Any) -> tuple[bool, str]:
+                return True, "Batch verification green"
+
+            await merge_queue.verify_and_promote_batch(
+                repo=body.repo,
+                batch_verifier=_green_batch,
+            )
+            promoted = True
+
+        await _emit_fabric_audit(
+            audit_logger,
+            ctx,
+            action="fabric.merge_queue.submit",
+            resource_type="github_pr",
+            resource_id=f"pr#{body.pr_number}",
+            metadata={"action": decision.action.value, "promoted": promoted},
+        )
+        return {
+            "decision": decision.to_dict(),
+            "promoted": promoted,
+            "state": merge_queue.state.to_dict(),
+        }
+
+
 def create_fabric_router(
     *,
     authenticator: ControlPlaneAuthenticator,
@@ -317,6 +591,7 @@ def create_fabric_router(
     delivery_store: Any | None = None,
     run_store: Any | None = None,
     mcp_server: Any | None = None,
+    shadow_store: Any | None = None,
 ) -> APIRouter:
     """Create the authenticated ``/api/v1/fabric`` AI Fabric control-plane router."""
     limiter = rate_limiter or DistributedRateLimiter()
@@ -556,6 +831,13 @@ def create_fabric_router(
         delivery_store=delivery_store,
         run_store=run_store,
         mcp_server=mcp_server,
+        require_fn=_require,
+    )
+    _register_wave18_verification_and_loops_routes(
+        router,
+        shadow_store=shadow_store,
+        delivery_store=delivery_store,
+        audit_logger=audit_logger,
         require_fn=_require,
     )
     return router
