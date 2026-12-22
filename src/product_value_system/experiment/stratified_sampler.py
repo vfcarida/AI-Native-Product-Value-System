@@ -140,18 +140,15 @@ class StratifiedSampler:
         self.min_stratum_size = max(2, int(min_stratum_size))
         self.max_imbalance_threshold = float(max_imbalance_threshold)
 
-    def _assign_groups(
-        self,
+    @staticmethod
+    def _validate_and_filter_input(
         data: pd.DataFrame,
         strata: Sequence[StratumDefinition],
         *,
-        allocation_strategy: AllocationKind,
         treatment_proportion: float,
         holdout_proportion: float,
-        seed: int,
-        target_column: str | None,
         sample_size: int | None,
-    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, SamplingPlan]:
+    ) -> pd.DataFrame:
         if data.empty or len(data) < 2:
             raise ValueError(
                 f"Insufficient data for stratified sampling: need at least 2 rows, got {len(data)}"
@@ -161,7 +158,6 @@ class StratifiedSampler:
         if not (0.0 <= holdout_proportion < 1.0):
             raise ValueError(f"holdout_proportion must be in [0, 1), got {holdout_proportion}")
 
-        # Validate columns & optional explicit value filters
         filtered = data
         for st in strata:
             if st.column not in filtered.columns:
@@ -181,23 +177,22 @@ class StratifiedSampler:
             raise ValueError(
                 f"Requested sample_size ({sample_size}) exceeds available rows ({n_total})"
             )
+        return filtered
 
-        stratum_codes, warnings_list = _encode_stratum_keys(filtered, strata)
-        n_strata = int(stratum_codes.max()) + 1
-
-        # Group row positions cleanly in O(N log N) via argsort (fast on 1M+ rows)
-        order = np.argsort(stratum_codes, kind="mergesort")
-        sorted_codes = stratum_codes[order]
-        split_points: Any = np.flatnonzero(np.diff(sorted_codes)) + 1
-        starts = np.concatenate(([0], split_points))
-        ends = np.concatenate((split_points, [n_total]))
-
-        # Domain-separated RNG prevents seed-stream collision with caller synthetic data
-        rng = np.random.default_rng(np.random.SeedSequence([int(seed), 0x5A175747]))
-
-        # Optional Neyman optimal sub-sampling quotas when allocation_strategy == "optimal"
+    @staticmethod
+    def _compute_stratum_quotas(
+        filtered: pd.DataFrame,
+        order: Any,
+        starts: Any,
+        ends: Any,
+        *,
+        allocation_strategy: AllocationKind,
+        target_column: str | None,
+        sample_size: int | None,
+        warnings_list: list[str],
+    ) -> Any:
+        n_total = len(filtered)
         stratum_sizes = ends - starts
-        effective_quotas = stratum_sizes.copy()
         if allocation_strategy == "optimal":
             if target_column is not None and target_column in filtered.columns:
                 target_vals = pd.to_numeric(filtered[target_column], errors="coerce").to_numpy(
@@ -214,25 +209,36 @@ class StratifiedSampler:
                 total_budget = int(sample_size) if sample_size is not None else n_total
                 if weights.sum() > 0 and total_budget < n_total:
                     raw_q = np.floor((weights / weights.sum()) * total_budget).astype(np.intp)
-                    effective_quotas = np.minimum(stratum_sizes, np.maximum(2, raw_q))
-            elif sample_size is not None and sample_size < n_total:
-                raw_q = np.floor((stratum_sizes / float(n_total)) * sample_size).astype(np.intp)
-                effective_quotas = np.minimum(stratum_sizes, np.maximum(2, raw_q))
+                    return np.minimum(stratum_sizes, np.maximum(2, raw_q))
+                return stratum_sizes.copy()
+            if sample_size is not None and sample_size < n_total:
                 warnings_list.append(
                     "Optimal allocation requested without numeric target_column; "
                     "fell back to proportional quotas."
                 )
-        elif sample_size is not None and sample_size < n_total:
+                raw_q = np.floor((stratum_sizes / float(n_total)) * sample_size).astype(np.intp)
+                return np.minimum(stratum_sizes, np.maximum(2, raw_q))
+            return stratum_sizes.copy()
+        if sample_size is not None and sample_size < n_total:
             raw_q = np.floor((stratum_sizes / float(n_total)) * sample_size).astype(np.intp)
-            effective_quotas = np.minimum(stratum_sizes, np.maximum(2, raw_q))
+            return np.minimum(stratum_sizes, np.maximum(2, raw_q))
+        return stratum_sizes.copy()
 
-        # Assign within each stratum: 0=control, 1=treatment, 2=holdout, -1=excluded
+    def _assign_stratum_labels(
+        self,
+        *,
+        n_total: int,
+        order: Any,
+        starts: Any,
+        ends: Any,
+        effective_quotas: Any,
+        treatment_proportion: float,
+        holdout_proportion: float,
+        rand_keys: Any,
+        warnings_list: list[str],
+    ) -> tuple[Any, dict[str, dict[str, int]]]:
         labels: Any = np.full(n_total, -1, dtype=np.int8)
         stratum_counts: dict[str, dict[str, int]] = {}
-
-        # Generate one vectorized random key per row for fast per-stratum shuffling
-        rand_keys = rng.random(n_total)
-
         for idx in range(len(starts)):
             s, e = int(starts[idx]), int(ends[idx])
             count = e - s
@@ -242,17 +248,13 @@ class StratifiedSampler:
                     "consider merging rare strata."
                 )
             pos = order[s:e]
-            # Fast O(m log m) local shuffle using pre-generated uniform keys
-            local_perm = pos[np.argsort(rand_keys[pos])]
-            quota = int(effective_quotas[idx])
-            selected = local_perm[:quota]
-
+            selected = pos[np.argsort(rand_keys[pos])][: int(effective_quotas[idx])]
+            quota = len(selected)
             n_holdout = int(round(quota * holdout_proportion)) if holdout_proportion > 0.0 else 0
             n_exp = quota - n_holdout
             if n_exp < 2 and quota >= 2:
                 n_holdout = max(0, quota - 2)
                 n_exp = quota - n_holdout
-
             n_treat = int(round(n_exp * treatment_proportion))
             if n_exp >= 2:
                 n_treat = max(1, min(n_exp - 1, n_treat))
@@ -264,13 +266,65 @@ class StratifiedSampler:
                 labels[selected[n_treat : n_treat + n_ctrl]] = 0
             if n_holdout > 0:
                 labels[selected[n_treat + n_ctrl :]] = 2
-
             stratum_counts[f"stratum_{idx}"] = {
                 "total": count,
                 "treatment": n_treat,
                 "control": n_ctrl,
                 "holdout": n_holdout,
             }
+        return labels, stratum_counts
+
+    def _assign_groups(
+        self,
+        data: pd.DataFrame,
+        strata: Sequence[StratumDefinition],
+        *,
+        allocation_strategy: AllocationKind,
+        treatment_proportion: float,
+        holdout_proportion: float,
+        seed: int,
+        target_column: str | None,
+        sample_size: int | None,
+    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, SamplingPlan]:
+        filtered = self._validate_and_filter_input(
+            data,
+            strata,
+            treatment_proportion=treatment_proportion,
+            holdout_proportion=holdout_proportion,
+            sample_size=sample_size,
+        )
+        n_total = len(filtered)
+        stratum_codes, warnings_list = _encode_stratum_keys(filtered, strata)
+        n_strata = int(stratum_codes.max()) + 1
+
+        order = np.argsort(stratum_codes, kind="mergesort")
+        sorted_codes = stratum_codes[order]
+        split_points: Any = np.flatnonzero(np.diff(sorted_codes)) + 1
+        starts = np.concatenate(([0], split_points))
+        ends = np.concatenate((split_points, [n_total]))
+
+        rng = np.random.default_rng(np.random.SeedSequence([int(seed), 0x5A175747]))
+        effective_quotas = self._compute_stratum_quotas(
+            filtered,
+            order,
+            starts,
+            ends,
+            allocation_strategy=allocation_strategy,
+            target_column=target_column,
+            sample_size=sample_size,
+            warnings_list=warnings_list,
+        )
+        labels, stratum_counts = self._assign_stratum_labels(
+            n_total=n_total,
+            order=order,
+            starts=starts,
+            ends=ends,
+            effective_quotas=effective_quotas,
+            treatment_proportion=treatment_proportion,
+            holdout_proportion=holdout_proportion,
+            rand_keys=rng.random(n_total),
+            warnings_list=warnings_list,
+        )
 
         treatment_df = filtered.iloc[np.flatnonzero(labels == 1)].copy()
         control_df = filtered.iloc[np.flatnonzero(labels == 0)].copy()
@@ -355,6 +409,49 @@ class StratifiedSampler:
             sample_size=sample_size,
         )
 
+    @staticmethod
+    def _continuous_stratum_balance(t_col: pd.Series, c_col: pd.Series) -> tuple[float, float]:
+        t_vals = pd.to_numeric(t_col, errors="coerce").dropna().to_numpy(dtype=np.float64)
+        c_vals = pd.to_numeric(c_col, errors="coerce").dropna().to_numpy(dtype=np.float64)
+        if len(t_vals) <= 1 or len(c_vals) <= 1:
+            return 0.0, 0.0
+        t_stat, _p = ttest_ind(t_vals, c_vals, equal_var=False)
+        stat = round(abs(float(t_stat)) if np.isfinite(t_stat) else 0.0, 6)
+        pooled_sd = float(np.sqrt((np.var(t_vals, ddof=1) + np.var(c_vals, ddof=1)) / 2.0))
+        diff = abs(float(np.mean(t_vals) - np.mean(c_vals)))
+        smd = diff / pooled_sd if pooled_sd > 1e-12 else 0.0
+        return stat, smd
+
+    @staticmethod
+    def _categorical_stratum_balance(
+        t_col: pd.Series, c_col: pd.Series, expected_treatment_ratio: float
+    ) -> tuple[float, float]:
+        t_counts = t_col.value_counts(dropna=False)
+        c_counts = c_col.value_counts(dropna=False)
+        categories = t_counts.index.union(c_counts.index)
+        t_vec = np.array([int(t_counts.get(cat, 0)) for cat in categories], dtype=np.int64)
+        c_vec = np.array([int(c_counts.get(cat, 0)) for cat in categories], dtype=np.int64)
+        table = np.vstack([t_vec, c_vec])
+        table = table[:, table.sum(axis=0) > 0]
+        if table.shape[1] >= 2 and table.sum(axis=1).min() > 0:
+            chi2_stat, _p, _dof, _exp = chi2_contingency(table, correction=False)
+            stat = round(float(chi2_stat), 6)
+        else:
+            stat = 0.0
+
+        max_imb = 0.0
+        t_sum = max(1, int(t_vec.sum()))
+        c_sum = max(1, int(c_vec.sum()))
+        for tv, cv in zip(t_vec, c_vec, strict=True):
+            total_cat = tv + cv
+            if total_cat == 0:
+                continue
+            t_share, c_share = tv / t_sum, cv / c_sum
+            rel_diff = abs(t_share - c_share) / max(t_share, c_share, 1e-9)
+            split_dev = abs((tv / total_cat) - expected_treatment_ratio)
+            max_imb = max(max_imb, min(rel_diff, split_dev * 2.0))
+        return stat, max_imb
+
     def _compute_balance_details(
         self,
         treatment: pd.DataFrame,
@@ -368,51 +465,15 @@ class StratifiedSampler:
         for st in strata:
             if st.column not in treatment.columns or st.column not in control.columns:
                 raise KeyError(f"Column '{st.column}' missing from treatment or control DataFrame")
-            t_col = treatment[st.column]
-            c_col = control[st.column]
+            t_col, c_col = treatment[st.column], control[st.column]
             if _is_continuous_series(t_col) and _is_continuous_series(c_col):
-                t_vals = pd.to_numeric(t_col, errors="coerce").dropna().to_numpy(dtype=np.float64)
-                c_vals = pd.to_numeric(c_col, errors="coerce").dropna().to_numpy(dtype=np.float64)
-                if len(t_vals) > 1 and len(c_vals) > 1:
-                    t_stat, _p = ttest_ind(t_vals, c_vals, equal_var=False)
-                    metrics[st.name] = round(abs(float(t_stat)) if np.isfinite(t_stat) else 0.0, 6)
-                    pooled_sd = float(
-                        np.sqrt((np.var(t_vals, ddof=1) + np.var(c_vals, ddof=1)) / 2.0)
-                    )
-                    if pooled_sd > 1e-12:
-                        smd = abs(float(np.mean(t_vals) - np.mean(c_vals))) / pooled_sd
-                        max_imbalance = max(max_imbalance, smd)
-                else:
-                    metrics[st.name] = 0.0
+                stat, imb = self._continuous_stratum_balance(t_col, c_col)
             else:
-                t_counts = t_col.value_counts(dropna=False)
-                c_counts = c_col.value_counts(dropna=False)
-                categories = t_counts.index.union(c_counts.index)
-                t_vec = np.array([int(t_counts.get(cat, 0)) for cat in categories], dtype=np.int64)
-                c_vec = np.array([int(c_counts.get(cat, 0)) for cat in categories], dtype=np.int64)
-                table = np.vstack([t_vec, c_vec])
-                valid_cols = table.sum(axis=0) > 0
-                table = table[:, valid_cols]
-                if table.shape[1] >= 2 and table.sum(axis=1).min() > 0:
-                    chi2_stat, _p, _dof, _exp = chi2_contingency(table, correction=False)
-                    metrics[st.name] = round(float(chi2_stat), 6)
-                else:
-                    metrics[st.name] = 0.0
-
-                # Measure relative proportion imbalance per category vs. expected split
-                t_sum = max(1, int(t_vec.sum()))
-                c_sum = max(1, int(c_vec.sum()))
-                for tv, cv in zip(t_vec, c_vec, strict=True):
-                    total_cat = tv + cv
-                    if total_cat == 0:
-                        continue
-                    t_share = tv / t_sum
-                    c_share = cv / c_sum
-                    denom = max(t_share, c_share, 1e-9)
-                    rel_diff = abs(t_share - c_share) / denom
-                    # Also check split ratio deviation when non-empty
-                    split_dev = abs((tv / total_cat) - expected_treatment_ratio)
-                    max_imbalance = max(max_imbalance, min(rel_diff, split_dev * 2.0))
+                stat, imb = self._categorical_stratum_balance(
+                    t_col, c_col, expected_treatment_ratio
+                )
+            metrics[st.name] = stat
+            max_imbalance = max(max_imbalance, imb)
         return metrics, max_imbalance
 
     def validate_balance(

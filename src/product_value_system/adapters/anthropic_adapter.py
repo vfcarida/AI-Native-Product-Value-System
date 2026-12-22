@@ -313,49 +313,40 @@ class AnthropicAdapter:
         """Exit async context manager and close underlying HTTP client."""
         await self.close()
 
+    @staticmethod
+    def _normalize_single_message(msg: Message | dict[str, Any]) -> dict[str, Any]:
+        if isinstance(msg, Message):
+            entry: dict[str, Any] = {"role": msg.role.value, "content": msg.content}
+            if msg.cache_control:
+                entry["cache_control"] = {"type": "ephemeral"}
+            return entry
+        if not isinstance(msg, dict):
+            raise ValueError(f"Unsupported message type: {type(msg)}")
+        role_val = msg.get("role")
+        role_str = role_val.value if isinstance(role_val, Role) else str(role_val or "")
+        raw_content = msg.get("content", "")
+        entry = {
+            "role": role_str,
+            "content": (
+                _normalize_content_blocks(raw_content)
+                if isinstance(raw_content, list)
+                else str(raw_content)
+            ),
+        }
+        if msg.get("cache_control"):
+            entry["cache_control"] = (
+                msg["cache_control"]
+                if isinstance(msg["cache_control"], dict)
+                else {"type": "ephemeral"}
+            )
+        return entry
+
     def _prepare_cached_messages(
         self,
         messages: list[Message | dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Normalize messages and automatically mark large context prefixes for caching.
-
-        Applies ``cache_control: {"type": "ephemeral"}`` (up to Anthropic's 4-breakpoint
-        limit) to:
-        - Messages already carrying explicit ``cache_control``
-        - System messages whose estimated tokens >= ``cache_threshold_tokens``
-        - Non-final user messages whose estimated tokens >= ``cache_threshold_tokens``
-        """
-        normalized: list[dict[str, Any]] = []
-        for msg in messages:
-            if isinstance(msg, Message):
-                entry: dict[str, Any] = {
-                    "role": msg.role.value,
-                    "content": msg.content,
-                }
-                if msg.cache_control:
-                    entry["cache_control"] = {"type": "ephemeral"}
-            elif isinstance(msg, dict):
-                role_val = msg.get("role")
-                role_str = role_val.value if isinstance(role_val, Role) else str(role_val or "")
-                raw_content = msg.get("content", "")
-                entry = {
-                    "role": role_str,
-                    "content": (
-                        _normalize_content_blocks(raw_content)
-                        if isinstance(raw_content, list)
-                        else str(raw_content)
-                    ),
-                }
-                if msg.get("cache_control"):
-                    entry["cache_control"] = (
-                        msg["cache_control"]
-                        if isinstance(msg["cache_control"], dict)
-                        else {"type": "ephemeral"}
-                    )
-            else:
-                raise ValueError(f"Unsupported message type: {type(msg)}")
-            normalized.append(entry)
-
+        """Normalize messages and automatically mark large context prefixes for caching."""
+        normalized = [self._normalize_single_message(msg) for msg in messages]
         if not self.enable_caching:
             return normalized
 
@@ -365,11 +356,69 @@ class AnthropicAdapter:
             if breakpoints >= _MAX_CACHE_BREAKPOINTS or "cache_control" in entry:
                 continue
             role = entry["role"]
-            if role == "system" or (role == "user" and idx < last_index):
-                if _estimate_tokens(entry["content"]) >= self.cache_threshold_tokens:
-                    entry["cache_control"] = {"type": "ephemeral"}
-                    breakpoints += 1
+            if (role == "system" or (role == "user" and idx < last_index)) and (
+                _estimate_tokens(entry["content"]) >= self.cache_threshold_tokens
+            ):
+                entry["cache_control"] = {"type": "ephemeral"}
+                breakpoints += 1
         return normalized
+
+    @staticmethod
+    def _partition_anthropic_messages(
+        prepared: list[dict[str, Any]],
+    ) -> tuple[list[tuple[str, dict[str, Any] | None]], list[dict[str, Any]]]:
+        system_entries: list[tuple[str, dict[str, Any] | None]] = []
+        user_messages: list[dict[str, Any]] = []
+        for entry in prepared:
+            role_str = str(entry["role"])
+            if role_str not in {"system", "user", "assistant", "tool"}:
+                raise ValueError(f"Invalid message role: '{role_str}'")
+            cache_ctrl: dict[str, Any] | None = entry.get("cache_control")
+            content = entry["content"]
+            if role_str == "system":
+                text_val = (
+                    "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+                    if isinstance(content, list)
+                    else str(content)
+                )
+                system_entries.append((text_val, cache_ctrl))
+                continue
+            mapped_role = "user" if role_str == "tool" else role_str
+            if isinstance(content, list):
+                blocks = [dict(b) for b in content]
+                if cache_ctrl is not None and blocks:
+                    blocks[-1]["cache_control"] = dict(cache_ctrl)
+                user_messages.append({"role": mapped_role, "content": blocks})
+            elif cache_ctrl is not None:
+                user_messages.append(
+                    {
+                        "role": mapped_role,
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": str(content),
+                                "cache_control": dict(cache_ctrl),
+                            }
+                        ],
+                    }
+                )
+            else:
+                user_messages.append({"role": mapped_role, "content": str(content)})
+        return system_entries, user_messages
+
+    @staticmethod
+    def _encode_system_entries(
+        system_entries: list[tuple[str, dict[str, Any] | None]],
+    ) -> str | list[dict[str, Any]]:
+        if not any(ctrl is not None for _, ctrl in system_entries):
+            return "\n".join(text for text, _ in system_entries)
+        system_blocks: list[dict[str, Any]] = []
+        for text, ctrl in system_entries:
+            block: dict[str, Any] = {"type": "text", "text": text}
+            if ctrl is not None:
+                block["cache_control"] = dict(ctrl)
+            system_blocks.append(block)
+        return system_blocks
 
     def _build_payload(
         self,
@@ -382,50 +431,9 @@ class AnthropicAdapter:
         """Validate messages and build Anthropic ``/v1/messages`` JSON payload."""
         if not messages:
             raise ValueError("messages list cannot be empty")
-
         response_schema = kwargs.pop("response_schema", None)
         prepared = self._prepare_cached_messages(messages)
-
-        system_entries: list[tuple[str, dict[str, Any] | None]] = []
-        user_messages: list[dict[str, Any]] = []
-
-        for entry in prepared:
-            role_str = str(entry["role"])
-            if role_str not in {"system", "user", "assistant", "tool"}:
-                raise ValueError(f"Invalid message role: '{role_str}'")
-
-            cache_ctrl: dict[str, Any] | None = entry.get("cache_control")
-            content = entry["content"]
-
-            if role_str == "system":
-                text_val = (
-                    "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
-                    if isinstance(content, list)
-                    else str(content)
-                )
-                system_entries.append((text_val, cache_ctrl))
-            else:
-                mapped_role = "user" if role_str == "tool" else role_str
-                if isinstance(content, list):
-                    blocks = [dict(b) for b in content]
-                    if cache_ctrl is not None and blocks:
-                        blocks[-1]["cache_control"] = dict(cache_ctrl)
-                    user_messages.append({"role": mapped_role, "content": blocks})
-                elif cache_ctrl is not None:
-                    user_messages.append(
-                        {
-                            "role": mapped_role,
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": str(content),
-                                    "cache_control": dict(cache_ctrl),
-                                }
-                            ],
-                        }
-                    )
-                else:
-                    user_messages.append({"role": mapped_role, "content": str(content)})
+        system_entries, user_messages = self._partition_anthropic_messages(prepared)
 
         if response_schema is not None:
             from product_value_system.adapters.model_adapter import schema_to_json_schema
@@ -437,29 +445,16 @@ class AnthropicAdapter:
             )
             system_entries.append((schema_instruction, None))
 
-        resolved_max_tokens = max_tokens if max_tokens is not None else 2000
         payload: dict[str, Any] = {
             "model": kwargs.pop("model", self.model),
             "messages": user_messages,
-            "max_tokens": resolved_max_tokens,
+            "max_tokens": max_tokens if max_tokens is not None else 2000,
             "temperature": temperature,
         }
-
         if system_entries:
-            if any(ctrl is not None for _, ctrl in system_entries):
-                system_blocks: list[dict[str, Any]] = []
-                for text, ctrl in system_entries:
-                    block: dict[str, Any] = {"type": "text", "text": text}
-                    if ctrl is not None:
-                        block["cache_control"] = dict(ctrl)
-                    system_blocks.append(block)
-                payload["system"] = system_blocks
-            else:
-                payload["system"] = "\n".join(text for text, _ in system_entries)
-
+            payload["system"] = self._encode_system_entries(system_entries)
         if tools:
             payload["tools"] = self._convert_tools(tools)
-
         payload.update(kwargs)
         return payload
 
@@ -537,6 +532,52 @@ class AnthropicAdapter:
             "Use OpenAIEmbeddingAdapter or GeminiEmbeddingAdapter for embeddings."
         )
 
+    async def _handle_invoke_error(
+        self,
+        response: httpx.Response,
+        active_payload: dict[str, Any],
+        attempt: int,
+        degraded_cache: bool,
+    ) -> tuple[ModelResponse | None, dict[str, Any], bool, bool]:
+        """Handle non-2xx Anthropic responses; returns (response, payload, degraded, retry)."""
+        if response.status_code == 429:
+            retry_after = self._parse_retry_after(response, attempt)
+            if attempt < self.max_retries - 1:
+                logger.warning("Anthropic rate limit hit; retrying in %.2fs", retry_after)
+                await asyncio.sleep(retry_after)
+                return None, active_payload, degraded_cache, True
+            raise RateLimitError(
+                f"Rate limit exceeded. Retry after {retry_after}s",
+                retry_after_seconds=retry_after,
+            )
+
+        if response.status_code in _TRANSIENT_STATUS_CODES:
+            if attempt < self.max_retries - 1:
+                delay = min(16.0, float(2**attempt))
+                logger.warning(
+                    "Anthropic transient HTTP %d; retrying in %.2fs", response.status_code, delay
+                )
+                await asyncio.sleep(delay)
+                return None, active_payload, degraded_cache, True
+            raise ModelError(f"Anthropic API error: {self._extract_error_message(response)}")
+
+        safe_msg = self._extract_error_message(response)
+        if (
+            not degraded_cache
+            and _payload_has_cache_control(active_payload)
+            and self._is_cache_control_error(response.status_code, safe_msg)
+        ):
+            logger.warning(
+                "Anthropic rejected cache_control (%s); retrying without caching", safe_msg
+            )
+            active_payload = _strip_cache_control(active_payload)
+            self.cache_stats.degraded_fallbacks += 1
+            retry_resp = await self.client.post("/v1/messages", json=active_payload)
+            if retry_resp.status_code < 400:
+                return self._parse_response(retry_resp.json()), active_payload, True, False
+            safe_msg = self._extract_error_message(retry_resp)
+        raise ModelError(f"Anthropic API error: {safe_msg}")
+
     async def invoke(
         self,
         messages: list[Message | dict[str, Any]],
@@ -545,18 +586,7 @@ class AnthropicAdapter:
         max_tokens: int | None = 2000,
         **kwargs: Any,
     ) -> ModelResponse:
-        """Invoke Anthropic Claude ``/v1/messages`` with retries and caching.
-
-        Args:
-            messages: List of ``Message`` dataclasses or dicts (supports multimodal vision).
-            tools: Optional ``Tool`` dataclasses or OpenAI/Anthropic tool schemas.
-            temperature: Sampling temperature in ``[0.0, 1.0]``.
-            max_tokens: Maximum tokens to generate (default ``2000``).
-            **kwargs: Additional API options (e.g. ``model``, ``response_schema``).
-
-        Returns:
-            Parsed :class:`ModelResponse` with usage (including cache metrics).
-        """
+        """Invoke Anthropic Claude ``/v1/messages`` with retries and caching."""
         payload = self._build_payload(
             messages=messages,
             tools=tools,
@@ -580,9 +610,7 @@ class AnthropicAdapter:
                 logger.info("PromptCache hit for Anthropic model %s", model_name)
                 return deserialize_model_response(cached)
 
-        active_payload = payload
-        degraded_cache = False
-
+        active_payload, degraded_cache = payload, False
         for attempt in range(self.max_retries):
             req_headers = (
                 {"anthropic-beta": _PROMPT_CACHING_BETA_HEADER}
@@ -591,58 +619,23 @@ class AnthropicAdapter:
             )
             try:
                 response = await self.client.post(
-                    "/v1/messages",
-                    json=active_payload,
-                    headers=req_headers,
+                    "/v1/messages", json=active_payload, headers=req_headers
                 )
-
-                if response.status_code == 429:
-                    retry_after = self._parse_retry_after(response, attempt)
-                    if attempt < self.max_retries - 1:
-                        logger.warning("Anthropic rate limit hit; retrying in %.2fs", retry_after)
-                        await asyncio.sleep(retry_after)
-                        continue
-                    raise RateLimitError(
-                        f"Rate limit exceeded. Retry after {retry_after}s",
-                        retry_after_seconds=retry_after,
-                    )
-
-                if response.status_code in _TRANSIENT_STATUS_CODES:
-                    if attempt < self.max_retries - 1:
-                        delay = min(16.0, float(2**attempt))
-                        logger.warning(
-                            "Anthropic transient HTTP %d; retrying in %.2fs",
-                            response.status_code,
-                            delay,
-                        )
-                        await asyncio.sleep(delay)
-                        continue
-                    safe_msg = self._extract_error_message(response)
-                    raise ModelError(f"Anthropic API error: {safe_msg}")
-
                 if response.status_code >= 400:
-                    safe_msg = self._extract_error_message(response)
-                    if (
-                        not degraded_cache
-                        and _payload_has_cache_control(active_payload)
-                        and self._is_cache_control_error(response.status_code, safe_msg)
-                    ):
-                        logger.warning(
-                            "Anthropic rejected cache_control (%s); retrying without caching",
-                            safe_msg,
-                        )
-                        active_payload = _strip_cache_control(active_payload)
-                        degraded_cache = True
-                        self.cache_stats.degraded_fallbacks += 1
-                        retry_resp = await self.client.post("/v1/messages", json=active_payload)
-                        if retry_resp.status_code < 400:
-                            model_response = self._parse_response(retry_resp.json())
-                            return model_response
-                        safe_msg = self._extract_error_message(retry_resp)
-                    raise ModelError(f"Anthropic API error: {safe_msg}")
+                    (
+                        fallback_resp,
+                        active_payload,
+                        degraded_cache,
+                        should_retry,
+                    ) = await self._handle_invoke_error(
+                        response, active_payload, attempt, degraded_cache
+                    )
+                    if should_retry:
+                        continue
+                    if fallback_resp is not None:
+                        return fallback_resp
 
-                data: dict[str, Any] = response.json()
-                model_response = self._parse_response(data)
+                model_response = self._parse_response(response.json())
                 if should_cache and self.cache is not None:
                     from product_value_system.caching.prompt_cache import serialize_model_response
 
@@ -658,14 +651,118 @@ class AnthropicAdapter:
 
             except httpx.RequestError as exc:
                 if attempt < self.max_retries - 1:
-                    backoff = min(16.0, (2**attempt) + random.uniform(0.0, 0.25))
-                    await asyncio.sleep(backoff)
+                    await asyncio.sleep(min(16.0, (2**attempt) + random.uniform(0.0, 0.25)))
                     continue
                 raise NetworkError(
                     f"Request failed after {self.max_retries} attempts: {exc}"
                 ) from exc
 
         raise ModelError("Unexpected: retry loop exhausted")  # pragma: no cover
+
+    def _build_stream_usage(self, state: dict[str, Any], resolved_model: str) -> ModelUsage:
+        usage = ModelUsage(
+            prompt_tokens=int(state["input_tokens"]),
+            completion_tokens=int(state["output_tokens"]),
+            total_tokens=(
+                int(state["input_tokens"])
+                + int(state["output_tokens"])
+                + int(state["cache_read_tokens"])
+                + int(state["cache_creation_tokens"])
+            ),
+            cache_read_tokens=int(state["cache_read_tokens"]),
+            cache_creation_tokens=int(state["cache_creation_tokens"]),
+        )
+        self._record_cache_usage(usage, resolved_model)
+        return usage
+
+    def _apply_message_usage(self, data: dict[str, Any], state: dict[str, Any]) -> None:
+        msg_usage = data.get("message", {}).get("usage", {})
+        if not isinstance(msg_usage, dict):
+            return
+        for key, target in (
+            ("input_tokens", "input_tokens"),
+            ("cache_read_input_tokens", "cache_read_tokens"),
+            ("cache_creation_input_tokens", "cache_creation_tokens"),
+        ):
+            if key in msg_usage:
+                state[target] = int(msg_usage[key])
+
+    def _apply_message_delta(self, data: dict[str, Any], state: dict[str, Any]) -> None:
+        stop_reason = data.get("delta", {}).get("stop_reason")
+        if stop_reason is not None:
+            state["finish_reason"] = _FINISH_REASON_MAP.get(stop_reason, str(stop_reason))
+        usage_data = data.get("usage", {})
+        if isinstance(usage_data, dict):
+            if "input_tokens" in usage_data:
+                state["input_tokens"] = int(usage_data["input_tokens"])
+            if "output_tokens" in usage_data:
+                state["output_tokens"] = int(usage_data["output_tokens"])
+
+    def _handle_sse_event(
+        self,
+        event_type: str,
+        data: dict[str, Any],
+        state: dict[str, Any],
+        resolved_model: str,
+    ) -> tuple[ModelChunk | None, bool]:
+        """Process one Anthropic SSE JSON event, returning ``(chunk_or_none, should_stop)``."""
+        if event_type == "message_start":
+            self._apply_message_usage(data, state)
+            return None, False
+
+        if event_type == "content_block_delta":
+            delta_data = data.get("delta", {})
+            text = str(delta_data.get("text", "")) if delta_data.get("type") == "text_delta" else ""
+            if text:
+                state["yielded_any"] = True
+                return ModelChunk(delta=text, finish_reason=None, usage=None), False
+            return None, False
+
+        if event_type == "message_delta":
+            self._apply_message_delta(data, state)
+            return None, False
+
+        if event_type == "error":
+            err = data.get("error", {})
+            err_msg = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+            raise ModelError(f"Anthropic stream error: {self._secret_detector.redact(err_msg)}")
+
+        if event_type == "message_stop":
+            state["yielded_any"] = True
+            state["yielded_final"] = True
+            usage = self._build_stream_usage(state, resolved_model)
+            return (
+                ModelChunk(
+                    delta="", finish_reason=state["finish_reason"] or "stop", usage=usage
+                ),
+                True,
+            )
+        return None, False
+
+    async def _iter_anthropic_sse(
+        self, response: httpx.Response, state: dict[str, Any], resolved_model: str
+    ) -> AsyncIterator[ModelChunk]:
+        current_event: str | None = None
+        async for raw_line in response.aiter_lines():
+            line = raw_line.strip()
+            if not line or line.startswith(":"):
+                continue
+            if line.startswith("event: "):
+                current_event = line[7:].strip()
+                continue
+            if not line.startswith("data: "):
+                continue
+            try:
+                data: dict[str, Any] = json.loads(line[6:])
+            except json.JSONDecodeError:
+                logger.warning("Skipping malformed Anthropic SSE JSON payload")
+                continue
+            event_type = current_event or str(data.get("type", ""))
+            chunk, should_stop = self._handle_sse_event(event_type, data, state, resolved_model)
+            if chunk is not None:
+                yield chunk
+            if should_stop:
+                break
 
     async def stream(
         self,
@@ -690,14 +787,15 @@ class AnthropicAdapter:
             if _payload_has_cache_control(payload)
             else None
         )
-
-        input_tokens = 0
-        output_tokens = 0
-        cache_read_tokens = 0
-        cache_creation_tokens = 0
-        finish_reason: str | None = None
-        yielded_any = False
-        yielded_final = False
+        state: dict[str, Any] = {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_creation_tokens": 0,
+            "finish_reason": None,
+            "yielded_any": False,
+            "yielded_final": False,
+        }
 
         for attempt in range(self.max_retries):
             try:
@@ -716,129 +814,27 @@ class AnthropicAdapter:
                             f"Rate limit exceeded. Retry after {retry_after}s",
                             retry_after_seconds=retry_after,
                         )
-
                     if response.status_code >= 400:
-                        error_bytes = await response.aread()
-                        raw_err = error_bytes.decode("utf-8", errors="replace")
-                        safe_error = self._secret_detector.redact(raw_err)
-                        raise ModelError(f"Anthropic API error: {safe_error}")
+                        raw_err = (await response.aread()).decode("utf-8", errors="replace")
+                        safe_err = self._secret_detector.redact(raw_err)
+                        raise ModelError(f"Anthropic API error: {safe_err}")
 
-                    current_event: str | None = None
-                    async for raw_line in response.aiter_lines():
-                        line = raw_line.strip()
-                        if not line or line.startswith(":"):
-                            continue
+                    async for chunk in self._iter_anthropic_sse(response, state, resolved_model):
+                        yield chunk
 
-                        if line.startswith("event: "):
-                            current_event = line[7:].strip()
-                            continue
-
-                        if not line.startswith("data: "):
-                            continue
-
-                        try:
-                            data: dict[str, Any] = json.loads(line[6:])
-                        except json.JSONDecodeError:
-                            logger.warning("Skipping malformed Anthropic SSE JSON payload")
-                            continue
-
-                        event_type = current_event or str(data.get("type", ""))
-
-                        if event_type == "message_start":
-                            msg_usage = data.get("message", {}).get("usage", {})
-                            if isinstance(msg_usage, dict):
-                                if "input_tokens" in msg_usage:
-                                    input_tokens = int(msg_usage["input_tokens"])
-                                if "cache_read_input_tokens" in msg_usage:
-                                    cache_read_tokens = int(msg_usage["cache_read_input_tokens"])
-                                if "cache_creation_input_tokens" in msg_usage:
-                                    cache_creation_tokens = int(
-                                        msg_usage["cache_creation_input_tokens"]
-                                    )
-
-                        elif event_type == "content_block_delta":
-                            delta_data = data.get("delta", {})
-                            if delta_data.get("type") == "text_delta":
-                                content_delta = str(delta_data.get("text", ""))
-                                if content_delta:
-                                    yielded_any = True
-                                    yield ModelChunk(
-                                        delta=content_delta,
-                                        finish_reason=None,
-                                        usage=None,
-                                    )
-
-                        elif event_type == "message_delta":
-                            delta_data = data.get("delta", {})
-                            stop_reason = delta_data.get("stop_reason")
-                            if stop_reason is not None:
-                                finish_reason = _FINISH_REASON_MAP.get(
-                                    stop_reason, str(stop_reason)
-                                )
-
-                            usage_data = data.get("usage", {})
-                            if isinstance(usage_data, dict):
-                                if "input_tokens" in usage_data:
-                                    input_tokens = int(usage_data["input_tokens"])
-                                if "output_tokens" in usage_data:
-                                    output_tokens = int(usage_data["output_tokens"])
-
-                        elif event_type == "error":
-                            err = data.get("error", {})
-                            err_msg = (
-                                err.get("message", str(err)) if isinstance(err, dict) else str(err)
-                            )
-                            safe_err = self._secret_detector.redact(err_msg)
-                            raise ModelError(f"Anthropic stream error: {safe_err}")
-
-                        elif event_type == "message_stop":
-                            yielded_any = True
-                            yielded_final = True
-                            accumulated_usage = ModelUsage(
-                                prompt_tokens=input_tokens,
-                                completion_tokens=output_tokens,
-                                total_tokens=(
-                                    input_tokens
-                                    + output_tokens
-                                    + cache_read_tokens
-                                    + cache_creation_tokens
-                                ),
-                                cache_read_tokens=cache_read_tokens,
-                                cache_creation_tokens=cache_creation_tokens,
-                            )
-                            self._record_cache_usage(accumulated_usage, resolved_model)
-                            yield ModelChunk(
-                                delta="",
-                                finish_reason=finish_reason or "stop",
-                                usage=accumulated_usage,
-                            )
-                            break
-
-                if not yielded_final and (yielded_any or finish_reason is not None):
-                    fallback_usage = ModelUsage(
-                        prompt_tokens=input_tokens,
-                        completion_tokens=output_tokens,
-                        total_tokens=(
-                            input_tokens
-                            + output_tokens
-                            + cache_read_tokens
-                            + cache_creation_tokens
-                        ),
-                        cache_read_tokens=cache_read_tokens,
-                        cache_creation_tokens=cache_creation_tokens,
-                    )
-                    self._record_cache_usage(fallback_usage, resolved_model)
+                if not state["yielded_final"] and (
+                    state["yielded_any"] or state["finish_reason"] is not None
+                ):
                     yield ModelChunk(
                         delta="",
-                        finish_reason=finish_reason or "stop",
-                        usage=fallback_usage,
+                        finish_reason=state["finish_reason"] or "stop",
+                        usage=self._build_stream_usage(state, resolved_model),
                     )
                 return
 
             except httpx.RequestError as exc:
-                if not yielded_any and attempt < self.max_retries - 1:
-                    backoff = min(16.0, (2**attempt) + random.uniform(0.0, 0.25))
-                    await asyncio.sleep(backoff)
+                if not state["yielded_any"] and attempt < self.max_retries - 1:
+                    await asyncio.sleep(min(16.0, (2**attempt) + random.uniform(0.0, 0.25)))
                     continue
                 raise NetworkError(f"Stream connection failed: {exc}") from exc
 

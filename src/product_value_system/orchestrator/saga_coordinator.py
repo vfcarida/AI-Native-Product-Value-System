@@ -616,6 +616,288 @@ class SagaCoordinator:
 
         return compensated
 
+    def _get_cached_saga_result(self, saga_id: str, idem_key: str) -> SagaResult | None:
+        hit, cached = self.idempotency_store.get(idem_key)
+        if not (hit and isinstance(cached, Mapping)):
+            return None
+        return SagaResult(
+            saga_id=saga_id,
+            status=SagaState(str(cached.get("status", SagaState.COMPLETED.value))),
+            outputs=dict(cached.get("outputs", {})),
+            step_results=list(cached.get("step_results", [])),
+            duration_ms=float(cached.get("duration_ms", 0.0)),
+            from_cache=True,
+        )
+
+    async def _init_or_resume_saga(
+        self,
+        *,
+        saga_id: str,
+        store: Any,
+        active_degraded: bool,
+        metadata: Mapping[str, Any] | None,
+        resume: bool,
+    ) -> tuple[
+        Any,
+        bool,
+        SagaStateMachine,
+        dict[int, SagaStepRecord],
+        set[int],
+        SagaResult | None,
+    ]:
+        existing_steps: dict[int, SagaStepRecord] = {}
+        already_compensated: set[int] = set()
+        if resume:
+            history = await store.get_saga_history(saga_id)
+            if history.saga.status == SagaState.COMPLETED:
+                outputs_done = {
+                    rec.step_id: rec.result
+                    for rec in history.steps
+                    if rec.status == StepStatus.COMPLETED
+                }
+                results_done = [
+                    rec.result for rec in history.steps if rec.status == StepStatus.COMPLETED
+                ]
+                done = SagaResult(
+                    saga_id=saga_id,
+                    status=SagaState.COMPLETED,
+                    outputs=outputs_done,
+                    step_results=results_done,
+                    from_cache=True,
+                    degraded_mode=active_degraded,
+                )
+                return (
+                    store,
+                    active_degraded,
+                    SagaStateMachine(saga_id=saga_id, initial_state=SagaState.COMPLETED),
+                    existing_steps,
+                    already_compensated,
+                    done,
+                )
+            if history.saga.status == SagaState.COMPENSATED:
+                raise SagaFailedError(
+                    f"Saga '{saga_id}' has already been compensated",
+                    saga_id=saga_id,
+                )
+            sm = SagaStateMachine(saga_id=saga_id, initial_state=history.saga.status)
+            sm.transition_to(SagaState.RUNNING, reason="resume_saga")
+            if history.saga.status != SagaState.RUNNING:
+                await store.update_saga_status(saga_id, SagaState.RUNNING)
+            for rec in history.steps:
+                existing_steps[rec.step_number] = rec
+                if rec.status == StepStatus.COMPENSATED:
+                    already_compensated.add(rec.step_number)
+            return store, active_degraded, sm, existing_steps, already_compensated, None
+
+        sm = SagaStateMachine(saga_id=saga_id, initial_state=SagaState.PENDING)
+        try:
+            await store.create_saga(saga_id, metadata=metadata)
+            sm.transition_to(SagaState.RUNNING, reason="start_saga")
+            await store.update_saga_status(saga_id, SagaState.RUNNING)
+        except Exception as exc:
+            if not (self.degraded_mode and not active_degraded):
+                raise
+            logger.warning(
+                "saga.degraded_mode.create_fallback saga_id=%s error=%s",
+                saga_id,
+                exc,
+            )
+            with self._lock:
+                self._degraded_saga_ids.add(saga_id)
+            store = self._fallback_persistence
+            active_degraded = True
+            await store.create_saga(saga_id, metadata=metadata)
+            sm.transition_to(SagaState.RUNNING, reason="start_saga_degraded")
+            await store.update_saga_status(saga_id, SagaState.RUNNING)
+        self._inc("started")
+        return store, active_degraded, sm, existing_steps, already_compensated, None
+
+    async def _run_step_with_retries(
+        self,
+        *,
+        saga_id: str,
+        step: SagaStep,
+        outputs: dict[str, Any],
+        timeout: float | None,
+        strategy: RecoveryStrategy,
+        max_attempts: int,
+    ) -> tuple[Any, Exception | None]:
+        step_exc: Exception | None = None
+        value: Any = None
+        for attempt in range(1, max_attempts + 1):
+            step.retries = attempt - 1
+            try:
+                return await self._run_step_forward(saga_id, step, outputs, timeout), None
+            except Exception as exc:
+                step_exc = exc
+                if not self._should_retry_forward(strategy, exc, attempt, max_attempts):
+                    break
+                logger.warning(
+                    "saga.step.retry saga_id=%s step_id=%s attempt=%d/%d error=%s",
+                    saga_id,
+                    step.step_id,
+                    attempt,
+                    max_attempts,
+                    exc,
+                )
+                delay_s = (self.forward_retry_delay_ms / 1000.0) * (2.0 ** (attempt - 1))
+                if delay_s > 0.0:
+                    await asyncio.sleep(delay_s)
+        return value, step_exc
+
+    async def _abort_and_compensate(
+        self,
+        *,
+        saga_id: str,
+        store: Any,
+        sm: SagaStateMachine,
+        step: SagaStep,
+        step_list: list[SagaStep],
+        idx: int,
+        executed_stack: list[tuple[int, SagaStep]],
+        already_compensated: set[int],
+        exc: Exception,
+        checkpoint_failure: bool,
+    ) -> None:
+        for remaining in step_list[idx:]:
+            remaining.status = StepStatus.SKIPPED
+        self._inc("failed")
+        if checkpoint_failure:
+            msg = f"Checkpoint failed at step '{step.step_id}': {exc}"
+            sm.transition_to(SagaState.COMPENSATING, reason="checkpoint_failed")
+            await self._safe_update_status(store, saga_id, SagaState.COMPENSATING, msg)
+        else:
+            step.status = StepStatus.FAILED
+            step.error = str(exc)
+            await store.checkpoint_step(
+                saga_id,
+                idx,
+                self._build_step_data(step),
+                None,
+                status=StepStatus.FAILED,
+                error=str(exc),
+            )
+            msg = f"Step '{step.step_id}' failed: {exc}"
+            sm.transition_to(SagaState.COMPENSATING, reason=f"step_failed:{step.step_id}")
+            await store.update_saga_status(saga_id, SagaState.COMPENSATING, error=msg)
+
+        compensated = await self._run_compensations(
+            saga_id,
+            store,
+            executed_stack,
+            reason=msg if checkpoint_failure else f"step '{step.step_id}' failed: {exc}",
+            already_compensated=already_compensated,
+        )
+        sm.transition_to(SagaState.COMPENSATED, reason="compensation_complete")
+        if checkpoint_failure:
+            await self._safe_update_status(store, saga_id, SagaState.COMPENSATED, msg)
+        else:
+            await store.update_saga_status(saga_id, SagaState.COMPENSATED)
+        self._inc("compensated")
+        err_prefix = (
+            f"Saga '{saga_id}' aborted: {msg}"
+            if checkpoint_failure
+            else f"Saga '{saga_id}' failed at step '{step.step_id}': {exc}"
+        )
+        raise SagaFailedError(
+            err_prefix,
+            saga_id=saga_id,
+            failed_step_id=step.step_id,
+            original_error=exc,
+            compensated_steps=compensated,
+        ) from exc
+
+    async def _execute_steps_loop(
+        self,
+        *,
+        saga_id: str,
+        step_list: list[SagaStep],
+        store: Any,
+        sm: SagaStateMachine,
+        existing_steps: dict[int, SagaStepRecord],
+        already_compensated: set[int],
+        resume: bool,
+        timeout: float | None,
+        strategy: RecoveryStrategy,
+        max_attempts: int,
+    ) -> tuple[dict[str, Any], list[Any]]:
+        outputs: dict[str, Any] = {}
+        step_results: list[Any] = []
+        executed_stack: list[tuple[int, SagaStep]] = []
+
+        for idx, step in enumerate(step_list, start=1):
+            prior = existing_steps.get(idx)
+            if resume and prior is not None and prior.status == StepStatus.COMPLETED:
+                step.status = StepStatus.COMPLETED
+                step.result = prior.result
+                outputs[step.step_id] = prior.result
+                step_results.append(prior.result)
+                sm.push_compensation(step)
+                executed_stack.append((idx, step))
+                continue
+
+            step.started_at = datetime.now(UTC)
+            step.status = StepStatus.RUNNING
+            step_mono = time.perf_counter()
+            value, step_exc = await self._run_step_with_retries(
+                saga_id=saga_id,
+                step=step,
+                outputs=outputs,
+                timeout=timeout,
+                strategy=strategy,
+                max_attempts=max_attempts,
+            )
+            step.completed_at = datetime.now(UTC)
+            step.duration_ms = (time.perf_counter() - step_mono) * 1000.0
+
+            if step_exc is not None:
+                await self._abort_and_compensate(
+                    saga_id=saga_id,
+                    store=store,
+                    sm=sm,
+                    step=step,
+                    step_list=step_list,
+                    idx=idx,
+                    executed_stack=executed_stack,
+                    already_compensated=already_compensated,
+                    exc=step_exc,
+                    checkpoint_failure=False,
+                )
+
+            step.status = StepStatus.COMPLETED
+            step.result = value
+            outputs[step.step_id] = value
+            step_results.append(value)
+
+            try:
+                await store.checkpoint_step(
+                    saga_id,
+                    idx,
+                    self._build_step_data(step),
+                    value,
+                    status=StepStatus.COMPLETED,
+                )
+            except Exception as cp_exc:
+                sm.push_compensation(step)
+                executed_stack.append((idx, step))
+                await self._abort_and_compensate(
+                    saga_id=saga_id,
+                    store=store,
+                    sm=sm,
+                    step=step,
+                    step_list=step_list,
+                    idx=idx,
+                    executed_stack=executed_stack,
+                    already_compensated=already_compensated,
+                    exc=cp_exc,
+                    checkpoint_failure=True,
+                )
+
+            sm.push_compensation(step)
+            executed_stack.append((idx, step))
+
+        return outputs, step_results
+
     async def execute_saga(
         self,
         saga_id: str,
@@ -643,22 +925,13 @@ class SagaCoordinator:
 
         idem_key = f"saga:{saga_id}"
         if self.idempotency_enabled and not resume:
-            hit, cached = self.idempotency_store.get(idem_key)
-            if hit and isinstance(cached, Mapping):
-                return SagaResult(
-                    saga_id=saga_id,
-                    status=SagaState(str(cached.get("status", SagaState.COMPLETED.value))),
-                    outputs=dict(cached.get("outputs", {})),
-                    step_results=list(cached.get("step_results", [])),
-                    duration_ms=float(cached.get("duration_ms", 0.0)),
-                    from_cache=True,
-                )
+            cached_res = self._get_cached_saga_result(saga_id, idem_key)
+            if cached_res is not None:
+                return cached_res
 
         self.register_saga_definition(saga_id, step_list)
         store, active_degraded = await self._select_store(saga_id)
         started_mono = time.perf_counter()
-        existing_steps: dict[int, SagaStepRecord] = {}
-        already_compensated: set[int] = set()
 
         with _start_span(
             self.trace_integration,
@@ -670,192 +943,35 @@ class SagaCoordinator:
                 "saga.resume": resume,
             },
         ):
-            if resume:
-                history = await store.get_saga_history(saga_id)
-                if history.saga.status == SagaState.COMPLETED:
-                    outputs_done = {
-                        rec.step_id: rec.result
-                        for rec in history.steps
-                        if rec.status == StepStatus.COMPLETED
-                    }
-                    results_done = [
-                        rec.result for rec in history.steps if rec.status == StepStatus.COMPLETED
-                    ]
-                    return SagaResult(
-                        saga_id=saga_id,
-                        status=SagaState.COMPLETED,
-                        outputs=outputs_done,
-                        step_results=results_done,
-                        from_cache=True,
-                        degraded_mode=active_degraded,
-                    )
-                if history.saga.status == SagaState.COMPENSATED:
-                    raise SagaFailedError(
-                        f"Saga '{saga_id}' has already been compensated",
-                        saga_id=saga_id,
-                    )
-                sm = SagaStateMachine(saga_id=saga_id, initial_state=history.saga.status)
-                sm.transition_to(SagaState.RUNNING, reason="resume_saga")
-                if history.saga.status != SagaState.RUNNING:
-                    await store.update_saga_status(saga_id, SagaState.RUNNING)
-                for rec in history.steps:
-                    existing_steps[rec.step_number] = rec
-                    if rec.status == StepStatus.COMPENSATED:
-                        already_compensated.add(rec.step_number)
-            else:
-                sm = SagaStateMachine(saga_id=saga_id, initial_state=SagaState.PENDING)
-                try:
-                    await store.create_saga(saga_id, metadata=metadata)
-                    sm.transition_to(SagaState.RUNNING, reason="start_saga")
-                    await store.update_saga_status(saga_id, SagaState.RUNNING)
-                except Exception as exc:
-                    if self.degraded_mode and not active_degraded:
-                        logger.warning(
-                            "saga.degraded_mode.create_fallback saga_id=%s error=%s",
-                            saga_id,
-                            exc,
-                        )
-                        with self._lock:
-                            self._degraded_saga_ids.add(saga_id)
-                        store = self._fallback_persistence
-                        active_degraded = True
-                        await store.create_saga(saga_id, metadata=metadata)
-                        sm.transition_to(SagaState.RUNNING, reason="start_saga_degraded")
-                        await store.update_saga_status(saga_id, SagaState.RUNNING)
-                    else:
-                        raise
-                self._inc("started")
+            (
+                store,
+                active_degraded,
+                sm,
+                existing_steps,
+                already_compensated,
+                early_result,
+            ) = await self._init_or_resume_saga(
+                saga_id=saga_id,
+                store=store,
+                active_degraded=active_degraded,
+                metadata=metadata,
+                resume=resume,
+            )
+            if early_result is not None:
+                return early_result
 
-            outputs: dict[str, Any] = {}
-            step_results: list[Any] = []
-            executed_stack: list[tuple[int, SagaStep]] = []
-
-            for idx, step in enumerate(step_list, start=1):
-                prior = existing_steps.get(idx)
-                if resume and prior is not None and prior.status == StepStatus.COMPLETED:
-                    step.status = StepStatus.COMPLETED
-                    step.result = prior.result
-                    outputs[step.step_id] = prior.result
-                    step_results.append(prior.result)
-                    sm.push_compensation(step)
-                    executed_stack.append((idx, step))
-                    continue
-
-                step.started_at = datetime.now(UTC)
-                step.status = StepStatus.RUNNING
-                step_mono = time.perf_counter()
-                step_exc: Exception | None = None
-                value: Any = None
-
-                for attempt in range(1, max_attempts + 1):
-                    step.retries = attempt - 1
-                    try:
-                        value = await self._run_step_forward(saga_id, step, outputs, timeout)
-                        step_exc = None
-                        break
-                    except Exception as exc:
-                        step_exc = exc
-                        if self._should_retry_forward(strategy, exc, attempt, max_attempts):
-                            logger.warning(
-                                "saga.step.retry saga_id=%s step_id=%s attempt=%d/%d error=%s",
-                                saga_id,
-                                step.step_id,
-                                attempt,
-                                max_attempts,
-                                exc,
-                            )
-                            delay_s = (self.forward_retry_delay_ms / 1000.0) * (
-                                2.0 ** (attempt - 1)
-                            )
-                            if delay_s > 0.0:
-                                await asyncio.sleep(delay_s)
-                            continue
-                        break
-
-                step.completed_at = datetime.now(UTC)
-                step.duration_ms = (time.perf_counter() - step_mono) * 1000.0
-
-                if step_exc is not None:
-                    step.status = StepStatus.FAILED
-                    step.error = str(step_exc)
-                    for remaining in step_list[idx:]:
-                        remaining.status = StepStatus.SKIPPED
-                    await store.checkpoint_step(
-                        saga_id,
-                        idx,
-                        self._build_step_data(step),
-                        None,
-                        status=StepStatus.FAILED,
-                        error=str(step_exc),
-                    )
-                    self._inc("failed")
-                    sm.transition_to(SagaState.COMPENSATING, reason=f"step_failed:{step.step_id}")
-                    await store.update_saga_status(
-                        saga_id,
-                        SagaState.COMPENSATING,
-                        error=f"Step '{step.step_id}' failed: {step_exc}",
-                    )
-                    compensated = await self._run_compensations(
-                        saga_id,
-                        store,
-                        executed_stack,
-                        reason=f"step '{step.step_id}' failed: {step_exc}",
-                        already_compensated=already_compensated,
-                    )
-                    sm.transition_to(SagaState.COMPENSATED, reason="compensation_complete")
-                    await store.update_saga_status(saga_id, SagaState.COMPENSATED)
-                    self._inc("compensated")
-                    raise SagaFailedError(
-                        f"Saga '{saga_id}' failed at step '{step.step_id}': {step_exc}",
-                        saga_id=saga_id,
-                        failed_step_id=step.step_id,
-                        original_error=step_exc,
-                        compensated_steps=compensated,
-                    ) from step_exc
-
-                step.status = StepStatus.COMPLETED
-                step.result = value
-                outputs[step.step_id] = value
-                step_results.append(value)
-
-                try:
-                    await store.checkpoint_step(
-                        saga_id,
-                        idx,
-                        self._build_step_data(step),
-                        value,
-                        status=StepStatus.COMPLETED,
-                    )
-                except Exception as cp_exc:
-                    sm.push_compensation(step)
-                    executed_stack.append((idx, step))
-                    for remaining in step_list[idx:]:
-                        remaining.status = StepStatus.SKIPPED
-                    self._inc("failed")
-                    cp_msg = f"Checkpoint failed at step '{step.step_id}': {cp_exc}"
-                    sm.transition_to(SagaState.COMPENSATING, reason="checkpoint_failed")
-                    await self._safe_update_status(store, saga_id, SagaState.COMPENSATING, cp_msg)
-                    compensated = await self._run_compensations(
-                        saga_id,
-                        store,
-                        executed_stack,
-                        reason=cp_msg,
-                        already_compensated=already_compensated,
-                    )
-                    sm.transition_to(SagaState.COMPENSATED, reason="compensation_complete")
-                    await self._safe_update_status(store, saga_id, SagaState.COMPENSATED, cp_msg)
-                    self._inc("compensated")
-                    raise SagaFailedError(
-                        f"Saga '{saga_id}' aborted: {cp_msg}",
-                        saga_id=saga_id,
-                        failed_step_id=step.step_id,
-                        original_error=cp_exc,
-                        compensated_steps=compensated,
-                    ) from cp_exc
-
-                sm.push_compensation(step)
-                executed_stack.append((idx, step))
-
+            outputs, step_results = await self._execute_steps_loop(
+                saga_id=saga_id,
+                step_list=step_list,
+                store=store,
+                sm=sm,
+                existing_steps=existing_steps,
+                already_compensated=already_compensated,
+                resume=resume,
+                timeout=timeout,
+                strategy=strategy,
+                max_attempts=max_attempts,
+            )
             sm.transition_to(SagaState.COMPLETED, reason="all_steps_completed")
             await store.update_saga_status(saga_id, SagaState.COMPLETED)
             self._inc("completed")
@@ -1091,6 +1207,43 @@ class SagaCoordinator:
         )
 
 
+def _first_present(spec: Mapping[str, Any] | Any, keys: tuple[str, ...]) -> Any:
+    """Return the first truthy field from a mapping or object attribute."""
+    getter = spec.get if isinstance(spec, Mapping) else lambda k: getattr(spec, k, None)
+    for key in keys:
+        val = getter(key)
+        if val:
+            return val
+    return None
+
+
+def _coerce_saga_step(spec: SagaStep | Mapping[str, Any] | Any, idx: int) -> SagaStep:
+    """Convert a ``SagaStep``, mapping, or object descriptor into a :class:`SagaStep`."""
+    if isinstance(spec, SagaStep):
+        return spec
+    step_id = str(_first_present(spec, ("step_id", "name")) or f"step-{idx}")
+    action = _first_present(spec, ("forward_action", "action", "execute"))
+    if not callable(action):
+        raise TypeError(
+            f"Workflow step '{step_id}' must provide a callable action or callable execute"
+        )
+    comp_keys = (
+        ("compensation_action", "compensation")
+        if isinstance(spec, Mapping)
+        else ("compensation_action", "compensate")
+    )
+    comp = _first_present(spec, comp_keys)
+    action_type = _first_present(spec, ("action_type",))
+    meta = dict(_first_present(spec, ("metadata",)) or {})
+    return SagaStep(
+        step_id=step_id,
+        forward_action=action,
+        compensation_action=comp,
+        action_type=str(action_type) if action_type is not None else None,
+        metadata=meta,
+    )
+
+
 async def execute_workflow_with_saga(
     coordinator: SagaCoordinator,
     saga_id: str,
@@ -1102,49 +1255,7 @@ async def execute_workflow_with_saga(
     metadata: Mapping[str, Any] | None = None,
 ) -> SagaResult:
     """Wrap workflow step definitions (``SagaStep``, dicts, or objects) inside a managed saga."""
-    steps: list[SagaStep] = []
-    for idx, spec in enumerate(step_specs, start=1):
-        if isinstance(spec, SagaStep):
-            steps.append(spec)
-            continue
-        if isinstance(spec, Mapping):
-            step_id = str(spec.get("step_id") or spec.get("name") or f"step-{idx}")
-            action = spec.get("forward_action") or spec.get("action") or spec.get("execute")
-            if not callable(action):
-                raise TypeError(f"Workflow step '{step_id}' must provide a callable action")
-            comp = spec.get("compensation_action") or spec.get("compensation")
-            action_type = spec.get("action_type")
-            meta = dict(spec.get("metadata") or {})
-            steps.append(
-                SagaStep(
-                    step_id=step_id,
-                    forward_action=action,
-                    compensation_action=comp,
-                    action_type=str(action_type) if action_type is not None else None,
-                    metadata=meta,
-                )
-            )
-            continue
-        step_id = str(getattr(spec, "step_id", None) or getattr(spec, "name", f"step-{idx}"))
-        action = (
-            getattr(spec, "forward_action", None)
-            or getattr(spec, "action", None)
-            or getattr(spec, "execute", None)
-        )
-        if not callable(action):
-            raise TypeError(f"Workflow step '{step_id}' must provide a callable execute/action")
-        comp = getattr(spec, "compensation_action", None) or getattr(spec, "compensate", None)
-        action_type = getattr(spec, "action_type", None)
-        meta = dict(getattr(spec, "metadata", None) or {})
-        steps.append(
-            SagaStep(
-                step_id=step_id,
-                forward_action=action,
-                compensation_action=comp,
-                action_type=str(action_type) if action_type is not None else None,
-                metadata=meta,
-            )
-        )
+    steps = [_coerce_saga_step(spec, idx) for idx, spec in enumerate(step_specs, start=1)]
     return await coordinator.execute_saga(
         saga_id,
         steps,

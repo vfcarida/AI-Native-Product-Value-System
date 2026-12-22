@@ -1769,3 +1769,87 @@ export interface MissionListResponse {
   };
   missions: MissionRecord[];
 }
+
+export interface RuleProposalRecord {
+  proposal_id: string;
+  tenant_id: string;
+  kind: "agents_md_rule" | "review_rule" | "context_tile" | "prune_rule";
+  target_file: string;
+  title: string;
+  rationale: string;
+  rule_content: string;
+  source_category: string;
+  source_signals: Array<Record<string, unknown>>;
+  empirical_delta_pct: number;
+  empirical_verdict: string;
+  status: "pending" | "approved" | "rejected";
+  reviewed_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SREIncidentRunRecord {
+  run_id: string;
+  tenant_id: string;
+  trigger_kind: "cve_advisory" | "slo_incident";
+  title: string;
+  severity: string;
+  service_name: string;
+  blast_radius_score: number;
+  risk_tier: string;
+  affected_services: string[];
+  rca_summary: string;
+  recommended_action: string;
+  proposed_patch: string;
+  verification_guard_passed: boolean;
+  verification_guard_blocking: number;
+  hitl_status: "pending_approval" | "approved" | "rejected";
+  reviewed_by: string;
+  draft_pr_metadata: Record<string, unknown>;
+  rollback_manifest: Record<string, unknown>;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HarnessDescriptor {
+  harness_id: string;
+  display_name: string;
+  vendor: string;
+  command_template: string;
+  protocols: string[];
+  supports_worktree: boolean;
+  supports_microvm: boolean;
+  avg_cost_per_task_usd: number;
+  governance_invariants: string[];
+}
+
+export interface HandoffBundle {
+  handoff_id: string;
+  harness_id: string;
+  source_env: string;
+  target_env: string;
+  worktree_branch: string;
+  context_manifest_sha256: string;
+  checkpoint_stage: string;
+  clean_context_session_id: string;
+  resumable: boolean;
+  created_at: string;
+}
+
+export interface FederatedExecResult {
+  exec_id: string;
+  harness_id: string;
+  status: string;
+  exit_code: number;
+  cedar_allowed: boolean;
+  budget_ok: boolean;
+  verification_passed: boolean;
+  estimated_cost_usd: number;
+  budget_usd: number;
+  blocking_reasons: string[];
+  context_manifest_sha256: string;
+  context_tokens: number;
+  handoff_bundle: HandoffBundle;
+  executed_at: string;
+}

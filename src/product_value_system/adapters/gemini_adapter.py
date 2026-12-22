@@ -125,6 +125,32 @@ class GeminiModelAdapter:
         """Return underlying HTTP client."""
         return self._client
 
+    async def _post_gemini_with_retries(
+        self, endpoint: str, payload: dict[str, Any], max_attempts: int
+    ) -> dict[str, Any]:
+        for attempt in range(max_attempts):
+            try:
+                response = await self._client.post(endpoint, json=payload)
+                if response.status_code == 429:
+                    retry_after = float(response.headers.get("Retry-After", 5))
+                    if attempt < max_attempts - 1:
+                        await asyncio.sleep(retry_after)
+                        continue
+                    raise RateLimitError(retry_after)
+                if response.status_code >= 500 and attempt < max_attempts - 1:
+                    await asyncio.sleep(float(2**attempt))
+                    continue
+                if response.status_code >= 400:
+                    safe_text = self._secret_detector.redact_secrets(response.text)
+                    raise ModelError(f"Gemini API error: {response.status_code} {safe_text}")
+                return dict(response.json())
+            except httpx.RequestError as exc:
+                if attempt < max_attempts - 1:
+                    await asyncio.sleep(float(2**attempt))
+                    continue
+                raise NetworkError(f"Gemini request failed: {exc}") from exc
+        raise ModelError("Max retries exceeded for Gemini request")
+
     async def invoke(
         self,
         messages: list[Message] | list[dict[str, Any]],
@@ -147,8 +173,7 @@ class GeminiModelAdapter:
             kwargs=kwargs,
             prompt_variant_prefixes=self.prompt_variant_prefixes,
         )
-        model_name = flag_res.model
-        messages = flag_res.messages
+        model_name, messages = flag_res.model, flag_res.messages
         max_attempts = self.max_retries if flag_res.enable_retry_logic else 1
         should_cache = (
             self.cache is not None
@@ -170,50 +195,99 @@ class GeminiModelAdapter:
                 return deserialize_model_response(cached)
 
         payload = self._build_payload(messages, tools, temperature, max_tokens, **kwargs)
-        endpoint = f"/models/{model_name}:generateContent"
+        data = await self._post_gemini_with_retries(
+            f"/models/{model_name}:generateContent", payload, max_attempts
+        )
+        model_response = self._parse_response(data, model_name=model_name)
 
-        for attempt in range(max_attempts):
+        if should_cache and self.cache is not None:
+            from product_value_system.caching.prompt_cache import serialize_model_response
+
+            await self.cache.set(
+                messages=messages,
+                model=model_name,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                response=serialize_model_response(model_response),
+                tools=tools,
+            )
+        return model_response
+
+    @staticmethod
+    def _parse_gemini_sse_payload(
+        data: dict[str, Any], state: dict[str, Any]
+    ) -> ModelChunk | None:
+        usage_meta = data.get("usageMetadata")
+        if isinstance(usage_meta, dict):
+            p_tok = int(usage_meta.get("promptTokenCount", 0))
+            c_tok = int(usage_meta.get("candidatesTokenCount", 0))
+            t_tok = int(usage_meta.get("totalTokenCount", p_tok + c_tok))
+            state["usage"] = ModelUsage(input_tokens=p_tok, output_tokens=c_tok, total_tokens=t_tok)
+
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None
+
+        cand = candidates[0]
+        parts = (cand.get("content") or {}).get("parts") or []
+        text_delta = "".join(
+            str(part.get("text", ""))
+            for part in parts
+            if isinstance(part, dict) and "text" in part
+        )
+        raw_finish = cand.get("finishReason")
+        chunk_finish = (
+            _FINISH_REASON_MAP.get(str(raw_finish).upper(), str(raw_finish).lower())
+            if raw_finish
+            else None
+        )
+        if chunk_finish:
+            state["finish_reason"] = chunk_finish
+
+        if not (text_delta or chunk_finish):
+            return None
+        state["yielded_any"] = True
+        if chunk_finish:
+            state["yielded_final"] = True
+        return ModelChunk(
+            delta=text_delta,
+            finish_reason=chunk_finish,
+            usage=state["usage"] if chunk_finish else None,
+        )
+
+    async def _iter_gemini_sse(
+        self, response: httpx.Response, state: dict[str, Any]
+    ) -> AsyncIterator[ModelChunk]:
+        async for raw_line in response.aiter_lines():
+            line = raw_line.strip()
+            if not line or line.startswith(":") or not line.startswith("data:"):
+                continue
+            data_str = line[5:].strip()
+            if not data_str or data_str == "[DONE]":
+                break
             try:
-                response = await self._client.post(endpoint, json=payload)
+                data = json.loads(data_str)
+            except json.JSONDecodeError:
+                continue
+            chunk = self._parse_gemini_sse_payload(data, state)
+            if chunk is not None:
+                yield chunk
 
-                if response.status_code == 429:
-                    retry_after = float(response.headers.get("Retry-After", 5))
-                    if attempt < max_attempts - 1:
-                        await asyncio.sleep(retry_after)
-                        continue
-                    raise RateLimitError(retry_after)
-
-                if response.status_code >= 500 and attempt < max_attempts - 1:
-                    await asyncio.sleep(float(2**attempt))
-                    continue
-
-                if response.status_code >= 400:
-                    safe_text = self._secret_detector.redact_secrets(response.text)
-                    raise ModelError(f"Gemini API error: {response.status_code} {safe_text}")
-
-                data: dict[str, Any] = response.json()
-                model_response = self._parse_response(data, model_name=model_name)
-
-                if should_cache and self.cache is not None:
-                    from product_value_system.caching.prompt_cache import serialize_model_response
-
-                    await self.cache.set(
-                        messages=messages,
-                        model=model_name,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        response=serialize_model_response(model_response),
-                        tools=tools,
-                    )
-                return model_response
-
-            except httpx.RequestError as exc:
-                if attempt < max_attempts - 1:
-                    await asyncio.sleep(float(2**attempt))
-                    continue
-                raise NetworkError(f"Gemini request failed: {exc}") from exc
-
-        raise ModelError("Max retries exceeded for Gemini request")
+    async def _check_gemini_stream_status(
+        self, response: httpx.Response, attempt: int, yielded_any: bool
+    ) -> bool:
+        """Return ``True`` when caller should retry on 429; raise on terminal HTTP errors."""
+        if response.status_code == 429:
+            retry_after = float(response.headers.get("Retry-After", 5))
+            if not yielded_any and attempt < self.max_retries - 1:
+                await asyncio.sleep(retry_after)
+                return True
+            raise RateLimitError(retry_after)
+        if response.status_code >= 400:
+            raw_err = (await response.aread()).decode("utf-8", errors="replace")
+            safe_err = self._secret_detector.redact_secrets(raw_err)
+            raise ModelError(f"Gemini stream error: {response.status_code} {safe_err}")
+        return False
 
     async def stream(
         self,
@@ -229,125 +303,52 @@ class GeminiModelAdapter:
         endpoint = f"/models/{model_name}:streamGenerateContent"
 
         for attempt in range(self.max_retries):
-            yielded_any = False
-            yielded_final = False
-            accumulated_usage: ModelUsage | None = None
-            finish_reason: str | None = None
-
+            state: dict[str, Any] = {
+                "yielded_any": False,
+                "yielded_final": False,
+                "usage": None,
+                "finish_reason": None,
+            }
             try:
                 async with self._client.stream(
-                    "POST",
-                    endpoint,
-                    params={"alt": "sse"},
-                    json=payload,
+                    "POST", endpoint, params={"alt": "sse"}, json=payload
                 ) as response:
-                    if response.status_code == 429:
-                        retry_after = float(response.headers.get("Retry-After", 5))
-                        if not yielded_any and attempt < self.max_retries - 1:
-                            await asyncio.sleep(retry_after)
-                            continue
-                        raise RateLimitError(retry_after)
+                    if await self._check_gemini_stream_status(
+                        response, attempt, bool(state["yielded_any"])
+                    ):
+                        continue
+                    async for chunk in self._iter_gemini_sse(response, state):
+                        yield chunk
 
-                    if response.status_code >= 400:
-                        raw_err = (await response.aread()).decode("utf-8", errors="replace")
-                        safe_err = self._secret_detector.redact_secrets(raw_err)
-                        raise ModelError(f"Gemini stream error: {response.status_code} {safe_err}")
-
-                    async for raw_line in response.aiter_lines():
-                        line = raw_line.strip()
-                        if not line or line.startswith(":") or not line.startswith("data:"):
-                            continue
-
-                        data_str = line[5:].strip()
-                        if not data_str or data_str == "[DONE]":
-                            break
-
-                        try:
-                            data = json.loads(data_str)
-                        except json.JSONDecodeError:
-                            continue
-
-                        usage_meta = data.get("usageMetadata")
-                        if isinstance(usage_meta, dict):
-                            p_tok = int(usage_meta.get("promptTokenCount", 0))
-                            c_tok = int(usage_meta.get("candidatesTokenCount", 0))
-                            t_tok = int(usage_meta.get("totalTokenCount", p_tok + c_tok))
-                            accumulated_usage = ModelUsage(
-                                input_tokens=p_tok,
-                                output_tokens=c_tok,
-                                total_tokens=t_tok,
-                            )
-
-                        candidates = data.get("candidates") or []
-                        if not candidates:
-                            continue
-
-                        cand = candidates[0]
-                        parts = (cand.get("content") or {}).get("parts") or []
-                        text_delta = "".join(
-                            str(part.get("text", ""))
-                            for part in parts
-                            if isinstance(part, dict) and "text" in part
-                        )
-                        raw_finish = cand.get("finishReason")
-                        chunk_finish = (
-                            _FINISH_REASON_MAP.get(str(raw_finish).upper(), str(raw_finish).lower())
-                            if raw_finish
-                            else None
-                        )
-                        if chunk_finish:
-                            finish_reason = chunk_finish
-
-                        if text_delta or chunk_finish:
-                            yielded_any = True
-                            if chunk_finish:
-                                yielded_final = True
-                            yield ModelChunk(
-                                delta=text_delta,
-                                finish_reason=chunk_finish,
-                                usage=accumulated_usage if chunk_finish else None,
-                            )
-
-                if not yielded_final and (yielded_any or accumulated_usage is not None):
+                if not state["yielded_final"] and (
+                    state["yielded_any"] or state["usage"] is not None
+                ):
                     yield ModelChunk(
                         delta="",
-                        finish_reason=finish_reason or "stop",
-                        usage=accumulated_usage
+                        finish_reason=state["finish_reason"] or "stop",
+                        usage=state["usage"]
                         or ModelUsage(input_tokens=0, output_tokens=0, total_tokens=0),
                     )
                 return
-
             except httpx.RequestError as exc:
-                if not yielded_any and attempt < self.max_retries - 1:
+                if not state["yielded_any"] and attempt < self.max_retries - 1:
                     await asyncio.sleep(float(2**attempt))
                     continue
                 raise NetworkError(f"Gemini stream connection failed: {exc}") from exc
 
-    def _build_payload(
-        self,
+    @staticmethod
+    def _format_gemini_messages(
         messages: list[Message] | list[dict[str, Any]],
-        tools: list[Tool] | list[dict[str, Any]] | None,
-        temperature: float,
-        max_tokens: int | None,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        """Translate unified ``Message``/``Tool`` list into Gemini ``generateContent`` payload."""
-        response_schema = kwargs.pop("response_schema", None)
-        cached_content = kwargs.pop("cached_content", None)
-
+    ) -> tuple[list[str], list[dict[str, Any]]]:
         system_parts: list[str] = []
         contents: list[dict[str, Any]] = []
-
         for msg in messages:
             if isinstance(msg, Message):
-                role_str = msg.role.value
-                content_str = msg.content
-                tool_name = msg.name
+                role_str, content_str, tool_name = msg.role.value, msg.content, msg.name
             elif isinstance(msg, dict):
                 raw_role = msg.get("role", "user")
                 role_str = raw_role.value if isinstance(raw_role, Role) else str(raw_role)
-                content_str = str(msg.get("content", ""))
-                tool_name = msg.get("name")
+                content_str, tool_name = str(msg.get("content", "")), msg.get("name")
             else:
                 raise ValueError(f"Unsupported message type: {type(msg)}")
 
@@ -372,6 +373,46 @@ class GeminiModelAdapter:
                 )
             else:
                 contents.append({"role": "user", "parts": [{"text": content_str}]})
+        return system_parts, contents
+
+    @staticmethod
+    def _format_gemini_tools(tools: list[Tool] | list[dict[str, Any]]) -> list[dict[str, Any]]:
+        declarations: list[dict[str, Any]] = []
+        for tool in tools:
+            if isinstance(tool, Tool):
+                declarations.append(
+                    {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.parameters,
+                    }
+                )
+            elif isinstance(tool, dict):
+                if "function" in tool and isinstance(tool["function"], dict):
+                    fn = tool["function"]
+                    declarations.append(
+                        {
+                            "name": fn["name"],
+                            "description": fn.get("description", ""),
+                            "parameters": fn.get("parameters", {"type": "object"}),
+                        }
+                    )
+                else:
+                    declarations.append(tool)
+        return declarations
+
+    def _build_payload(
+        self,
+        messages: list[Message] | list[dict[str, Any]],
+        tools: list[Tool] | list[dict[str, Any]] | None,
+        temperature: float,
+        max_tokens: int | None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Translate unified ``Message``/``Tool`` list into Gemini ``generateContent`` payload."""
+        response_schema = kwargs.pop("response_schema", None)
+        cached_content = kwargs.pop("cached_content", None)
+        system_parts, contents = self._format_gemini_messages(messages)
 
         generation_config: dict[str, Any] = {"temperature": float(temperature)}
         if max_tokens is not None:
@@ -384,38 +425,13 @@ class GeminiModelAdapter:
             generation_config["responseMimeType"] = "application/json"
             generation_config["responseSchema"] = self._normalize_gemini_schema(response_schema)
 
-        payload: dict[str, Any] = {
-            "contents": contents,
-            "generationConfig": generation_config,
-        }
+        payload: dict[str, Any] = {"contents": contents, "generationConfig": generation_config}
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
         if cached_content:
             payload["cachedContent"] = str(cached_content)
-
         if tools:
-            declarations: list[dict[str, Any]] = []
-            for tool in tools:
-                if isinstance(tool, Tool):
-                    declarations.append(
-                        {
-                            "name": tool.name,
-                            "description": tool.description,
-                            "parameters": tool.parameters,
-                        }
-                    )
-                elif isinstance(tool, dict):
-                    if "function" in tool and isinstance(tool["function"], dict):
-                        fn = tool["function"]
-                        declarations.append(
-                            {
-                                "name": fn["name"],
-                                "description": fn.get("description", ""),
-                                "parameters": fn.get("parameters", {"type": "object"}),
-                            }
-                        )
-                    else:
-                        declarations.append(tool)
+            declarations = self._format_gemini_tools(tools)
             if declarations:
                 payload["tools"] = [{"functionDeclarations": declarations}]
 
@@ -447,44 +463,43 @@ class GeminiModelAdapter:
             return [cls._strip_unsupported_schema_keys(item) for item in node]
         return node
 
+    @staticmethod
+    def _extract_gemini_parts(parts: list[Any]) -> tuple[list[str], list[ToolCall]]:
+        text_chunks: list[str] = []
+        tool_calls: list[ToolCall] = []
+        for idx, part in enumerate(parts):
+            if not isinstance(part, dict):
+                continue
+            if "text" in part and part["text"] is not None:
+                text_chunks.append(str(part["text"]))
+            if "functionCall" in part and isinstance(part["functionCall"], dict):
+                fc = part["functionCall"]
+                tool_calls.append(
+                    ToolCall(
+                        id=f"gemini_call_{idx}",
+                        name=str(fc.get("name", "")),
+                        arguments=json.dumps(fc.get("args", {})),
+                    )
+                )
+        return text_chunks, tool_calls
+
     def _parse_response(self, data: dict[str, Any], *, model_name: str) -> ModelResponse:
         """Parse Gemini ``generateContent`` JSON response including context cache telemetry."""
         candidates = data.get("candidates") or []
-        text_chunks: list[str] = []
-        tool_calls: list[ToolCall] = []
-        raw_finish: str | None = None
-
-        if candidates:
-            cand = candidates[0]
-            raw_finish = cand.get("finishReason")
-            parts = (cand.get("content") or {}).get("parts") or []
-            for idx, part in enumerate(parts):
-                if not isinstance(part, dict):
-                    continue
-                if "text" in part and part["text"] is not None:
-                    text_chunks.append(str(part["text"]))
-                if "functionCall" in part and isinstance(part["functionCall"], dict):
-                    fc = part["functionCall"]
-                    tool_calls.append(
-                        ToolCall(
-                            id=f"gemini_call_{idx}",
-                            name=str(fc.get("name", "")),
-                            arguments=json.dumps(fc.get("args", {})),
-                        )
-                    )
+        raw_finish = candidates[0].get("finishReason") if candidates else None
+        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        text_chunks, tool_calls = self._extract_gemini_parts(parts)
 
         usage: Usage | None = None
         usage_meta = data.get("usageMetadata")
         if isinstance(usage_meta, dict):
             p_tok = int(usage_meta.get("promptTokenCount", 0))
             c_tok = int(usage_meta.get("candidatesTokenCount", 0))
-            t_tok = int(usage_meta.get("totalTokenCount", p_tok + c_tok))
-            cached_tok = int(usage_meta.get("cachedContentTokenCount", 0))
             usage = Usage(
                 input_tokens=p_tok,
                 output_tokens=c_tok,
-                total_tokens=t_tok,
-                cache_read_tokens=cached_tok,
+                total_tokens=int(usage_meta.get("totalTokenCount", p_tok + c_tok)),
+                cache_read_tokens=int(usage_meta.get("cachedContentTokenCount", 0)),
             )
 
         finish_reason = (

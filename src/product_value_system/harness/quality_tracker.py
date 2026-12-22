@@ -270,6 +270,57 @@ class QualityTracker:
         except Exception as exc:
             logger.debug("quality_tracker.telemetry_event_error name=%s error=%s", name, exc)
 
+    @staticmethod
+    def _extract_explicit_scores(result: Any) -> tuple[float | None, float | None]:
+        explicit_score: float | None = None
+        explicit_progress: float | None = None
+        if isinstance(result, Mapping):
+            raw_score = result.get("score")
+            if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool):
+                explicit_score = max(0.0, min(100.0, float(raw_score)))
+            raw_progress = result.get("progress")
+            if isinstance(raw_progress, (int, float)) and not isinstance(raw_progress, bool):
+                explicit_progress = max(0.0, min(100.0, float(raw_progress)))
+        return explicit_score, explicit_progress
+
+    @staticmethod
+    def _compute_token_efficiency(
+        *,
+        tokens_used: int,
+        useful_tokens: int | None,
+        explicit_score: float | None,
+        success: bool,
+        repeated: bool,
+        result: Any,
+    ) -> float:
+        if tokens_used > 0:
+            useful = (
+                tokens_used
+                if (useful_tokens is None and success and not repeated)
+                else (int(tokens_used * 0.25) if useful_tokens is None else useful_tokens)
+            )
+            return max(0.0, min(1.0, useful / tokens_used))
+        if explicit_score is not None:
+            return explicit_score / 100.0
+        if not success:
+            return 0.20 if not repeated else 0.10
+        if repeated:
+            return 0.50
+        has_payload = result is not None and result != "" and result != {}
+        return 0.90 if has_payload else 0.78
+
+    def _update_quality_streaks(self, overall: float) -> None:
+        if overall < self.thresholds.early_stop_quality:
+            self._low_quality_streak += 1
+        else:
+            self._low_quality_streak = 0
+
+        deg_w = max(1, int(self.thresholds.degradation_window))
+        if len(self._history) >= deg_w:
+            deg_avg = sum(m.overall_quality for m in self._history[-deg_w:]) / deg_w
+            if self._peak_window_quality is None or deg_avg > self._peak_window_quality:
+                self._peak_window_quality = deg_avg
+
     def _compute_step_metrics(
         self,
         *,
@@ -293,16 +344,7 @@ class QualityTracker:
         window_action_rate = sum(1 for ok in self._recent_outcomes if ok) / len(
             self._recent_outcomes
         )
-
-        explicit_score: float | None = None
-        explicit_progress: float | None = None
-        if isinstance(result, Mapping):
-            raw_score = result.get("score")
-            if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool):
-                explicit_score = max(0.0, min(100.0, float(raw_score)))
-            raw_progress = result.get("progress")
-            if isinstance(raw_progress, (int, float)) and not isinstance(raw_progress, bool):
-                explicit_progress = max(0.0, min(100.0, float(raw_progress)))
+        explicit_score, explicit_progress = self._extract_explicit_scores(result)
 
         thought_norm = " ".join(thought.strip().lower().split())
         repeated = bool(thought_norm and thought_norm == self._last_thought_norm)
@@ -320,43 +362,32 @@ class QualityTracker:
         elif explicit_score is not None:
             progress = explicit_score
         else:
-            raw_prog = (self._successful_actions / denom) * 100.0
-            progress = max(0.0, min(100.0, raw_prog))
+            progress = max(0.0, min(100.0, (self._successful_actions / denom) * 100.0))
 
-        if tokens_used > 0:
-            useful = (
-                tokens_used
-                if (useful_tokens is None and success and not repeated)
-                else (int(tokens_used * 0.25) if useful_tokens is None else useful_tokens)
-            )
-            token_eff = max(0.0, min(1.0, useful / tokens_used))
-        elif explicit_score is not None:
-            token_eff = explicit_score / 100.0
-        else:
-            if not success:
-                token_eff = 0.20 if not repeated else 0.10
-            elif repeated:
-                token_eff = 0.50
-            else:
-                has_payload = result is not None and result != "" and result != {}
-                token_eff = 0.90 if has_payload else 0.78
-
-        if explicit_score is not None:
-            overall = 0.85 * explicit_score + 0.15 * (window_action_rate * 100.0)
-        else:
-            overall = (
+        token_eff = self._compute_token_efficiency(
+            tokens_used=tokens_used,
+            useful_tokens=useful_tokens,
+            explicit_score=explicit_score,
+            success=success,
+            repeated=repeated,
+            result=result,
+        )
+        overall_raw = (
+            0.85 * explicit_score + 0.15 * (window_action_rate * 100.0)
+            if explicit_score is not None
+            else (
                 0.35 * reasoning
                 + 0.35 * (window_action_rate * 100.0)
                 + 0.15 * progress
                 + 0.15 * (token_eff * 100.0)
             )
-        overall = round(max(0.0, min(100.0, overall)), 3)
+        )
+        overall = round(max(0.0, min(100.0, overall_raw)), 3)
 
         recent_scores = [m.overall_quality for m in self._history[-(self.window_size - 1) :]] + [
             overall
         ]
         window_overall = round(sum(recent_scores) / len(recent_scores), 3)
-
         cutoff = timestamp - timedelta(seconds=self.time_window_seconds)
         time_count = 1 + sum(1 for m in self._history if m.timestamp >= cutoff)
 
@@ -373,17 +404,7 @@ class QualityTracker:
             window_time_count=time_count,
         )
         self._history.append(metrics)
-
-        if overall < self.thresholds.early_stop_quality:
-            self._low_quality_streak += 1
-        else:
-            self._low_quality_streak = 0
-
-        deg_w = max(1, int(self.thresholds.degradation_window))
-        if len(self._history) >= deg_w:
-            deg_avg = sum(m.overall_quality for m in self._history[-deg_w:]) / deg_w
-            if self._peak_window_quality is None or deg_avg > self._peak_window_quality:
-                self._peak_window_quality = deg_avg
+        self._update_quality_streaks(overall)
 
         self.failure_count = 0
         self._emit_metric(

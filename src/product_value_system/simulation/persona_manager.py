@@ -131,30 +131,37 @@ class Persona:
     background: str
     accessibility_needs: list[str] = field(default_factory=list)
 
+    def _validate_required_section(
+        self,
+        section_name: str,
+        data: Mapping[str, Any],
+        required_keys: Sequence[str],
+        empty: tuple[Any, ...],
+    ) -> None:
+        for key in required_keys:
+            if key not in data or data[key] in empty:
+                raise PersonaValidationError(
+                    f"Persona '{self.id}' missing required {section_name}['{key}']"
+                )
+
     def validate(self) -> None:
         """Ensure required demographic, psychographic, behavioral, and narrative fields exist."""
         if not self.id or not self.id.strip():
             raise PersonaValidationError("Persona.id must be non-empty")
         if not self.name or not self.name.strip():
             raise PersonaValidationError("Persona.name must be non-empty")
-        for key in _REQUIRED_DEMOGRAPHICS:
-            if key not in self.demographics or self.demographics[key] in (None, ""):
-                raise PersonaValidationError(
-                    f"Persona '{self.id}' missing required demographics['{key}']"
-                )
+        self._validate_required_section(
+            "demographics", self.demographics, _REQUIRED_DEMOGRAPHICS, (None, "")
+        )
         age = self.demographics["age"]
         if not isinstance(age, int) or isinstance(age, bool) or age < 18 or age > 110:
             raise PersonaValidationError(f"Persona '{self.id}' age must be integer in [18, 110]")
-        for key in _REQUIRED_PSYCHOGRAPHICS:
-            if key not in self.psychographics or self.psychographics[key] in (None, "", []):
-                raise PersonaValidationError(
-                    f"Persona '{self.id}' missing required psychographics['{key}']"
-                )
-        for key in _REQUIRED_BEHAVIORS:
-            if key not in self.behaviors or self.behaviors[key] in (None, "", []):
-                raise PersonaValidationError(
-                    f"Persona '{self.id}' missing required behaviors['{key}']"
-                )
+        self._validate_required_section(
+            "psychographics", self.psychographics, _REQUIRED_PSYCHOGRAPHICS, (None, "", [])
+        )
+        self._validate_required_section(
+            "behaviors", self.behaviors, _REQUIRED_BEHAVIORS, (None, "", [])
+        )
         if not self.background or len(self.background.strip()) < 40:
             raise PersonaValidationError(
                 f"Persona '{self.id}' background narrative must be at least 40 characters"
@@ -214,84 +221,80 @@ class Persona:
         )
 
 
+def _match_trait(
+    lower: str, rules: tuple[tuple[str, tuple[str, ...]], ...], default: str
+) -> str:
+    for label, keywords in rules:
+        if any(k in lower for k in keywords):
+            return label
+    return default
+
+
 def _extract_from_description(description: str) -> dict[str, Any]:
     lower = description.lower()
     age_match = _AGE_RE.search(description)
-    age = int(age_match.group(1)) if age_match else 34
-    age = max(18, min(95, age))
+    age = max(18, min(95, int(age_match.group(1)) if age_match else 34))
 
-    if any(k in lower for k in ("low income", "student", "budget-conscious", "entry-level")):
-        income = "low"
-    elif any(
-        k in lower
-        for k in ("high income", "executive", "wealthy", "affluent", "investor", "director", "vp")
-    ):
-        income = "high"
-    else:
-        income = "middle"
+    income = _match_trait(
+        lower,
+        (
+            ("low", ("low income", "student", "budget-conscious", "entry-level")),
+            (
+                "high",
+                ("high income", "executive", "wealthy", "affluent", "investor", "director", "vp"),
+            ),
+        ),
+        "middle",
+    )
+    tech = _match_trait(
+        lower,
+        (
+            ("novice", ("low tech", "novice", "non-technical", "beginner", "struggles with tech")),
+            (
+                "expert",
+                ("expert", "engineer", "developer", "tech-savvy", "power user", "architect"),
+            ),
+        ),
+        "intermediate",
+    )
+    risk = _match_trait(
+        lower,
+        (
+            ("conservative", ("conservative", "cautious", "risk-averse", "skeptical")),
+            ("aggressive", ("aggressive", "early adopter", "adventurous", "experimental")),
+        ),
+        "moderate",
+    )
+    style = _match_trait(
+        lower,
+        (
+            ("analytical", ("analytical", "data-driven", "methodical")),
+            ("collaborative", ("collaborative", "team", "consensus")),
+            ("impulsive", ("impulsive", "spontaneous", "fast")),
+        ),
+        "intuitive",
+    )
+    gender = _match_trait(
+        lower,
+        (
+            ("non-binary", ("non-binary", "nonbinary")),
+            ("female", ("woman", "female", "mother", "she ")),
+            ("male", ("man ", "male", "father", "he ")),
+        ),
+        "non-binary",
+    )
+    occupations = (
+        "investor", "engineer", "teacher", "nurse", "founder",
+        "designer", "analyst", "manager", "student", "retiree",
+    )
+    occupation = next((c.title() for c in occupations if c in lower), "Product Stakeholder")
 
-    if any(
-        k in lower
-        for k in ("low tech", "novice", "non-technical", "beginner", "struggles with tech")
-    ):
-        tech = "novice"
-    elif any(
-        k in lower
-        for k in ("expert", "engineer", "developer", "tech-savvy", "power user", "architect")
-    ):
-        tech = "expert"
-    else:
-        tech = "intermediate"
-
-    if any(k in lower for k in ("conservative", "cautious", "risk-averse", "skeptical")):
-        risk = "conservative"
-    elif any(k in lower for k in ("aggressive", "early adopter", "adventurous", "experimental")):
-        risk = "aggressive"
-    else:
-        risk = "moderate"
-
-    if any(k in lower for k in ("analytical", "data-driven", "methodical")):
-        style = "analytical"
-    elif any(k in lower for k in ("collaborative", "team", "consensus")):
-        style = "collaborative"
-    elif any(k in lower for k in ("impulsive", "spontaneous", "fast")):
-        style = "impulsive"
-    else:
-        style = "intuitive"
-
-    if "non-binary" in lower or "nonbinary" in lower:
-        gender = "non-binary"
-    elif any(k in lower for k in ("woman", "female", "mother", "she ")):
-        gender = "female"
-    elif any(k in lower for k in ("man ", "male", "father", "he ")):
-        gender = "male"
-    else:
-        gender = "non-binary"
-
-    occupation = "Product Stakeholder"
-    for candidate in (
-        "investor",
-        "engineer",
-        "teacher",
-        "nurse",
-        "founder",
-        "designer",
-        "analyst",
-        "manager",
-        "student",
-        "retiree",
-    ):
-        if candidate in lower:
-            occupation = candidate.title()
-            break
-
-    accessibility: list[str] = []
-    if "screen reader" in lower or "blind" in lower:
-        accessibility.append("Screen reader navigation")
-    if "low vision" in lower or "large font" in lower:
-        accessibility.append("High-contrast and large typography")
-    if "keyboard" in lower or "motor" in lower:
-        accessibility.append("Full keyboard-only operation")
+    acc_rules = (
+        (("screen reader", "blind"), "Screen reader navigation"),
+        (("low vision", "large font"), "High-contrast and large typography"),
+        (("keyboard", "motor"), "Full keyboard-only operation"),
+    )
+    accessibility = [label for keys, label in acc_rules if any(k in lower for k in keys)]
 
     return {
         "age": age,
@@ -464,40 +467,54 @@ class PersonaManager:
             personas.append(persona)
         return personas
 
+    @staticmethod
+    def _lookup_persona_field(persona: Persona, key: str) -> str | None:
+        demo, psy, beh = persona.demographics, persona.psychographics, persona.behaviors
+        if key == "region":
+            return str(demo.get("region") or _infer_region(str(demo.get("location", "")))).lower()
+        for bucket in (demo, psy, beh):
+            if key in bucket:
+                return str(bucket[key]).lower()
+        return None
+
     def _matches_filters(self, persona: Persona, filters: Mapping[str, Any]) -> bool:
-        demo = persona.demographics
-        psy = persona.psychographics
-        beh = persona.behaviors
         for key, expected in filters.items():
             if key == "age_range":
                 lo, hi = expected
-                if not (int(lo) <= int(demo["age"]) <= int(hi)):
+                if not (int(lo) <= int(persona.demographics["age"]) <= int(hi)):
                     return False
                 continue
             if key == "has_accessibility_needs":
                 if bool(persona.accessibility_needs) != bool(expected):
                     return False
                 continue
-            if key == "region":
-                actual = str(
-                    demo.get("region") or _infer_region(str(demo.get("location", "")))
-                ).lower()
-            elif key in demo:
-                actual = str(demo[key]).lower()
-            elif key in psy:
-                actual = str(psy[key]).lower()
-            elif key in beh:
-                actual = str(beh[key]).lower()
-            else:
+            actual = self._lookup_persona_field(persona, key)
+            if actual is None:
                 return False
-
             if isinstance(expected, Collection) and not isinstance(expected, (str, bytes)):
-                allowed = {str(v).lower() for v in expected}
-                if actual not in allowed:
+                if actual not in {str(v).lower() for v in expected}:
                     return False
             elif actual != str(expected).lower():
                 return False
         return True
+
+    @staticmethod
+    def _max_pairwise_jaccard(personas: list[Persona]) -> float:
+        feature_sets = [_persona_feature_set(p) for p in personas]
+        max_sim = 0.0
+        for i, fi in enumerate(feature_sets):
+            for fj in feature_sets[i + 1 :]:
+                union = len(fi | fj)
+                if union > 0:
+                    max_sim = max(max_sim, len(fi & fj) / union)
+        return max_sim
+
+    @staticmethod
+    def _persona_region(persona: Persona) -> str:
+        return str(
+            persona.demographics.get("region")
+            or _infer_region(str(persona.demographics.get("location", "")))
+        )
 
     def compute_diversity_metrics(self, personas: Sequence[Persona]) -> dict[str, Any]:
         """Compute coverage counts, joint Shannon demographic entropy, and max similarity."""
@@ -524,40 +541,18 @@ class PersonaManager:
         incomes = Counter(str(p.demographics["income"]).lower() for p in items)
         techs = Counter(str(p.psychographics["tech_savviness"]).lower() for p in items)
         genders = Counter(str(p.demographics["gender"]).lower() for p in items)
-        regions = Counter(
-            str(
-                p.demographics.get("region")
-                or _infer_region(str(p.demographics.get("location", "")))
-            )
-            for p in items
-        )
+        regions = Counter(self._persona_region(p) for p in items)
         joint_cells = Counter(
             (
                 _age_bucket(int(p.demographics["age"])),
                 str(p.demographics["income"]).lower(),
                 str(p.psychographics["tech_savviness"]).lower(),
-                str(
-                    p.demographics.get("region")
-                    or _infer_region(str(p.demographics.get("location", "")))
-                ),
+                self._persona_region(p),
             )
             for p in items
         )
         n = float(len(items))
         entropy = -sum((cnt / n) * math.log2(cnt / n) for cnt in joint_cells.values() if cnt > 0)
-
-        feature_sets = [_persona_feature_set(p) for p in items]
-        max_sim = 0.0
-        for i in range(len(feature_sets)):
-            fi = feature_sets[i]
-            for j in range(i + 1, len(feature_sets)):
-                fj = feature_sets[j]
-                union = len(fi | fj)
-                if union > 0:
-                    sim = len(fi & fj) / union
-                    if sim > max_sim:
-                        max_sim = sim
-
         return {
             "count": len(items),
             "age_range": max(ages) - min(ages),
@@ -567,7 +562,7 @@ class PersonaManager:
             "gender_diversity": len(genders),
             "region_diversity": len(regions),
             "entropy": round(entropy, 4),
-            "max_pairwise_similarity": round(max_sim, 4),
+            "max_pairwise_similarity": round(self._max_pairwise_jaccard(items), 4),
             "income_distribution": {k: round(v / n, 4) for k, v in sorted(incomes.items())},
             "tech_distribution": {k: round(v / n, 4) for k, v in sorted(techs.items())},
             "age_distribution": dict(sorted(age_buckets.items())),

@@ -5,6 +5,22 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-22
+
+### Added (Wave 19 — Outermost Memory Loop Rule Compiler, Autonomous CVE/SRE Agent, Multi-Harness BYO Federation & Grade E Paydown)
+
+- **Outermost Memory Loop — Retrospective Engine & `AGENTS.md` Rule Compiler + Pruning (`fabric/retrospective_engine.py`, `alembic/versions/016_wave19_retrospectives_and_sre_rls.py`)**:
+  - Added multi-tenant `SQLiteRetrospectiveStore` + `PostgresRetrospectiveStore` (with PostgreSQL 16 RLS on `fabric_retrospective_proposals` via Alembic `016`) and hooked periodic sweeps into `IDPBackgroundScheduler`.
+  - Automatically compiles recurring inline split-diff comments, blocked `VerificationGuardSuite` findings, and zero-PII Shadow Parity bug clusters into versioned proposals targeting `AGENTS.md`, `.pvs/review-rules.yaml`, and `/registry` Context Tiles — validating each rule empirically with `SkillTaskEvaluator` (`Baseline vs. With-Skill`) and flagging high-downvote rules (`>= 40%`) for 1-click pruning (*zero rule rot*).
+- **Autonomous CVE Remediation & Incident/Reliability SRE Agent (`fabric/sre_agent.py`)**:
+  - Added `AutonomousSREAgent` and multi-tenant `SQLiteSREIncidentStore` / `PostgresSREIncidentStore` (PostgreSQL 16 RLS on `sre_incident_runs`), correlating SBOM/CVE advisories and SLO burn-rate alerts with `EngineeringContextGraph` blast radius to produce causal RCA, AST-guard-verified patches, `draft=True` PRs, and Flagger Canary Rollback manifests gated strictly by human HITL approval.
+- **Multi-Harness BYO Agent Federation (`pvs exec` Headless CI & Local↔Cloud Handoff) (`fabric/harness_federation.py`, `cli/commands_p2.py`)**:
+  - Added `FederatedHarnessExecutor` governing 5 harnesses (`pvs-native`, `claude-code`, `codex`, `cursor-cli`, `antigravity`) under unified Cedar Policy, FinOps real-USD budget caps, `ContextXRayBuilder` manifests, `VerificationGuardSuite`, and portable Local Git-Worktree ↔ Cloud MicroVM `HandoffBundle`s.
+  - Added headless CI CLI command `pvs exec --harness <id> --task <prompt> [--paths ...] [--budget-usd ...] [--env ...] [--dry-run] [--json]`.
+- **Control Plane APIs, Portal `PT-BR / EN` i18n & Top 12 Grade E Complexity Paydown**:
+  - Mounted 9 authenticated routes under `/api/v1/fabric/{retrospectives*,sre*,harnesses*}` (`api/routes/evolution.py`), added `LocaleProvider` (`PT-BR / EN` switcher in `PortalShell`), added `FabricWave19Panels` in `/fabric`, and expanded Playwright Chromium E2E to **13 scenarios** (+ **2 Enterprise OIDC PKCE** scenarios).
+  - Refactored all **Top 12 Grade E complexity hotspots (`CC 34–38 → <= 15`)** across `anthropic_adapter`, `ml_secret_detector`, `saga_coordinator`, `efficiency_judge`, `coherence_judge`, `rca_engine`, `stratified_sampler`, `reasoning_pattern_detector`, `gemini_adapter`, `quality_tracker`, `azure_openai_adapter`, and `persona_manager` with zero behavior regressions.
+
 ## [5.9.0] - 2026-12-21
 
 ### Added (Wave 18 — Multiplayer Mission Control, Anthropic AST Verification Guards, Shadow Differential Parity Lab & Live Loops 2/5)

@@ -5,6 +5,7 @@ Rubric-based judge measuring tool usage efficiency, redundancy, and step economy
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from product_value_system.evaluation.judges.base_judge import (
     BaseJudge,
@@ -33,6 +34,95 @@ class EfficiencyJudge(BaseJudge):
             str: Computed result of ``name``.
         """
         return "efficiency"
+
+    @staticmethod
+    def _detect_redundant_calls(
+        tool_steps: list[Any], issues: list[str], evidence: list[str]
+    ) -> int:
+        sig_counts: Counter[str] = Counter()
+        redundant_calls = 0
+        for step in tool_steps:
+            sig = step.action_signature()
+            sig_counts[sig] += 1
+            if sig_counts[sig] >= 2:
+                redundant_calls += 1
+                if len(issues) < 10:
+                    issues.append(
+                        f"Step {step.step_number}: redundant call to '{step.action}' "
+                        f"with identical input (occurrence #{sig_counts[sig]})"
+                    )
+                if len(evidence) < 4:
+                    evidence.append(
+                        quote_excerpt(
+                            f"{step.action}({step.action_input})",
+                            step_number=step.step_number,
+                        )
+                    )
+        return redundant_calls
+
+    @staticmethod
+    def _detect_thrashing(tool_steps: list[Any], issues: list[str]) -> int:
+        tool_names = [s.action.strip().lower() for s in tool_steps]
+        thrashing_count = sum(
+            1
+            for idx in range(len(tool_names) - 3)
+            if tool_names[idx] == tool_names[idx + 2]
+            and tool_names[idx + 1] == tool_names[idx + 3]
+            and tool_names[idx] != tool_names[idx + 1]
+        )
+        if thrashing_count > 0:
+            issues.append(
+                f"Action thrashing detected ({thrashing_count} alternating loop window(s))"
+            )
+        return thrashing_count
+
+    def _compute_step_economy(self, trajectory: Trajectory, issues: list[str]) -> float:
+        expected_min = trajectory.expected_min_steps
+        if expected_min is not None:
+            if trajectory.total_steps <= expected_min:
+                return 1.0
+            economy = clamp(expected_min / trajectory.total_steps, 0.1, 1.0)
+            if trajectory.total_steps > expected_min * 1.5:
+                issues.append(
+                    f"Excess step count: {trajectory.total_steps} actual vs "
+                    f"{expected_min} expected minimum"
+                )
+            return economy
+        if trajectory.total_steps <= self.default_ideal_steps:
+            return 1.0
+        overflow = trajectory.total_steps - self.default_ideal_steps
+        issues.append(
+            f"Long trajectory: {trajectory.total_steps} steps exceeds ideal "
+            f"bound of {self.default_ideal_steps}"
+        )
+        return clamp(1.0 - (overflow / (self.default_ideal_steps * 2.0)), 0.05, 1.0)
+
+    @staticmethod
+    def _count_unnecessary_steps(tool_steps: list[Any], issues: list[str]) -> int:
+        unnecessary_steps = sum(
+            1
+            for s in tool_steps
+            if not has_error_signal(s)
+            and s.action.strip().lower() not in UTILITY_ACTIONS
+            and (s.result is None or s.result == "" or s.result == {} or s.result == [])
+        )
+        if unnecessary_steps >= 2:
+            issues.append(f"{unnecessary_steps} tool step(s) produced empty results without gain")
+        return unnecessary_steps
+
+    @staticmethod
+    def _efficiency_lead(
+        *, redundant_calls: int, thrashing_count: int, adjusted: float, score: float
+    ) -> str:
+        if redundant_calls == 0 and thrashing_count == 0 and adjusted >= 0.9:
+            return "Optimal and efficient tool execution with no redundant calls."
+        if redundant_calls > 0:
+            return f"Reduced efficiency: detected {redundant_calls} redundant action(s)."
+        if thrashing_count > 0:
+            return "Inefficient trajectory exhibiting alternating action thrashing."
+        if score >= 3.5:
+            return "Efficient overall execution with acceptable step economy."
+        return "Low execution efficiency due to failures, retries, or excessive steps."
 
     async def judge(self, trajectory: Trajectory) -> JudgeResult:
         """Execute judge for ``EfficiencyJudge``.
@@ -65,102 +155,31 @@ class EfficiencyJudge(BaseJudge):
             else (1.0 if trajectory.success else 0.3)
         )
 
-        # Redundant identical (action, action_input) calls
-        sig_counts: Counter[str] = Counter()
-        redundant_calls = 0
-        for step in tool_steps:
-            sig = step.action_signature()
-            sig_counts[sig] += 1
-            if sig_counts[sig] >= 2:
-                redundant_calls += 1
-                if len(issues) < 10:
-                    issues.append(
-                        f"Step {step.step_number}: redundant call to '{step.action}' "
-                        f"with identical input (occurrence #{sig_counts[sig]})"
-                    )
-                if len(evidence) < 4:
-                    evidence.append(
-                        quote_excerpt(
-                            f"{step.action}({step.action_input})",
-                            step_number=step.step_number,
-                        )
-                    )
-
-        # Thrashing detection: alternating A -> B -> A -> B tool pattern
-        tool_names = [s.action.strip().lower() for s in tool_steps]
-        thrashing_count = 0
-        for idx in range(len(tool_names) - 3):
-            a, b, c, d = tool_names[idx : idx + 4]
-            if a == c and b == d and a != b:
-                thrashing_count += 1
-        if thrashing_count > 0:
-            issues.append(
-                f"Action thrashing detected ({thrashing_count} alternating loop window(s))"
-            )
-
-        # Step economy (actual vs expected minimum or ideal envelope)
-        expected_min = trajectory.expected_min_steps
-        if expected_min is not None:
-            if trajectory.total_steps <= expected_min:
-                step_economy = 1.0
-            else:
-                step_economy = clamp(expected_min / trajectory.total_steps, 0.1, 1.0)
-                if trajectory.total_steps > expected_min * 1.5:
-                    issues.append(
-                        f"Excess step count: {trajectory.total_steps} actual vs "
-                        f"{expected_min} expected minimum"
-                    )
-        else:
-            if trajectory.total_steps <= self.default_ideal_steps:
-                step_economy = 1.0
-            else:
-                overflow = trajectory.total_steps - self.default_ideal_steps
-                step_economy = clamp(1.0 - (overflow / (self.default_ideal_steps * 2.0)), 0.05, 1.0)
-                issues.append(
-                    f"Long trajectory: {trajectory.total_steps} steps exceeds ideal "
-                    f"bound of {self.default_ideal_steps}"
-                )
-
-        # Empty/no-op tool steps
-        unnecessary_steps = sum(
-            1
-            for s in tool_steps
-            if not has_error_signal(s)
-            and s.action.strip().lower() not in UTILITY_ACTIONS
-            and (s.result is None or s.result == "" or s.result == {} or s.result == [])
-        )
-        if unnecessary_steps >= 2:
-            issues.append(f"{unnecessary_steps} tool step(s) produced empty results without gain")
+        redundant_calls = self._detect_redundant_calls(tool_steps, issues, evidence)
+        thrashing_count = self._detect_thrashing(tool_steps, issues)
+        step_economy = self._compute_step_economy(trajectory, issues)
+        unnecessary_steps = self._count_unnecessary_steps(tool_steps, issues)
 
         retries = trajectory.retries
         if retries > 5:
             issues.append(f"Excessive retries detected ({retries} retry transitions)")
 
-        redundancy_penalty = min(0.7, redundant_calls * 0.22)
-        thrash_penalty = min(0.35, thrashing_count * 0.2)
-        retry_penalty = min(0.3, max(0, retries - 1) * 0.08)
-        noop_penalty = min(0.2, max(0, unnecessary_steps - 1) * 0.08)
-
-        base_ratio = 0.50 * tool_efficiency + 0.50 * step_economy
-        adjusted = clamp(
-            base_ratio - redundancy_penalty - thrash_penalty - retry_penalty - noop_penalty,
-            0.0,
-            1.0,
+        penalties = (
+            min(0.7, redundant_calls * 0.22)
+            + min(0.35, thrashing_count * 0.2)
+            + min(0.3, max(0, retries - 1) * 0.08)
+            + min(0.2, max(0, unnecessary_steps - 1) * 0.08)
         )
+        adjusted = clamp(0.50 * tool_efficiency + 0.50 * step_economy - penalties, 0.0, 1.0)
         score = round(1.0 + adjusted * 4.0, 2)
         efficiency_pct = round(adjusted * 100.0, 2)
 
-        if redundant_calls == 0 and thrashing_count == 0 and adjusted >= 0.9:
-            lead = "Optimal and efficient tool execution with no redundant calls."
-        elif redundant_calls > 0:
-            lead = f"Reduced efficiency: detected {redundant_calls} redundant action(s)."
-        elif thrashing_count > 0:
-            lead = "Inefficient trajectory exhibiting alternating action thrashing."
-        elif score >= 3.5:
-            lead = "Efficient overall execution with acceptable step economy."
-        else:
-            lead = "Low execution efficiency due to failures, retries, or excessive steps."
-
+        lead = self._efficiency_lead(
+            redundant_calls=redundant_calls,
+            thrashing_count=thrashing_count,
+            adjusted=adjusted,
+            score=score,
+        )
         explanation = (
             f"{lead} (tool_efficiency={tool_efficiency:.0%}, step_economy={step_economy:.2f}, "
             f"redundant={redundant_calls}, retries={retries}, steps={trajectory.total_steps})."

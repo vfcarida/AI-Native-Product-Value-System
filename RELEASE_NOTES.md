@@ -1,3 +1,21 @@
+# Release Notes: v6.0.0 (Wave 19 — Self-Improving Outermost Memory Loop, Autonomous CVE/SRE Agent, Multi-Harness BYO Federation & Grade E Paydown)
+
+**Date**: 2026-12-22  
+**Status**: v6.0.0 Self-Improving, Multi-Harness Agentic Software Factory & Enterprise IDP Platform (Outermost Rule Compiler + Autonomous DevSecOps/SRE + `pvs exec` BYO Agents + Global PT-BR/EN Polish)
+
+## Highlights Since v5.9.0 (Wave 19)
+
+1. **Outermost Memory Loop — Retrospective Engine & `AGENTS.md` Rule Compiler (`fabric/retrospective_engine.py`, Alembic `016`)**:
+   - Close the self-improving factory loop by compiling recurring inline split-diff comments, blocked `VerificationGuardSuite` findings, and zero-PII Shadow Parity bug clusters into versioned `AGENTS.md`, `.pvs/review-rules.yaml`, and Context Tile proposals — empirically validated via `Baseline vs. With-Skill` Task Evals and paired with 1-click noisy-rule pruning (*zero rule rot*).
+2. **Autonomous CVE Remediation & Incident/Reliability SRE Agent (`fabric/sre_agent.py`)**:
+   - Correlate SBOM/CVE advisories and Prometheus/OTel SLO burn-rate alerts against `EngineeringContextGraph` blast radius to generate causal RCA, AST-guard-verified patches, `draft=True` PRs, and Flagger Canary Rollbacks strictly under human HITL sign-off.
+3. **Multi-Harness BYO Agent Federation & `pvs exec` Headless CI (`fabric/harness_federation.py`)**:
+   - Run **`pvs-native`**, **`claude-code`**, **`codex`**, **`cursor-cli`**, or **`antigravity`** under uniform Cedar Policy, FinOps real-USD caps, Context X-Ray SHA-256 manifests, AST Verification Guards, and portable Local Git-Worktree ↔ Cloud MicroVM `HandoffBundle`s.
+4. **Global Portal `PT-BR / EN` Switcher & Top 12 Grade E Complexity Paydown**:
+   - Added live `PT-BR / EN` localization toggle in `PortalShell` (`LocaleProvider`), interactive Wave 19 consoles in `/fabric` verified across **13 Platform Chromium E2E + 2 Enterprise OIDC PKCE E2E scenarios**, and refactored all **Top 12 Grade E hotspots (`CC 34–38 → <= 15`)** across the backend codebase.
+
+---
+
 # Release Notes: v5.9.0 (Wave 18 — Multiplayer Mission Control, Anthropic AST Verification Guards, Shadow Differential Parity Lab & Live Loops 2/5)
 
 **Date**: 2026-12-21  

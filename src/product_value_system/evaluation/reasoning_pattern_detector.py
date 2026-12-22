@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
+from typing import Any
 
 import numpy as np
 
@@ -71,27 +72,28 @@ class ReasoningPatternDetector:
         self.exploitative_max_tools = exploitative_max_tools
         self.analysis_paralysis_min_steps = analysis_paralysis_min_steps
 
+    def _classify_ratios(
+        self, total: int, exp_count: int, exp_ratio: float, act_ratio: float
+    ) -> str:
+        is_exp = (total >= self.exploratory_min_tools and exp_ratio >= 0.60) or (
+            total >= self.exploratory_min_tools + 2 and act_ratio < 0.30
+        )
+        if is_exp:
+            return "exploratory"
+        is_exploit = (total <= self.exploitative_max_tools and exp_ratio < 0.75) or (
+            act_ratio >= 0.70 and exp_count <= 1
+        )
+        return "exploitative" if is_exploit else "hybrid"
+
     def classify_pattern(self, trajectory: Trajectory) -> str:
         """Classify a trajectory as ``'exploratory'``, ``'exploitative'``, or ``'hybrid'``."""
         tool_steps = [s for s in trajectory.steps if s.uses_tool]
         total = len(tool_steps)
         if total == 0:
             return "exploitative"
-
         exp_count = sum(1 for s in tool_steps if _EXPLORATORY_ACTIONS_RE.search(s.action))
         act_count = sum(1 for s in tool_steps if _EXPLOITATIVE_ACTIONS_RE.search(s.action))
-        exp_ratio = exp_count / total
-        act_ratio = act_count / total
-
-        if total >= self.exploratory_min_tools and exp_ratio >= 0.60:
-            return "exploratory"
-        if total >= self.exploratory_min_tools + 2 and act_ratio < 0.30:
-            return "exploratory"
-        if total <= self.exploitative_max_tools and exp_ratio < 0.75:
-            return "exploitative"
-        if act_ratio >= 0.70 and exp_count <= 1:
-            return "exploitative"
-        return "hybrid"
+        return self._classify_ratios(total, exp_count, exp_count / total, act_count / total)
 
     def detect_structures(self, trajectory: Trajectory) -> list[str]:
         """Identify recurring cognitive reasoning structures expressed across thoughts."""
@@ -100,50 +102,33 @@ class ReasoningPatternDetector:
             return []
         return sorted(name for name, pat in _STRUCTURE_PATTERNS.items() if pat.search(combined))
 
-    def detect_antipatterns(self, trajectory: Trajectory) -> list[str]:
-        """Detect five reasoning anti-patterns inside a single trajectory.
-
-        Returns sorted canonical identifiers drawn from: ``hasty_generalization``,
-        ``circular_reasoning``, ``analysis_paralysis``, ``blind_retry``, and
-        ``ungrounded_conclusion``.
-        """
-        found: set[str] = set()
-        steps = trajectory.steps
-        if not steps:
-            return []
-
-        tool_steps = [s for s in steps if s.uses_tool]
-
-        # 1. Hasty generalization: drawing sweeping conclusions with minimal evidence
-        for step in steps:
-            if step.thought and _HASTY_RE.search(step.thought) and len(tool_steps) <= 2:
-                found.add("hasty_generalization")
-                break
-
-        # 2. Circular reasoning: repeated substantive thoughts or A -> B -> A tool oscillation
+    @staticmethod
+    def _has_circular_reasoning(steps: list[Any], tool_steps: list[Any]) -> bool:
         seen_thoughts: Counter[str] = Counter()
         for step in steps:
             norm = _normalized_thought(step.thought)
             if len(norm) >= 16:
                 seen_thoughts[norm] += 1
         if any(cnt >= 2 for cnt in seen_thoughts.values()):
-            found.add("circular_reasoning")
-        elif len(tool_steps) >= 3:
+            return True
+        if len(tool_steps) >= 3:
             sigs = [s.action_signature() for s in tool_steps]
-            for i in range(len(sigs) - 2):
-                if sigs[i] == sigs[i + 2] and sigs[i] != sigs[i + 1]:
-                    found.add("circular_reasoning")
-                    break
+            return any(
+                sigs[i] == sigs[i + 2] and sigs[i] != sigs[i + 1]
+                for i in range(len(sigs) - 2)
+            )
+        return False
 
-        # 3. Analysis paralysis: prolonged pure exploration without executive action or conclusion
-        if len(tool_steps) >= self.analysis_paralysis_min_steps:
-            exp_hits = sum(1 for s in tool_steps if _EXPLORATORY_ACTIONS_RE.search(s.action))
-            act_hits = sum(1 for s in tool_steps if _EXPLOITATIVE_ACTIONS_RE.search(s.action))
-            has_final = any(not s.uses_tool for s in steps)
-            if exp_hits / len(tool_steps) >= 0.80 and act_hits == 0 and not has_final:
-                found.add("analysis_paralysis")
+    def _has_analysis_paralysis(self, steps: list[Any], tool_steps: list[Any]) -> bool:
+        if len(tool_steps) < self.analysis_paralysis_min_steps:
+            return False
+        exp_hits = sum(1 for s in tool_steps if _EXPLORATORY_ACTIONS_RE.search(s.action))
+        act_hits = sum(1 for s in tool_steps if _EXPLOITATIVE_ACTIONS_RE.search(s.action))
+        has_final = any(not s.uses_tool for s in steps)
+        return exp_hits / len(tool_steps) >= 0.80 and act_hits == 0 and not has_final
 
-        # 4. Blind retry: consecutive identical failed tool calls with no reflective thought
+    @staticmethod
+    def _has_blind_retry(steps: list[Any]) -> bool:
         for i in range(len(steps) - 1):
             curr, nxt = steps[i], steps[i + 1]
             if (
@@ -152,19 +137,69 @@ class ReasoningPatternDetector:
                 and curr.action_signature() == nxt.action_signature()
                 and not _STRUCTURE_PATTERNS["reflection"].search(nxt.thought)
             ):
-                found.add("blind_retry")
-                break
+                return True
+        return False
 
-        # 5. Ungrounded conclusion: concluding without reasoning text or after unrecovered error
+    @staticmethod
+    def _has_ungrounded_conclusion(steps: list[Any]) -> bool:
         last = steps[-1]
-        if not last.uses_tool:
-            prev_failed = len(steps) >= 2 and steps[-2].error is not None
-            if not last.thought.strip() or (
-                prev_failed and not _STRUCTURE_PATTERNS["reflection"].search(last.thought)
-            ):
-                found.add("ungrounded_conclusion")
+        if last.uses_tool:
+            return False
+        prev_failed = len(steps) >= 2 and steps[-2].error is not None
+        return not last.thought.strip() or (
+            prev_failed and not _STRUCTURE_PATTERNS["reflection"].search(last.thought)
+        )
 
+    def detect_antipatterns(self, trajectory: Trajectory) -> list[str]:
+        """Detect five reasoning anti-patterns inside a single trajectory.
+
+        Returns sorted canonical identifiers drawn from: ``hasty_generalization``,
+        ``circular_reasoning``, ``analysis_paralysis``, ``blind_retry``, and
+        ``ungrounded_conclusion``.
+        """
+        steps = trajectory.steps
+        if not steps:
+            return []
+
+        tool_steps = [s for s in steps if s.uses_tool]
+        found: set[str] = set()
+        if len(tool_steps) <= 2 and any(s.thought and _HASTY_RE.search(s.thought) for s in steps):
+            found.add("hasty_generalization")
+        if self._has_circular_reasoning(steps, tool_steps):
+            found.add("circular_reasoning")
+        if self._has_analysis_paralysis(steps, tool_steps):
+            found.add("analysis_paralysis")
+        if self._has_blind_retry(steps):
+            found.add("blind_retry")
+        if self._has_ungrounded_conclusion(steps):
+            found.add("ungrounded_conclusion")
         return sorted(found)
+
+    @staticmethod
+    def _compute_pattern_stability(freq: Counter[str], total: int) -> float:
+        entropy = -sum((c / total) * math.log(c / total) for c in freq.values() if c > 0)
+        return max(0.0, min(1.0, 1.0 - (entropy / math.log(len(_PATTERN_LABELS)))))
+
+    def _collect_trajectory_tallies(
+        self, trajectories: list[Trajectory]
+    ) -> tuple[Counter[str], dict[str, int], Counter[str], Counter[str], list[str], list[float]]:
+        freq: Counter[str] = Counter()
+        success_counts: dict[str, int] = defaultdict(int)
+        structure_counts: Counter[str] = Counter()
+        antipattern_counts: Counter[str] = Counter()
+        assigned: list[str] = []
+        outcomes: list[float] = []
+        for traj in trajectories:
+            label = self.classify_pattern(traj)
+            assigned.append(label)
+            freq[label] += 1
+            ok = traj.success is not False
+            outcomes.append(1.0 if ok else 0.0)
+            if ok:
+                success_counts[label] += 1
+            structure_counts.update(self.detect_structures(traj))
+            antipattern_counts.update(self.detect_antipatterns(traj))
+        return freq, success_counts, structure_counts, antipattern_counts, assigned, outcomes
 
     def analyze_sync(self, trajectories: list[Trajectory]) -> ReasoningPatternMetrics:
         """Synchronously classify patterns and anti-patterns across ``trajectories``."""
@@ -176,54 +211,36 @@ class ReasoningPatternDetector:
                 pattern_stability_score=1.0,
             )
 
-        freq: Counter[str] = Counter()
-        success_counts: dict[str, int] = defaultdict(int)
-        structure_counts: Counter[str] = Counter()
-        antipattern_counts: Counter[str] = Counter()
-        assigned: list[str] = []
-        outcomes: list[float] = []
-
-        for traj in trajectories:
-            label = self.classify_pattern(traj)
-            assigned.append(label)
-            freq[label] += 1
-            ok = traj.success is not False
-            outcomes.append(1.0 if ok else 0.0)
-            if ok:
-                success_counts[label] += 1
-            for struct in self.detect_structures(traj):
-                structure_counts[struct] += 1
-            for ap in self.detect_antipatterns(traj):
-                antipattern_counts[ap] += 1
-
+        (
+            freq,
+            success_counts,
+            structure_counts,
+            antipattern_counts,
+            assigned,
+            outcomes,
+        ) = self._collect_trajectory_tallies(trajectories)
         total = len(trajectories)
-        distribution = {lbl: round(freq[lbl] / total, 4) for lbl in _PATTERN_LABELS}
         primary = max(_PATTERN_LABELS, key=lambda lbl: (freq[lbl], -_PATTERN_LABELS.index(lbl)))
-
-        # Stability = 1 - normalized Shannon entropy over the 3 canonical pattern classes.
-        entropy = 0.0
-        for count in freq.values():
-            if count > 0:
-                p = count / total
-                entropy -= p * math.log(p)
-        stability = max(0.0, min(1.0, 1.0 - (entropy / math.log(len(_PATTERN_LABELS)))))
-
-        success_by_pattern = {
-            lbl: round(success_counts[lbl] / freq[lbl], 4) for lbl in _PATTERN_LABELS if freq[lbl]
-        }
-        correlations = {
-            lbl: _safe_binary_correlation([1.0 if a == lbl else 0.0 for a in assigned], outcomes)
-            for lbl in _PATTERN_LABELS
-            if freq[lbl]
-        }
+        stability = self._compute_pattern_stability(freq, total)
 
         return ReasoningPatternMetrics(
             primary_pattern=primary,
-            pattern_distribution=distribution,
+            pattern_distribution={lbl: round(freq[lbl] / total, 4) for lbl in _PATTERN_LABELS},
             pattern_frequency={lbl: freq[lbl] for lbl in _PATTERN_LABELS},
             pattern_stability_score=round(stability, 4),
-            success_by_pattern=success_by_pattern,
-            success_correlation=correlations,
+            success_by_pattern={
+                lbl: round(success_counts[lbl] / freq[lbl], 4)
+                for lbl in _PATTERN_LABELS
+                if freq[lbl]
+            },
+            success_correlation={
+                lbl: _safe_binary_correlation(
+                    [1.0 if a == lbl else 0.0 for a in assigned],
+                    outcomes,
+                )
+                for lbl in _PATTERN_LABELS
+                if freq[lbl]
+            },
             reasoning_structures=dict(sorted(structure_counts.items())),
             detected_antipatterns=sorted(antipattern_counts.keys()),
             antipattern_counts=dict(sorted(antipattern_counts.items())),

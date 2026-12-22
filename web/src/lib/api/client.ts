@@ -54,6 +54,10 @@ import type {
   MissionListResponse,
   MissionMilestone,
   MissionRecord,
+  RuleProposalRecord,
+  SREIncidentRunRecord,
+  HarnessDescriptor,
+  FederatedExecResult,
   MyWorkInboxResponse,
   OutcomesListResponse,
   PowerAnalysisResponse,
@@ -1693,6 +1697,100 @@ export const pvsApi = {
     state: MergeQueueStateResponse;
   }> {
     return requestJson("/api/proxy/api/v1/fabric/merge-queue/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listRetrospectives(status?: string): Promise<{ count: number; proposals: RuleProposalRecord[] }> {
+    const suffix = status ? `?status=${encodeURIComponent(status)}` : "";
+    return requestJson(`/api/proxy/api/v1/fabric/retrospectives${suffix}`);
+  },
+
+  runRetrospectiveCycle(payload?: {
+    guard_violations?: Array<Record<string, unknown>>;
+    review_feedback?: Array<Record<string, unknown>>;
+  }): Promise<{ compiled_count: number; proposals: RuleProposalRecord[] }> {
+    return requestJson("/api/proxy/api/v1/fabric/retrospectives/run", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    });
+  },
+
+  decideRetrospectiveProposal(
+    proposalId: string,
+    decision: "approve" | "reject",
+    promoteToRegistry = true
+  ): Promise<{ proposal: RuleProposalRecord; promoted_tile_id: string | null }> {
+    return requestJson(
+      `/api/proxy/api/v1/fabric/retrospectives/${encodeURIComponent(proposalId)}/decide`,
+      {
+        method: "POST",
+        body: JSON.stringify({ decision, promote_to_registry: promoteToRegistry }),
+      }
+    );
+  },
+
+  listSreRuns(): Promise<{ count: number; runs: SREIncidentRunRecord[] }> {
+    return requestJson("/api/proxy/api/v1/fabric/sre/runs");
+  },
+
+  triggerCveRemediation(payload: {
+    cve_id: string;
+    package_name: string;
+    installed_version: string;
+    fixed_version: string;
+    severity?: "low" | "medium" | "high" | "critical";
+    service_name?: string;
+    affected_files?: string[];
+    create_board_item?: boolean;
+  }): Promise<{ run: SREIncidentRunRecord; created_board_item_id: string | null }> {
+    return requestJson("/api/proxy/api/v1/fabric/sre/cve", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  triggerSloIncident(payload: {
+    incident_id: string;
+    service_name: string;
+    alert_name: string;
+    error_rate_pct: number;
+    p99_latency_ms: number;
+    burn_rate?: number;
+    recent_commit_sha?: string;
+    affected_files?: string[];
+    create_board_item?: boolean;
+  }): Promise<{ run: SREIncidentRunRecord; created_board_item_id: string | null }> {
+    return requestJson("/api/proxy/api/v1/fabric/sre/incident", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resolveSreHitl(
+    runId: string,
+    decision: "approve" | "reject"
+  ): Promise<{ run: SREIncidentRunRecord }> {
+    return requestJson(`/api/proxy/api/v1/fabric/sre/runs/${encodeURIComponent(runId)}/hitl`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    });
+  },
+
+  listFederatedHarnesses(): Promise<{ count: number; harnesses: HarnessDescriptor[] }> {
+    return requestJson("/api/proxy/api/v1/fabric/harnesses");
+  },
+
+  executeFederatedHarness(payload: {
+    harness_id: string;
+    task: string;
+    target_paths?: string[];
+    budget_usd?: number;
+    environment?: "local_worktree" | "cloud_microvm";
+    dry_run?: boolean;
+  }): Promise<FederatedExecResult> {
+    return requestJson<FederatedExecResult>("/api/proxy/api/v1/fabric/harnesses/exec", {
       method: "POST",
       body: JSON.stringify(payload),
     });

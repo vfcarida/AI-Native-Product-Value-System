@@ -530,6 +530,107 @@ class RootCauseAnalyzer:
         """Return total number of registered diagnostic RCA patterns."""
         return len(self._patterns)
 
+    def _is_known_elsewhere(self, check_name: str, pattern_id: str) -> bool:
+        return any(
+            check_name in other.check_names
+            for other in self._patterns
+            if other.pattern_id != pattern_id
+        )
+
+    @staticmethod
+    def _score_pattern_confidence(
+        base_confidence: float,
+        *,
+        has_failure: bool,
+        exact_name_hits: int,
+        keyword_hits: int,
+        match_count: int,
+    ) -> float:
+        confidence = base_confidence if has_failure else max(0.80, base_confidence - 0.06)
+        if exact_name_hits >= 1 and keyword_hits >= 1:
+            confidence += 0.04
+        if match_count >= 2:
+            confidence += min(0.05, 0.02 * (match_count - 1))
+        return min(0.99, confidence)
+
+    def _match_pattern(
+        self, pattern: Any, non_passing: list[HealthCheckResult]
+    ) -> RootCause | None:
+        matched_checks: list[HealthCheckResult] = []
+        evidence: list[str] = []
+        keyword_hits = 0
+        exact_name_hits = 0
+
+        for res in non_passing:
+            blob = self._build_search_blob(res)
+            name_match = res.name in pattern.check_names
+            kw_matches = [kw for kw in pattern.keywords if kw in blob]
+            cat_match = res.category in pattern.categories
+            unknown_elsewhere = not self._is_known_elsewhere(res.name, pattern.pattern_id)
+            if name_match or (kw_matches and (cat_match or unknown_elsewhere)):
+                matched_checks.append(res)
+                exact_name_hits += int(name_match)
+                keyword_hits += len(kw_matches)
+                evidence.append(f"{res.name} [{res.status.value}]: {res.message}")
+
+        if not matched_checks:
+            return None
+
+        has_failure = any(c.status is HealthCheckStatus.FAILED for c in matched_checks)
+        confidence = self._score_pattern_confidence(
+            pattern.base_confidence,
+            has_failure=has_failure,
+            exact_name_hits=exact_name_hits,
+            keyword_hits=keyword_hits,
+            match_count=len(matched_checks),
+        )
+        return RootCause(
+            pattern_id=pattern.pattern_id,
+            category=pattern.category,
+            title=pattern.title,
+            description=pattern.description,
+            confidence=confidence,
+            evidence=evidence,
+            remediation=list(pattern.remediation),
+            documentation_link=pattern.documentation_link,
+            affected_checks=[c.name for c in matched_checks],
+            severity=pattern.severity if has_failure else "medium",
+        )
+
+    @staticmethod
+    def _build_unclassified_root_cause(uncovered: list[HealthCheckResult]) -> RootCause:
+        return RootCause(
+            pattern_id="unclassified_diagnostic_anomaly",
+            category="general",
+            title="Unclassified Health Check Anomaly",
+            description=(
+                "One or more diagnostic checks reported warnings or failures that "
+                "did not match a known signature."
+            ),
+            confidence=0.80,
+            evidence=[f"{c.name} [{c.status.value}]: {c.message}" for c in uncovered],
+            remediation=[c.remediation_hint for c in uncovered if c.remediation_hint]
+            or ["Re-run `pvs-diagnose --verbose` and inspect component logs."],
+            documentation_link="docs/troubleshooting/index.md",
+            affected_checks=[c.name for c in uncovered],
+            severity=(
+                "high"
+                if any(c.status is HealthCheckStatus.FAILED for c in uncovered)
+                else "medium"
+            ),
+        )
+
+    def _merge_telemetry_findings(
+        self, candidates: dict[str, RootCause], telemetry: TelemetrySnapshot
+    ) -> None:
+        for tele_rc in self.analyze_telemetry(telemetry):
+            existing = candidates.get(tele_rc.pattern_id)
+            if existing is not None:
+                existing.confidence = min(0.99, existing.confidence + 0.05)
+                existing.evidence.extend(tele_rc.evidence)
+            else:
+                candidates[tele_rc.pattern_id] = tele_rc
+
     def analyze(
         self,
         check_results: list[HealthCheckResult],
@@ -549,95 +650,21 @@ class RootCauseAnalyzer:
             for res in check_results
             if res.status in {HealthCheckStatus.FAILED, HealthCheckStatus.WARNING}
         ]
-
         candidates: dict[str, RootCause] = {}
-
         for pattern in self._patterns:
-            matched_checks: list[HealthCheckResult] = []
-            evidence: list[str] = []
-            keyword_hits = 0
-            exact_name_hits = 0
+            matched = self._match_pattern(pattern, non_passing)
+            if matched is not None:
+                candidates[pattern.pattern_id] = matched
 
-            for res in non_passing:
-                blob = self._build_search_blob(res)
-                name_match = res.name in pattern.check_names
-                kw_matches = [kw for kw in pattern.keywords if kw in blob]
-                cat_match = res.category in pattern.categories
-
-                # Require exact check-name match OR keyword match aligned with category
-                # (or strong keyword match on a custom/unregistered check name).
-                is_known_elsewhere = any(
-                    res.name in other.check_names
-                    for other in self._patterns
-                    if other.pattern_id != pattern.pattern_id
-                )
-                if name_match or (kw_matches and (cat_match or not is_known_elsewhere)):
-                    matched_checks.append(res)
-                    if name_match:
-                        exact_name_hits += 1
-                    keyword_hits += len(kw_matches)
-                    evidence.append(f"{res.name} [{res.status.value}]: {res.message}")
-
-            if not matched_checks:
-                continue
-
-            has_failure = any(c.status is HealthCheckStatus.FAILED for c in matched_checks)
-            confidence = pattern.base_confidence
-            if not has_failure:
-                # Warning-only match stays high-signal (>= 0.80) but slightly below hard failure.
-                confidence = max(0.80, confidence - 0.06)
-            if exact_name_hits >= 1 and keyword_hits >= 1:
-                confidence += 0.04
-            if len(matched_checks) >= 2:
-                confidence += min(0.05, 0.02 * (len(matched_checks) - 1))
-            confidence = min(0.99, confidence)
-
-            candidates[pattern.pattern_id] = RootCause(
-                pattern_id=pattern.pattern_id,
-                category=pattern.category,
-                title=pattern.title,
-                description=pattern.description,
-                confidence=confidence,
-                evidence=evidence,
-                remediation=list(pattern.remediation),
-                documentation_link=pattern.documentation_link,
-                affected_checks=[c.name for c in matched_checks],
-                severity=pattern.severity if has_failure else "medium",
-            )
-
-        # Fallback catch-all if a failed check didn't match any specific pattern
         covered_checks = {name for rc in candidates.values() for name in rc.affected_checks}
         uncovered = [c for c in non_passing if c.name not in covered_checks]
         if uncovered:
-            candidates["unclassified_diagnostic_anomaly"] = RootCause(
-                pattern_id="unclassified_diagnostic_anomaly",
-                category="general",
-                title="Unclassified Health Check Anomaly",
-                description=(
-                    "One or more diagnostic checks reported warnings or failures that "
-                    "did not match a known signature."
-                ),
-                confidence=0.80,
-                evidence=[f"{c.name} [{c.status.value}]: {c.message}" for c in uncovered],
-                remediation=[c.remediation_hint for c in uncovered if c.remediation_hint]
-                or ["Re-run `pvs-diagnose --verbose` and inspect component logs."],
-                documentation_link="docs/troubleshooting/index.md",
-                affected_checks=[c.name for c in uncovered],
-                severity=(
-                    "high"
-                    if any(c.status is HealthCheckStatus.FAILED for c in uncovered)
-                    else "medium"
-                ),
+            candidates["unclassified_diagnostic_anomaly"] = self._build_unclassified_root_cause(
+                uncovered
             )
 
         if telemetry is not None:
-            for tele_rc in self.analyze_telemetry(telemetry):
-                existing = candidates.get(tele_rc.pattern_id)
-                if existing is not None:
-                    existing.confidence = min(0.99, existing.confidence + 0.05)
-                    existing.evidence.extend(tele_rc.evidence)
-                else:
-                    candidates[tele_rc.pattern_id] = tele_rc
+            self._merge_telemetry_findings(candidates, telemetry)
 
         return sorted(
             candidates.values(),

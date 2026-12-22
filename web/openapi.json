@@ -176,6 +176,68 @@
         "title": "BlastRadiusRequest",
         "type": "object"
       },
+      "CVERemediationRequest": {
+        "description": "SBOM/Trivy/OWASP vulnerability advisory input for Autonomous SRE Agent.",
+        "properties": {
+          "affected_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Files",
+            "type": "array"
+          },
+          "create_board_item": {
+            "default": false,
+            "title": "Create Board Item",
+            "type": "boolean"
+          },
+          "cve_id": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Cve Id",
+            "type": "string"
+          },
+          "fixed_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Fixed Version",
+            "type": "string"
+          },
+          "installed_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Installed Version",
+            "type": "string"
+          },
+          "package_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Package Name",
+            "type": "string"
+          },
+          "service_name": {
+            "default": "payments-api",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Service Name",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "pattern": "^(low|medium|high|critical)$",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cve_id",
+          "package_name",
+          "installed_version",
+          "fixed_version"
+        ],
+        "title": "CVERemediationRequest",
+        "type": "object"
+      },
       "ContextIndexRequest": {
         "description": "Request payload for full or incremental Engineering Context Graph indexing.",
         "properties": {
@@ -1668,6 +1730,61 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HarnessExecAPIRequest": {
+        "description": "Governed BYO Agent execution payload (Cedar + FinOps + Context X-Ray + Handoff).",
+        "properties": {
+          "budget_usd": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "environment": {
+            "default": "local_worktree",
+            "pattern": "^(local_worktree|cloud_microvm)$",
+            "title": "Environment",
+            "type": "string"
+          },
+          "harness_id": {
+            "default": "claude-code",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Harness Id",
+            "type": "string"
+          },
+          "proposed_patches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Proposed Patches",
+            "type": "object"
+          },
+          "target_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Paths",
+            "type": "array"
+          },
+          "task": {
+            "maxLength": 4000,
+            "minLength": 4,
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "HarnessExecAPIRequest",
+        "type": "object"
+      },
       "InlineDiffCommentRequest": {
         "description": "Inline Split-Diff review comment with optional 1-click Agent Re-Prompt.",
         "properties": {
@@ -2315,6 +2432,26 @@
         "title": "PowerAnalysisRequest",
         "type": "object"
       },
+      "ProposalDecisionRequest": {
+        "description": "Approve or reject a compiled Outermost Loop rule proposal.",
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|reject)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "promote_to_registry": {
+            "default": true,
+            "title": "Promote To Registry",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProposalDecisionRequest",
+        "type": "object"
+      },
       "ReadinessScanRequest": {
         "description": "Request payload for 7-pillar Repository Agent Readiness scan & Catalog/Board sync.",
         "properties": {
@@ -2603,6 +2740,29 @@
         "title": "ReviewPRRequest",
         "type": "object"
       },
+      "RunRetrospectiveRequest": {
+        "description": "Optional extra guard violations or Loop 3 review feedback for retrospective compilation.",
+        "properties": {
+          "guard_violations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Guard Violations",
+            "type": "array"
+          },
+          "review_feedback": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Review Feedback",
+            "type": "array"
+          }
+        },
+        "title": "RunRetrospectiveRequest",
+        "type": "object"
+      },
       "RunSimulationRequest": {
         "description": "Payload to run a Digital Twin / TinyTroupe simulation session.",
         "properties": {
@@ -2662,6 +2822,89 @@
           }
         },
         "title": "RunSimulationRequest",
+        "type": "object"
+      },
+      "SLOIncidentRequest": {
+        "description": "Prometheus/OTel SLO burn-rate incident alert input for Autonomous SRE Agent.",
+        "properties": {
+          "affected_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Files",
+            "type": "array"
+          },
+          "alert_name": {
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Alert Name",
+            "type": "string"
+          },
+          "burn_rate": {
+            "default": 4.0,
+            "minimum": 0.0,
+            "title": "Burn Rate",
+            "type": "number"
+          },
+          "create_board_item": {
+            "default": false,
+            "title": "Create Board Item",
+            "type": "boolean"
+          },
+          "error_rate_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Error Rate Pct",
+            "type": "number"
+          },
+          "incident_id": {
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "p99_latency_ms": {
+            "minimum": 0.0,
+            "title": "P99 Latency Ms",
+            "type": "number"
+          },
+          "recent_commit_sha": {
+            "default": "73c1237",
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Recent Commit Sha",
+            "type": "string"
+          },
+          "service_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Service Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incident_id",
+          "service_name",
+          "alert_name",
+          "error_rate_pct",
+          "p99_latency_ms"
+        ],
+        "title": "SLOIncidentRequest",
+        "type": "object"
+      },
+      "SREHitlDecisionRequest": {
+        "description": "Human HITL approval or rejection for an autonomous SRE action.",
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|reject)$",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "SREHitlDecisionRequest",
         "type": "object"
       },
       "ScorecardPreviewRequest": {
@@ -4152,7 +4395,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "5.9.0"
+    "version": "6.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6248,6 +6491,74 @@
         ]
       }
     },
+    "/api/v1/fabric/harnesses": {
+      "get": {
+        "description": "List all registered BYO Agent Harnesses supported by the Control Plane.",
+        "operationId": "list_federated_harnesses_api_v1_fabric_harnesses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Federated Harnesses Api V1 Fabric Harnesses Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Federated Harnesses",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/harnesses/exec": {
+      "post": {
+        "description": "Execute a governed BYO agent task under Cedar, FinOps, X-Ray & Local<->Cloud Handoff.",
+        "operationId": "execute_federated_harness_api_v1_fabric_harnesses_exec_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessExecAPIRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Execute Federated Harness Api V1 Fabric Harnesses Exec Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Execute Federated Harness",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
     "/api/v1/fabric/init": {
       "post": {
         "description": "Scan repository stack and preview (or write) Zero-FDE factory configuration files.",
@@ -6401,6 +6712,157 @@
         "summary": "Scan Repository Readiness",
         "tags": [
           "ai-fabric"
+        ]
+      }
+    },
+    "/api/v1/fabric/retrospectives": {
+      "get": {
+        "description": "List Outermost Memory Loop rule, Context Tile, and pruning proposals.",
+        "operationId": "list_retrospective_proposals_api_v1_fabric_retrospectives_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Retrospective Proposals Api V1 Fabric Retrospectives Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Retrospective Proposals",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/retrospectives/run": {
+      "post": {
+        "description": "Compile new empirical rule proposals from missions, shadow diffs, guards & feedback.",
+        "operationId": "run_retrospective_cycle_api_v1_fabric_retrospectives_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRetrospectiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Retrospective Cycle Api V1 Fabric Retrospectives Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Retrospective Cycle",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/retrospectives/{proposal_id}/decide": {
+      "post": {
+        "description": "Approve or reject an Outermost Loop proposal and optionally promote into Registry.",
+        "operationId": "decide_retrospective_proposal_api_v1_fabric_retrospectives__proposal_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Decide Retrospective Proposal Api V1 Fabric Retrospectives  Proposal Id  Decide Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Retrospective Proposal",
+        "tags": [
+          "ai-fabric-evolution"
         ]
       }
     },
@@ -6603,6 +7065,173 @@
         "summary": "List Factory Skills",
         "tags": [
           "ai-fabric"
+        ]
+      }
+    },
+    "/api/v1/fabric/sre/cve": {
+      "post": {
+        "description": "Run autonomous CVE blast-radius analysis, verified patch & Draft PR plan.",
+        "operationId": "trigger_cve_remediation_api_v1_fabric_sre_cve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CVERemediationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Cve Remediation Api V1 Fabric Sre Cve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Cve Remediation",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/sre/incident": {
+      "post": {
+        "description": "Correlate SLO burn-rate spike with blast radius & Flagger Canary Rollback plan.",
+        "operationId": "trigger_slo_incident_api_v1_fabric_sre_incident_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SLOIncidentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Slo Incident Api V1 Fabric Sre Incident Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Slo Incident",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/sre/runs": {
+      "get": {
+        "description": "List tenant autonomous CVE remediation and SLO incident runs.",
+        "operationId": "list_sre_runs_api_v1_fabric_sre_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Sre Runs Api V1 Fabric Sre Runs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sre Runs",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/sre/runs/{run_id}/hitl": {
+      "post": {
+        "description": "Approve or reject an autonomous SRE remediation action under HITL governance.",
+        "operationId": "resolve_sre_run_hitl_api_v1_fabric_sre_runs__run_id__hitl_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SREHitlDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resolve Sre Run Hitl Api V1 Fabric Sre Runs  Run Id  Hitl Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Sre Run Hitl",
+        "tags": [
+          "ai-fabric-evolution"
         ]
       }
     },

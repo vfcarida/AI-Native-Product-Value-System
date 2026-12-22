@@ -347,6 +347,59 @@ def register_p2_subparsers(subparsers: argparse._SubParsersAction[argparse.Argum
         sp.add_argument("--path", type=Path, default=Path("."), help="Repository root (default: .)")
         sp.add_argument("--json", action="store_true", dest="as_json", default=False)
 
+    # 12. pvs exec (Wave 19 — Governed Headless CI & Multi-Harness BYO Agent Execution)
+    exec_parser = subparsers.add_parser(
+        "exec",
+        help="Run a governed headless task via PVS Native or BYO coding agent harness",
+    )
+    exec_parser.add_argument(
+        "--harness",
+        default="pvs-native",
+        choices=["pvs-native", "claude-code", "codex", "cursor-cli", "antigravity"],
+        help="Target federated agent harness (default: pvs-native)",
+    )
+    exec_parser.add_argument("--task", required=True, help="Task prompt/objective to execute")
+    exec_parser.add_argument(
+        "--paths",
+        nargs="*",
+        default=[],
+        help="Optional target repository paths for Context X-Ray scoping",
+    )
+    exec_parser.add_argument(
+        "--budget-usd",
+        type=float,
+        default=1.0,
+        dest="budget_usd",
+        help="Hard FinOps budget ceiling in USD (default: 1.0)",
+    )
+    exec_parser.add_argument(
+        "--env",
+        default="local_worktree",
+        choices=["local_worktree", "cloud_microvm"],
+        dest="environment",
+        help="Execution isolation environment (default: local_worktree)",
+    )
+    exec_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        dest="dry_run",
+        default=False,
+        help="Evaluate Cedar, FinOps & Context X-Ray without executing external mutations",
+    )
+    exec_parser.add_argument(
+        "--path",
+        type=Path,
+        default=Path("."),
+        help="Repository root directory (default: .)",
+    )
+    exec_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        default=False,
+        help="Emit machine-readable JSON execution report",
+    )
+
 
 def doctor_command(args: argparse.Namespace) -> int:
     """Execute ``pvs doctor`` diagnostics."""
@@ -918,3 +971,34 @@ def skill_command(args: argparse.Namespace) -> int:
         for t in tiles:
             print(f"  - {t.name}@{t.version} [{t.kind}] ({t.status}) — {t.description[:72]}")
     return EXIT_OK
+
+
+def exec_command(args: argparse.Namespace) -> int:
+    """Execute ``pvs exec`` governed headless CI / BYO Agent harness runner (Wave 19)."""
+    from product_value_system.fabric.harness_federation import (
+        FederatedExecRequest,
+        FederatedHarnessExecutor,
+    )
+
+    executor = FederatedHarnessExecutor()
+    req = FederatedExecRequest(
+        harness_id=str(getattr(args, "harness", "pvs-native")),
+        task=str(getattr(args, "task", "")),
+        target_paths=tuple(getattr(args, "paths", ()) or ()),
+        budget_usd=float(getattr(args, "budget_usd", 1.0)),
+        environment=str(getattr(args, "environment", "local_worktree")),
+        dry_run=bool(getattr(args, "dry_run", False)),
+    )
+    result = asyncio.run(executor.execute(req, repo_root=Path(getattr(args, "path", Path(".")))))
+    if getattr(args, "as_json", False):
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        print(
+            f"pvs exec [{result.harness_id}] status={result.status} "
+            f"cost=${result.estimated_cost_usd:.4f}/${result.budget_usd:.4f} "
+            f"handoff={result.handoff_bundle.handoff_id} "
+            f"({result.handoff_bundle.source_env} -> {result.handoff_bundle.target_env})"
+        )
+        for reason in result.blocking_reasons:
+            print(f"  BLOCKED: {reason}")
+    return int(result.exit_code)

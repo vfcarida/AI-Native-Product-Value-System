@@ -20,6 +20,7 @@ import {
   FlaskConical,
   FolderGit2,
   GitFork,
+  Globe,
   Kanban,
   KeyRound,
   LayoutDashboard,
@@ -41,6 +42,7 @@ import {
   Zap,
 } from "lucide-react";
 import { CopilotDrawer } from "@/components/CopilotDrawer";
+import { useLocale } from "@/components/LocaleProvider";
 import { SpotlightModal } from "@/components/SpotlightModal";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi, subscribeIdpEvents } from "@/lib/api/client";
@@ -123,6 +125,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { pushToast } = useToast();
+  const { locale, toggleLocale, t } = useLocale();
 
   const isEmbedded = searchParams.get("embed") === "true";
   const urlTheme = searchParams.get("theme");
@@ -479,22 +482,34 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Agentic Product &amp; IDP v5.9
+                    Agentic Product &amp; IDP v6.0
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                className="hidden md:inline-flex rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-300 hover:bg-slate-800/60"
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-              </button>
+              <div className="hidden md:flex items-center gap-1">
+                <button
+                  type="button"
+                  data-testid="locale-toggle-btn"
+                  onClick={toggleLocale}
+                  aria-label="Toggle language PT-BR / EN"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--pvs-border)] px-1.5 py-1 text-[10px] font-mono font-semibold text-slate-300 hover:bg-slate-800/60"
+                >
+                  <Globe className="h-3 w-3" aria-hidden="true" />
+                  {locale === "pt-BR" ? "PT-BR" : "EN"}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                  className="inline-flex rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-300 hover:bg-slate-800/60"
+                >
+                  {theme === "dark" ? (
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Perspective Filter, Spotlight & Quick Co-Pilot Buttons */}
@@ -521,7 +536,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               >
                 <span className="flex items-center gap-2">
                   <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-                  AI Co-Pilot
+                  {t("header.copilot", "AI Co-Pilot")}
                 </span>
                 <kbd className="rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
                   ⌘K

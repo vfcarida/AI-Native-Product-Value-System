@@ -40,6 +40,14 @@ if TYPE_CHECKING:
         GreenLaneInput,
         GreenLanePolicy,
     )
+    from product_value_system.fabric.harness_federation import (
+        BUILTIN_HARNESSES,
+        FederatedExecRequest,
+        FederatedExecResult,
+        FederatedHarnessExecutor,
+        HandoffBundle,
+        HarnessDescriptor,
+    )
     from product_value_system.fabric.initializer import (
         AI_PLAYBOOKS_CATALOG,
         FactoryInitializer,
@@ -68,6 +76,12 @@ if TYPE_CHECKING:
         PillarScore,
         ReadinessReport,
         RepositoryReadinessGrader,
+    )
+    from product_value_system.fabric.retrospective_engine import (
+        PostgresRetrospectiveStore,
+        RetrospectiveEngine,
+        RuleProposalRecord,
+        SQLiteRetrospectiveStore,
     )
     from product_value_system.fabric.review_harness import (
         ReadOnlyCodeToolBox,
@@ -104,6 +118,14 @@ if TYPE_CHECKING:
         install_tile_to_repo,
         lint_skill_tile,
         scan_skill_tile_security,
+    )
+    from product_value_system.fabric.sre_agent import (
+        AutonomousSREAgent,
+        CVEAdvisoryInput,
+        PostgresSREIncidentStore,
+        SLOIncidentInput,
+        SQLiteSREIncidentStore,
+        SREIncidentRunRecord,
     )
     from product_value_system.fabric.verification_guards import (
         AntiShortcutGuard,
@@ -251,6 +273,46 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "MissionRecord": ("product_value_system.fabric.missions", "MissionRecord"),
     "PostgresMissionStore": ("product_value_system.fabric.missions", "PostgresMissionStore"),
     "SQLiteMissionStore": ("product_value_system.fabric.missions", "SQLiteMissionStore"),
+    "RetrospectiveEngine": (
+        "product_value_system.fabric.retrospective_engine",
+        "RetrospectiveEngine",
+    ),
+    "RuleProposalRecord": (
+        "product_value_system.fabric.retrospective_engine",
+        "RuleProposalRecord",
+    ),
+    "SQLiteRetrospectiveStore": (
+        "product_value_system.fabric.retrospective_engine",
+        "SQLiteRetrospectiveStore",
+    ),
+    "PostgresRetrospectiveStore": (
+        "product_value_system.fabric.retrospective_engine",
+        "PostgresRetrospectiveStore",
+    ),
+    "AutonomousSREAgent": ("product_value_system.fabric.sre_agent", "AutonomousSREAgent"),
+    "CVEAdvisoryInput": ("product_value_system.fabric.sre_agent", "CVEAdvisoryInput"),
+    "SLOIncidentInput": ("product_value_system.fabric.sre_agent", "SLOIncidentInput"),
+    "SREIncidentRunRecord": ("product_value_system.fabric.sre_agent", "SREIncidentRunRecord"),
+    "SQLiteSREIncidentStore": ("product_value_system.fabric.sre_agent", "SQLiteSREIncidentStore"),
+    "PostgresSREIncidentStore": (
+        "product_value_system.fabric.sre_agent",
+        "PostgresSREIncidentStore",
+    ),
+    "BUILTIN_HARNESSES": ("product_value_system.fabric.harness_federation", "BUILTIN_HARNESSES"),
+    "FederatedExecRequest": (
+        "product_value_system.fabric.harness_federation",
+        "FederatedExecRequest",
+    ),
+    "FederatedExecResult": (
+        "product_value_system.fabric.harness_federation",
+        "FederatedExecResult",
+    ),
+    "FederatedHarnessExecutor": (
+        "product_value_system.fabric.harness_federation",
+        "FederatedHarnessExecutor",
+    ),
+    "HandoffBundle": ("product_value_system.fabric.harness_federation", "HandoffBundle"),
+    "HarnessDescriptor": ("product_value_system.fabric.harness_federation", "HarnessDescriptor"),
 }
 
 
@@ -269,10 +331,13 @@ __all__ = [
     "AntiShortcutGuard",
     "AssertionIntegrityGuard",
     "AutonomousBuildBlueprint",
+    "AutonomousSREAgent",
+    "BUILTIN_HARNESSES",
     "BlueprintNodeKind",
     "BlueprintStepResult",
     "BuildBlueprintResult",
     "CIFailureClassifier",
+    "CVEAdvisoryInput",
     "ContextXRayBuilder",
     "ContextXRayReport",
     "CostPerPRBreakdown",
@@ -280,11 +345,16 @@ __all__ = [
     "FactoryInitializer",
     "FactoryRepoConfig",
     "FailureCategory",
+    "FederatedExecRequest",
+    "FederatedExecResult",
+    "FederatedHarnessExecutor",
     "GreenLaneDecision",
     "GreenLaneEngine",
     "GreenLaneInput",
     "GreenLanePolicy",
     "GuardViolation",
+    "HandoffBundle",
+    "HarnessDescriptor",
     "InitFactoryResult",
     "InnerLoopReport",
     "InnerLoopValidator",
@@ -295,6 +365,8 @@ __all__ = [
     "PRSizeClass",
     "PillarScore",
     "PostgresMissionStore",
+    "PostgresRetrospectiveStore",
+    "PostgresSREIncidentStore",
     "PostgresShadowParityStore",
     "PostgresSkillRegistryStore",
     "QueueAction",
@@ -304,14 +376,20 @@ __all__ = [
     "RepoStackProfile",
     "RepositoryReadinessGrader",
     "ResolvedFactoryContext",
+    "RetrospectiveEngine",
     "ReviewFeedbackRecord",
     "ReviewHarnessBudget",
     "ReviewHarnessFinding",
     "ReviewHarnessReport",
     "ReviewRuleConfig",
+    "RuleProposalRecord",
+    "SLOIncidentInput",
     "SQLiteMissionStore",
+    "SQLiteRetrospectiveStore",
+    "SQLiteSREIncidentStore",
     "SQLiteShadowParityStore",
     "SQLiteSkillRegistryStore",
+    "SREIncidentRunRecord",
     "SelfHealingAttemptResult",
     "SelfHealingCIController",
     "SelfHealingInvariants",

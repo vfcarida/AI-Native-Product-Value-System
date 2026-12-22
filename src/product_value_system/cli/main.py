@@ -30,6 +30,7 @@ from product_value_system.cli.commands_p2 import (
     brownfield_command,
     devx_command,
     doctor_command,
+    exec_command,
     governance_command,
     mcp_serve_command,
     ops_command,
@@ -1322,6 +1323,7 @@ def main(argv: list[str] | None = None) -> int:
         "mcp-serve": mcp_serve_command,
         "readiness": readiness_command,
         "skill": skill_command,
+        "exec": exec_command,
     }
 
     try:

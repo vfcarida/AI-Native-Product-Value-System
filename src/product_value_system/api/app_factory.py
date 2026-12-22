@@ -660,6 +660,73 @@ def _build_wave18_stores(database_url: str, store: DurableRunStore) -> tuple[Any
     return SQLiteMissionStore(path_str), SQLiteShadowParityStore(path_str)
 
 
+def _build_wave19_stores(
+    cfg: ProductionSettings, store: DurableRunStore
+) -> tuple[Any | None, Any | None]:
+    """Instantiate Wave 19 Retrospective & Autonomous SRE stores with SQLite/PG RLS parity."""
+    if not cfg.enable_product_platform:
+        return None, None
+    from product_value_system.fabric.retrospective_engine import (
+        PostgresRetrospectiveStore,
+        SQLiteRetrospectiveStore,
+    )
+    from product_value_system.fabric.sre_agent import (
+        PostgresSREIncidentStore,
+        SQLiteSREIncidentStore,
+    )
+
+    if isinstance(store, PostgresDurableRunStore):
+        return (
+            PostgresRetrospectiveStore(cfg.database_url),
+            PostgresSREIncidentStore(cfg.database_url),
+        )
+    path_str = ":memory:"
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            path_str = str(store_path)
+    elif cfg.database_url and cfg.database_url != ":memory:":
+        path_str = cfg.database_url.removeprefix("sqlite:///")
+    return SQLiteRetrospectiveStore(path_str), SQLiteSREIncidentStore(path_str)
+
+
+def _mount_wave19_evolution_router(
+    app: FastAPI,
+    *,
+    retrospective_store: Any | None,
+    sre_store: Any | None,
+    mission_store: Any | None,
+    shadow_store: Any | None,
+    skill_registry_store: Any | None,
+    context_graph: Any | None,
+    delivery_store: Any | None,
+    repo_root: Path,
+    authenticator: ControlPlaneAuthenticator,
+    rate_limiter: DistributedRateLimiter,
+    audit: AuditLogger | None,
+) -> None:
+    """Mount Wave 19 Outermost Loop Retrospectives, Autonomous SRE & BYO Harness routes."""
+    if retrospective_store is None or sre_store is None:
+        return
+    from product_value_system.api.routes.evolution import create_evolution_router
+
+    app.include_router(
+        create_evolution_router(
+            retrospective_store=retrospective_store,
+            sre_store=sre_store,
+            authenticator=authenticator,
+            rate_limiter=rate_limiter,
+            audit_logger=audit,
+            mission_store=mission_store,
+            shadow_store=shadow_store,
+            skill_registry_store=skill_registry_store,
+            context_graph=context_graph,
+            delivery_store=delivery_store,
+            default_repo_root=repo_root,
+        )
+    )
+
+
 def _resolve_platform_stores(
     cfg: ProductionSettings,
     store: DurableRunStore,
@@ -1111,6 +1178,8 @@ def _build_lifespan(
     skill_registry_store: Any | None = None,
     mission_store: Any | None = None,
     shadow_store: Any | None = None,
+    retrospective_store: Any | None = None,
+    sre_store: Any | None = None,
 ) -> Any:
     """Create the managed ASGI lifespan context for startup and graceful shutdown."""
 
@@ -1135,6 +1204,8 @@ def _build_lifespan(
         await _maybe_await(skill_registry_store, "initialize")
         await _maybe_await(mission_store, "initialize")
         await _maybe_await(shadow_store, "initialize")
+        await _maybe_await(retrospective_store, "initialize")
+        await _maybe_await(sre_store, "initialize")
         _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
         if worker is not None:
             worker.start()
@@ -1154,6 +1225,8 @@ def _build_lifespan(
             await _maybe_await(skill_registry_store, "close")
             await _maybe_await(mission_store, "close")
             await _maybe_await(shadow_store, "close")
+            await _maybe_await(retrospective_store, "close")
+            await _maybe_await(sre_store, "close")
             await _maybe_await(delivery_store, "close")
             await _maybe_await(product_store, "close")
             await _maybe_await(context_graph, "close")
@@ -1347,6 +1420,7 @@ def create_production_app(
         if cfg.enable_product_platform
         else (None, None)
     )
+    active_retrospective_store, active_sre_store = _build_wave19_stores(cfg, store)
     active_idp_event_bus: Any | None = None
     active_idp_scheduler: Any | None = None
     if active_idp_store is not None:
@@ -1359,6 +1433,7 @@ def create_production_app(
             interval_seconds=cfg.idp_scheduler_interval_seconds,
             sla_alert_webhook_url=cfg.sla_alert_webhook_url,
             webhook_signing_secret=cfg.action_webhook_secret,
+            retrospective_store=active_retrospective_store,
         )
     app = create_app(
         metrics=active_metrics,
@@ -1426,6 +1501,20 @@ def create_production_app(
         rate_limiter=rate_limiter,
         audit=active_audit,
     )
+    _mount_wave19_evolution_router(
+        app,
+        retrospective_store=active_retrospective_store,
+        sre_store=active_sre_store,
+        mission_store=active_mission_store,
+        shadow_store=active_shadow_store,
+        skill_registry_store=active_skill_registry_store,
+        context_graph=active_context_graph,
+        delivery_store=active_delivery_store,
+        repo_root=resolved_repo_root,
+        authenticator=authenticator,
+        rate_limiter=rate_limiter,
+        audit=active_audit,
+    )
     app.router.lifespan_context = _build_lifespan(
         cfg=cfg,
         state=state,
@@ -1447,6 +1536,8 @@ def create_production_app(
         skill_registry_store=active_skill_registry_store,
         mission_store=active_mission_store,
         shadow_store=active_shadow_store,
+        retrospective_store=active_retrospective_store,
+        sre_store=active_sre_store,
     )
     app.state.run_store = store
     app.state.platform_store = active_platform_store
@@ -1469,6 +1560,8 @@ def create_production_app(
     app.state.skill_registry_store = active_skill_registry_store
     app.state.mission_store = active_mission_store
     app.state.shadow_store = active_shadow_store
+    app.state.retrospective_store = active_retrospective_store
+    app.state.sre_store = active_sre_store
     app.state.idp_event_bus = active_idp_event_bus
     app.state.idp_scheduler = active_idp_scheduler
     app.state.live_assist = active_live_assist

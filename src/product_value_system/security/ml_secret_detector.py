@@ -370,132 +370,158 @@ class PresidioSpanMatch:
     obfuscation_type: str | None = None
 
 
+def _normalize_spaced_secret(raw: str) -> str:
+    """Normalize whitespace-separated secret tokens into canonical hyphenated form."""
+    normalized = re.sub(
+        r"^(sk)[\s._-]+(proj|ant|svcacct|admin)[\s._-]+",
+        r"\1-\2-",
+        raw.strip(),
+        flags=re.I,
+    )
+    normalized = re.sub(r"\s+", "", normalized)
+    low = normalized.lower()
+    if low.startswith("skproj") and not low.startswith("sk-proj-"):
+        return "sk-proj-" + normalized[6:]
+    if low.startswith("skant") and not low.startswith("sk-ant-"):
+        return "sk-ant-" + normalized[5:]
+    return normalized
+
+
+def _detect_spaced_secrets(text: str, lower: str) -> list[PresidioSpanMatch]:
+    """Detect single-char or word-separated obfuscated API keys."""
+    if not any(tok in lower for tok in ("sk", "s k", "a k i a", "g h p", "akia")):
+        return []
+    out: list[PresidioSpanMatch] = []
+    for pat in (_SPACED_SINGLE_CHAR_RE, _SPACED_WORD_SECRET_RE):
+        for m in pat.finditer(text):
+            raw = m.group(0)
+            compact = re.sub(r"\s+", "", raw)
+            normalized = _normalize_spaced_secret(raw)
+            entity = _classify_decoded_secret(normalized) or _classify_decoded_secret(compact)
+            if entity is not None:
+                out.append(
+                    PresidioSpanMatch(
+                        entity_type=entity,
+                        start=m.start(),
+                        end=m.end(),
+                        score=0.88,
+                        backend="presidio",
+                        obfuscation_type="spaced",
+                    )
+                )
+    return out
+
+
+def _detect_hex_escape_secrets(text: str) -> list[PresidioSpanMatch]:
+    """Detect backslash-x hex-escaped credentials."""
+    if "\\x" not in text:
+        return []
+    out: list[PresidioSpanMatch] = []
+    for m in _HEX_ESCAPE_SPAN_RE.finditer(text):
+        decoded = re.sub(
+            r"\\x([0-9a-fA-F]{2})",
+            lambda hx: chr(int(hx.group(1), 16)),
+            m.group(0),
+        )
+        entity = _classify_decoded_secret(decoded)
+        if entity is not None:
+            out.append(
+                PresidioSpanMatch(
+                    entity_type=entity,
+                    start=m.start(),
+                    end=m.end(),
+                    score=0.90,
+                    backend="presidio",
+                    obfuscation_type="hex_escape",
+                )
+            )
+    return out
+
+
+def _detect_concatenated_secrets(text: str) -> list[PresidioSpanMatch]:
+    """Detect string-concatenated credentials split across adjacent quoted literals."""
+    if "+" not in text or ('"' not in text and "'" not in text):
+        return []
+    out: list[PresidioSpanMatch] = []
+    for m in _STRING_CONCAT_RE.finditer(text):
+        parts = re.findall(r"""(['"])([^'"\n]+)\1""", m.group(0))
+        joined = "".join(val for _, val in parts)
+        if any(ch in joined for ch in "[]()*?^$\\"):
+            continue
+        entity = _classify_decoded_secret(joined)
+        if entity is not None:
+            out.append(
+                PresidioSpanMatch(
+                    entity_type=entity,
+                    start=m.start(),
+                    end=m.end(),
+                    score=0.90,
+                    backend="presidio",
+                    obfuscation_type="concatenated",
+                )
+            )
+    return out
+
+
+def _detect_url_encoded_secrets(text: str) -> list[PresidioSpanMatch]:
+    """Detect percent/URL-encoded credentials."""
+    if "%" not in text:
+        return []
+    out: list[PresidioSpanMatch] = []
+    for m in _URL_ENCODED_SPAN_RE.finditer(text):
+        raw = m.group(0)
+        if "%" not in raw:
+            continue
+        decoded = urllib.parse.unquote(raw)
+        entity = _classify_decoded_secret(decoded) if decoded != raw else None
+        if entity is not None:
+            out.append(
+                PresidioSpanMatch(
+                    entity_type=entity,
+                    start=m.start(),
+                    end=m.end(),
+                    score=0.88,
+                    backend="presidio",
+                    obfuscation_type="url_encoded",
+                )
+            )
+    return out
+
+
+def _detect_base64_secrets(text: str, lower: str) -> list[PresidioSpanMatch]:
+    """Detect base64-encoded credentials."""
+    if "b64" not in lower and "base64" not in lower and "=" not in text:
+        return []
+    out: list[PresidioSpanMatch] = []
+    for m in _B64_QUOTED_OR_TOKEN_RE.finditer(text):
+        is_b64, decoded = inspect_base64_secret(m.group(0))
+        if is_b64:
+            entity = _classify_decoded_secret(decoded) or "ENCODED_SECRET"
+            out.append(
+                PresidioSpanMatch(
+                    entity_type=entity,
+                    start=m.start(),
+                    end=m.end(),
+                    score=0.90,
+                    backend="presidio",
+                    obfuscation_type="base64",
+                )
+            )
+    return out
+
+
 def detect_obfuscated_secrets(text: str) -> list[PresidioSpanMatch]:
     """Detect spaced, hex-escaped, string-concatenated, URL-encoded, and base64 secrets."""
     if not text:
         return []
 
-    matches: list[PresidioSpanMatch] = []
     lower = text.lower()
-
-    # 1. Spaced / character-separated credentials (single-char or word-separated forms)
-    if "sk" in lower or "s k" in lower or "a k i a" in lower or "g h p" in lower or "akia" in lower:
-        for pat in (_SPACED_SINGLE_CHAR_RE, _SPACED_WORD_SECRET_RE):
-            for m in pat.finditer(text):
-                raw = m.group(0)
-                compact = re.sub(r"\s+", "", raw)
-                # Normalize space-separated prefix delimiters into standard hyphenated form
-                normalized = re.sub(
-                    r"^(sk)[\s._-]+(proj|ant|svcacct|admin)[\s._-]+",
-                    r"\1-\2-",
-                    raw.strip(),
-                    flags=re.I,
-                )
-                normalized = re.sub(r"\s+", "", normalized)
-                if normalized.lower().startswith("skproj") and not normalized.lower().startswith(
-                    "sk-proj-"
-                ):
-                    normalized = "sk-proj-" + normalized[6:]
-                elif normalized.lower().startswith("skant") and not normalized.lower().startswith(
-                    "sk-ant-"
-                ):
-                    normalized = "sk-ant-" + normalized[5:]
-                entity = _classify_decoded_secret(normalized) or _classify_decoded_secret(compact)
-                if entity is not None:
-                    matches.append(
-                        PresidioSpanMatch(
-                            entity_type=entity,
-                            start=m.start(),
-                            end=m.end(),
-                            score=0.88,
-                            backend="presidio",
-                            obfuscation_type="spaced",
-                        )
-                    )
-
-    # 2. Hex-escape encoded secrets (backslash-x byte escapes inside credential spans)
-    if "\\x" in text:
-        for m in _HEX_ESCAPE_SPAN_RE.finditer(text):
-            raw = m.group(0)
-            decoded = re.sub(
-                r"\\x([0-9a-fA-F]{2})",
-                lambda hx: chr(int(hx.group(1), 16)),
-                raw,
-            )
-            entity = _classify_decoded_secret(decoded)
-            if entity is not None:
-                matches.append(
-                    PresidioSpanMatch(
-                        entity_type=entity,
-                        start=m.start(),
-                        end=m.end(),
-                        score=0.90,
-                        backend="presidio",
-                        obfuscation_type="hex_escape",
-                    )
-                )
-
-    # 3. String-concatenated credentials split across adjacent quoted literals
-    if "+" in text and ('"' in text or "'" in text):
-        for m in _STRING_CONCAT_RE.finditer(text):
-            raw = m.group(0)
-            parts = re.findall(r"""(['"])([^'"\n]+)\1""", raw)
-            joined = "".join(val for _, val in parts)
-            # Ignore pure regex/pattern definitions containing regex metacharacters
-            if any(ch in joined for ch in "[]()*?^$\\"):
-                continue
-            entity = _classify_decoded_secret(joined)
-            if entity is not None:
-                matches.append(
-                    PresidioSpanMatch(
-                        entity_type=entity,
-                        start=m.start(),
-                        end=m.end(),
-                        score=0.90,
-                        backend="presidio",
-                        obfuscation_type="concatenated",
-                    )
-                )
-
-    # 4. Percent/URL-encoded credentials
-    if "%" in text:
-        for m in _URL_ENCODED_SPAN_RE.finditer(text):
-            raw = m.group(0)
-            if "%" not in raw:
-                continue
-            decoded = urllib.parse.unquote(raw)
-            if decoded != raw:
-                entity = _classify_decoded_secret(decoded)
-                if entity is not None:
-                    matches.append(
-                        PresidioSpanMatch(
-                            entity_type=entity,
-                            start=m.start(),
-                            end=m.end(),
-                            score=0.88,
-                            backend="presidio",
-                            obfuscation_type="url_encoded",
-                        )
-                    )
-
-    # 5. Base64-encoded credentials (e.g. inline base64 decode payloads)
-    if "b64" in lower or "base64" in lower or "=" in text:
-        for m in _B64_QUOTED_OR_TOKEN_RE.finditer(text):
-            token = m.group(0)
-            is_b64, decoded = inspect_base64_secret(token)
-            if is_b64:
-                entity = _classify_decoded_secret(decoded) or "ENCODED_SECRET"
-                matches.append(
-                    PresidioSpanMatch(
-                        entity_type=entity,
-                        start=m.start(),
-                        end=m.end(),
-                        score=0.90,
-                        backend="presidio",
-                        obfuscation_type="base64",
-                    )
-                )
-
+    matches: list[PresidioSpanMatch] = []
+    matches.extend(_detect_spaced_secrets(text, lower))
+    matches.extend(_detect_hex_escape_secrets(text))
+    matches.extend(_detect_concatenated_secrets(text))
+    matches.extend(_detect_url_encoded_secrets(text))
+    matches.extend(_detect_base64_secrets(text, lower))
     return matches
 
 

@@ -172,9 +172,11 @@ class IDPBackgroundScheduler:
         webhook_signing_secret: str = "",
         allowed_hosts: tuple[str, ...] = (),
         transport: httpx.AsyncBaseTransport | None = None,
+        retrospective_store: Any | None = None,
     ) -> None:
         self._store = idp_store
         self._event_bus = event_bus
+        self._retrospective_store = retrospective_store
         self.interval_seconds = max(1.0, float(interval_seconds))
         self.sla_warning_days = max(1, int(sla_warning_days))
         self._sla_webhook_url = (
@@ -335,9 +337,13 @@ class IDPBackgroundScheduler:
 
         expired_all: list[str] = []
         alerts_all: list[dict[str, Any]] = []
+        retro_seeded = 0
         for tid in tenants:
             expired_all.extend(await self._sweep_ttl_for_tenant(tid, now))
             alerts_all.extend(await self._sweep_campaign_slas_for_tenant(tid, now))
+            if self._retrospective_store is not None:
+                await self._retrospective_store.ensure_seeded(tid)
+                retro_seeded += 1
 
         self.last_sweep_at = now_iso()
         self.total_sweeps += 1
@@ -348,6 +354,7 @@ class IDPBackgroundScheduler:
             "tenants_checked": tenants,
             "expired_cleaned": expired_all,
             "sla_alerts": alerts_all,
+            "retrospective_tenants_checked": retro_seeded,
         }
 
     def get_status(self) -> dict[str, Any]:

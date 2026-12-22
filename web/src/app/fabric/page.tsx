@@ -31,6 +31,7 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import { FabricWave19Panels } from "@/components/FabricWave19Panels";
 import { usePortalSession } from "@/components/PortalShell";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
@@ -1188,6 +1189,9 @@ export default function AIFabricPage() {
           )}
         </div>
       </section>
+
+      {/* Wave 19: Outermost Loop Rule Compiler, Autonomous SRE Agent & BYO Harness Federation */}
+      <FabricWave19Panels />
     </div>
   );
 }

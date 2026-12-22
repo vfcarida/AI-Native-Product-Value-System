@@ -425,4 +425,51 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(mqResult).toBeVisible();
     await expect(mqResult).toContainText(/verified-main:/i);
   });
+
+  test("13 — Wave 19: PT-BR/EN i18n Toggle, Outermost Rule Compiler, Autonomous SRE HITL & BYO Harness Federation", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/fabric");
+
+    // 1. Unified PT-BR / EN Locale Switcher updates UI live
+    const localeBtn = page.getByTestId("locale-toggle-btn");
+    await expect(localeBtn).toBeVisible();
+    await expect(localeBtn).toContainText("PT-BR");
+    await localeBtn.click();
+    await expect(localeBtn).toContainText("EN");
+    await localeBtn.click();
+    await expect(localeBtn).toContainText("PT-BR");
+
+    // 2. Outermost Memory Loop — Retrospective & AGENTS.md Rule Compiler
+    await expect(page.getByTestId("retrospective-compiler-panel")).toBeVisible();
+    await page.getByTestId("run-retrospective-btn").click();
+    const approveProposalBtn = page.getByTestId("approve-proposal-ret_unicode_parity_01");
+    await expect(approveProposalBtn).toBeVisible();
+    await approveProposalBtn.click();
+    await expect(page.getByTestId("proposal-card-ret_unicode_parity_01")).toContainText(
+      /approved/i
+    );
+
+    // 3. Autonomous CVE & SLO SRE Agent + HITL Approval
+    await expect(page.getByTestId("autonomous-sre-panel")).toBeVisible();
+    await page.getByTestId("trigger-cve-sre-btn").click();
+    await expect(page.getByText(/CVE-2026-59210/i).first()).toBeVisible();
+    await page.getByTestId("trigger-slo-sre-btn").click();
+    await expect(page.getByText(/CheckoutP99LatencyBurn/i).first()).toBeVisible();
+    const approveSreBtn = page.getByTestId("approve-sre-sre_cve_seeded_01");
+    await expect(approveSreBtn).toBeVisible();
+    await approveSreBtn.click();
+    await expect(page.getByTestId("sre-run-card-sre_cve_seeded_01")).toContainText(
+      /HITL:\s*approved/i
+    );
+
+    // 4. Multi-Harness BYO Agent Federation (pvs exec & Local<->Cloud Handoff)
+    await expect(page.getByTestId("byo-harness-panel")).toBeVisible();
+    await page.getByTestId("run-byo-harness-btn").click();
+    const harnessRes = page.getByTestId("byo-harness-result");
+    await expect(harnessRes).toBeVisible();
+    await expect(harnessRes).toContainText(/claude-code/i);
+    await expect(harnessRes).toContainText(/cedar_allowed:\s*true/i);
+    await expect(harnessRes).toContainText(/local_worktree\s*→\s*cloud_microvm/i);
+  });
 });

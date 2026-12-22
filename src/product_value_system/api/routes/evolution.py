@@ -1,0 +1,490 @@
+"""Wave 19 (v6.0.0) Evolution Control Plane Router — Outermost Loop, SRE Agent & BYO Harnesses.
+
+Mounted under ``/api/v1/fabric``:
+- ``GET /api/v1/fabric/retrospectives``: list tenant Outermost Loop rule/tile/pruning proposals
+- ``POST /api/v1/fabric/retrospectives/run``: compile proposals from missions/shadow/guards
+- ``POST /api/v1/fabric/retrospectives/{proposal_id}/decide``: approve/reject & optionally promote
+- ``GET /api/v1/fabric/sre/runs``: list autonomous CVE & SLO incident remediation runs
+- ``POST /api/v1/fabric/sre/cve``: run autonomous CVE remediation (Draft PR + HITL)
+- ``POST /api/v1/fabric/sre/incident``: run autonomous SLO incident RCA & Flagger canary rollback
+- ``POST /api/v1/fabric/sre/runs/{run_id}/hitl``: human HITL sign-off for an SRE remediation run
+- ``GET /api/v1/fabric/harnesses``: list registered Multi-Harness BYO Agents
+- ``POST /api/v1/fabric/harnesses/exec``: governed headless execution + Local<->Cloud Handoff
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from product_value_system.api.auth import (
+    ControlPlaneAuthenticator,
+    DistributedRateLimiter,
+    TenantContext,
+)
+from product_value_system.compliance.audit_logger import AuditEvent, AuditEventType, AuditLogger
+from product_value_system.fabric.harness_federation import (
+    FederatedExecRequest,
+    FederatedHarnessExecutor,
+)
+from product_value_system.fabric.retrospective_engine import (
+    RetrospectiveEngine,
+    apply_proposal_decision,
+)
+from product_value_system.fabric.sre_agent import (
+    AutonomousSREAgent,
+    CVEAdvisoryInput,
+    SLOIncidentInput,
+    resolve_sre_hitl,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class RunRetrospectiveRequest(BaseModel):
+    """Optional extra guard violations or Loop 3 review feedback for retrospective compilation."""
+
+    guard_violations: list[dict[str, Any]] = Field(default_factory=list)
+    review_feedback: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ProposalDecisionRequest(BaseModel):
+    """Approve or reject a compiled Outermost Loop rule proposal."""
+
+    decision: str = Field(pattern="^(approve|reject)$")
+    promote_to_registry: bool = True
+
+
+class CVERemediationRequest(BaseModel):
+    """SBOM/Trivy/OWASP vulnerability advisory input for Autonomous SRE Agent."""
+
+    cve_id: str = Field(min_length=4, max_length=64)
+    package_name: str = Field(min_length=1, max_length=128)
+    installed_version: str = Field(min_length=1, max_length=64)
+    fixed_version: str = Field(min_length=1, max_length=64)
+    severity: str = Field(default="high", pattern="^(low|medium|high|critical)$")
+    service_name: str = Field(default="payments-api", min_length=1, max_length=128)
+    affected_files: list[str] = Field(default_factory=lambda: ["pyproject.toml"])
+    create_board_item: bool = False
+
+
+class SLOIncidentRequest(BaseModel):
+    """Prometheus/OTel SLO burn-rate incident alert input for Autonomous SRE Agent."""
+
+    incident_id: str = Field(min_length=3, max_length=64)
+    service_name: str = Field(min_length=1, max_length=128)
+    alert_name: str = Field(min_length=2, max_length=128)
+    error_rate_pct: float = Field(ge=0.0, le=100.0)
+    p99_latency_ms: float = Field(ge=0.0)
+    burn_rate: float = Field(default=4.0, ge=0.0)
+    recent_commit_sha: str = Field(default="73c1237", min_length=4, max_length=64)
+    affected_files: list[str] = Field(
+        default_factory=lambda: ["src/product_value_system/api/routes/fabric.py"]
+    )
+    create_board_item: bool = False
+
+
+class SREHitlDecisionRequest(BaseModel):
+    """Human HITL approval or rejection for an autonomous SRE action."""
+
+    decision: str = Field(pattern="^(approve|reject)$")
+
+
+class HarnessExecAPIRequest(BaseModel):
+    """Governed BYO Agent execution payload (Cedar + FinOps + Context X-Ray + Handoff)."""
+
+    harness_id: str = Field(default="claude-code", min_length=2, max_length=64)
+    task: str = Field(min_length=4, max_length=4000)
+    target_paths: list[str] = Field(default_factory=list)
+    budget_usd: float = Field(default=1.0, gt=0.0, le=100.0)
+    environment: str = Field(default="local_worktree", pattern="^(local_worktree|cloud_microvm)$")
+    dry_run: bool = True
+    proposed_patches: dict[str, str] = Field(default_factory=dict)
+
+
+async def _emit_evolution_audit(
+    audit_logger: AuditLogger | None,
+    ctx: TenantContext,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+    result: str = "success",
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    if audit_logger is None:
+        return
+    try:
+        await audit_logger.log(
+            AuditEvent(
+                event_type=AuditEventType.AGENT_COMPLETED,
+                timestamp=datetime.now(UTC),
+                user_id=ctx.user_id,
+                subject_id=ctx.user_id,
+                action=action,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                result=result,
+                metadata={"tenant_id": ctx.tenant_id, **dict(metadata or {})},
+            )
+        )
+    except Exception as exc:
+        logger.warning("Failed to write evolution audit '%s': %s", action, exc)
+
+
+async def _maybe_create_sre_board_card(
+    delivery_store: Any | None,
+    tenant_id: str,
+    run_dict: dict[str, Any],
+) -> str | None:
+    if delivery_store is None:
+        return None
+    from product_value_system.persistence.delivery_store import WorkItemRecord, new_work_item_id
+
+    card = await delivery_store.upsert_work_item(
+        WorkItemRecord(
+            item_id=new_work_item_id(),
+            tenant_id=tenant_id,
+            title=f"[Autonomous SRE/{run_dict['severity'].upper()}] {run_dict['title']}",
+            description=str(run_dict["rca_summary"]),
+            column_name="ci_review",
+            assignee_type="agent",
+            assignee_id="@pvs-sre-agent",
+            metadata={
+                "source": "autonomous_sre_agent",
+                "sre_run_id": run_dict["run_id"],
+                "recommended_action": run_dict["recommended_action"],
+            },
+        )
+    )
+    return str(card.item_id)
+
+
+def _register_retrospective_routes(
+    router: APIRouter,
+    *,
+    retrospective_store: Any,
+    mission_store: Any | None,
+    shadow_store: Any | None,
+    skill_registry_store: Any | None,
+    audit_logger: AuditLogger | None,
+    require_fn: Any,
+) -> None:
+    engine = RetrospectiveEngine()
+
+    @router.get("/retrospectives")
+    async def list_retrospective_proposals(
+        request: Request, response: Response, status: str | None = None
+    ) -> dict[str, Any]:
+        """List Outermost Memory Loop rule, Context Tile, and pruning proposals."""
+        ctx = await require_fn(request, response, "agents:read")
+        await retrospective_store.ensure_seeded(ctx.tenant_id)
+        items = await retrospective_store.list_proposals(tenant_id=ctx.tenant_id, status=status)
+        return {"count": len(items), "proposals": [p.to_dict() for p in items]}
+
+    @router.post("/retrospectives/run")
+    async def run_retrospective_cycle(
+        body: RunRetrospectiveRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Compile new empirical rule proposals from missions, shadow diffs, guards & feedback."""
+        ctx = await require_fn(request, response, "runs:write")
+        missions_data = (
+            [m.to_dict() for m in await mission_store.list_missions(tenant_id=ctx.tenant_id)]
+            if mission_store is not None
+            else []
+        )
+        shadow_data = (
+            await shadow_store.list_runs(tenant_id=ctx.tenant_id)
+            if shadow_store is not None
+            else []
+        )
+        compiled = engine.compile_cycle(
+            tenant_id=ctx.tenant_id,
+            missions=missions_data,
+            shadow_runs=shadow_data,
+            guard_violations=body.guard_violations,
+            review_feedback=body.review_feedback,
+        )
+        saved = [await retrospective_store.upsert_proposal(p) for p in compiled]
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            "fabric.retrospective.run",
+            "retrospective",
+            ctx.tenant_id,
+            metadata={"compiled_count": len(saved)},
+        )
+        return {"compiled_count": len(saved), "proposals": [p.to_dict() for p in saved]}
+
+    @router.post("/retrospectives/{proposal_id}/decide")
+    async def decide_retrospective_proposal(
+        proposal_id: str,
+        body: ProposalDecisionRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Approve or reject an Outermost Loop proposal and optionally promote into Registry."""
+        ctx = await require_fn(request, response, "runs:write")
+        await retrospective_store.ensure_seeded(ctx.tenant_id)
+        prop = await retrospective_store.get_proposal(proposal_id, tenant_id=ctx.tenant_id)
+        if prop is None:
+            raise HTTPException(status_code=404, detail="Retrospective proposal not found")
+
+        updated = apply_proposal_decision(prop, decision=body.decision, actor=ctx.user_id)
+        saved = await retrospective_store.upsert_proposal(updated)
+        promoted_tile_id: str | None = None
+        if (
+            body.decision == "approve"
+            and body.promote_to_registry
+            and saved.kind in {"context_tile", "agents_md_rule"}
+            and skill_registry_store is not None
+        ):
+            from product_value_system.fabric.skill_registry import (
+                SkillTileRecord,
+                compute_tile_sha256,
+                new_tile_id,
+            )
+
+            slug = f"compiled-{saved.proposal_id[-8:]}"
+            tile = SkillTileRecord(
+                tile_id=new_tile_id(),
+                tenant_id=ctx.tenant_id,
+                name=slug,
+                version="1.0.0",
+                kind="rule" if saved.kind == "agents_md_rule" else "skill",
+                description=saved.title,
+                instructions=saved.rule_content,
+                sha256=compute_tile_sha256(slug, "1.0.0", "rule", saved.rule_content),
+                status="verified",
+                tags=["outermost-loop", "compiled"],
+            )
+            created_tile = await skill_registry_store.upsert_tile(tile)
+            promoted_tile_id = str(created_tile.tile_id)
+
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            f"fabric.retrospective.{body.decision}",
+            "retrospective_proposal",
+            saved.proposal_id,
+            metadata={"promoted_tile_id": promoted_tile_id},
+        )
+        return {"proposal": dict(saved.to_dict()), "promoted_tile_id": promoted_tile_id}
+
+
+def _register_sre_and_harness_routes(
+    router: APIRouter,
+    *,
+    sre_store: Any,
+    context_graph: Any | None,
+    delivery_store: Any | None,
+    audit_logger: AuditLogger | None,
+    repo_root: Path,
+    require_fn: Any,
+) -> None:
+    sre_agent = AutonomousSREAgent()
+    harness_executor = FederatedHarnessExecutor()
+
+    @router.get("/sre/runs")
+    async def list_sre_runs(request: Request, response: Response) -> dict[str, Any]:
+        """List tenant autonomous CVE remediation and SLO incident runs."""
+        ctx = await require_fn(request, response, "agents:read")
+        await sre_store.ensure_seeded(ctx.tenant_id)
+        runs = await sre_store.list_runs(tenant_id=ctx.tenant_id)
+        return {"count": len(runs), "runs": [r.to_dict() for r in runs]}
+
+    @router.post("/sre/cve", status_code=201)
+    async def trigger_cve_remediation(
+        body: CVERemediationRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Run autonomous CVE blast-radius analysis, verified patch & Draft PR plan."""
+        ctx = await require_fn(request, response, "runs:write")
+        rec = sre_agent.remediate_cve(
+            CVEAdvisoryInput(
+                cve_id=body.cve_id,
+                package_name=body.package_name,
+                installed_version=body.installed_version,
+                fixed_version=body.fixed_version,
+                severity=body.severity,
+                service_name=body.service_name,
+                affected_files=tuple(body.affected_files),
+            ),
+            tenant_id=ctx.tenant_id,
+            actor=ctx.user_id,
+            context_graph=context_graph,
+        )
+        saved = await sre_store.upsert_run(rec)
+        run_dict = dict(saved.to_dict())
+        board_id = (
+            await _maybe_create_sre_board_card(delivery_store, ctx.tenant_id, run_dict)
+            if body.create_board_item
+            else None
+        )
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            "fabric.sre.cve",
+            "sre_run",
+            saved.run_id,
+            metadata={"cve_id": body.cve_id, "severity": body.severity},
+        )
+        return {"run": run_dict, "created_board_item_id": board_id}
+
+    @router.post("/sre/incident", status_code=201)
+    async def trigger_slo_incident(
+        body: SLOIncidentRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Correlate SLO burn-rate spike with blast radius & Flagger Canary Rollback plan."""
+        ctx = await require_fn(request, response, "runs:write")
+        rec = sre_agent.investigate_slo_incident(
+            SLOIncidentInput(
+                incident_id=body.incident_id,
+                service_name=body.service_name,
+                alert_name=body.alert_name,
+                error_rate_pct=body.error_rate_pct,
+                p99_latency_ms=body.p99_latency_ms,
+                burn_rate=body.burn_rate,
+                recent_commit_sha=body.recent_commit_sha,
+                affected_files=tuple(body.affected_files),
+            ),
+            tenant_id=ctx.tenant_id,
+            actor=ctx.user_id,
+            context_graph=context_graph,
+        )
+        saved = await sre_store.upsert_run(rec)
+        run_dict = dict(saved.to_dict())
+        board_id = (
+            await _maybe_create_sre_board_card(delivery_store, ctx.tenant_id, run_dict)
+            if body.create_board_item
+            else None
+        )
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            "fabric.sre.incident",
+            "sre_run",
+            saved.run_id,
+            metadata={"incident_id": body.incident_id, "action": saved.recommended_action},
+        )
+        return {"run": run_dict, "created_board_item_id": board_id}
+
+    @router.post("/sre/runs/{run_id}/hitl")
+    async def resolve_sre_run_hitl(
+        run_id: str, body: SREHitlDecisionRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Approve or reject an autonomous SRE remediation action under HITL governance."""
+        ctx = await require_fn(request, response, "runs:write")
+        await sre_store.ensure_seeded(ctx.tenant_id)
+        rec = await sre_store.get_run(run_id, tenant_id=ctx.tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="SRE incident run not found")
+        updated = resolve_sre_hitl(rec, decision=body.decision, actor=ctx.user_id)
+        saved = await sre_store.upsert_run(updated)
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            f"fabric.sre.hitl.{body.decision}",
+            "sre_run",
+            saved.run_id,
+        )
+        return {"run": dict(saved.to_dict())}
+
+    @router.get("/harnesses")
+    async def list_federated_harnesses(request: Request, response: Response) -> dict[str, Any]:
+        """List all registered BYO Agent Harnesses supported by the Control Plane."""
+        await require_fn(request, response, "agents:read")
+        harnesses = [h.to_dict() for h in harness_executor.list_harnesses()]
+        return {"count": len(harnesses), "harnesses": harnesses}
+
+    @router.post("/harnesses/exec")
+    async def execute_federated_harness(
+        body: HarnessExecAPIRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Execute a governed BYO agent task under Cedar, FinOps, X-Ray & Local<->Cloud Handoff."""
+        ctx = await require_fn(request, response, "runs:write")
+        try:
+            res = await harness_executor.execute(
+                FederatedExecRequest(
+                    harness_id=body.harness_id,
+                    task=body.task,
+                    target_paths=tuple(body.target_paths),
+                    tenant_id=ctx.tenant_id,
+                    actor=ctx.user_id,
+                    budget_usd=body.budget_usd,
+                    environment=body.environment,
+                    dry_run=body.dry_run,
+                    proposed_patches=body.proposed_patches,
+                ),
+                repo_root=repo_root,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            "fabric.harnesses.exec",
+            "harness",
+            body.harness_id,
+            result="success" if res.exit_code == 0 else "denied",
+            metadata={"status": res.status, "handoff_id": res.handoff_bundle.handoff_id},
+        )
+        return res.to_dict()
+
+
+def create_evolution_router(
+    *,
+    retrospective_store: Any,
+    sre_store: Any,
+    authenticator: ControlPlaneAuthenticator,
+    rate_limiter: DistributedRateLimiter | None = None,
+    audit_logger: AuditLogger | None = None,
+    mission_store: Any | None = None,
+    shadow_store: Any | None = None,
+    skill_registry_store: Any | None = None,
+    context_graph: Any | None = None,
+    delivery_store: Any | None = None,
+    default_repo_root: Path | str | None = None,
+) -> APIRouter:
+    """Create the authenticated Wave 19 Evolution router under ``/api/v1/fabric``."""
+    limiter = rate_limiter or DistributedRateLimiter()
+    root = Path(default_repo_root).resolve() if default_repo_root is not None else Path.cwd()
+    router = APIRouter(prefix="/api/v1/fabric", tags=["ai-fabric-evolution"])
+
+    async def _require(request: Request, response: Response, permission: str) -> TenantContext:
+        ctx = authenticator.authenticate(request)
+        allowed, retry_after = await limiter.check_and_record(f"{ctx.tenant_id}:{ctx.user_id}")
+        response.headers["X-RateLimit-Limit"] = str(limiter.max_requests)
+        if not allowed:
+            response.headers["Retry-After"] = str(retry_after)
+            raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        if not ctx.has_permission(permission):
+            raise HTTPException(status_code=403, detail=f"Missing permission '{permission}'")
+        return ctx
+
+    _register_retrospective_routes(
+        router,
+        retrospective_store=retrospective_store,
+        mission_store=mission_store,
+        shadow_store=shadow_store,
+        skill_registry_store=skill_registry_store,
+        audit_logger=audit_logger,
+        require_fn=_require,
+    )
+    _register_sre_and_harness_routes(
+        router,
+        sre_store=sre_store,
+        context_graph=context_graph,
+        delivery_store=delivery_store,
+        audit_logger=audit_logger,
+        repo_root=root,
+        require_fn=_require,
+    )
+    return router
+
+
+__all__ = ["create_evolution_router"]
