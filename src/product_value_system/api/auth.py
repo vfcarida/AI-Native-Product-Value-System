@@ -21,6 +21,8 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, Request
 
+from product_value_system.idp.executors import validate_outbound_url
+
 logger = logging.getLogger(__name__)
 
 
@@ -329,7 +331,14 @@ class JWKSKeyResolver:
     ) -> None:
         if not jwks_url.strip():
             raise ValueError("jwks_url must be non-empty")
-        self.jwks_url = jwks_url.strip()
+        cleaned_url = jwks_url.strip()
+        validate_outbound_url(
+            cleaned_url,
+            allowed_hosts=("testserver",) if transport is not None else (),
+            allow_http=True,
+            resolve_dns=False,
+        )
+        self.jwks_url = cleaned_url
         self.cache_ttl_seconds = max(1.0, float(cache_ttl_seconds))
         self.min_refresh_interval_seconds = max(0.0, float(min_refresh_interval_seconds))
         self._timeout = float(timeout)
@@ -341,7 +350,16 @@ class JWKSKeyResolver:
         self.refresh_count: int = 0
 
     def _fetch_jwks(self) -> dict[str, dict[str, Any]]:
-        client_kwargs: dict[str, Any] = {"timeout": httpx.Timeout(self._timeout)}
+        validate_outbound_url(
+            self.jwks_url,
+            allowed_hosts=("testserver",) if self._transport is not None else (),
+            allow_http=True,
+            resolve_dns=self._transport is None,
+        )
+        client_kwargs: dict[str, Any] = {
+            "timeout": httpx.Timeout(self._timeout),
+            "follow_redirects": False,
+        }
         if self._transport is not None:
             client_kwargs["transport"] = self._transport
         with httpx.Client(**client_kwargs) as client:
@@ -533,6 +551,10 @@ class ControlPlaneAuthenticator:
 
     def _verify_jwt(self, token: str) -> TenantContext:
         if self._jwks_resolver is not None:
+            if not self.allow_anonymous_dev and (not self.jwt_issuer or not self.jwt_audience):
+                raise ValueError(
+                    "OIDC verification requires both jwt_issuer and jwt_audience in non-dev mode"
+                )
             decoded = self._jwks_resolver.verify_jwt(
                 token,
                 issuer=self.jwt_issuer,
@@ -540,11 +562,16 @@ class ControlPlaneAuthenticator:
             )
             return self._claims_to_context(decoded)
         if self.jwt_public_key:
+            if not self.allow_anonymous_dev and (not self.jwt_issuer or not self.jwt_audience):
+                raise ValueError(
+                    "OIDC verification requires both jwt_issuer and jwt_audience in non-dev mode"
+                )
             try:
                 import jwt as pyjwt
 
                 decode_options: Any = {
                     "verify_aud": bool(self.jwt_audience),
+                    "verify_iss": bool(self.jwt_issuer),
                     "require": ["exp"],
                 }
                 decoded = pyjwt.decode(

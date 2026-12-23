@@ -103,9 +103,13 @@ async def _pull_prometheus_payloads(
         query_url,
         allowed_hosts=allowed_hosts,
         allow_http=bool(config.get("allow_http") or allowed_hosts),
+        resolve_dns=transport is None,
     )
 
-    client_kwargs: dict[str, Any] = {"timeout": httpx.Timeout(10.0)}
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(10.0),
+        "follow_redirects": False,
+    }
     if transport is not None:
         client_kwargs["transport"] = transport
     async with httpx.AsyncClient(**client_kwargs) as client:
@@ -148,6 +152,7 @@ async def _pull_http_json_payloads(
         endpoint,
         allowed_hosts=allowed_hosts,
         allow_http=bool(config.get("allow_http") or allowed_hosts),
+        resolve_dns=transport is None,
     )
 
     headers: dict[str, str] = {"Accept": "application/json"}
@@ -155,7 +160,10 @@ async def _pull_http_json_payloads(
     if bearer_env and os.environ.get(bearer_env):
         headers["Authorization"] = f"Bearer {os.environ[bearer_env].strip()}"
 
-    client_kwargs: dict[str, Any] = {"timeout": httpx.Timeout(10.0)}
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(10.0),
+        "follow_redirects": False,
+    }
     if transport is not None:
         client_kwargs["transport"] = transport
     async with httpx.AsyncClient(**client_kwargs) as client:

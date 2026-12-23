@@ -511,9 +511,18 @@ class MCPClient:
         self._req_counter = 0
         self._client: httpx.AsyncClient | None = None
         if server_url is not None:
+            from product_value_system.idp.executors import validate_outbound_url
+
+            self.server_url = validate_outbound_url(
+                server_url,
+                allowed_hosts=("testserver",) if transport is not None else (),
+                allow_http=True,
+                resolve_dns=transport is None,
+            )
             client_kwargs: dict[str, Any] = {
                 "headers": {"Content-Type": "application/json", **(headers or {})},
                 "timeout": httpx.Timeout(timeout),
+                "follow_redirects": False,
             }
             if transport is not None:
                 client_kwargs["transport"] = transport

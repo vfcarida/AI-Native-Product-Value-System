@@ -296,7 +296,10 @@ async def dispatch_chatops_notification(
 
     try:
         validated_url = validate_outbound_url(
-            cleaned_url, allowed_hosts=allowed_hosts, allow_http=bool(allowed_hosts)
+            cleaned_url,
+            allowed_hosts=allowed_hosts,
+            allow_http=bool(allowed_hosts),
+            resolve_dns=transport is None,
         )
     except ValueError as exc:
         return ChatOpsNotificationReceipt(
@@ -313,7 +316,9 @@ async def dispatch_chatops_notification(
     headers = {"Content-Type": "application/json"}
     if signing_secret:
         headers["X-PVS-Signature-256"] = compute_hmac_signature(body_bytes, signing_secret)
-    async with httpx.AsyncClient(timeout=15.0, transport=transport) as client:
+    async with httpx.AsyncClient(
+        timeout=15.0, transport=transport, follow_redirects=False
+    ) as client:
         resp = await client.post(validated_url, content=body_bytes, headers=headers)
     if resp.status_code >= 300:
         return ChatOpsNotificationReceipt(

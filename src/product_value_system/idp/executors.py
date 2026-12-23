@@ -18,6 +18,8 @@ import json
 import logging
 import os
 import re
+import socket
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
@@ -29,6 +31,8 @@ logger = logging.getLogger(__name__)
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _WORKFLOW_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _METADATA_HOSTS = frozenset({"169.254.169.254", "metadata.google.internal", "metadata"})
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+DNSResolver = Callable[..., list[Any]]
 
 
 @dataclass(frozen=True)
@@ -65,12 +69,15 @@ def _allowed_hosts_from_env(extra: tuple[str, ...] = ()) -> set[str]:
     return hosts
 
 
-def _is_blocked_ip(host: str) -> bool:
-    """Return True when ``host`` is a literal private, loopback, link-local, or reserved IP."""
-    try:
-        addr = ipaddress.ip_address(host.strip("[]"))
-    except ValueError:
-        return False
+def _is_blocked_ip_obj(
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
+) -> bool:
+    """Return True when a parsed IPv4/IPv6 address is non-public or maps to a non-public IPv4."""
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        if _is_blocked_ip_obj(addr.ipv4_mapped):
+            return True
+    if isinstance(addr, ipaddress.IPv4Address) and addr in _CGNAT_NETWORK:
+        return True
     return bool(
         addr.is_private
         or addr.is_loopback
@@ -81,22 +88,57 @@ def _is_blocked_ip(host: str) -> bool:
     )
 
 
+def _parse_ip_literal(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """Parse a literal IPv4/IPv6 host string, stripping IPv6 brackets and zone suffixes."""
+    cleaned = host.strip("[]").split("%", 1)[0]
+    try:
+        return ipaddress.ip_address(cleaned)
+    except ValueError:
+        return None
+
+
+def _is_blocked_ip(host: str) -> bool:
+    """Return True when ``host`` is a literal private, loopback, link-local, or reserved IP."""
+    addr = _parse_ip_literal(host)
+    return _is_blocked_ip_obj(addr) if addr is not None else False
+
+
+def _validate_resolved_ips(host: str, resolver: DNSResolver | None) -> None:
+    """Resolve ``host`` via DNS and reject any private, loopback, IMDS, or unresolvable target."""
+    resolve_fn = resolver or socket.getaddrinfo
+    try:
+        records = resolve_fn(host, None)
+    except OSError as exc:
+        raise ValueError(f"DNS resolution failed for outbound host: {host!r}") from exc
+    if not records:
+        raise ValueError(f"DNS resolution returned no addresses for outbound host: {host!r}")
+    for entry in records:
+        sockaddr = entry[4] if len(entry) >= 5 else ()
+        ip_str = str(sockaddr[0]).strip() if sockaddr else ""
+        if not ip_str:
+            continue
+        if ip_str in _METADATA_HOSTS or _is_blocked_ip(ip_str):
+            raise ValueError(f"DNS resolved {host!r} to blocked non-public IP address: {ip_str!r}")
+
+
 def validate_outbound_url(
     url: str,
     *,
     allowed_hosts: tuple[str, ...] = (),
     allow_http: bool = False,
+    resolve_dns: bool = True,
+    resolver: DNSResolver | None = None,
 ) -> str:
-    """Validate an outbound webhook/API URL against SSRF and metadata-endpoint attacks.
+    """Validate an outbound webhook/API URL against SSRF, DNS-rebinding, and IMDS attacks.
 
-    Blocks loopback, link-local, cloud metadata endpoints, and RFC1918 private ranges
-    unless the exact host is explicitly allowlisted via ``allowed_hosts`` or
+    Blocks loopback, link-local, cloud metadata endpoints, IPv4-mapped IPv6 IMDS, CGNAT,
+    and RFC1918 private ranges — both as literal IPs and after DNS resolution — unless the
+    exact non-metadata host is explicitly allowlisted via ``allowed_hosts`` or
     ``PVS_WEBHOOK_ALLOWED_HOSTS``.
     """
     cleaned = url.strip()
     parsed = urlparse(cleaned)
-    allowed_schemes = {"https", "http"} if allow_http else {"https"}
-    if parsed.scheme not in allowed_schemes or not parsed.hostname:
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError(f"Unsupported or malformed outbound URL: {url!r}")
 
     host = parsed.hostname.lower()
@@ -105,14 +147,23 @@ def validate_outbound_url(
 
     allowlist = _allowed_hosts_from_env(allowed_hosts)
     if host in allowlist:
+        if parsed.scheme == "http" and not allow_http:
+            raise ValueError(f"Unsupported or malformed outbound URL: {url!r}")
         return cleaned
 
-    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
-        raise ValueError(f"Blocked local outbound host: {host!r}")
-    if _is_blocked_ip(host):
-        raise ValueError(f"Blocked non-public IP address: {host!r}")
     if parsed.scheme != "https":
         raise ValueError("Outbound URLs must use HTTPS unless host is allowlisted")
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise ValueError(f"Blocked local outbound host: {host!r}")
+
+    literal_ip = _parse_ip_literal(host)
+    if literal_ip is not None:
+        if _is_blocked_ip_obj(literal_ip):
+            raise ValueError(f"Blocked non-public IP address: {host!r}")
+        return cleaned
+
+    if resolve_dns:
+        _validate_resolved_ips(host, resolver)
     return cleaned
 
 
@@ -149,7 +200,12 @@ async def execute_webhook_backend(
 
     allow_http = bool(execution_config.get("allow_http") or allowed_hosts)
     try:
-        url = validate_outbound_url(raw_url, allowed_hosts=allowed_hosts, allow_http=allow_http)
+        url = validate_outbound_url(
+            raw_url,
+            allowed_hosts=allowed_hosts,
+            allow_http=allow_http,
+            resolve_dns=transport is None,
+        )
     except ValueError as exc:
         return ExternalExecutionResult(
             status="failed",
@@ -183,7 +239,10 @@ async def execute_webhook_backend(
     if secret:
         headers["X-PVS-Signature-256"] = compute_hmac_signature(raw_body, secret)
 
-    client_kwargs: dict[str, Any] = {"timeout": httpx.Timeout(10.0)}
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(10.0),
+        "follow_redirects": False,
+    }
     if transport is not None:
         client_kwargs["transport"] = transport
 
@@ -290,12 +349,28 @@ async def execute_github_workflow_backend(
 
     api_base = str(execution_config.get("api_base_url") or "https://api.github.com").rstrip("/")
     dispatch_url = f"{api_base}/repos/{repo}/actions/workflows/{workflow_id}/dispatches"
+    try:
+        dispatch_url = validate_outbound_url(
+            dispatch_url,
+            allowed_hosts=("api.github.com",),
+            allow_http=transport is not None,
+            resolve_dns=transport is None,
+        )
+    except ValueError as exc:
+        return ExternalExecutionResult(
+            status="failed",
+            outputs={"repo": repo, "workflow_id": workflow_id, "error": str(exc)},
+            logs=[f"SSRF guard blocked GitHub workflow URL: {exc}"],
+        )
     callback_url = _build_callback_url(action_run_id, public_api_url)
     wf_inputs = {k: str(v) for k, v in inputs.items() if v is not None}
     wf_inputs["pvs_action_run_id"] = action_run_id
     wf_inputs["pvs_callback_url"] = callback_url
 
-    client_kwargs: dict[str, Any] = {"timeout": httpx.Timeout(15.0)}
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(15.0),
+        "follow_redirects": False,
+    }
     if transport is not None:
         client_kwargs["transport"] = transport
 

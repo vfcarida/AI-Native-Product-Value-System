@@ -6,6 +6,7 @@ import {
   isOidcConfigured,
   PKCE_COOKIE_NAME,
   resolveOidcServerIssuer,
+  sanitizeReturnTo,
   sealSignedCookie,
   toExternalOidcUrl,
   type PkceStatePayload,
@@ -16,7 +17,7 @@ async function discoverAuthorizationEndpoint(serverIssuer: string): Promise<stri
   const discoveryUrl = `${normalized}/.well-known/openid-configuration`;
   const res = await fetch(discoveryUrl, { cache: "no-store" });
   if (!res.ok) {
-    throw new Error(`OIDC discovery failed (${res.status}) at ${discoveryUrl}`);
+    throw new Error(`OIDC discovery failed (${res.status})`);
   }
   const metadata = (await res.json()) as { authorization_endpoint?: string };
   if (!metadata.authorization_endpoint) {
@@ -45,15 +46,13 @@ export async function GET(request: NextRequest) {
   const scopes =
     process.env.OIDC_SCOPES?.trim() || "openid profile email groups offline_access";
 
-  const requestedReturn = request.nextUrl.searchParams.get("returnTo") || "/";
-  const safeReturnTo =
-    requestedReturn.startsWith("/") && !requestedReturn.startsWith("//")
-      ? requestedReturn
-      : "/";
+  const safeReturnTo = sanitizeReturnTo(
+    request.nextUrl.searchParams.get("returnTo")
+  );
 
   try {
     const authEndpoint = await discoverAuthorizationEndpoint(serverIssuer);
-    const { state, codeVerifier, codeChallenge } = generatePkcePair();
+    const { state, codeVerifier, codeChallenge, nonce } = generatePkcePair();
 
     const authorizeUrl = new URL(authEndpoint);
     authorizeUrl.searchParams.set("response_type", "code");
@@ -61,12 +60,14 @@ export async function GET(request: NextRequest) {
     authorizeUrl.searchParams.set("redirect_uri", redirectUri);
     authorizeUrl.searchParams.set("scope", scopes);
     authorizeUrl.searchParams.set("state", state);
+    authorizeUrl.searchParams.set("nonce", nonce);
     authorizeUrl.searchParams.set("code_challenge", codeChallenge);
     authorizeUrl.searchParams.set("code_challenge_method", "S256");
 
     const pkceCookie: PkceStatePayload = {
       state,
       codeVerifier,
+      nonce,
       returnTo: safeReturnTo,
       createdAt: Math.floor(Date.now() / 1000),
     };
@@ -79,7 +80,12 @@ export async function GET(request: NextRequest) {
     );
     return response;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "OIDC login failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[pvs-bff] OIDC login error", {
+      error: err instanceof Error ? err.name : "UnknownError",
+    });
+    return NextResponse.json(
+      { error: "OIDC identity provider unavailable" },
+      { status: 502 }
+    );
   }
 }

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveExternalOrigin } from "@/lib/auth/csrf";
+import { OidcVerificationError, verifyOidcJwt } from "@/lib/auth/oidc-jwt";
 import {
   cookieOptions,
   isOidcConfigured,
   PKCE_COOKIE_NAME,
   resolveOidcGroupContext,
   resolveOidcServerIssuer,
+  sanitizeReturnTo,
   sealSession,
   selectOidcBearerToken,
   SESSION_COOKIE_NAME,
@@ -16,21 +18,6 @@ import {
 } from "@/lib/auth/session";
 
 const MAX_PKCE_AGE_SECONDS = 600;
-
-function decodeJwtPayload(jwtToken: string): Record<string, unknown> {
-  const parts = jwtToken.split(".");
-  if (parts.length < 2 || !parts[1]) return {};
-  try {
-    const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padLen = (4 - (padded.length % 4)) % 4;
-    const decoded = Buffer.from(padded + "=".repeat(padLen), "base64").toString(
-      "utf8"
-    );
-    return JSON.parse(decoded) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
 
 export async function GET(request: NextRequest) {
   if (!isOidcConfigured()) {
@@ -72,6 +59,9 @@ export async function GET(request: NextRequest) {
   }
 
   const serverIssuer = resolveOidcServerIssuer();
+  const expectedIssuer = (
+    process.env.OIDC_ISSUER?.trim() || serverIssuer
+  ).replace(/\/+$/, "");
   const clientId = process.env.OIDC_CLIENT_ID!.trim();
   const clientSecret = process.env.OIDC_CLIENT_SECRET?.trim() || "";
   const externalOrigin = resolveExternalOrigin(request);
@@ -80,15 +70,22 @@ export async function GET(request: NextRequest) {
     `${externalOrigin}/api/auth/callback`;
 
   try {
-    const discRes = await fetch(`${serverIssuer}/.well-known/openid-configuration`, {
-      cache: "no-store",
-    });
+    const discRes = await fetch(
+      `${serverIssuer}/.well-known/openid-configuration`,
+      { cache: "no-store" }
+    );
     if (!discRes.ok) {
       throw new Error(`OIDC discovery returned HTTP ${discRes.status}`);
     }
-    const disc = (await discRes.json()) as { token_endpoint?: string };
-    if (!disc.token_endpoint) {
-      throw new Error("OIDC discovery document missing token_endpoint");
+    const disc = (await discRes.json()) as {
+      issuer?: string;
+      token_endpoint?: string;
+      jwks_uri?: string;
+    };
+    if (!disc.token_endpoint || !disc.jwks_uri) {
+      throw new Error(
+        "OIDC discovery document missing token_endpoint or jwks_uri"
+      );
     }
 
     const form = new URLSearchParams({
@@ -120,23 +117,40 @@ export async function GET(request: NextRequest) {
     };
     const bearer = selectOidcBearerToken(tokens);
     if (!bearer) {
-      throw new Error("OIDC token endpoint did not return an access or ID token");
+      throw new Error(
+        "OIDC token endpoint did not return an access or ID token"
+      );
     }
 
-    const claims = {
-      ...decodeJwtPayload(tokens.id_token ?? ""),
-      ...decodeJwtPayload(tokens.access_token ?? ""),
-    };
-    const groups = Array.isArray(claims.groups)
-      ? claims.groups.map((g) => String(g))
+    const internalJwksUri = toInternalOidcUrl(disc.jwks_uri);
+    const idTokenToVerify = tokens.id_token || bearer;
+    const verifiedClaims = await verifyOidcJwt({
+      token: idTokenToVerify,
+      jwksUri: internalJwksUri,
+      expectedIssuer: expectedIssuer || (disc.issuer ?? ""),
+      expectedAudience: clientId,
+      expectedNonce: pkce.nonce || undefined,
+    });
+
+    const groups = Array.isArray(verifiedClaims.groups)
+      ? verifiedClaims.groups.map((g) => String(g))
       : [];
-    const { squadId, role } = resolveOidcGroupContext(claims, groups);
-    const ttlSeconds = Math.min(Math.max(Number(tokens.expires_in ?? 3600), 300), 28800);
+    const { squadId, role } = resolveOidcGroupContext(verifiedClaims, groups);
+    const ttlSeconds = Math.min(
+      Math.max(Number(tokens.expires_in ?? 3600), 300),
+      28800
+    );
 
     const session: WebSession = {
-      userId: String(claims.sub ?? claims.preferred_username ?? "oidc-user"),
-      email: String(claims.email ?? claims.preferred_username ?? ""),
-      name: String(claims.name ?? claims.preferred_username ?? "Engineer"),
+      userId: String(
+        verifiedClaims.sub ?? verifiedClaims.preferred_username ?? "oidc-user"
+      ),
+      email: String(
+        verifiedClaims.email ?? verifiedClaims.preferred_username ?? ""
+      ),
+      name: String(
+        verifiedClaims.name ?? verifiedClaims.preferred_username ?? "Engineer"
+      ),
       squadId,
       role,
       groups,
@@ -146,7 +160,7 @@ export async function GET(request: NextRequest) {
       expiresAt: nowSec + ttlSeconds,
     };
 
-    const dest = new URL(pkce.returnTo || "/", externalOrigin);
+    const dest = new URL(sanitizeReturnTo(pkce.returnTo), externalOrigin);
     const response = NextResponse.redirect(dest);
     response.cookies.set(
       SESSION_COOKIE_NAME,
@@ -156,7 +170,18 @@ export async function GET(request: NextRequest) {
     response.cookies.set(PKCE_COOKIE_NAME, "", cookieOptions(0));
     return response;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "OIDC callback failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    if (err instanceof OidcVerificationError) {
+      return NextResponse.json(
+        { error: "OIDC token verification failed" },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    console.error("[pvs-bff] OIDC callback error", {
+      error: err instanceof Error ? err.name : "UnknownError",
+    });
+    return NextResponse.json(
+      { error: "OIDC callback exchange failed" },
+      { status: 502, headers: { "Cache-Control": "no-store" } }
+    );
   }
 }

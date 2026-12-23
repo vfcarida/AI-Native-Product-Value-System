@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export function middleware() {
+export function middleware(request: NextRequest) {
   const response = NextResponse.next();
   const allowedFrameAncestors =
     process.env.PVS_WEB_FRAME_ANCESTORS?.trim() || "'self'";
@@ -13,8 +13,32 @@ export function middleware() {
   );
   response.headers.set(
     "Content-Security-Policy",
-    `frame-ancestors ${allowedFrameAncestors}; base-uri 'self'; object-src 'none'; form-action 'self'`
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      `frame-ancestors ${allowedFrameAncestors}`,
+    ].join("; ")
   );
+
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (request.nextUrl.protocol === "https:" || forwardedProto === "https") {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  }
+
   return response;
 }
 

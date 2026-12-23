@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin } from "@/lib/auth/csrf";
 import { buildTargetUrl } from "@/lib/auth/proxy-allowlist";
-import { SESSION_COOKIE_NAME, unsealSession } from "@/lib/auth/session";
+import {
+  isDevLoginAllowed,
+  SESSION_COOKIE_NAME,
+  unsealSession,
+} from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_PROXY_BODY_BYTES = 1_048_576; // 1 MiB ceiling
+
+function isPublicHealthPath(segments: string[]): boolean {
+  return segments[0] === "health";
+}
 
 async function handleProxy(
   request: NextRequest,
@@ -24,7 +32,18 @@ async function handleProxy(
     );
   }
 
+  const method = request.method.toUpperCase();
   const session = unsealSession(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  const publicHealthProbe =
+    (method === "GET" || method === "HEAD") && isPublicHealthPath(segments);
+
+  if (!session && !publicHealthProbe) {
+    return NextResponse.json(
+      { detail: "Authentication required" },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   const headers = new Headers();
 
   const accept = request.headers.get("accept");
@@ -34,20 +53,25 @@ async function handleProxy(
   const lastEventId = request.headers.get("last-event-id");
   if (lastEventId) headers.set("last-event-id", lastEventId);
 
-  // Attach credentials strictly server-side (never exposed to browser JS)
-  if (session?.accessToken) {
-    headers.set("authorization", `Bearer ${session.accessToken}`);
-  } else if (session?.apiKey) {
-    headers.set("x-api-key", session.apiKey);
-  } else if (process.env.PVS_API_KEY?.trim()) {
-    headers.set("x-api-key", process.env.PVS_API_KEY.trim());
+  // Attach credentials strictly server-side ONLY for authenticated sessions
+  if (session) {
+    if (session.accessToken) {
+      headers.set("authorization", `Bearer ${session.accessToken}`);
+    } else if (session.apiKey) {
+      headers.set("x-api-key", session.apiKey);
+    } else if (
+      session.authMode === "dev" &&
+      isDevLoginAllowed() &&
+      process.env.PVS_API_KEY?.trim()
+    ) {
+      headers.set("x-api-key", process.env.PVS_API_KEY.trim());
+    }
+
+    if (session.squadId) {
+      headers.set("x-tenant-id", session.squadId);
+    }
   }
 
-  if (session?.squadId) {
-    headers.set("x-tenant-id", session.squadId);
-  }
-
-  const method = request.method.toUpperCase();
   const hasBody = !["GET", "HEAD"].includes(method);
   let body: ArrayBuffer | undefined;
   if (hasBody) {
@@ -83,11 +107,13 @@ async function handleProxy(
     ) {
       return new Response(null, { status: 204 });
     }
-    const message =
-      err instanceof Error ? err.message : "Upstream Control Plane unreachable";
+    console.error("[pvs-bff] Upstream proxy error", {
+      path: segments.join("/"),
+      error: err instanceof Error ? err.name : "UnknownError",
+    });
     return NextResponse.json(
-      { detail: `Control Plane BFF proxy error: ${message}` },
-      { status: 502 }
+      { detail: "Control Plane upstream unreachable" },
+      { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 

@@ -3,6 +3,11 @@ import crypto from "node:crypto";
 export const SESSION_COOKIE_NAME = "pvs_session";
 export const PKCE_COOKIE_NAME = "pvs_oidc_pkce";
 
+const COOKIE_FORMAT_VERSION = "v2";
+const COOKIE_AAD = Buffer.from("pvs.cookie.v2", "utf8");
+const HKDF_SALT = Buffer.from("pvs-web-session-salt-v2", "utf8");
+const HKDF_INFO = Buffer.from("pvs-aead-aes256gcm-v2", "utf8");
+
 export type PlatformRole =
   | "viewer"
   | "developer"
@@ -28,6 +33,7 @@ export interface WebSession {
 export interface PkceStatePayload {
   state: string;
   codeVerifier: string;
+  nonce: string;
   returnTo: string;
   createdAt: number;
 }
@@ -44,6 +50,17 @@ function getSigningSecret(): string {
   return "pvs-local-development-cookie-hmac-key";
 }
 
+function deriveAeadKey(secret: string): Buffer {
+  const raw = crypto.hkdfSync(
+    "sha256",
+    Buffer.from(secret, "utf8"),
+    HKDF_SALT,
+    HKDF_INFO,
+    32
+  );
+  return Buffer.from(raw);
+}
+
 function base64UrlEncode(input: Buffer | string): string {
   const buf = typeof input === "string" ? Buffer.from(input, "utf8") : input;
   return buf
@@ -53,33 +70,61 @@ function base64UrlEncode(input: Buffer | string): string {
     .replace(/=+$/g, "");
 }
 
-function base64UrlDecode(input: string): string {
+function base64UrlDecodeBuffer(input: string): Buffer | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(input)) return null;
   const padded = input.replace(/-/g, "+").replace(/_/g, "/");
   const padLen = (4 - (padded.length % 4)) % 4;
-  return Buffer.from(padded + "=".repeat(padLen), "base64").toString("utf8");
-}
-
-function signPayload(encodedPayload: string, secret: string): string {
-  return base64UrlEncode(
-    crypto.createHmac("sha256", secret).update(encodedPayload).digest()
-  );
+  return Buffer.from(padded + "=".repeat(padLen), "base64");
 }
 
 /**
- * Serialize and HMAC-SHA256 sign a JSON payload into a tamper-evident cookie token.
+ * Sanitize a post-login `returnTo` redirect path to prevent open redirects
+ * (including protocol-relative `//evil.com` and backslash `/\evil.com` forms).
+ */
+export function sanitizeReturnTo(raw: string | null | undefined): string {
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\r\n\0]/.test(trimmed)
+  ) {
+    return "/";
+  }
+  try {
+    const resolved = new URL(trimmed, "http://pvs.local");
+    if (resolved.origin !== "http://pvs.local") return "/";
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return "/";
+  }
+}
+
+/**
+ * Encrypt and authenticate a JSON payload using AES-256-GCM AEAD into an opaque cookie token.
  */
 export function sealSignedCookie<T extends object>(
   payload: T,
   secret?: string
 ): string {
-  const key = secret ?? getSigningSecret();
-  const encoded = base64UrlEncode(JSON.stringify(payload));
-  const sig = signPayload(encoded, key);
-  return `${encoded}.${sig}`;
+  const key = deriveAeadKey(secret ?? getSigningSecret());
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(COOKIE_AAD);
+  const plaintext = Buffer.from(JSON.stringify(payload), "utf8");
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return [
+    COOKIE_FORMAT_VERSION,
+    base64UrlEncode(iv),
+    base64UrlEncode(ciphertext),
+    base64UrlEncode(authTag),
+  ].join(".");
 }
 
 /**
- * Verify and deserialize an HMAC-SHA256 signed cookie token in constant time.
+ * Decrypt and verify an AES-256-GCM AEAD cookie token. Legacy unencrypted tokens are rejected.
  */
 export function unsealSignedCookie<T extends object>(
   token: string | undefined,
@@ -87,29 +132,33 @@ export function unsealSignedCookie<T extends object>(
 ): T | null {
   if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [encoded, providedSig] = parts;
-  if (!encoded || !providedSig) return null;
+  if (parts.length !== 4 || parts[0] !== COOKIE_FORMAT_VERSION) return null;
+  const [, ivB64, ctB64, tagB64] = parts;
+  if (!ivB64 || !ctB64 || !tagB64) return null;
 
-  let key: string;
+  let key: Buffer;
   try {
-    key = secret ?? getSigningSecret();
+    key = deriveAeadKey(secret ?? getSigningSecret());
   } catch {
     return null;
   }
 
-  const expectedSig = signPayload(encoded, key);
-  const providedBuf = Buffer.from(providedSig, "utf8");
-  const expectedBuf = Buffer.from(expectedSig, "utf8");
-  if (
-    providedBuf.length !== expectedBuf.length ||
-    !crypto.timingSafeEqual(providedBuf, expectedBuf)
-  ) {
+  const iv = base64UrlDecodeBuffer(ivB64);
+  const ciphertext = base64UrlDecodeBuffer(ctB64);
+  const authTag = base64UrlDecodeBuffer(tagB64);
+  if (!iv || !ciphertext || !authTag || iv.length !== 12 || authTag.length !== 16) {
     return null;
   }
 
   try {
-    return JSON.parse(base64UrlDecode(encoded)) as T;
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAAD(COOKIE_AAD);
+    decipher.setAuthTag(authTag);
+    const plaintext = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]);
+    return JSON.parse(plaintext.toString("utf8")) as T;
   } catch {
     return null;
   }
@@ -133,19 +182,21 @@ export function unsealSession(
 }
 
 /**
- * Generate RFC 7636 PKCE verifier, S256 challenge, and CSRF state nonce.
+ * Generate RFC 7636 PKCE verifier, S256 challenge, CSRF state, and OIDC ID token nonce.
  */
 export function generatePkcePair(): {
   state: string;
   codeVerifier: string;
   codeChallenge: string;
+  nonce: string;
 } {
   const state = base64UrlEncode(crypto.randomBytes(24));
   const codeVerifier = base64UrlEncode(crypto.randomBytes(32));
   const codeChallenge = base64UrlEncode(
     crypto.createHash("sha256").update(codeVerifier).digest()
   );
-  return { state, codeVerifier, codeChallenge };
+  const nonce = base64UrlEncode(crypto.randomBytes(24));
+  return { state, codeVerifier, codeChallenge, nonce };
 }
 
 export function isOidcConfigured(): boolean {
@@ -223,9 +274,20 @@ const SUFFIX_ROLE_MAP: Record<string, PlatformRole> = {
   admin: "admin",
 };
 
+const EXACT_ROLE_GROUPS: Record<string, PlatformRole> = {
+  "platform-admin": "platform_admin",
+  platform_admin: "platform_admin",
+  "pvs-platform-admin": "platform_admin",
+  appsec: "appsec",
+  "pvs-appsec": "appsec",
+  approver: "approver",
+  "pvs-approver": "approver",
+};
+
 /**
  * Resolve squadId and highest PlatformRole from OIDC claims and groups
  * matching Python's OIDCGroupMappingConfig conventions (pvs-squad-<squad>-<role>, pvs-role-<role>).
+ * Uses exact allowlisted group names rather than permissive substring checks.
  */
 export function resolveOidcGroupContext(
   claims: Record<string, unknown>,
@@ -264,12 +326,9 @@ export function resolveOidcGroupContext(
       if (!squadId && rest) squadId = rest;
       continue;
     }
-    if (lower.includes("platform-admin") || lower.includes("platform_admin")) {
-      promote("platform_admin");
-    } else if (lower.includes("appsec") || lower.includes("security")) {
-      promote("appsec");
-    } else if (lower.includes("lead") || lower.includes("approver")) {
-      promote("approver");
+    const exactMapped = EXACT_ROLE_GROUPS[lower];
+    if (exactMapped) {
+      promote(exactMapped);
     }
   }
 

@@ -105,9 +105,14 @@ async def invoke_live_shadow_probe(
 
     if candidate_url and side_effects_isolated:
         validated = validate_outbound_url(
-            candidate_url, allowed_hosts=allowed_hosts, allow_http=bool(allowed_hosts)
+            candidate_url,
+            allowed_hosts=allowed_hosts,
+            allow_http=bool(allowed_hosts),
+            resolve_dns=transport is None,
         )
-        async with httpx.AsyncClient(timeout=10.0, transport=transport) as client:
+        async with httpx.AsyncClient(
+            timeout=10.0, transport=transport, follow_redirects=False
+        ) as client:
             resp = await client.request(method.upper(), validated)
         resolved_candidate = {
             "status_code": resp.status_code,

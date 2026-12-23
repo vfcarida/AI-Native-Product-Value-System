@@ -651,9 +651,18 @@ class A2AClient:
         self.user_id = user_id
         self._client: httpx.AsyncClient | None = None
         if self.base_url is not None:
+            from product_value_system.idp.executors import validate_outbound_url
+
+            self.base_url = validate_outbound_url(
+                self.base_url,
+                allowed_hosts=("testserver",) if transport is not None else (),
+                allow_http=True,
+                resolve_dns=transport is None,
+            ).rstrip("/")
             kwargs: dict[str, Any] = {
                 "headers": {"Content-Type": "application/json", **(headers or {})},
                 "timeout": httpx.Timeout(timeout),
+                "follow_redirects": False,
             }
             if transport is not None:
                 kwargs["transport"] = transport

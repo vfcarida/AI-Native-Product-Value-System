@@ -270,12 +270,16 @@ class IDPBackgroundScheduler:
                 self._sla_webhook_url,
                 allowed_hosts=self._allowed_hosts,
                 allow_http=bool(self._allowed_hosts),
+                resolve_dns=self._transport is None,
             )
             body = json.dumps(alert, separators=(",", ":"), sort_keys=True).encode("utf-8")
             headers = {"Content-Type": "application/json", "User-Agent": "PVS-IDP-Scheduler/5.6"}
             if self._signing_secret:
                 headers["X-PVS-Signature-256"] = compute_hmac_signature(body, self._signing_secret)
-            kwargs: dict[str, Any] = {"timeout": httpx.Timeout(8.0)}
+            kwargs: dict[str, Any] = {
+                "timeout": httpx.Timeout(8.0),
+                "follow_redirects": False,
+            }
             if self._transport is not None:
                 kwargs["transport"] = self._transport
             async with httpx.AsyncClient(**kwargs) as client:

@@ -346,6 +346,7 @@ class LiveSREConnector:
                 url,
                 allowed_hosts=("api.github.com", *allowed_hosts),
                 allow_http=bool(allowed_hosts),
+                resolve_dns=transport is None,
             )
         except ValueError as exc:
             return LiveDispatchReceipt(
@@ -360,7 +361,9 @@ class LiveSREConnector:
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }
-        async with httpx.AsyncClient(timeout=15.0, transport=transport) as client:
+        async with httpx.AsyncClient(
+            timeout=15.0, transport=transport, follow_redirects=False
+        ) as client:
             resp = await client.post(validated_url, json=pr_payload, headers=headers)
         if resp.status_code not in (200, 201):
             return LiveDispatchReceipt(
@@ -416,7 +419,10 @@ class LiveSREConnector:
 
         try:
             validated_url = validate_outbound_url(
-                resolved_url, allowed_hosts=allowed_hosts, allow_http=bool(allowed_hosts)
+                resolved_url,
+                allowed_hosts=allowed_hosts,
+                allow_http=bool(allowed_hosts),
+                resolve_dns=transport is None,
             )
         except ValueError as exc:
             return LiveDispatchReceipt(
@@ -435,7 +441,9 @@ class LiveSREConnector:
         if secret:
             headers["X-PVS-Signature-256"] = compute_hmac_signature(body_bytes, secret)
 
-        async with httpx.AsyncClient(timeout=15.0, transport=transport) as client:
+        async with httpx.AsyncClient(
+            timeout=15.0, transport=transport, follow_redirects=False
+        ) as client:
             resp = await client.post(validated_url, content=body_bytes, headers=headers)
         if resp.status_code >= 300:
             return LiveDispatchReceipt(

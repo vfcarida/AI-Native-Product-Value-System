@@ -56,7 +56,12 @@ def test_ssrf_guard_blocks_private_and_metadata_endpoints_and_allows_allowlisted
         with pytest.raises(ValueError):
             validate_outbound_url(bad)
 
-    assert validate_outbound_url("https://hooks.example.com/deploy").startswith("https://")
+    def _public_dns(_host: str, _port: Any, *_args: Any, **_kwargs: Any) -> list[Any]:
+        return [(2, 1, 6, "", ("93.184.216.34", 0))]
+
+    assert validate_outbound_url(
+        "https://hooks.example.com/deploy", resolver=_public_dns
+    ).startswith("https://")
     assert (
         validate_outbound_url(
             "http://127.0.0.1:9999/hook", allowed_hosts=("127.0.0.1",), allow_http=True

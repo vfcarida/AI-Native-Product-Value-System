@@ -48,6 +48,7 @@ def main() -> None:
     os.environ["PVS_AUDIT_SIGNING_KEY"] = "dev-local"
     os.environ["PVS_ACTION_WEBHOOK_SECRET"] = "dev-local"
     os.environ["PVS_OCEAN_WEBHOOK_SECRET"] = "dev-local"
+    os.environ["PVS_WEBHOOK_ALLOWED_HOSTS"] = "127.0.0.1"
 
     uvicorn.run(
         "product_value_system.api.app_factory:app",

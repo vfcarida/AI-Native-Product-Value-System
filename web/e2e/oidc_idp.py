@@ -67,11 +67,11 @@ _REFRESH_TOKENS: dict[str, dict[str, Any]] = {}
 app = FastAPI(title="PVS E2E RS256 OIDC Identity Provider")
 
 
-def _mint_tokens(persona_key: str, audience: str) -> dict[str, Any]:
+def _mint_tokens(persona_key: str, audience: str, *, nonce: str = "") -> dict[str, Any]:
     """Mint signed RS256 ``id_token``, ``access_token``, and opaque ``refresh_token``."""
     persona = _PERSONAS[persona_key]
     now = int(time.time())
-    claims = {
+    claims: dict[str, Any] = {
         "iss": ISSUER,
         "aud": audience,
         "sub": persona["sub"],
@@ -82,6 +82,8 @@ def _mint_tokens(persona_key: str, audience: str) -> dict[str, Any]:
         "exp": now + 3600,
         "jti": secrets.token_hex(8),
     }
+    if nonce:
+        claims["nonce"] = nonce
     signed = str(
         pyjwt.encode(claims, _PRIVATE_KEY, algorithm="RS256", headers={"kid": KEY_ID})
     )
@@ -131,6 +133,7 @@ async def authorize_page(
     state: str = Query(...),
     code_challenge: str = Query(...),
     code_challenge_method: str = Query("S256"),
+    nonce: str = Query(""),
 ) -> HTMLResponse:
     """Render interactive Enterprise SSO persona login page."""
     if client_id != CLIENT_ID:
@@ -149,6 +152,7 @@ async def authorize_page(
     <input type="hidden" name="redirect_uri" value="{html.escape(redirect_uri)}" />
     <input type="hidden" name="state" value="{html.escape(state)}" />
     <input type="hidden" name="code_challenge" value="{html.escape(code_challenge)}" />
+    <input type="hidden" name="nonce" value="{html.escape(nonce)}" />
     <button type="submit" name="persona" value="tech-lead-1" data-testid="idp-login-admin"
       style="padding:12px 20px;background:#4f46e5;color:#fff;border:0;border-radius:8px;">
       Sign in as Ana Silva (payments-core / platform_admin)
@@ -169,6 +173,7 @@ async def authorize_approve(
     redirect_uri: str = Form(...),
     state: str = Form(...),
     code_challenge: str = Form(...),
+    nonce: str = Form(""),
     persona: str = Form("tech-lead-1"),
 ) -> RedirectResponse:
     """Issue a one-time PKCE-bound authorization code and redirect to the BFF callback."""
@@ -179,6 +184,7 @@ async def authorize_approve(
         "client_id": client_id,
         "redirect_uri": redirect_uri,
         "code_challenge": code_challenge,
+        "nonce": nonce,
         "persona": persona,
         "created_at": time.time(),
     }
@@ -213,7 +219,9 @@ async def token_endpoint(
         )
         if not secrets.compare_digest(computed, entry["code_challenge"]):
             raise HTTPException(status_code=400, detail="PKCE S256 code_verifier mismatch")
-        return JSONResponse(_mint_tokens(entry["persona"], client_id))
+        return JSONResponse(
+            _mint_tokens(entry["persona"], client_id, nonce=str(entry.get("nonce", "")))
+        )
 
     if grant_type == "refresh_token":
         ref = _REFRESH_TOKENS.pop(refresh_token, None)
