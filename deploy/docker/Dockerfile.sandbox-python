@@ -9,8 +9,8 @@ RUN apt-get update && \
         && \
     rm -rf /var/lib/apt/lists/*
 
-# Install minimal HTTP clients for sandboxed agent code execution
-RUN pip install --no-cache-dir requests httpx
+# Install minimal pinned HTTP clients for sandboxed agent code execution
+RUN pip install --no-cache-dir requests==2.32.3 httpx==0.28.1
 
 # Non-root user (UID 1000) prevents user code from mutating iptables rules after startup
 RUN useradd -m -u 1000 -s /bin/bash sandbox && \

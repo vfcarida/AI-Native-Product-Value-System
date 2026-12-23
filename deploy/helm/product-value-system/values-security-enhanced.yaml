@@ -97,11 +97,9 @@ networkPolicy:
   egress:
     allowDNS: true
     blockIMDS: true
-    allowedEndpoints:
-      - service: bedrock-runtime.us-east-1.amazonaws.com
-        port: 443
-      - service: monitoring-prometheus
-        port: 9090
+    # Valid Kubernetes NetworkPolicy CIDR allowlist (for FQDN egress control, pair with Istio ServiceEntry)
+    allowedCidrs:
+      - 0.0.0.0/0
 
 istio:
   mtlsStrict: true

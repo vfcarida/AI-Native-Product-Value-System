@@ -281,13 +281,17 @@ jobs:
           persist-credentials: false
 
       - name: Enforce deployment freeze calendar
+        env:
+          EMERGENCY_HOTFIX: ${{ inputs.emergency_hotfix }}
+          HOTFIX_REASON: ${{ inputs.hotfix_reason }}
+          ACTOR: ${{ github.actor }}
         run: |
-          if [ "${{ inputs.emergency_hotfix }}" = "true" ]; then
-            if [ -z "${{ inputs.hotfix_reason }}" ]; then
+          if [ "${EMERGENCY_HOTFIX}" = "true" ]; then
+            if [ -z "${HOTFIX_REASON}" ]; then
               echo "::error::emergency_hotfix requires a non-empty hotfix_reason (Incident ID)."
               exit 1
             fi
-            echo "WARNING: Audited P0 infrastructure freeze bypass by ${{ github.actor }} — reason: ${{ inputs.hotfix_reason }}"
+            printf 'WARNING: Audited P0 infrastructure freeze bypass by %s — reason: %s\n' "${ACTOR}" "${HOTFIX_REASON}"
             bash scripts/deployment/check-freeze.sh --environment production --override
           else
             bash scripts/deployment/check-freeze.sh --environment production

@@ -23,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: deploy-ecs-${{ inputs.environment }}
@@ -39,6 +38,9 @@ jobs:
   rollback:
     name: Roll Back ECS (${{ inputs.environment }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 15
     environment:
       name: ${{ inputs.environment == 'prod' && 'production-ecs' || 'staging' }}
@@ -117,22 +119,32 @@ jobs:
 
       - name: Write workflow audit summary
         if: always()
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          ACTOR: ${{ github.actor }}
+          REASON: ${{ inputs.reason }}
+          PREV_REV: ${{ steps.resolve.outputs.current }}
+          TARGET_REV: ${{ steps.resolve.outputs.target }}
+          JOB_STATUS: ${{ job.status }}
         run: |
           {
             echo "### ECS Rollback Audit Summary"
-            echo "- **Environment:** \`${{ inputs.environment }}\`"
-            echo "- **Actor:** \`${{ github.actor }}\`"
-            echo "- **Reason:** ${{ inputs.reason }}"
-            echo "- **Previous Revision:** \`${{ steps.resolve.outputs.current }}\`"
-            echo "- **Target Revision:** \`${{ steps.resolve.outputs.target }}\`"
-            echo "- **Outcome:** \`${{ job.status }}\`"
+            printf -- '- **Environment:** `%s`\n' "${TARGET_ENV}"
+            printf -- '- **Actor:** `%s`\n' "${ACTOR}"
+            printf -- '- **Reason:** %s\n' "${REASON}"
+            printf -- '- **Previous Revision:** `%s`\n' "${PREV_REV}"
+            printf -- '- **Target Revision:** `%s`\n' "${TARGET_REV}"
+            printf -- '- **Outcome:** `%s`\n' "${JOB_STATUS}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Slack (optional)
         if: always() && secrets.SLACK_WEBHOOK_URL != ''
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TARGET_ENV: ${{ inputs.environment }}
+          JOB_STATUS: ${{ job.status }}
+          TARGET_REV: ${{ steps.resolve.outputs.target }}
           REASON: ${{ inputs.reason }}
         run: |
-          PAYLOAD="$(jq -nc --arg text "ECS rollback [${{ inputs.environment }}] ${{ job.status }} -> ${{ steps.resolve.outputs.target }} (reason: ${REASON})" '{text: $text}')"
+          PAYLOAD="$(jq -nc --arg text "ECS rollback [${TARGET_ENV}] ${JOB_STATUS} -> ${TARGET_REV} (reason: ${REASON})" '{text: $text}')"
           curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

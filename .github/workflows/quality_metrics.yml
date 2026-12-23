@@ -36,12 +36,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
         with:
           fetch-depth: 0
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
         with:
           python-version: "3.12"
           cache: pip
@@ -53,9 +53,12 @@ jobs:
 
       - name: Collect changed Python source files (PR strict CC <= 15)
         id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            FILES=$(git diff --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD -- 'src/product_value_system/*.py' 'src/product_value_system/**/*.py' | tr '\n' ' ')
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            FILES=$(git diff --name-only --diff-filter=AM "origin/${BASE_REF}...HEAD" -- 'src/product_value_system/*.py' 'src/product_value_system/**/*.py' | tr '\n' ' ')
           else
             FILES="src/product_value_system/metrics/complexity_tracker.py src/product_value_system/metrics/maintainability.py src/product_value_system/metrics/technical_debt.py src/product_value_system/metrics/trends.py"
           fi
@@ -63,14 +66,18 @@ jobs:
           echo "Strict CC<=15 files: ${FILES}"
 
       - name: Enforce complexity threshold and trend ratchet
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          CHANGED_FILES: ${{ steps.changed.outputs.files }}
         run: |
+          # shellcheck disable=SC2086
           python scripts/check_quality_gates.py \
             --baseline config/quality_baseline.json \
             --threshold 15 \
             --mi-threshold 65 \
-            --commit-sha "${{ github.sha }}" \
+            --commit-sha "${COMMIT_SHA}" \
             --json-report docs/metrics/_reports/quality_gate_report.json \
-            --changed-files ${{ steps.changed.outputs.files }}
+            --changed-files ${CHANGED_FILES}
 
       - name: Generate HTML complexity & technical debt dashboard
         run: |
@@ -83,7 +90,7 @@ jobs:
 
       - name: Upload complexity dashboard artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808  # v4.3.6
         with:
           name: complexity-report
           path: docs/metrics/_reports/
@@ -111,10 +118,10 @@ jobs:
             min_score: "75.0"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
         with:
           python-version: "3.12"
           cache: pip
@@ -125,7 +132,7 @@ jobs:
           pip install -e ".[dev,quality]"
 
       - name: Restore mutmut cache (${{ matrix.name }})
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: .mutmut-cache
           key: mutmut-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles(matrix.path, matrix.tests) }}
@@ -143,7 +150,7 @@ jobs:
 
       - name: Upload mutation testing artifact (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808  # v4.3.6
         with:
           name: mutation-report-${{ matrix.name }}
           path: |

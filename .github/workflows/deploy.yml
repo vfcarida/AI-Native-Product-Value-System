@@ -90,7 +90,7 @@ jobs:
 
       - name: Log in to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47  # v2
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226  # v3.0.0
@@ -113,7 +113,7 @@ jobs:
           IMAGE_URI: ${{ steps.meta.outputs.image_uri }}
 
       - name: Scan container image with Trivy (CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: ${{ steps.meta.outputs.image_uri }}
           format: sarif
@@ -123,7 +123,7 @@ jobs:
 
       - name: Upload Trivy SARIF to GitHub Security
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3
         with:
           sarif_file: trivy-ecs-results.sarif
 
@@ -195,14 +195,14 @@ jobs:
 
       - name: Inject new immutable image URI
         id: render
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        uses: aws-actions/amazon-ecs-render-task-definition@312c0ac6c469114106a46ec75c89d74f232c0ddc  # v1
         with:
           task-definition: task-definition.json
           container-name: product-value-system
           image: ${{ env.IMAGE_URI }}
 
       - name: Deploy task definition and wait for ECS stability
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        uses: aws-actions/amazon-ecs-deploy-task-definition@9063232df05ea8445e5f7a43715a5e9b8a5cfa9f  # v2
         with:
           task-definition: ${{ steps.render.outputs.task-definition }}
           service: ${{ env.SERVICE_NAME }}

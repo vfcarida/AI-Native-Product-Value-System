@@ -76,10 +76,24 @@ spec:
               value: {{ .Values.web.oidc.scopes | quote }}
             {{- end }}
             {{- if or .Values.secrets.existingSecret .Values.secrets.create }}
-          envFrom:
-            - secretRef:
-                name: {{ include "pvs.secretName" . }}
-                optional: true
+            - name: PVS_WEB_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pvs.secretName" . }}
+                  key: PVS_WEB_SESSION_SECRET
+                  optional: false
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pvs.secretName" . }}
+                  key: OIDC_CLIENT_SECRET
+                  optional: true
+            - name: PVS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pvs.secretName" . }}
+                  key: PVS_API_KEY
+                  optional: true
             {{- end }}
           livenessProbe:
             httpGet:

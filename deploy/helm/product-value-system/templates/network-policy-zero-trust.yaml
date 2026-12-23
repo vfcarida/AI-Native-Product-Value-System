@@ -39,14 +39,14 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # 2. Allow HTTPS egress to approved LLM API endpoints only (block IMDS & RFC1918)
+    # 2. Allow HTTPS egress to approved CIDRs only (strictly block link-local/IMDS 169.254.0.0/16 & RFC1918)
     - to:
         {{- if and .Values.networkPolicy.egress .Values.networkPolicy.egress.allowedCidrs }}
         {{- range .Values.networkPolicy.egress.allowedCidrs }}
         - ipBlock:
             cidr: {{ . | quote }}
             except:
-              - 169.254.169.254/32
+              - 169.254.0.0/16
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
@@ -55,7 +55,7 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except:
-              - 169.254.169.254/32
+              - 169.254.0.0/16
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16

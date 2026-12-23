@@ -16,9 +16,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: pvs
-      POSTGRES_HOST_AUTH_METHOD: trust
-      POSTGRES_DB: pvs_platform
+      - POSTGRES_USER=${POSTGRES_USER:-pvs}
+      - POSTGRES_PASSWORD
+      - POSTGRES_DB=${POSTGRES_DB:-pvs_platform}
     ports:
       - "5432:5432"
     healthcheck:
@@ -59,7 +59,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pvs}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pvs_platform}
     command: ["alembic", "upgrade", "head"]
     restart: "no"
 
@@ -77,7 +77,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pvs}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pvs_platform}
       REDIS_URL: redis://redis:6379/0
       PVS_ENABLE_WORKER: "false"
       PVS_ENABLE_IDP_SCHEDULER: ${PVS_ENABLE_IDP_SCHEDULER:-true}
@@ -89,15 +89,15 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      PVS_ALLOW_ANONYMOUS_DEV: ${PVS_ALLOW_ANONYMOUS_DEV:-true}
+      PVS_ALLOW_ANONYMOUS_DEV: ${PVS_ALLOW_ANONYMOUS_DEV:-false}
       PVS_JWKS_URL: ${PVS_JWKS_URL:-}
       PVS_JWT_ISSUER: ${PVS_JWT_ISSUER:-}
       PVS_JWT_AUDIENCE: ${PVS_JWT_AUDIENCE:-}
       PVS_OIDC_GROUP_MAP_JSON: ${PVS_OIDC_GROUP_MAP_JSON:-}
-      PVS_ACTION_WEBHOOK_SECRET: ${PVS_ACTION_WEBHOOK_SECRET:-dev-local}
-      PVS_OCEAN_WEBHOOK_SECRET: ${PVS_OCEAN_WEBHOOK_SECRET:-dev-local}
+      PVS_ACTION_WEBHOOK_SECRET: ${PVS_ACTION_WEBHOOK_SECRET:-}
+      PVS_OCEAN_WEBHOOK_SECRET: ${PVS_OCEAN_WEBHOOK_SECRET:-}
       PVS_PUBLIC_API_URL: ${PVS_PUBLIC_API_URL:-http://localhost:8000}
-      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
+      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:?Set PVS_AUDIT_SIGNING_KEY (or use docker-compose.dev.yml)}
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     healthcheck:
@@ -114,7 +114,7 @@ services:
       pvs-api:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pvs}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pvs_platform}
       REDIS_URL: redis://redis:6379/0
       PVS_WORKFLOW_ENGINE: local
       PVS_WORKER_EXECUTOR: orchestrated
@@ -123,7 +123,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:-dev-local}
+      PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:?Set PVS_AUDIT_SIGNING_KEY}
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
     command: ["python", "-m", "product_value_system", "worker", "--engine", "local", "--executor", "orchestrated"]
 
@@ -137,10 +137,10 @@ services:
       - "3000:3000"
     environment:
       PVS_API_BASE_URL: http://pvs-api:8000
-      PVS_WEB_PUBLIC_ORIGIN: http://localhost:3000
-      PVS_WEB_SESSION_SECRET: ${PVS_WEB_SESSION_SECRET:-dev-local}
-      PVS_WEB_COOKIE_SECURE: ${PVS_WEB_COOKIE_SECURE:-false}
-      PVS_ALLOW_DEV_LOGIN: ${PVS_ALLOW_DEV_LOGIN:-true}
+      PVS_WEB_PUBLIC_ORIGIN: ${PVS_WEB_PUBLIC_ORIGIN:-https://localhost:3000}
+      PVS_WEB_SESSION_SECRET: ${PVS_WEB_SESSION_SECRET:?Set PVS_WEB_SESSION_SECRET}
+      PVS_WEB_COOKIE_SECURE: ${PVS_WEB_COOKIE_SECURE:-true}
+      PVS_ALLOW_DEV_LOGIN: ${PVS_ALLOW_DEV_LOGIN:-false}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_INTERNAL_ISSUER: ${OIDC_INTERNAL_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
@@ -171,6 +171,7 @@ services:
     ports:
       - "3001:3000"
     environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_USERS_ALLOW_SIGN_UP: "false"
+      - GF_AUTH_ANONYMOUS_ENABLED=${GF_AUTH_ANONYMOUS_ENABLED:-false}
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD
+      - GF_USERS_ALLOW_SIGN_UP=false

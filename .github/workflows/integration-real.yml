@@ -81,12 +81,13 @@ jobs:
         env:
           RUN_REAL_INTEGRATION_TESTS: '1'
           VCR_RECORD_MODE: none
+          TEST_FILTER: ${{ github.event.inputs.test_filter }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if [ -n "${{ github.event.inputs.test_filter }}" ]; then
-            pytest tests/integration_real/ -v -s -k "${{ github.event.inputs.test_filter }}"
+          if [ -n "${TEST_FILTER}" ]; then
+            pytest tests/integration_real/ -v -s -k "${TEST_FILTER}"
           else
             pytest tests/integration_real/ -v -s
           fi

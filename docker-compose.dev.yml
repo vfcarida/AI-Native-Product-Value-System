@@ -1,0 +1,31 @@
+# Explicit Local Development Override (NEVER use in staging or production)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  postgres:
+    environment:
+      - POSTGRES_USER=pvs
+      - POSTGRES_HOST_AUTH_METHOD=trust
+      - POSTGRES_DB=pvs_platform
+
+  pvs-migrate:
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+
+  pvs-api:
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      PVS_ALLOW_ANONYMOUS_DEV: "true"
+      PVS_AUDIT_SIGNING_KEY: "dev-local-ephemeral-signing-key"
+
+  pvs-worker:
+    environment:
+      DATABASE_URL: postgresql://pvs@postgres:5432/pvs_platform
+      PVS_AUDIT_SIGNING_KEY: "dev-local-ephemeral-signing-key"
+
+  pvs-web:
+    environment:
+      PVS_WEB_PUBLIC_ORIGIN: "http://localhost:3000"
+      PVS_WEB_SESSION_SECRET: "dev-local-ephemeral-session-secret-min-32-chars"
+      PVS_WEB_COOKIE_SECURE: "false"
+      PVS_ALLOW_DEV_LOGIN: "true"

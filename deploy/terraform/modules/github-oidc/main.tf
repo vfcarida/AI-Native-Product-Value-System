@@ -19,7 +19,61 @@ locals {
   repo_slug         = "${var.github_org}/${var.github_repo}"
 }
 
-# Shared least-privilege remote state & DynamoDB lock access
+# Read-only remote state + DynamoDB lock lease policy for untrusted PR plan runs
+data "aws_iam_policy_document" "tf_state_read" {
+  statement {
+    sid    = "AllowTerraformStateBucketList"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+      "s3:GetBucketVersioning",
+    ]
+    resources = [var.tf_state_bucket_arn]
+  }
+
+  statement {
+    sid    = "AllowTerraformStateObjectReadOnly"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+    ]
+    resources = ["${var.tf_state_bucket_arn}/*"]
+  }
+
+  statement {
+    sid    = "AllowTerraformStateLocking"
+    effect = "Allow"
+    actions = [
+      "dynamodb:DescribeTable",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:DeleteItem",
+    ]
+    resources = [var.tf_state_lock_table_arn]
+  }
+
+  dynamic "statement" {
+    for_each = var.tf_state_kms_key_arn != "" ? [1] : []
+    content {
+      sid    = "AllowTerraformStateKmsReadOnly"
+      effect = "Allow"
+      actions = [
+        "kms:Decrypt",
+        "kms:DescribeKey",
+      ]
+      resources = [var.tf_state_kms_key_arn]
+    }
+  }
+}
+
+resource "aws_iam_policy" "tf_state_read" {
+  name        = "${var.name_prefix}-gha-tf-state-read"
+  description = "Read-only S3 remote state & DynamoDB locking access for PR Terraform plan runs"
+  policy      = data.aws_iam_policy_document.tf_state_read.json
+  tags        = var.tags
+}
+
+# Read-write remote state & DynamoDB lock access (strictly scoped to protected Apply role)
 data "aws_iam_policy_document" "tf_state_access" {
   statement {
     sid    = "AllowTerraformStateBucketList"
@@ -123,7 +177,7 @@ resource "aws_iam_role_policy_attachment" "plan_readonly" {
 
 resource "aws_iam_role_policy_attachment" "plan_state" {
   role       = aws_iam_role.terraform_plan.name
-  policy_arn = aws_iam_policy.tf_state_access.arn
+  policy_arn = aws_iam_policy.tf_state_read.arn
 }
 
 # ------------------------------------------------------------------------------

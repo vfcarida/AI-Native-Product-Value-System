@@ -22,7 +22,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
@@ -33,6 +32,9 @@ jobs:
   rds-snapshot:
     name: Create & Prune RDS Snapshot (${{ env.TARGET_ENV }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 45
     if: github.event_name == 'workflow_dispatch' || vars.AWS_ECS_DEPLOY_ROLE_ARN != ''
     steps:

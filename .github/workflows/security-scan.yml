@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,9 +20,12 @@ concurrency:
 
 jobs:
   trivy-container-scan:
-    name: Trivy Container Scan (App & Sandbox Images)
+    name: Trivy Container Scan (App, Web & Sandbox Images)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
@@ -32,7 +34,7 @@ jobs:
         run: docker build -t product-value-system:${{ github.sha }} .
 
       - name: Run Trivy vulnerability scan (SARIF)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'product-value-system:${{ github.sha }}'
           format: 'sarif'
@@ -42,13 +44,13 @@ jobs:
           trivyignores: '.trivyignore'
 
       - name: Upload Trivy SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3
         if: always()
         with:
           sarif_file: 'trivy-results.sarif'
 
       - name: Run Trivy vulnerability gate (CRITICAL & HIGH)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'product-value-system:${{ github.sha }}'
           format: 'table'
@@ -57,7 +59,7 @@ jobs:
           trivyignores: '.trivyignore'
           exit-code: '1'
 
-      - name: Build and scan sandbox Docker images
+      - name: Build and scan sandbox & web portal Docker images
         run: |
           docker build -t sandbox-python:${{ github.sha }} \
             -f deploy/docker/Dockerfile.sandbox-python deploy/docker
@@ -65,9 +67,20 @@ jobs:
             -f deploy/docker/Dockerfile.sandbox-typescript deploy/docker
           docker build -t agent-sandbox:${{ github.sha }} \
             -f docker/agent-sandbox/Dockerfile docker/agent-sandbox
+          docker build -t pvs-web:${{ github.sha }} -f web/Dockerfile ./web
+
+      - name: Scan Web Portal image with Trivy
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
+        with:
+          image-ref: 'pvs-web:${{ github.sha }}'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          trivyignores: '.trivyignore'
+          exit-code: '1'
 
       - name: Scan Python sandbox image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'sandbox-python:${{ github.sha }}'
           format: 'table'
@@ -77,7 +90,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan TypeScript sandbox image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'sandbox-typescript:${{ github.sha }}'
           format: 'table'
@@ -87,7 +100,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan Agent sandbox image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'agent-sandbox:${{ github.sha }}'
           format: 'table'
@@ -98,7 +111,7 @@ jobs:
 
       - name: Send Slack notification on security gate failure
         if: ${{ failure() && secrets.SLACK_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@v1.27.0
+        uses: slackapi/slack-github-action@37ebaef184d7626c5f204ab8d3baff4262dd30f0  # v1.27.0
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         with:
@@ -117,12 +130,24 @@ jobs:
             }
 
   snyk-dependency-scan:
-    name: Snyk & pip-audit Python Dependency Scan
+    name: Snyk, pip-audit & npm Dependency Scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+
+      - name: Audit Web Portal npm dependencies (HIGH/CRITICAL)
+        working-directory: web
+        run: npm audit --audit-level=high --omit=dev
 
       - name: Set up Python
         uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
@@ -141,7 +166,7 @@ jobs:
 
       - name: Run Snyk Python vulnerability scan (advisory)
         if: ${{ secrets.SNYK_TOKEN != '' }}
-        uses: snyk/actions/python@0.4.0
+        uses: snyk/actions/python@b98d498629f1c368650224d6d212bf7dfa89e4bf  # 0.4.0
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -149,7 +174,7 @@ jobs:
           args: --severity-threshold=high --file=requirements.lock --sarif-file-output=snyk.sarif
 
       - name: Upload Snyk SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3
         if: always() && hashFiles('snyk.sarif') != ''
         with:
           sarif_file: snyk.sarif
@@ -158,6 +183,8 @@ jobs:
     name: Generate SBOM (CycloneDX & SPDX)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
@@ -166,21 +193,21 @@ jobs:
         run: docker build -t product-value-system:${{ github.sha }} .
 
       - name: Generate CycloneDX SBOM with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2  # v0.28.0
         with:
           image-ref: 'product-value-system:${{ github.sha }}'
           format: 'cyclonedx'
           output: 'sbom-cyclonedx.json'
 
       - name: Generate SPDX SBOM with Syft
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610  # v0
         with:
           image: product-value-system:${{ github.sha }}
           format: spdx-json
           output-file: sbom-spdx.json
 
       - name: Upload SBOM artifacts (90-day retention)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808  # v4.3.6
         with:
           name: sbom-${{ github.sha }}
           path: |
@@ -190,7 +217,7 @@ jobs:
 
       - name: Attach SBOM artifacts to GitHub Release (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
         with:
           files: |
             sbom-cyclonedx.json
@@ -233,31 +260,35 @@ jobs:
           "
 
       - name: Upload license compliance report (90-day retention)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808  # v4.3.6
         with:
           name: license-report-${{ github.sha }}
           path: licenses.json
           retention-days: 90
 
   sast-scan:
-    name: CodeQL SAST (Python)
+    name: CodeQL SAST (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       actions: read
       contents: read
       security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ['python', 'javascript-typescript']
     steps:
       - name: Checkout code
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063  # v3
         with:
-          languages: python
+          languages: ${{ matrix.language }}
           queries: security-extended
 
       - name: Perform CodeQL SAST analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063  # v3
         with:
-          category: "/language:python"
+          category: "/language:${{ matrix.language }}"
