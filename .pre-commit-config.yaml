@@ -10,7 +10,7 @@ repos:
 
       - id: ruff-check
         name: Ruff Lint Gate
-        entry: ruff check src/ tests/ scripts/
+        entry: ruff check --line-length 100 src/ tests/ scripts/
         language: system
         pass_filenames: false
         types: [python]
@@ -37,5 +37,11 @@ repos:
       - id: drift-check
         name: Spec/Code Drift Detection
         entry: python scripts/pre-commit-drift-check.py
+        language: python
+        pass_filenames: false
+
+      - id: version-parity
+        name: Single-Source SemVer Version Parity
+        entry: python scripts/bump-version.py --check
         language: python
         pass_filenames: false

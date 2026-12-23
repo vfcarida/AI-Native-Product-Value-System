@@ -2,9 +2,9 @@
 # Portable, self-documenting developer workflow commands (GNU Make & BSD Make).
 # Run `make` or `make help` to list all available targets.
 
-.PHONY: help install install-poetry dev-setup test test-unit test-integration \
+.PHONY: help install dev-setup test test-unit test-integration \
 	test-integration-real test-all test-coverage test-platform watch-test lint format type-check \
-	validate-policies security-check security-scan security-scan-trivy \
+	validate-policies version-check security-check security-scan security-scan-trivy \
 	security-scan-snyk generate-sbom security-report license-check clean demo \
 	demo-greenfield demo-brownfield demo-custom docker-check docker-build \
 	docker-build-web docker-build-sandbox docker-run env-check build publish-test publish \
@@ -57,11 +57,6 @@ install: ## Install package and development dependencies (idempotent)
 	@$(PYTHON) -m pip install -e ".[dev]"
 	@printf "$(GREEN)✓ Installation complete$(NC)\n"
 
-install-poetry: ## Install dependencies using Poetry
-	@printf "$(BLUE)Installing dependencies with Poetry...$(NC)\n"
-	@poetry install
-	@printf "$(GREEN)✓ Poetry installation complete$(NC)\n"
-
 dev-setup: install ## Complete local development setup (install + .env + git hooks)
 	@printf "$(BLUE)Setting up development environment...$(NC)\n"
 	@if [ ! -f .env ] && [ -f .env.example ]; then \
@@ -109,15 +104,23 @@ test-coverage: ## Run tests with HTML and terminal coverage report
 	@$(PYTHON) -m pytest -m "not integration_real" --cov=product_value_system --cov-report=html --cov-report=term-missing
 	@printf "$(GREEN)✓ Coverage report generated in htmlcov/index.html$(NC)\n"
 
-watch-test: ## Watch for file changes and re-run tests automatically
+watch-test: ## Re-run unit tests on source/test changes (uses watchfiles if installed, else pytest --looponfail)
 	@printf "$(BLUE)Watching tests for changes...$(NC)\n"
-	@$(PYTHON) -m pytest_watch tests/
+	@if $(PYTHON) -c "import watchfiles" 2>/dev/null; then \
+		$(PYTHON) -m watchfiles "$(PYTHON) -m pytest tests/unit/ -q" src tests; \
+	else \
+		printf "$(YELLOW)Tip: install watchfiles (`pip install watchfiles`) for live reload; running single pass.$(NC)\n"; \
+		$(PYTHON) -m pytest tests/unit/ -q; \
+	fi
 
-lint: ## Run static linting (ruff) and type checking (mypy)
+lint: ## Run static linting (ruff --line-length 100) and type checking (mypy)
 	@printf "$(BLUE)Running linters (ruff + mypy)...$(NC)\n"
-	@$(PYTHON) -m ruff check src/ tests/ scripts/
+	@$(PYTHON) -m ruff check --line-length 100 src/ tests/ scripts/
 	@$(PYTHON) -m mypy src/
 	@printf "$(GREEN)✓ Linting and type checks passed$(NC)\n"
+
+version-check: ## Verify SemVer parity across pyproject, package.json, Helm Chart, and CITATION.cff
+	@$(PYTHON) scripts/bump-version.py --check
 
 format: ## Format Python code using ruff
 	@printf "$(BLUE)Formatting code...$(NC)\n"
@@ -167,7 +170,12 @@ security-report: docker-check ## Generate Trivy JSON scan and triage report via 
 
 license-check: ## Audit Python dependency licenses (blocks GPL/AGPL)
 	@printf "$(BLUE)Checking Python dependency licenses...$(NC)\n"
-	@$(PYTHON) -m piplicenses --format=markdown
+	@if $(PYTHON) -c "import piplicenses" 2>/dev/null; then \
+		$(PYTHON) -m piplicenses --format=markdown; \
+	else \
+		printf "$(RED)✗ pip-licenses is not installed. Run: $(PYTHON) -m pip install pip-licenses$(NC)\n"; \
+		exit 1; \
+	fi
 
 benchmark: ## Run performance benchmark tests
 	@printf "$(BLUE)Running performance benchmarks...$(NC)\n"
@@ -301,9 +309,14 @@ publish: build ## Upload distribution packages to production PyPI (with confirma
 		printf "$(YELLOW)Cancelled.$(NC)\n"; \
 	fi
 
-docs-serve: ## Serve project documentation locally
-	@printf "$(BLUE)Serving documentation at http://localhost:8000$(NC)\n"
-	@$(PYTHON) -m mkdocs serve
+docs-serve: ## Build and serve Sphinx project documentation locally with live reload
+	@printf "$(BLUE)Serving Sphinx documentation at http://127.0.0.1:8001$(NC)\n"
+	@if $(PYTHON) -c "import sphinx_autobuild" 2>/dev/null; then \
+		$(PYTHON) -m sphinx_autobuild docs docs/_build/html --port 8001; \
+	else \
+		printf "$(RED)✗ sphinx-autobuild is not installed. Run: $(PYTHON) -m pip install -e '.[docs]'$(NC)\n"; \
+		exit 1; \
+	fi
 
 clean: ## Remove build artifacts, caches, and temporary files (idempotent)
 	@printf "$(BLUE)Cleaning build artifacts and caches...$(NC)\n"

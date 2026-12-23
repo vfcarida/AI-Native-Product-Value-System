@@ -18,6 +18,23 @@ chmod +x "$HOOKS_DIR/pre-commit" || true
 chmod +x "$REPO_ROOT/scripts/pre-commit-secret-scan.py" || true
 
 echo "Pre-commit hook installed: $HOOKS_DIR/pre-commit"
+if command -v pre-commit >/dev/null 2>&1 && [ -f "$REPO_ROOT/.pre-commit-config.yaml" ]; then
+    echo "Tip: run 'pre-commit install' to also enable ruff, mypy, pvs doctor, and version-parity hooks."
+fi
+
+if [ "${1:-}" = "--with-commit-msg" ]; then
+    cat > "$HOOKS_DIR/commit-msg" <<'EOF'
+#!/usr/bin/env bash
+msg_file="$1"
+first_line="$(head -n 1 "$msg_file")"
+if ! echo "$first_line" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: .+'; then
+    echo "ERROR: Commit message must follow Conventional Commits 1.0.0 (e.g. 'feat(api): add route')." >&2
+    exit 1
+fi
+EOF
+    chmod +x "$HOOKS_DIR/commit-msg" || true
+    echo "Conventional Commits hook installed: $HOOKS_DIR/commit-msg"
+fi
 
 if [ ! -f "$REPO_ROOT/.secretignore" ]; then
     cat > "$REPO_ROOT/.secretignore" <<'EOF'

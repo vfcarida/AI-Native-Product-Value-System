@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    1-Click zero-Docker local launcher for the AI-Native Product Value Platform (v6.4.0).
+    1-Click zero-Docker local launcher for the AI-Native Product Value Platform.
 .DESCRIPTION
     Starts the persistent SQLite FastAPI Control Plane (uvicorn) and Next.js 15 Web Portal
     with BFF local dev login enabled, automatically forwarding any configured LLM API keys
@@ -35,7 +35,14 @@ $llmStatus = if ($env:ANTHROPIC_API_KEY -or $env:OPENAI_API_KEY -or $env:GOOGLE_
     "Deterministic Offline Mode (set ANTHROPIC_API_KEY / OPENAI_API_KEY / GOOGLE_API_KEY for live LLM)"
 }
 
-Write-Host "=== AI-Native Product Value Platform (v5.4.0) ===" -ForegroundColor Cyan
+$VersionFile = Join-Path $RepoRoot "src\product_value_system\__version__.py"
+$AppVersion = "dev"
+if (Test-Path $VersionFile) {
+    $verMatch = [regex]::Match((Get-Content -Raw -Path $VersionFile), '__version__\s*=\s*"([^"]+)"')
+    if ($verMatch.Success) { $AppVersion = $verMatch.Groups[1].Value }
+}
+
+Write-Host "=== AI-Native Product Value Platform (v$AppVersion) ===" -ForegroundColor Cyan
 Write-Host "  SQLite Persistence : $DbPath" -ForegroundColor Gray
 Write-Host "  LLM Mode           : $llmStatus" -ForegroundColor Gray
 Write-Host "  Control Plane API  : http://127.0.0.1:$ApiPort/docs" -ForegroundColor Green
