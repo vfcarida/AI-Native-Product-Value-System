@@ -16,8 +16,8 @@ def _read_project_version() -> str:
     pyproject = ROOT_DIR / "pyproject.toml"
     if pyproject.exists():
         data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-        return str(data.get("project", {}).get("version", "6.4.0"))
-    return "6.4.0"
+        return str(data.get("project", {}).get("version", "7.0.0"))
+    return "7.0.0"
 
 
 # -- Project information -----------------------------------------------------
@@ -52,8 +52,14 @@ exclude_patterns = [
     "Thumbs.db",
     ".DS_Store",
     # Exclude legacy standalone markdown guides outside the Sphinx toctree so
-    # strict `-W` builds remain focused on the Sphinx portal hierarchy.
-    "adr/**",
+    # strict `-W` builds remain focused on the Sphinx + Diátaxis hierarchy.
+    "adr/ADR-0001-*.md",
+    "adr/ADR-0002-*.md",
+    "adr/ADR-0003-*.md",
+    "adr/ADR-0004-*.md",
+    "adr/ADR-0005-*.md",
+    "adr/ADR-0006-*.md",
+    "adr/README.md",
     "adapters/**",
     "agents/**",
     "architecture/**",
@@ -73,7 +79,10 @@ exclude_patterns = [
     "orchestrator/**",
     "performance/**",
     "product/**",
-    "reference/**",
+    "reference/README.md",
+    "reference/api/**",
+    "reference/configuration/**",
+    "reference/schemas/**",
     "routing/**",
     "runbooks/**",
     "security/**",

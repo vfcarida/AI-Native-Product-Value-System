@@ -1,6 +1,6 @@
 # CLI Reference (`pvs`)
 
-**Entry Point**: [`src/product_value_system/cli/main.py`](../../../src/product_value_system/cli/main.py) (Phase-2 & diagnostics in [`commands_p2.py`](../../../src/product_value_system/cli/commands_p2.py))
+**Entry Point**: `src/product_value_system/cli/main.py` (Phase-2, AI Fabric & diagnostics in `src/product_value_system/cli/commands_p2.py`)
 
 ## Global Options
 
@@ -25,7 +25,7 @@
 ## Diagnostics, Control Plane, Governance, FinOps, Brownfield & DevX Subcommands
 
 ### `pvs doctor`
-Validate Python runtime, all 16 strict `config/*.yaml` Pydantic contracts, Cedar `PolicyEngine`, JSON schemas, and LLM provider environment readiness.
+Validate Python runtime, all 27 strict `config/*.yaml` Pydantic contracts, Cedar `PolicyEngine`, JSON schemas, and LLM provider environment readiness.
 ```bash
 pvs doctor [--repo-root .] [--json]
 ```
@@ -116,3 +116,7 @@ pvs validate <artifact_path> --type <problem|outcome|specification|evidence>
 | `pvs interview` | AI customer interview synthesis (EVO-022) | `pvs interview synthesize <transcript.vtt>` |
 | `pvs evidence` | Multi-source evidence synthesis (EVO-023) | `pvs evidence synthesize checkout --tickets <tickets.json>` |
 | `pvs worker` | Dedicated durable / Temporal.io worker process (v3.3) | `pvs worker --engine temporal --executor orchestrated --task-queue pvs-value-stream` |
+| `pvs mcp-serve` | Enterprise MCP JSON-RPC 2.0 server (`stdio` / `http`) | `pvs mcp-serve --transport stdio --progressive-only` |
+| `pvs readiness` | 7-pillar repository agent readiness grader (L1–L4) | `pvs readiness --path . --json` |
+| `pvs skill` | Context & Skills Registry (`list`, `lint`, `scan`, `eval`, `install`) | `pvs skill list` |
+| `pvs exec` | Headless BYO agent harness federation (`pvs-native`, `claude-code`, `codex`, `cursor-cli`, `antigravity`) | `pvs exec --harness pvs-native --task "Verify readiness" --dry-run --json` |

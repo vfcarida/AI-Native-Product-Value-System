@@ -59,9 +59,12 @@ def test_visual_evidence_bundler_generates_sha256_svg_and_png_pr_evidence() -> N
         viewport="1440x900",
     )
     assert ok_bundle.status == "passed"
+    assert ok_bundle.capture_mode == "synthetic_preview"
+    assert ok_bundle.to_dict()["capture_mode"] == "synthetic_preview"
     assert ok_bundle.preview_data_uri.startswith("data:image/svg+xml;base64,")
     assert len(ok_bundle.sha256) == 24
     assert "Visual Proof Evidence" in ok_bundle.evidence_markdown
+    assert "synthetic_preview" in ok_bundle.evidence_markdown
     assert ok_bundle.to_dict()["console_error_count"] == 0
 
     fail_bundle = bundler.capture_bundle(
@@ -72,6 +75,8 @@ def test_visual_evidence_bundler_generates_sha256_svg_and_png_pr_evidence() -> N
         screenshot_png_bytes=b"\x89PNG\r\n\x1a\nfake",
     )
     assert fail_bundle.status == "failed"
+    assert fail_bundle.capture_mode == "live_playwright_png"
+    assert fail_bundle.to_dict()["capture_mode"] == "live_playwright_png"
     assert fail_bundle.preview_data_uri.startswith("data:image/png;base64,")
 
 

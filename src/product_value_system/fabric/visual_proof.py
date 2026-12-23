@@ -42,6 +42,7 @@ class VisualProofBundle:
     summary: str
     sha256: str
     evidence_markdown: str
+    capture_mode: str = "synthetic_preview"  # live_playwright_png | synthetic_preview
     captured: bool = True
     captured_at: str = field(default_factory=_now_iso)
 
@@ -52,6 +53,7 @@ class VisualProofBundle:
             "mission_id": self.mission_id,
             "milestone_id": self.milestone_id,
             "captured": self.captured,
+            "capture_mode": self.capture_mode,
             "kind": self.kind,
             "route_tested": self.route_tested,
             "viewport": self.viewport,
@@ -96,7 +98,7 @@ def _render_evidence_svg_uri(
         f"Assertions: {passed_checks}/{total_checks} passed · Console Errors: {console_errors}"
         "</text>"
         '<text x="20" y="122" fill="#94a3b8" font-family="monospace" font-size="11">'
-        "Playwright Evidence Bundle · Zero-PII · SHA-256 Anchored</text>"
+        "Synthetic Preview Card · Zero-PII · SHA-256 Anchored</text>"
         "</svg>"
     )
     encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
@@ -109,6 +111,7 @@ def _build_pr_evidence_markdown(
     route_tested: str,
     viewport: str,
     status: str,
+    capture_mode: str,
     checks: Sequence[dict[str, Any]],
     console_errors: Sequence[str],
     failed_requests: Sequence[dict[str, Any]],
@@ -118,7 +121,10 @@ def _build_pr_evidence_markdown(
     """Format a GitHub Draft PR-ready Markdown evidence section."""
     lines = [
         f"### Visual Proof Evidence (`{proof_id}`)",
-        f"- **Route**: `{route_tested}` · **Viewport**: `{viewport}` · **Status**: `{status}`",
+        (
+            f"- **Route**: `{route_tested}` · **Viewport**: `{viewport}` · "
+            f"**Status**: `{status}` · **Capture Mode**: `{capture_mode}`"
+        ),
         (
             f"- **Console Errors**: `{len(console_errors)}` · "
             f"**Failed Requests**: `{len(failed_requests)}`"
@@ -186,6 +192,7 @@ class VisualEvidenceBundler:
         if screenshot_png_bytes:
             b64_png = base64.b64encode(screenshot_png_bytes).decode("ascii")
             preview_uri = f"data:image/png;base64,{b64_png}"
+            capture_mode = "live_playwright_png"
         else:
             preview_uri = _render_evidence_svg_uri(
                 route_tested=route_tested,
@@ -195,6 +202,7 @@ class VisualEvidenceBundler:
                 total_checks=len(normalized_checks),
                 console_errors=len(console_errors),
             )
+            capture_mode = "synthetic_preview"
 
         digest_source = json.dumps(
             {
@@ -203,6 +211,7 @@ class VisualEvidenceBundler:
                 "route_tested": route_tested,
                 "viewport": viewport,
                 "status": status,
+                "capture_mode": capture_mode,
                 "checks": list(normalized_checks),
                 "console_errors": list(console_errors),
                 "failed_requests": list(failed_requests),
@@ -211,8 +220,13 @@ class VisualEvidenceBundler:
         ).encode("utf-8")
         digest = hashlib.sha256(digest_source).hexdigest()[:24]
 
+        mode_label = (
+            "Live Playwright PNG"
+            if capture_mode == "live_playwright_png"
+            else "Synthetic Preview Card"
+        )
         summary = (
-            f"Playwright Visual Proof {status.upper()} on {route_tested} ({viewport}) · "
+            f"Visual Proof ({mode_label}) {status.upper()} on {route_tested} ({viewport}) · "
             f"{passed_count}/{len(normalized_checks)} checks · "
             f"{len(console_errors)} console errors · sha256:{digest[:12]}"
         )
@@ -221,6 +235,7 @@ class VisualEvidenceBundler:
             route_tested=route_tested,
             viewport=viewport,
             status=status,
+            capture_mode=capture_mode,
             checks=normalized_checks,
             console_errors=console_errors,
             failed_requests=failed_requests,
@@ -243,6 +258,7 @@ class VisualEvidenceBundler:
             summary=summary,
             sha256=digest,
             evidence_markdown=md,
+            capture_mode=capture_mode,
         )
 
 

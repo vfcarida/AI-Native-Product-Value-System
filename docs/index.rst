@@ -61,6 +61,18 @@ Core entry points across all 7 platform layers:
 
    getting-started
    installation
+   tutorials/quickstart
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Diátaxis Guides & ADRs
+
+   how-to/enterprise-sso-rls
+   reference/cli/commands
+   explanation/architecture-and-open-core
+   adr/ADR-0007-unified-asyncpg-and-force-rls
+   adr/ADR-0008-zero-trust-bff-aead-and-least-agency
+   adr/ADR-0009-open-core-protocol-seams
 
 .. toctree::
    :maxdepth: 2

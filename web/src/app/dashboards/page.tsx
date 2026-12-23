@@ -474,7 +474,7 @@ export default function MyWorkAndDashboardsPage() {
           />
           <button
             type="submit"
-            disabled={buildingWidget || !aiPrompt.trim()}
+            disabled={buildingWidget || !activeDash || !aiPrompt.trim()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />

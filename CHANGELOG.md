@@ -5,6 +5,55 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [7.0.0] - 2026-12-23
+
+### Security
+
+- **BREAKING — Zero-Trust Fail-Closed Web BFF & AEAD Session Cookies (`web/src/lib/auth/`, `web/src/app/api/proxy/`)**:
+  - Replaced plaintext HMAC session cookies with **AES-256-GCM AEAD** (`v2.<iv>.<ct>.<tag>`) cookies; legacy unsigned/plaintext cookies are rejected.
+  - Hardened `/api/proxy/[...path]` to fail closed with `HTTP 401` when unauthenticated (even if `PVS_API_KEY` is configured), permitting only credential-free `GET /health/*` probes.
+  - Enforced OIDC `id_token` JWKS (`RS256`/`ES256`) signature, `iss`, `aud`, `exp`, and PKCE `nonce` validation, exact OIDC group matching (eliminating substring privilege escalation), fail-closed Same-Origin CSRF validation, untrusted `x-forwarded-host` rejection, open-redirect normalization, and Next.js 15 hardened CSP + HSTS middleware.
+- **BREAKING — DNS-Resolved SSRF Guard & Least-Agency HITL Separation (`security/network_guard.py`, `security/capability_guard.py`, `api/routes/`)**:
+  - Added DNS-resolution IP validation blocking loopback, RFC1918, link-local, and cloud metadata (`169.254.0.0/16`) across webhooks, Ocean pull, and self-service backends.
+  - Enforced server-side `approver != requester` separation of duties across REST and ChatOps HITL webhooks (`POST /api/v1/fabric/chatops/webhook`), universal Cedar authorization across MCP and harness tool invocations, and CaMeL-inspired runtime taint guards (`security/capability_guard.py`).
+- **BREAKING — Fail-Closed PostgreSQL 16 `FORCE ROW LEVEL SECURITY` Across 51 Tables (`alembic/versions/017_force_rls_all_tenant_tables.py`)**:
+  - Added Alembic migration `017` (`ab1234567890`) enforcing `FORCE ROW LEVEL SECURITY` and `NULLIF(current_setting('app.current_tenant', true), '')` predicates across all **51** multi-tenant tables (including `audit_logs`, `squads`, `repositories`, `finops_*`, `feature_flags`, and Wave 17–19 tables).
+- **Supply Chain & IaC Hardening (`.github/workflows/`, `deploy/`, `SECURITY.md`)**:
+  - Pinned 100% of external GitHub Actions across all 24 workflow files to immutable 40-character commit SHAs, restricted top-level workflow `permissions:` to read-only, removed `pull_request_target`, added OpenSSF Scorecard, JavaScript/TypeScript CodeQL, `web/Dockerfile` Trivy + `npm audit`, and SHA-256 verified binary downloads (`kubeconform`, `k6`, `istio`).
+  - Hardened Compose staging (`docker-compose.dev.yml` split), Helm zero-trust `NetworkPolicy` (`allowedCidrs` + IMDS exclusion) and explicit `secretKeyRef` env vars, Terraform read-only PR plan state, and unified canonical root `SECURITY.md`.
+
+### Added
+
+- **Open-Core Protocol Seams (`src/product_value_system/core/ports.py`, `docs/adr/ADR-0007..0009`)**:
+  - Introduced pure-stdlib `AuthPort`, `PolicyPort`, `AuditPort`, and `EditionConfig` protocols wired into `create_production_app(...)` with community defaults and MADR 4.0 decision records (`ADR-0007`–`ADR-0009`).
+- **Real `src/` Agent CI Eval Gate, Binary Judges, RAG IR Metrics & OTel GenAI (`evaluation/`, `observability/`, `tests/eval/`)**:
+  - Added `tests/eval/test_src_agent_eval_gate.py` exercising real `DiscoveryAgent`, `SpecificationAgent`, `ArchitectureReviewAgent`, and `SecurityReviewAgent` through `ModelGateway` + `SchemaValidator` + Husain-Shankar binary calibrated judges (`evaluation/binary_judge.py`) and RAG IR metrics (`evaluation/rag_metrics.py`).
+  - Added OTel GenAI `gen_ai.provider.name` instrumentation in `ModelGateway` and `ToolRegistry` with privacy-first default `capture_message_content=False`, plus DORA 5th metric `deployment_rework_rate`.
+- **Single-Source SemVer CLI, Windows Bootstrap & Diátaxis Visual Docs (`scripts/bump-version.py`, `scripts/setup_dev_env.ps1`, `docs/assets/`, `GOVERNANCE.md`)**:
+  - Added atomic `scripts/bump-version.py`, native PowerShell bootstrap `scripts/setup_dev_env.ps1`, accessible SVG architecture/flow visual assets, Diátaxis guides wired into Sphinx+MyST (`-W` zero warnings), canonical root `GOVERNANCE.md`, and expanded `web/` Vitest + Playwright E2E route coverage.
+
+### Changed
+
+- **Unified PostgreSQL `asyncpg` Pool & Redis Multi-Pod Coordination (`persistence/`, `fabric/`, `security/rate_limiter.py`)**:
+  - Migrated all 5 Wave 17–19 Postgres stores from `psycopg_pool` onto the shared `asyncpg` `PostgresDatabase` pool.
+  - Upgraded `DistributedRateLimiter` to atomic Redis Lua sliding-window `EVAL` with LRU fallback, wired Redis pub/sub fan-out for Mission Collaboration and IDP event streams, and added Redis `SET NX EX` leader election to `IDPBackgroundScheduler`.
+- **Architecture Boundaries & Legacy Consolidation (`evaluation/redteam_runner.py`, `tests/architecture/test_import_boundaries.py`)**:
+  - Extracted `AgenticRedTeamRunner` from `security/` to `evaluation/` (preserving backward-compatible lazy export), removed deprecated `secret_detection.py` usage in `output_sanitization.py`, and reduced bidirectional package import cycles from `17` to `11` with an automated CI ratchet (`<= 13`).
+- **CI Quality Enforcement & Visual Proof Honesty (`pyproject.toml`, `Makefile`, `fabric/visual_proof.py`)**:
+  - Enabled branch coverage (`--cov-fail-under=75` repo-wide, `>=85%` on critical security/auth/policy modules), expanded Ruff rules (`B`, `UP`), pinned `mutmut>=2.4.4,<3.0`, and added explicit `VisualProofBundle.capture_mode` (`"live_playwright_png"` vs `"synthetic_preview"`).
+
+### Fixed
+
+- Fixed clean-venv `[dev]` / `[api]` installation extras while preserving Slim ASGI Boot (`0` eager ML imports), removed dead `Makefile` targets (`mkdocs`/`poetry`/`pytest_watch`), synchronized `web/package-lock.json`, and fixed `validation/baseline.py` `gen_ai.usage.cost_usd` cost attribution.
+
+### Migration Guide (`v6.4.0 -> v7.0.0`)
+
+1. **Database**: Run `alembic upgrade head` (target head `ab1234567890`) using a non-superuser `NOBYPASSRLS` application role; every query must execute inside a tenant-bound session (`app.current_tenant`).
+2. **Web BFF**: Set `PVS_WEB_SESSION_SECRET` (32+ hex bytes) and `PVS_WEB_PUBLIC_ORIGIN` in production; existing browser sessions will re-authenticate to receive AES-256-GCM `v2.` cookies.
+3. **ChatOps / HITL**: Configure `PVS_CHATOPS_SIGNING_SECRET` (or Slack/GitHub webhook secrets) and ensure approvers use distinct user identities from run requesters.
+
 ## [6.4.0] - 2026-12-23
 
 ### Changed & Added (Wave 23 — Zero Grade-E Debt, PG16 30-Table RLS & Day-2 Operations Verification Kit)

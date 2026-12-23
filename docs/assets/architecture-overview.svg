@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" width="1120" height="430" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">AI-Native Product Value System v7.0.0 — Zero-Trust Agentic IDP Architecture</title>
+  <desc id="arch-desc">Four-plane architecture showing the Next.js 15 Zero-Token BFF Portal, FastAPI Control Plane with Cedar Policy and Open-Core Ports, Durable Execution Plane with gVisor Sandboxes, and PostgreSQL 16 FORCE RLS plus Redis and OTel GenAI Observability.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#111c33"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .title { font: 700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .sub { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .plane { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing: 0.06em; }
+      .card-title { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f1f5f9; }
+      .card-body { font: 400 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #cbd5e1; }
+      .badge { font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e2e8f0; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="430" rx="14" fill="url(#bg)" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="38" class="title">AI-Native Product Value System v7.0.0 — Deterministic Agentic IDP Control Plane</text>
+  <text x="28" y="58" class="sub">Apache-2.0 Open Core · Zero-Token AEAD BFF · Cedar 25/25 Policy · 51-Table PostgreSQL 16 FORCE RLS · gVisor Sandboxes · OTel GenAI</text>
+
+  <!-- Plane 1: Portal & BFF -->
+  <rect x="24" y="78" width="248" height="260" rx="10" fill="#13203b" stroke="#38bdf8" stroke-width="1.4"/>
+  <text x="38" y="100" class="plane" fill="#38bdf8">1. WEB PORTAL &amp; ZERO-TOKEN BFF</text>
+
+  <rect x="38" y="114" width="220" height="72" rx="8" fill="#0f172a" stroke="#1e3a5f"/>
+  <text x="50" y="135" class="card-title">Next.js 15 Standalone (27 Routes)</text>
+  <text x="50" y="153" class="card-body">Dashboards · Specs · Missions</text>
+  <text x="50" y="169" class="card-body">Catalog · FinOps · AG-UI SSE</text>
+
+  <rect x="38" y="198" width="220" height="72" rx="8" fill="#0f172a" stroke="#1e3a5f"/>
+  <text x="50" y="219" class="card-title">Fail-Closed Auth &amp; Proxy BFF</text>
+  <text x="50" y="237" class="card-body">AES-256-GCM HttpOnly Cookies</text>
+  <text x="50" y="253" class="card-body">OIDC PKCE + JWKS · Strict CSRF</text>
+
+  <rect x="38" y="282" width="220" height="42" rx="8" fill="#0f172a" stroke="#1e3a5f"/>
+  <text x="50" y="301" class="card-title">CLI &amp; External Triggers</text>
+  <text x="50" y="316" class="card-body">pvs (29 cmds) · GitHub · Slack</text>
+
+  <!-- Plane 2: Control Plane -->
+  <rect x="296" y="78" width="276" height="260" rx="10" fill="#171f3a" stroke="#818cf8" stroke-width="1.4"/>
+  <text x="310" y="100" class="plane" fill="#818cf8">2. FASTAPI CONTROL PLANE (166 PATHS)</text>
+
+  <rect x="310" y="114" width="248" height="72" rx="8" fill="#0f172a" stroke="#312e81"/>
+  <text x="322" y="135" class="card-title">Open-Core Protocol Seams</text>
+  <text x="322" y="153" class="card-body">core/ports.py (Pure Stdlib)</text>
+  <text x="322" y="169" class="card-body">AuthPort · PolicyPort · AuditPort</text>
+
+  <rect x="310" y="198" width="248" height="72" rx="8" fill="#0f172a" stroke="#312e81"/>
+  <text x="322" y="219" class="card-title">Least-Agency Security Gates</text>
+  <text x="322" y="237" class="card-body">Cedar 25/25 · Dual-HITL Quorum</text>
+  <text x="322" y="253" class="card-body">CaMeL Taint · DNS SSRF Guard</text>
+
+  <rect x="310" y="282" width="248" height="42" rx="8" fill="#0f172a" stroke="#312e81"/>
+  <text x="322" y="301" class="card-title">AI Fabric Loops 1-5 &amp; MCP/A2A</text>
+  <text x="322" y="316" class="card-body">AST Guards · Shadow Parity · Eval</text>
+
+  <!-- Plane 3: Durable Execution & Model Gateway -->
+  <rect x="596" y="78" width="248" height="260" rx="10" fill="#14292a" stroke="#34d399" stroke-width="1.4"/>
+  <text x="610" y="100" class="plane" fill="#34d399">3. EXECUTION &amp; MODEL GATEWAY</text>
+
+  <rect x="610" y="114" width="220" height="72" rx="8" fill="#0f172a" stroke="#065f46"/>
+  <text x="622" y="135" class="card-title">ModelGateway &amp; FinOps</text>
+  <text x="622" y="153" class="card-body">Thompson Bandit + L1-L4 Cache</text>
+  <text x="622" y="169" class="card-body">Hard Caps (402) · 6 Providers</text>
+
+  <rect x="610" y="198" width="220" height="72" rx="8" fill="#0f172a" stroke="#065f46"/>
+  <text x="622" y="219" class="card-title">Durable Workers &amp; Harness</text>
+  <text x="622" y="237" class="card-body">Temporal.io / Local · Saga LIFO</text>
+  <text x="622" y="253" class="card-body">BYO Harness Federation (5)</text>
+
+  <rect x="610" y="282" width="220" height="42" rx="8" fill="#0f172a" stroke="#065f46"/>
+  <text x="622" y="301" class="card-title">Zero-Trust Kernel Sandbox</text>
+  <text x="622" y="316" class="card-body">gVisor runsc · Seccomp · No-IMDS</text>
+
+  <!-- Plane 4: Persistence & Observability -->
+  <rect x="868" y="78" width="228" height="260" rx="10" fill="#281d18" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="882" y="100" class="plane" fill="#fbbf24">4. DATA, REDIS &amp; TELEMETRY</text>
+
+  <rect x="882" y="114" width="200" height="72" rx="8" fill="#0f172a" stroke="#78350f"/>
+  <text x="894" y="135" class="card-title">PostgreSQL 16 (asyncpg)</text>
+  <text x="894" y="153" class="card-body">51 Tables FORCE RLS</text>
+  <text x="894" y="169" class="card-body">18 Alembic · pgvector HNSW</text>
+
+  <rect x="882" y="198" width="200" height="72" rx="8" fill="#0f172a" stroke="#78350f"/>
+  <text x="894" y="219" class="card-title">Redis Multi-Pod Sync</text>
+  <text x="894" y="237" class="card-body">Atomic Lua Rate Limiter</text>
+  <text x="894" y="253" class="card-body">SSE Pub/Sub · Leader Lock</text>
+
+  <rect x="882" y="282" width="200" height="42" rx="8" fill="#0f172a" stroke="#78350f"/>
+  <text x="894" y="301" class="card-title">OTel GenAI &amp; DORA/SPACE</text>
+  <text x="894" y="316" class="card-body">gen_ai.provider.name · Audit</text>
+
+  <!-- Flow Arrows -->
+  <line x1="272" y1="208" x2="294" y2="208" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="572" y1="208" x2="594" y2="208" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="844" y1="208" x2="866" y2="208" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Bottom Metrics Strip -->
+  <rect x="24" y="356" width="1072" height="52" rx="8" fill="#0f172a" stroke="#334155"/>
+  <text x="44" y="386" class="badge">VERIFIED v7.0.0 POSTURE:</text>
+  <text x="232" y="386" class="card-body">47 Packages · 27 Config Contracts · 51 FORCE RLS Tables · 25/25 Cedar Parity · 0 Grade-E Hotspots · $0 Offline Quickstart</text>
+</svg>

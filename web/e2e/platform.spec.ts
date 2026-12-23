@@ -9,7 +9,7 @@ async function signInLocalDev(page: Page, startPath = "/dashboards"): Promise<vo
     return;
   }
 
-  await page.getByRole("button", { name: "Local Dev Session" }).click();
+  await page.getByRole("button", { name: "Local Dev Session", exact: true }).click();
   const modal = page.getByRole("dialog", { name: /Local Developer Session/i });
   await expect(modal).toBeVisible();
   await modal.getByRole("button", { name: "Start Session" }).click();
@@ -112,6 +112,7 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
 
   test("04 — Dashboards Natural-Language AI Widget Builder", async ({ page }) => {
     await signInLocalDev(page, "/dashboards");
+    await expect(page.getByTestId("my-work-waiting")).toBeVisible();
 
     const promptInput = page.getByLabel("Ask AI to build a dashboard widget");
     await promptInput.fill("Add a donut chart of AI Agent Governance scorecard");
@@ -580,5 +581,40 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await mobileBtn.click();
     await expect(mobileBtn).toHaveAttribute("aria-expanded", "true");
     await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("17 — v7.0.0: Smoke Navigation Across Remaining Core Portal Routes (Zero Console Errors)", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/dashboards");
+
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.message);
+    });
+
+    const routes = [
+      "/",
+      "/approvals",
+      "/catalog",
+      "/discovery",
+      "/experiments",
+      "/finops",
+      "/flags",
+      "/memory",
+      "/simulations",
+    ];
+    for (const route of routes) {
+      await page.goto(route);
+      await expect(page.locator("main#main-content")).toBeVisible();
+      await expect(page.getByTestId("control-plane-health")).toContainText("Control Plane Ready");
+    }
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
   });
 });

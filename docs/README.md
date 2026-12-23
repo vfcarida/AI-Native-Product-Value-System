@@ -1,8 +1,9 @@
-# Documentation Hub — AI-Native Product Value System (v4.27.1)
+# Documentation Hub — AI-Native Product Value System (v7.0.0)
 
 Organized following the **Diátaxis** documentation framework (Tutorials, How-To Guides, Reference, and Architecture/Explanations).
 
 ## 1. Getting Started & Tutorials
+- [2-Minute Quickstart Tutorial](tutorials/quickstart.md)
 - [Repository Overview & Quick Start](../README.md)
 - [Developer Onboarding Hub (< 1 Day Path, W8-04)](onboarding/index.md) · [Dev Environment Setup](onboarding/dev_environment_setup.md) · [Architecture Walkthrough](onboarding/architecture_walkthrough.md) · [First Contribution](onboarding/first_contribution.md) · [Day-1 Checklist](onboarding/checklist.md)
 - [Zero-Cost Showcases ($0 FinOps, Brownfield, DevX)](../examples/showcases/README.md)
@@ -20,12 +21,14 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Test Suite & 4-Tier Verification Guide](../tests/README.md)
 
 ## 2. Architecture & Design Decisions
+- [Architecture, Security Invariants & Open-Core Seams](explanation/architecture-and-open-core.md)
 - [System Architecture](ARCHITECTURE.md)
 - [C4, Sequence & Trust-Boundary Diagrams](architecture/DIAGRAMS.md)
-- [Architecture Decision Records (`ADR-0001`–`ADR-0006`)](adr/README.md)
+- [Architecture Decision Records (`ADR-0001`–`ADR-0009`)](adr/README.md)
 - [Empirical Benchmarks ($0 Reproducible Suite)](BENCHMARKS.md)
 
 ## 3. How-To Guides
+- [Enterprise OIDC PKCE, PostgreSQL 16 FORCE RLS & Redis](how-to/enterprise-sso-rls.md)
 - [How-To Index](howto/README.md)
 - [Create a Custom Agent](howto/create-custom-agent.md)
 - [Define Cedar Authorization Policies](howto/define-policies.md)
@@ -44,11 +47,11 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 ## 4. Reference
 - [Sphinx Auto-Generated API Portal Homepage (`docs/index.rst`, W8-01)](index.rst) · [API Layer Index](api/index.rst) · [5-Minute Quickstart](getting-started.rst) · [52 Executable Examples](examples_index.rst) · [Integration Guides](guides/index.rst)
 - [API, Package & Contract Reference Index](reference/README.md)
-- [All 25 `pvs` CLI Commands](reference/cli/commands.md)
+- [All 29 `pvs` CLI Commands](reference/cli/commands.md)
 - [Environment Variables Reference](reference/configuration/environment-variables.md)
 
 ## 5. Security, Governance & Compliance
-- [Security Policy & Hardening Posture](SECURITY.md)
+- [Canonical Security Policy & Hardening Posture](../SECURITY.md)
 - [Threat Model (OWASP LLM & Agentic Top 10)](THREAT_MODEL.md)
 - [SOC2 Compliance Controls](compliance/soc2-controls.md)
 - [GDPR Compliance & Data Subject Rights](compliance/gdpr-compliance.md)
@@ -87,6 +90,6 @@ Organized following the **Diátaxis** documentation framework (Tutorials, How-To
 - [Code Complexity, SQALE Debt & Mutation Testing (W8-03)](metrics/index.md) · [Complexity Guide](metrics/complexity_guide.md) · [Mutation Testing](metrics/mutation_testing_guide.md) · [Refactoring Playbook](metrics/refactoring_playbook.md) · [Quality Gates Policy](metrics/quality_gates.md)
 
 ## 7. Community, Governance & Maintainers (W8-05)
-- [Contributing Guidelines](../CONTRIBUTING.md) · [Code of Conduct (CC 2.1)](../CODE_OF_CONDUCT.md) · [Governance Model](../.github/GOVERNANCE.md) · [Academic Citation (`CITATION.cff`)](../CITATION.cff)
+- [Contributing Guidelines](../CONTRIBUTING.md) · [Code of Conduct (CC 2.1)](../CODE_OF_CONDUCT.md) · [Governance Model](../GOVERNANCE.md) · [Academic Citation (`CITATION.cff`)](../CITATION.cff)
 - [Community Hub](community/index.md) · [Communication](community/communication.md) · [Recognition](community/recognition.md) · [Enforcement](community/code_of_conduct_enforcement.md) · [RFC Template](community/rfc_template.md) · [FAQ](community/faq.md) · [Meeting Notes](community/meeting_notes/README.md)
 - [Maintainer Hub](maintainers/index.md) · [Review Guidelines](maintainers/review_guidelines.md) · [Release Process & Zenodo DOI](maintainers/release_process.md) · [Triage Guide](maintainers/triage_guide.md) · [Maintainer Onboarding](maintainers/onboarding.md) · [Security Response](maintainers/security_response.md)
