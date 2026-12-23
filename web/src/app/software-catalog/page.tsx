@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -31,6 +32,7 @@ const PILL_COLORS: Record<string, string> = {
 };
 
 export default function SoftwareCatalogPage() {
+  const { t } = useLocale();
   const { openCopilot, sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -168,10 +170,9 @@ export default function SoftwareCatalogPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Boxes className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Software Catalog (Context Lake)
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Boxes className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.software_catalog.title")}</h1>
           <p className="text-sm text-slate-400">
             Fonte única de verdade multi-blueprint com propriedades computadas (Mirror,
             Calculation, Aggregation), TTL efêmero e ações Day-2 integradas.

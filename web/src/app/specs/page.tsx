@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -70,6 +71,7 @@ function scoreBarColor(score: number): string {
 }
 
 export default function SpecStudioPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, initiatives, openCopilot, sessionVersion } =
     usePortalSession();
   const { pushToast } = useToast();
@@ -469,10 +471,9 @@ export default function SpecStudioPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <FileText className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Spec Studio & Architecture Decisions (ADRs)
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <FileText className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.specs.title")}</h1>
           <p className="text-sm text-slate-400">
             Co-autoria de especificações executáveis (PM + Designer + Engenheiros) com
             score 0–100, Revisão Independente de 4 Agentes e decomposição 1-click no Board.

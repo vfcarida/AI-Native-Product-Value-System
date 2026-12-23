@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -215,6 +216,7 @@ function DroppableBoardColumn({
 }
 
 export default function ProductDeliveryBoardPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, initiatives, openCopilot, sessionVersion } =
     usePortalSession();
   const { pushToast } = useToast();
@@ -454,10 +456,9 @@ export default function ProductDeliveryBoardPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Kanban className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Product Delivery Board
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Kanban className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.board.title")}</h1>
           <p className="text-sm text-slate-400">
             Kanban unificado de 8 estágios (Discovery → Measuring) com drag-and-drop,
             atribuição a humanos ou agentes autônomos e sync bidirecional Linear/Jira/GitHub.

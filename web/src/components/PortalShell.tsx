@@ -42,7 +42,7 @@ import {
   Zap,
 } from "lucide-react";
 import { CopilotDrawer } from "@/components/CopilotDrawer";
-import { useLocale } from "@/components/LocaleProvider";
+import { useLocale, type TranslationKey } from "@/components/LocaleProvider";
 import { SpotlightModal } from "@/components/SpotlightModal";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi, subscribeIdpEvents } from "@/lib/api/client";
@@ -56,38 +56,38 @@ type PersonaFocus = "all" | "product" | "engineering" | "governance";
 
 interface NavItem {
   href: string;
-  label: string;
+  labelKey: TranslationKey;
   icon: React.ComponentType<{ className?: string }>;
   group: "studio" | "discover" | "build" | "govern";
   focus: PersonaFocus[];
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboards", label: "My Work & Dashboards", icon: LayoutGrid, group: "studio", focus: ["all", "product", "engineering", "governance"] },
-  { href: "/studio", label: "Product Studio", icon: Sparkles, group: "studio", focus: ["all", "product", "engineering", "governance"] },
-  { href: "/software-catalog", label: "Software Catalog", icon: Boxes, group: "discover", focus: ["all", "engineering", "governance"] },
-  { href: "/blueprints", label: "Blueprints & Model", icon: GitFork, group: "discover", focus: ["all", "engineering", "governance"] },
-  { href: "/scorecards", label: "Scorecards & Campaigns", icon: Award, group: "govern", focus: ["all", "engineering", "governance"] },
-  { href: "/self-service", label: "Self-Service Hub", icon: Zap, group: "build", focus: ["all", "product", "engineering"] },
-  { href: "/automations", label: "Workflows & Automations", icon: Cpu, group: "build", focus: ["all", "engineering"] },
-  { href: "/integrations", label: "Integrations & Exporters", icon: Plug, group: "discover", focus: ["all", "engineering", "governance"] },
-  { href: "/discovery", label: "Discovery & OST", icon: Compass, group: "discover", focus: ["all", "product"] },
-  { href: "/simulations", label: "Digital Twin Lab", icon: Users, group: "discover", focus: ["all", "product"] },
-  { href: "/experiments", label: "Experiments A/B", icon: FlaskConical, group: "discover", focus: ["all", "product", "engineering"] },
-  { href: "/memory", label: "Memory & Graph", icon: Brain, group: "discover", focus: ["all", "product", "engineering"] },
-  { href: "/specs", label: "Spec Studio & ADRs", icon: FileText, group: "build", focus: ["all", "product", "engineering"] },
-  { href: "/board", label: "Delivery Board", icon: Kanban, group: "build", focus: ["all", "product", "engineering"] },
-  { href: "/missions", label: "Mission Control", icon: Rocket, group: "build", focus: ["all", "engineering"] },
-  { href: "/runs/new", label: "Run Launcher", icon: PlayCircle, group: "build", focus: ["all", "engineering"] },
-  { href: "/approvals", label: "HITL Approvals", icon: CheckSquare, group: "build", focus: ["all", "engineering", "governance"] },
-  { href: "/fabric", label: "AI Fabric", icon: Cpu, group: "build", focus: ["all", "engineering"] },
-  { href: "/registry", label: "Skills & MCP Registry", icon: Package, group: "build", focus: ["all", "engineering", "governance"] },
-  { href: "/flags", label: "Feature Flags", icon: Flag, group: "build", focus: ["all", "product", "engineering"] },
-  { href: "/outcomes", label: "Outcomes & ROI", icon: TrendingUp, group: "govern", focus: ["all", "product", "governance"] },
-  { href: "/", label: "Squad Pulse", icon: LayoutDashboard, group: "govern", focus: ["all", "engineering", "governance"] },
-  { href: "/catalog", label: "Squads & Repos", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
-  { href: "/finops", label: "FinOps & Budgets", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
-  { href: "/governance", label: "Governance & Audit", icon: ShieldCheck, group: "govern", focus: ["all", "governance"] },
+  { href: "/dashboards", labelKey: "nav.item.dashboards", icon: LayoutGrid, group: "studio", focus: ["all", "product", "engineering", "governance"] },
+  { href: "/studio", labelKey: "nav.item.studio", icon: Sparkles, group: "studio", focus: ["all", "product", "engineering", "governance"] },
+  { href: "/software-catalog", labelKey: "nav.item.software_catalog", icon: Boxes, group: "discover", focus: ["all", "engineering", "governance"] },
+  { href: "/blueprints", labelKey: "nav.item.blueprints", icon: GitFork, group: "discover", focus: ["all", "engineering", "governance"] },
+  { href: "/scorecards", labelKey: "nav.item.scorecards", icon: Award, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/self-service", labelKey: "nav.item.self_service", icon: Zap, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/automations", labelKey: "nav.item.automations", icon: Cpu, group: "build", focus: ["all", "engineering"] },
+  { href: "/integrations", labelKey: "nav.item.integrations", icon: Plug, group: "discover", focus: ["all", "engineering", "governance"] },
+  { href: "/discovery", labelKey: "nav.item.discovery", icon: Compass, group: "discover", focus: ["all", "product"] },
+  { href: "/simulations", labelKey: "nav.item.simulations", icon: Users, group: "discover", focus: ["all", "product"] },
+  { href: "/experiments", labelKey: "nav.item.experiments", icon: FlaskConical, group: "discover", focus: ["all", "product", "engineering"] },
+  { href: "/memory", labelKey: "nav.item.memory", icon: Brain, group: "discover", focus: ["all", "product", "engineering"] },
+  { href: "/specs", labelKey: "nav.item.specs", icon: FileText, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/board", labelKey: "nav.item.board", icon: Kanban, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/missions", labelKey: "nav.item.missions", icon: Rocket, group: "build", focus: ["all", "engineering"] },
+  { href: "/runs/new", labelKey: "nav.item.runs_new", icon: PlayCircle, group: "build", focus: ["all", "engineering"] },
+  { href: "/approvals", labelKey: "nav.item.approvals", icon: CheckSquare, group: "build", focus: ["all", "engineering", "governance"] },
+  { href: "/fabric", labelKey: "nav.item.fabric", icon: Cpu, group: "build", focus: ["all", "engineering"] },
+  { href: "/registry", labelKey: "nav.item.registry", icon: Package, group: "build", focus: ["all", "engineering", "governance"] },
+  { href: "/flags", labelKey: "nav.item.flags", icon: Flag, group: "build", focus: ["all", "product", "engineering"] },
+  { href: "/outcomes", labelKey: "nav.item.outcomes", icon: TrendingUp, group: "govern", focus: ["all", "product", "governance"] },
+  { href: "/", labelKey: "nav.item.home", icon: LayoutDashboard, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/catalog", labelKey: "nav.item.catalog", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/finops", labelKey: "nav.item.finops", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
+  { href: "/governance", labelKey: "nav.item.governance", icon: ShieldCheck, group: "govern", focus: ["all", "governance"] },
 ];
 
 interface PortalSessionContextValue {
@@ -391,7 +391,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
-                    {item.label}
+                    {t(item.labelKey)}
                   </Link>
                 );
               })}
@@ -413,9 +413,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     <PortalSessionContext.Provider value={contextValue}>
       <a
         href="#main-content"
+        data-testid="skip-to-main-link"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-indigo-600 focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-white"
       >
-        Skip to main content
+        {t("header.skip_to_main")}
       </a>
 
       <div className="min-h-screen flex flex-col md:flex-row">
@@ -440,10 +441,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             </button>
             <button
               type="button"
+              data-testid="mobile-menu-toggle-btn"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-controls="portal-sidebar"
-              aria-label="Toggle navigation menu"
+              aria-label={t("header.mobile_menu")}
               className="rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-200"
             >
               {mobileMenuOpen ? (
@@ -482,7 +484,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                     PVS Platform
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Agentic Product &amp; IDP v6.2
+                    Agentic Product &amp; IDP v6.3
                   </div>
                 </div>
               </div>
@@ -499,8 +501,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 </button>
                 <button
                   type="button"
+                  data-testid="theme-toggle-btn"
                   onClick={toggleTheme}
-                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                  aria-label={theme === "dark" ? t("header.theme_light") : t("header.theme_dark")}
                   className="inline-flex rounded-md border border-[var(--pvs-border)] p-1.5 text-slate-300 hover:bg-slate-800/60"
                 >
                   {theme === "dark" ? (
@@ -603,7 +606,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon className="h-4 w-4" aria-hidden="true" />
-                      {item.label}
+                      {t(item.labelKey)}
                     </span>
                     {item.href === "/approvals" && pendingApprovals > 0 && (
                       <span
@@ -798,7 +801,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
           <main
             id="main-content"
-            className="flex-1 min-w-0 p-5 md:p-8 max-w-7xl mx-auto w-full"
+            tabIndex={-1}
+            className="flex-1 min-w-0 p-5 md:p-8 max-w-7xl mx-auto w-full focus:outline-none"
           >
             {children}
           </main>

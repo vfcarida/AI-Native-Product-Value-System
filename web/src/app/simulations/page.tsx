@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -22,6 +23,7 @@ import type {
 } from "@/lib/api/types";
 
 export default function DigitalTwinLabPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, openCopilot, sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -107,10 +109,9 @@ export default function DigitalTwinLabPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Users className="h-6 w-6 text-violet-400" aria-hidden="true" />
-            Digital Twin &amp; Synthetic Customer Lab
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Users className="h-6 w-6 text-violet-400" aria-hidden="true" />
+          {t("page.simulations.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Valide propostas de valor, pricing e fluxos UX com 50 personas e 50 cenários
             TinyTroupe antes de escrever código — com score de realismo e proposta automática na

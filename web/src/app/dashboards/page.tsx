@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -46,6 +47,7 @@ const TONE_CLASS: Record<string, string> = {
 };
 
 export default function MyWorkAndDashboardsPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -333,10 +335,9 @@ export default function MyWorkAndDashboardsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <LayoutGrid className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            My Work &amp; Customizable Dashboards
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <LayoutGrid className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.dashboards.title")}</h1>
           <p className="text-sm text-slate-400">
             Inbox Human-in-the-Loop (&ldquo;Waiting for Me&rdquo; vs. &ldquo;Shipped Without Me&rdquo;),
             alertas de SLA/TTL e painéis customizáveis com gerador de widgets via IA.

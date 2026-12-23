@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Area,
@@ -17,6 +18,7 @@ import { pvsApi } from "@/lib/api/client";
 import type { PowerAnalysisResponse, ProductExperimentRecord } from "@/lib/api/types";
 
 export default function ExperimentDesignerPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, openCopilot, sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -93,10 +95,9 @@ export default function ExperimentDesignerPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <FlaskConical className="h-6 w-6 text-amber-400" aria-hidden="true" />
-            Experiment &amp; A/B Power Designer
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <FlaskConical className="h-6 w-6 text-amber-400" aria-hidden="true" />
+          {t("page.experiments.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Dimensione tamanho de amostra, MDE e guardrails estatísticos antes de implementar —
             evitando experimentos subdimensionados.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import { Background, Controls, Edge, Node, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -10,6 +11,7 @@ import { pvsApi } from "@/lib/api/client";
 import type { BlueprintPermSimResponse, BlueprintRecord } from "@/lib/api/types";
 
 export default function BlueprintsDataModelPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -210,10 +212,9 @@ export default function BlueprintsDataModelPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <GitFork className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Blueprints &amp; Data Model (Context Lake Schema)
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <GitFork className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.blueprints.title")}</h1>
           <p className="text-sm text-slate-400">
             Defina esquemas extensíveis, relações entre entidades, propriedades computadas
             (Mirror/Calculation/Aggregation) e simule permissões RBAC por campo sensível.

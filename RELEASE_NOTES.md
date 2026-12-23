@@ -1,3 +1,19 @@
+# Release Notes: v6.3.0 (Wave 22 — Full 27-Page Global i18n, Zero-Warning Standalone Server & WCAG UX Polish)
+
+**Date**: 2026-12-23  
+**Status**: v6.3.0 Globally Localized & WCAG-Hardened AI-Native Product & IDP Portal (27/27 Pages PT-BR ↔ EN + Standalone Server + Light/Dark Contrast + Mobile Drawer)
+
+## Highlights Since v6.2.0 (Wave 22)
+
+1. **Full 27/27 Page Global i18n (`web/src/lib/i18n/messages.ts`, `LocaleProvider.tsx`)**:
+   - Wired typed `useLocale()` translations across all **27 portal pages** and all **25 sidebar navigation links**, persisting locale in `localStorage` and syncing `<html lang>`, backed by automated Vitest parity & coverage enforcement (`web/src/__tests__/i18n.test.ts`).
+2. **Zero-Warning Standalone Server Launcher (`web/scripts/start-standalone.mjs`)**:
+   - Eliminated Next.js `output: standalone` warnings in `npm start` and Playwright E2E by mirroring `.next/static` and launching `.next/standalone/server.js` directly.
+3. **WCAG 2.1 AA Contrast, Reduced Motion & Mobile Responsiveness (`globals.css`, `PortalShell.tsx`)**:
+   - Hardened Light/Dark theme contrast, keyboard skip-to-main focus landmark, `prefers-reduced-motion`, and mobile slide-over drawer — verified across **16 Platform Chromium E2E + 2 Enterprise OIDC PKCE E2E scenarios**.
+
+---
+
 # Release Notes: v6.2.0 (Wave 21 — Visual Proof Evidence Bundles, Live Mission Collaboration & Bidirectional ChatOps HITL)
 
 **Date**: 2026-12-23  

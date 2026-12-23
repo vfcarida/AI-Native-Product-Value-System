@@ -40,12 +40,14 @@ export default defineConfig({
       },
     },
     {
-      command: `npx next start --hostname 127.0.0.1 --port ${WEB_PORT}`,
+      command: "node scripts/start-standalone.mjs",
       url: `http://127.0.0.1:${WEB_PORT}/dashboards`,
       reuseExistingServer: !process.env.CI && Boolean(process.env.PVS_E2E_REUSE_SERVER),
       timeout: 60_000,
       env: {
         ...process.env,
+        HOSTNAME: "127.0.0.1",
+        PORT: String(WEB_PORT),
         PVS_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
         PVS_WEB_PUBLIC_ORIGIN: `http://127.0.0.1:${WEB_PORT}`,
         PVS_WEB_SESSION_SECRET: "dev-local",

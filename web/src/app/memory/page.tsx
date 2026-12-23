@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Background,
@@ -38,6 +39,7 @@ const NODE_COLORS: Record<string, string> = {
 };
 
 export default function MemoryHubPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, openCopilot, sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -176,10 +178,9 @@ export default function MemoryHubPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Brain className="h-6 w-6 text-emerald-400" aria-hidden="true" />
-            Memory &amp; Context Graph Hub
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Brain className="h-6 w-6 text-emerald-400" aria-hidden="true" />
+          {t("page.memory.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Memória compartilhada inspecionável (Memory Inbox com aprovação humana + SHA-256
             OWASP ASI06) e Grafo Visual conectando Iniciativas, Simulações e Código.

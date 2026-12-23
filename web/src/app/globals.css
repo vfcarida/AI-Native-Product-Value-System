@@ -81,13 +81,62 @@ body {
 
 [data-theme="light"] .bg-slate-900\/70,
 [data-theme="light"] .bg-slate-900\/80,
+[data-theme="light"] .bg-slate-900\/60,
 [data-theme="light"] .bg-slate-900\/50,
+[data-theme="light"] .bg-slate-950\/80,
 [data-theme="light"] .bg-slate-950\/60,
+[data-theme="light"] .bg-slate-950,
 [data-theme="light"] .bg-slate-900 {
   background-color: #f1f5f9;
+}
+
+[data-theme="light"] .bg-indigo-950\/20,
+[data-theme="light"] .bg-indigo-950\/25,
+[data-theme="light"] .bg-purple-950\/20,
+[data-theme="light"] .bg-sky-950\/20,
+[data-theme="light"] .bg-sky-950\/25,
+[data-theme="light"] .bg-emerald-950\/20,
+[data-theme="light"] .bg-amber-950\/25 {
+  background-color: #eef2ff;
+}
+
+[data-theme="light"] .text-indigo-200,
+[data-theme="light"] .text-indigo-300 {
+  color: #3730a3;
+}
+
+[data-theme="light"] .text-sky-200,
+[data-theme="light"] .text-sky-300 {
+  color: #0369a1;
+}
+
+[data-theme="light"] .text-emerald-200,
+[data-theme="light"] .text-emerald-300 {
+  color: #047857;
+}
+
+[data-theme="light"] .text-amber-200,
+[data-theme="light"] .text-amber-300 {
+  color: #b45309;
+}
+
+[data-theme="light"] .text-rose-200,
+[data-theme="light"] .text-rose-300 {
+  color: #be123c;
 }
 
 [data-theme="light"] .border-slate-800,
 [data-theme="light"] .border-slate-700 {
   border-color: #cbd5e1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

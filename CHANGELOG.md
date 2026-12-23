@@ -5,6 +5,17 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.0] - 2026-12-23
+
+### Added (Wave 22 — Full Global i18n Across 27/27 Pages, Zero-Warning Standalone Server & WCAG UX Polish)
+
+- **Typed Global i18n Dictionary & 27/27 Page Coverage (`web/src/lib/i18n/messages.ts`, `LocaleProvider.tsx`, `PortalShell.tsx`)**:
+  - Added strongly typed `PORTAL_MESSAGES` (`pt-BR` and `en`) covering all 25 sidebar navigation labels, top-bar/accessibility controls, Wave 19–22 consoles, and every page heading/badge across all **27/27** pages under `web/src/app/**/page.tsx`, enforced by automated parity & coverage tests (`web/src/__tests__/i18n.test.ts`).
+- **Zero-Warning Next.js 15 Standalone Launcher (`web/scripts/start-standalone.mjs`, `playwright.config.ts`, `playwright.oidc.config.ts`)**:
+  - Replaced `next start` with `node scripts/start-standalone.mjs` mirroring `.next/static` into `.next/standalone/.next/static` and launching `.next/standalone/server.js` directly — eliminating the `output: standalone` startup warning across local dev, Docker, and CI E2E.
+- **WCAG 2.1 AA Contrast, Reduced Motion & Responsive Mobile Drawer (`globals.css`, `PortalShell.tsx`, `platform.spec.ts`)**:
+  - Expanded `[data-theme="light"]` contrast overrides, added `prefers-reduced-motion: reduce`, added `tabIndex={-1}` on `<main id="main-content">` with localized skip-link, and expanded Playwright Chromium E2E to **16 scenarios**.
+
 ## [6.2.0] - 2026-12-23
 
 ### Added (Wave 21 — Visual Proof Evidence Bundles, Live Mission Collaboration & ChatOps HITL)

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, DollarSign, Eye } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { useLocale } from "@/components/LocaleProvider";
 import { usePortalSession } from "@/components/PortalShell";
 import { TableSkeleton } from "@/components/Skeleton";
 import { StageTimeline } from "@/components/StageTimeline";
@@ -20,6 +21,7 @@ import type {
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 export default function RunTimelinePage() {
+  const { t } = useLocale();
   const params = useParams<{ id: string }>();
   const runId = params?.id ?? "";
   const { sessionVersion } = usePortalSession();
@@ -137,9 +139,12 @@ export default function RunTimelinePage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-white">
+              <h1 data-testid="page-heading" className="text-2xl font-bold text-white">
                 {run.problem_payload?.title || run.problem_id}
               </h1>
+              <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-mono text-indigo-200">
+                {t("page.run_detail.badge")}
+              </span>
               <RunStatusBadge status={run.status} />
               {policy?.tier && <TierBadge tier={policy.tier} />}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -49,6 +50,7 @@ function formatLeadTime(dora?: DevXSummaryResponse["dora_metrics"]): string {
 }
 
 export default function SquadDashboardPage() {
+  const { t } = useLocale();
   const { sessionVersion, openLoginModal } = usePortalSession();
 
   const [runs, setRuns] = useState<DurableRunRecord[]>([]);
@@ -144,9 +146,7 @@ export default function SquadDashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Squad Engineering Cockpit
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white" data-testid="page-heading">{t("page.home.title")}</h1>
           <p className="text-sm text-slate-400">
             Active AI Value Stream runs, Tier-1 HITL gates, FinOps guardrails, and
             aggregate SPACE/DORA telemetry.

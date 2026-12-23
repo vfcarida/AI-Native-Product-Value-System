@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -43,6 +44,7 @@ const TIER_POLICY_PREVIEW: Record<
 };
 
 export default function CatalogPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -170,10 +172,9 @@ export default function CatalogPage() {
     <div className="space-y-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <FolderGit2 className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Squads & Repository Governance Catalog
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <FolderGit2 className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.catalog.title")}</h1>
           <p className="text-sm text-slate-400">
             Manage tenant-isolated engineering squads, FinOps monthly guardrails,
             and service repository HITL tier policies.

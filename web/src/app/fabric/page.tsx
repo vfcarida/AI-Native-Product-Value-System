@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import { Background, Controls, Edge, Node, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -58,6 +59,7 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export default function AIFabricPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -403,10 +405,9 @@ export default function AIFabricPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Cpu className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            AI Fabric Studio &amp; Software Factory Control Plane
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Cpu className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.fabric.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Factories as Code (<code>factory.yaml</code>), Agent Readiness (7 Pilares),
             Context X-Ray &amp; Cost-per-PR, AI Playbooks, Context Graph e Green Lane.

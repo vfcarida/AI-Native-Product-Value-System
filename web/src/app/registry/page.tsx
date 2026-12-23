@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Bar,
@@ -54,6 +55,7 @@ const KIND_COLORS: Record<string, string> = {
 };
 
 export default function SkillRegistryPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -283,10 +285,9 @@ export default function SkillRegistryPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Package className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Context &amp; Skills Registry + MCP Governance
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Package className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.registry.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Pacotes versionados (<code>tile.json</code> + <code>pvs-skills.lock</code>),
             Library Usage Specs, Task Evals empíricos (<em>Baseline vs. With-Skill</em>) e

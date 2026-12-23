@@ -23,6 +23,7 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
 import type { EntityDetailResponse } from "@/lib/api/types";
@@ -30,6 +31,7 @@ import type { EntityDetailResponse } from "@/lib/api/types";
 type DetailTab = "overview" | "relations" | "scorecards" | "actions" | "docs";
 
 export default function EntityDetailPage() {
+  const { t } = useLocale();
   const params = useParams<{ blueprint: string; identifier: string }>();
   const blueprintId = decodeURIComponent(params.blueprint);
   const identifier = decodeURIComponent(params.identifier);
@@ -161,7 +163,12 @@ export default function EntityDetailPage() {
             Voltar ao Software Catalog
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-white">{entity.title}</h1>
+            <h1 data-testid="page-heading" className="text-2xl font-bold text-white">
+              {entity.title}
+            </h1>
+            <span className="rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-mono text-sky-200">
+              {t("page.software_catalog_detail.badge")}
+            </span>
             <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-0.5 text-xs font-mono text-indigo-200">
               {blueprint?.title ?? entity.blueprint_id}
             </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { DollarSign, PlusCircle, RefreshCw, ShieldAlert } from "lucide-react";
@@ -11,6 +12,7 @@ import { pvsApi } from "@/lib/api/client";
 import type { FinOpsSummaryResponse, SquadRecord } from "@/lib/api/types";
 
 export default function FinOpsPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -90,10 +92,9 @@ export default function FinOpsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <DollarSign className="h-6 w-6 text-emerald-400" aria-hidden="true" />
-            Distributed FinOps & Squad Chargeback
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <DollarSign className="h-6 w-6 text-emerald-400" aria-hidden="true" />
+          {t("page.finops.title")}</h1>
           <p className="text-sm text-slate-400">
             Real-time token & sandbox spend ledger with 80% soft alerts, 100% hard
             caps (HTTP 402), and audited Platform Admin overrides.

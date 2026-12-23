@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -31,6 +32,7 @@ const OP_BADGE: Record<string, string> = {
 };
 
 export default function SelfServiceHubPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -258,10 +260,9 @@ export default function SelfServiceHubPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Zap className="h-6 w-6 text-amber-400" aria-hidden="true" />
-            Self-Service Actions Hub (Day-1 &amp; Day-2 Ops)
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Zap className="h-6 w-6 text-amber-400" aria-hidden="true" />
+          {t("page.self_service.title")}</h1>
           <p className="text-sm text-slate-400">
             Execute golden paths de engenharia (Create, Day-2, Delete) com formulários
             dinâmicos JSON-Schema, ambientes efêmeros com TTL automático e guardrails HITL.

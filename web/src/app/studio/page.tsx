@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -53,6 +54,7 @@ const STARTER_PROMPTS = [
 ];
 
 export default function ProductStudioPage() {
+  const { t } = useLocale();
   const {
     initiatives,
     activeInitiativeId,
@@ -117,9 +119,7 @@ export default function ProductStudioPage() {
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               AI-Native Product Value Platform · Studio
             </div>
-            <h1 className="text-2xl font-bold text-white">
-              Do Problema em Branco ao Produto Validado &amp; Entregue
-            </h1>
+            <h1 className="text-2xl font-bold text-white" data-testid="page-heading">{t("page.studio.title")}</h1>
             <p className="text-sm text-slate-300">
               Comece conversando com o Co-Pilot estilo Antigravity ou abra diretamente o
               Discovery Canvas (OST), o Laboratório de Gêmeos Digitais (50 personas TinyTroupe),

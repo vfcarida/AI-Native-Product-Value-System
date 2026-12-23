@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -18,6 +19,7 @@ import type {
 } from "@/lib/api/types";
 
 export default function IntegrationsHubPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -135,10 +137,9 @@ export default function IntegrationsHubPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Plug className="h-6 w-6 text-sky-400" aria-hidden="true" />
-            Integrations &amp; Ocean Mapping Studio
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Plug className="h-6 w-6 text-sky-400" aria-hidden="true" />
+          {t("page.integrations.title")}</h1>
           <p className="text-sm text-slate-400">
             Conectores de ingestão contínua (GitHub, Kubernetes, Datadog, SonarQube,
             PagerDuty) com editor declarativo de mapeamento JQ/path, teste ao vivo e sync

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -34,6 +35,7 @@ import type {
 } from "@/lib/api/types";
 
 export default function OutcomesAndRoiPage() {
+  const { t } = useLocale();
   const { activeInitiativeId, initiatives, openCopilot, sessionVersion } =
     usePortalSession();
   const { pushToast } = useToast();
@@ -131,13 +133,12 @@ export default function OutcomesAndRoiPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <TrendingUp
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <TrendingUp
               className="h-6 w-6 text-emerald-400"
               aria-hidden="true"
             />
-            Outcomes, Causal ROI &amp; Gêmeo Digital vs. Realidade
-          </h1>
+          {t("page.outcomes.title")}</h1>
           <p className="text-sm text-slate-400">
             Feche o ciclo de valor: meça o impacto causal real (DiD/PSM/RDD/ITS),
             calibre as previsões dos Gêmeos Digitais e retroalimente a Memória do

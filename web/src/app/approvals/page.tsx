@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckSquare, RefreshCw } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
@@ -9,6 +10,7 @@ import { pvsApi } from "@/lib/api/client";
 import type { DurableRunRecord } from "@/lib/api/types";
 
 export default function ApprovalInboxPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const [runs, setRuns] = useState<DurableRunRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,10 +52,9 @@ export default function ApprovalInboxPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <CheckSquare className="h-6 w-6 text-amber-400" aria-hidden="true" />
-            HITL Approval Inbox
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <CheckSquare className="h-6 w-6 text-amber-400" aria-hidden="true" />
+          {t("page.approvals.title")}</h1>
           <p className="text-sm text-slate-400">
             Human-in-the-Loop decision gates. Tier-1 repositories require dual
             quorum (Tech Lead + AppSec) and never auto-merge Draft PRs.

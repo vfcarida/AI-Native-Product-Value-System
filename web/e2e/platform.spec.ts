@@ -539,4 +539,46 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(decisionOut).toContainText(/ret_prune_legacy_03\s*=\s*APPROVE/i);
     await expect(decisionOut).toContainText(/chatops:slack:/i);
   });
+
+  test("16 — Wave 22: Full 27-Page Global i18n (PT-BR <-> EN), Light/Dark Theme Toggle & WCAG Mobile Drawer", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/dashboards");
+
+    // 1. Default PT-BR translates page heading + sidebar nav live, switches to EN, and persists reload
+    await expect(page.getByTestId("page-heading")).toContainText(/Meu Trabalho/i);
+    const localeBtn = page.getByTestId("locale-toggle-btn");
+    await localeBtn.click();
+    await expect(localeBtn).toContainText("EN");
+    await expect(page.getByTestId("page-heading")).toContainText(/My Work/i);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+    // Navigate to /outcomes and verify live EN translation persists across pages & reload
+    await page.goto("/outcomes");
+    await expect(page.getByTestId("page-heading")).toContainText(/Digital Twin vs\. Reality/i);
+    await page.reload();
+    await expect(page.getByTestId("page-heading")).toContainText(/Digital Twin vs\. Reality/i);
+
+    // Restore PT-BR cleanly
+    await page.getByTestId("locale-toggle-btn").click();
+    await expect(page.getByTestId("page-heading")).toContainText(/Gêmeo Digital vs\. Realidade/i);
+
+    // 2. Light/Dark Theme toggle updates data-theme cleanly
+    const themeBtn = page.getByTestId("theme-toggle-btn");
+    await expect(themeBtn).toBeVisible();
+    await themeBtn.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await themeBtn.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    // 3. WCAG Skip-to-Main link & Mobile Drawer responsiveness
+    await expect(page.getByTestId("skip-to-main-link")).toHaveAttribute("href", "#main-content");
+    await expect(page.locator("main#main-content")).toHaveAttribute("tabindex", "-1");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileBtn = page.getByTestId("mobile-menu-toggle-btn");
+    await expect(mobileBtn).toBeVisible();
+    await mobileBtn.click();
+    await expect(mobileBtn).toHaveAttribute("aria-expanded", "true");
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
 });

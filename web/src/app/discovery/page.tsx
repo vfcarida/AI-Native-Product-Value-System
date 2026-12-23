@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -31,6 +32,7 @@ const OST_COLORS: Record<string, string> = {
 };
 
 export default function DiscoveryStudioPage() {
+  const { t } = useLocale();
   const {
     initiatives,
     activeInitiativeId,
@@ -202,10 +204,9 @@ export default function DiscoveryStudioPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Compass className="h-6 w-6 text-sky-400" aria-hidden="true" />
-            Discovery &amp; Opportunity Solution Tree
-          </h1>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Compass className="h-6 w-6 text-sky-400" aria-hidden="true" />
+          {t("page.discovery.title")}</h1>
           <p className="text-sm text-slate-400 mt-1">
             Sintetize entrevistas com redação automática de PII, detecte contradições entre
             evidências e evolua a árvore de oportunidades com PM, Designer e Co-Pilot.

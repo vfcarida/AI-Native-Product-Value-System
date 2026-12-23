@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +12,7 @@ import { PvsApiError, pvsApi } from "@/lib/api/client";
 import type { RepositoryRecord } from "@/lib/api/types";
 
 export default function RunLauncherPage() {
+  const { t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { sessionVersion } = usePortalSession();
@@ -90,9 +92,7 @@ export default function RunLauncherPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Launch Value Stream Run
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-white" data-testid="page-heading">{t("page.run_new.title")}</h1>
         <p className="text-sm text-slate-400">
           Start a durable AI-assisted delivery run (Discovery → Specification →
           4-Perspective Review → HITL Gate → Sandboxed Build & Draft PR).

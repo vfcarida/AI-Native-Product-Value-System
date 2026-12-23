@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
@@ -24,6 +25,7 @@ import type {
 } from "@/lib/api/types";
 
 export default function FeatureFlagsPage() {
+  const { t } = useLocale();
   const { sessionVersion } = usePortalSession();
   const { pushToast } = useToast();
 
@@ -216,10 +218,9 @@ export default function FeatureFlagsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Flag className="h-6 w-6 text-indigo-400" aria-hidden="true" />
-            Progressive Delivery & Feature Flags
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5" data-testid="page-heading">
+          <Flag className="h-6 w-6 text-indigo-400" aria-hidden="true" />
+          {t("page.flags.title")}</h1>
           <p className="text-sm text-slate-400">
             Authenticated via HttpOnly BFF session cookie (/api/v1/flags) with HMAC
             audit trail, percentage rollouts, and instant kill switches.
