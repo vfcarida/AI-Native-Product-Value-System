@@ -23,7 +23,6 @@ from typing import Any
 from product_value_system.__version__ import __version__
 from product_value_system.compliance.audit_logger import AuditLogger
 from product_value_system.evaluation.prompt_registry import PromptRegistry
-from product_value_system.persistence.run_store import DurableRunStore
 from product_value_system.protocols.a2a import A2ARegistry
 from product_value_system.security.agentic_guardrails import RedTeamReport
 
@@ -278,7 +277,7 @@ class EnterpriseGovernancePackGenerator:
     async def _collect_oversight_evidence(
         self,
         *,
-        run_store: DurableRunStore | None,
+        run_store: Any | None,
         tenant_ids: list[str] | None,
         audit_logger: AuditLogger | None,
     ) -> HumanOversightEvidence:
@@ -330,7 +329,7 @@ class EnterpriseGovernancePackGenerator:
     async def generate(
         self,
         *,
-        run_store: DurableRunStore | None = None,
+        run_store: Any | None = None,
         tenant_ids: list[str] | None = None,
         audit_logger: AuditLogger | None = None,
         redteam_report: RedTeamReport | None = None,

@@ -15,8 +15,10 @@ Endpoints:
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
+from collections.abc import Awaitable, Callable
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -25,10 +27,40 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from product_value_system.__version__ import __version__
-from product_value_system.api.health import install_security_headers, verify_api_key
 from product_value_system.feature_flags.models import FeatureFlag, RolloutStage
 from product_value_system.feature_flags.rollout import MetricsSLOMonitor, RolloutController
 from product_value_system.feature_flags.service import FeatureFlagService
+
+
+def verify_api_key(request: Request, required_key: str | None) -> bool:
+    """Verify ``X-API-Key`` or ``Authorization: Bearer`` using constant-time comparison."""
+    if not required_key:
+        return True
+    provided = request.headers.get("x-api-key") or ""
+    auth_header = request.headers.get("authorization") or ""
+    bearer = auth_header.removeprefix("Bearer ").strip()
+    return hmac.compare_digest(provided, required_key) or hmac.compare_digest(
+        bearer, required_key
+    )
+
+
+def install_security_headers(
+    app: FastAPI, *, csp: str = "default-src 'self'; frame-ancestors 'none'"
+) -> None:
+    """Attach standard OWASP HTTP security headers middleware to a FastAPI app."""
+
+    @app.middleware("http")
+    async def add_security_headers(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Content-Security-Policy", csp)
+        return response
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -131,14 +163,17 @@ def create_admin_app(
 
     @app.get("/health")
     async def health() -> dict[str, str]:
+        """Return feature-flags admin liveness metadata."""
         return {"status": "healthy", "service": "feature-flags-admin", "version": __version__}
 
     @app.get("/admin/flags", response_class=HTMLResponse)
     async def list_flags_html() -> HTMLResponse:
+        """Render the HTML feature flags dashboard."""
         return HTMLResponse(content=_render_flags_dashboard(service.list_flags()), status_code=200)
 
     @app.get("/admin/api/flags")
     async def list_flags_json() -> dict[str, Any]:
+        """Return JSON list of all configured feature flags."""
         return {
             "flags": [flag.to_dict() for flag in service.list_flags()],
             "count": len(service.flags),
@@ -146,6 +181,7 @@ def create_admin_app(
 
     @app.get("/admin/flags/{flag_name}", response_class=HTMLResponse)
     async def get_flag_detail(flag_name: str) -> Response:
+        """Render detail page and recent audit entries for one feature flag."""
         flag = service.get_flag(flag_name)
         if flag is None:
             return JSONResponse(status_code=404, content={"error": "Flag not found"})
@@ -158,6 +194,7 @@ def create_admin_app(
 
     @app.post("/admin/flags/{flag_name}/toggle")
     async def toggle_flag(flag_name: str, request: Request) -> JSONResponse:
+        """Toggle a feature flag enabled/disabled state."""
         auth_err = _check_admin_auth(request, required_key)
         if auth_err is not None:
             return auth_err
@@ -178,6 +215,7 @@ def create_admin_app(
 
     @app.post("/admin/flags/{flag_name}/rollout")
     async def update_rollout(flag_name: str, request: Request) -> JSONResponse:
+        """Update progressive rollout stage or traffic percentage for a flag."""
         auth_err = _check_admin_auth(request, required_key)
         if auth_err is not None:
             return auth_err
@@ -223,6 +261,7 @@ def create_admin_app(
 
     @app.post("/admin/flags/{flag_name}/advance")
     async def advance_flag(flag_name: str, request: Request) -> JSONResponse:
+        """Advance a feature flag to the next progressive rollout stage."""
         auth_err = _check_admin_auth(request, required_key)
         if auth_err is not None:
             return auth_err
@@ -235,6 +274,7 @@ def create_admin_app(
 
     @app.post("/admin/flags/{flag_name}/rollback")
     async def rollback_flag(flag_name: str, request: Request) -> JSONResponse:
+        """Execute emergency rollback for a feature flag."""
         auth_err = _check_admin_auth(request, required_key)
         if auth_err is not None:
             return auth_err
@@ -252,6 +292,7 @@ def create_admin_app(
 
     @app.get("/admin/audit")
     async def get_audit_log(request: Request, limit: int = 100) -> JSONResponse:
+        """Return recent feature flag mutation audit entries."""
         auth_err = _check_admin_auth(request, required_key)
         if auth_err is not None:
             return auth_err

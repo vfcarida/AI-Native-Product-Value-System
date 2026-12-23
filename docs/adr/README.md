@@ -30,4 +30,12 @@ Each ADR follows a consistent structure:
 | [ADR-0004](ADR-0004-finops-caching-routing-and-batch-optimization.md) | accepted | 2026-11-22 | FinOps Caching, Model Routing, Batching, and Resilience Stack |
 | [ADR-0005](ADR-0005-zero-trust-sandbox-egress-and-hybrid-secret-detection.md) | accepted | 2026-11-22 | Zero-Trust Sandbox Egress and Hybrid ML Secret Detection |
 | [ADR-0006](ADR-0006-brownfield-modularity-and-non-punitive-devx-governance.md) | accepted | 2026-11-22 | Brownfield Modularity Detection and Non-Punitive SPACE/DORA Governance |
+| [ADR-0007](ADR-0007-unified-asyncpg-and-force-rls.md) | accepted | 2026-12-23 | Unified `asyncpg` Pooling, 51-Table Fail-Closed `FORCE ROW LEVEL SECURITY`, and Redis Multi-Pod Coordination |
+| [ADR-0008](ADR-0008-zero-trust-bff-aead-and-least-agency.md) | accepted | 2026-12-23 | Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard |
+| [ADR-0009](ADR-0009-open-core-protocol-seams.md) | accepted | 2026-12-23 | Open-Core Protocol Seams (`core/ports.py`) and Evolutionary Import-Boundary Fitness Gate |
 <!-- ADR-INDEX-END -->
+
+## Historical Architecture Decisions
+
+Earlier phase-specific architectural decision records remain preserved under `docs/architecture/decisions/`, including:
+- [ADR-008: Anthropic Prompt Caching](../architecture/decisions/ADR-008-anthropic-caching.md)

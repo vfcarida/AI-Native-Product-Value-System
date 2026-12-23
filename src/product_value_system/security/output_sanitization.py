@@ -5,7 +5,16 @@ Output sanitization utilities.
 from typing import Any
 
 from product_value_system.security.hybrid_detector import HybridSecretDetector
-from product_value_system.security.secret_detection import redact_dict
+
+
+def _redact_recursive(value: Any, detector: HybridSecretDetector) -> Any:
+    if isinstance(value, str):
+        return detector.redact_secrets(value)
+    if isinstance(value, dict):
+        return {k: _redact_recursive(v, detector) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_recursive(item, detector) for item in value]
+    return value
 
 
 class OutputSanitizer:
@@ -45,7 +54,7 @@ class OutputSanitizer:
         Returns:
             Dictionary with secrets redacted
         """
-        return redact_dict(data, self.secret_detector)
+        return dict(_redact_recursive(data, self.secret_detector))
 
     def sanitize_artifact(self, artifact: dict[str, Any]) -> dict[str, Any]:
         """

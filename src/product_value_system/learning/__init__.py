@@ -2,6 +2,11 @@
 Learning stage package: production outcome measurement, cost attribution, and feedback loops.
 """
 
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
 from product_value_system.learning.analytics_adapter import (
     AnalyticsAdapter,
     MetricResult,
@@ -24,7 +29,6 @@ from product_value_system.learning.outcome_tracker import (
     OutcomeMeasurement,
     OutcomeTracker,
 )
-from product_value_system.outcomes.unified import UnifiedOutcomeHub
 
 __all__ = [
     "AnalyticsAdapter",
@@ -43,3 +47,11 @@ __all__ = [
     "TimeseriesResult",
     "UnifiedOutcomeHub",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily resolve ``UnifiedOutcomeHub`` to break the learning <-> outcomes import cycle."""
+    if name == "UnifiedOutcomeHub":
+        mod = importlib.import_module("product_value_system.outcomes.unified")
+        return mod.UnifiedOutcomeHub
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

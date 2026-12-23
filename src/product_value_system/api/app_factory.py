@@ -1004,6 +1004,7 @@ def _mount_control_plane_routers(
     delivery_store: Any | None = None,
     idp_event_bus: Any | None = None,
     shadow_store: Any | None = None,
+    policy_port: Any | None = None,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
     if cfg.enable_control_plane:
@@ -1061,7 +1062,7 @@ def _mount_control_plane_routers(
         if active_mcp is None:
             from product_value_system.protocols.mcp_gateway import MCPGateway
 
-            resolved_registry = tool_registry or ToolRegistry(PolicyEngine())
+            resolved_registry = tool_registry or ToolRegistry(policy_port or PolicyEngine())
             if resolved_registry.get_tool("knowledge_base") is None:
                 resolved_registry.register(_DefaultKnowledgeBaseTool())
             gateway = MCPGateway(resolved_registry, audit_logger=audit)
@@ -1328,6 +1329,37 @@ def _resolve_runtime_services(
     )
 
 
+def _resolve_ports_and_edition(
+    cfg: ProductionSettings,
+    *,
+    auth_port: Any | None,
+    policy_port: Any | None,
+    audit_port: Any | None,
+    audit_logger: AuditLogger | None,
+    edition_config: Any | None,
+    jwks_resolver: JWKSKeyResolver | None,
+) -> tuple[Any, Any, Any | None, Any]:
+    """Resolve Open-Core protocol ports (auth, policy, audit) and edition manifest."""
+    from product_value_system.core.ports import EditionConfig as _EditionConfig
+
+    active_edition = edition_config or _EditionConfig.from_env()
+    active_policy: Any = policy_port or PolicyEngine()
+    resolved_audit = audit_port if audit_port is not None else audit_logger
+    authenticator: Any = auth_port or ControlPlaneAuthenticator(
+        api_keys=cfg.api_keys,
+        jwt_secret=cfg.jwt_secret,
+        jwt_public_key=cfg.jwt_public_key,
+        jwt_issuer=cfg.jwt_issuer,
+        jwt_audience=cfg.jwt_audience,
+        jwks_url=cfg.jwks_url,
+        jwks_resolver=jwks_resolver,
+        jwks_cache_ttl_seconds=cfg.jwks_cache_ttl_seconds,
+        oidc_group_mapping=OIDCGroupMappingConfig(group_map=cfg.oidc_group_map),
+        allow_anonymous_dev=cfg.allow_anonymous_dev,
+    )
+    return authenticator, active_policy, resolved_audit, active_edition
+
+
 def create_production_app(
     settings: ProductionSettings | None = None,
     *,
@@ -1354,9 +1386,24 @@ def create_production_app(
     delivery_store: Any | None = None,
     idp_store: Any | None = None,
     live_assist: Any | None = None,
+    auth_port: Any | None = None,
+    policy_port: Any | None = None,
+    audit_port: Any | None = None,
+    edition_config: Any | None = None,
 ) -> FastAPI:
     """Build the fully wired production FastAPI application with managed ASGI lifespan."""
     cfg = settings or ProductionSettings.from_env()
+    authenticator, active_policy_port, injected_audit, active_edition = (
+        _resolve_ports_and_edition(
+            cfg,
+            auth_port=auth_port,
+            policy_port=policy_port,
+            audit_port=audit_port,
+            audit_logger=audit_logger,
+            edition_config=edition_config,
+            jwks_resolver=jwks_resolver,
+        )
+    )
     store: DurableRunStore = run_store or _build_run_store(cfg.database_url)
     active_platform_store: PlatformCatalogStore = platform_store or _build_platform_store(
         cfg.database_url, store
@@ -1380,7 +1427,7 @@ def create_production_app(
         job_queue=active_job_queue,
         event_bus=active_event_bus,
         devx_tracker=devx_tracker,
-        audit_logger=audit_logger,
+        audit_logger=injected_audit,
         finops_budget=finops_budget,
         worker=worker,
         stage_executor=stage_executor,
@@ -1404,19 +1451,6 @@ def create_production_app(
         if state["started"] and await store.health_check():
             return {"status": "ok", "detail": "lifespan_initialized"}
         return {"status": "error", "message": "Application lifespan not initialized"}
-
-    authenticator = ControlPlaneAuthenticator(
-        api_keys=cfg.api_keys,
-        jwt_secret=cfg.jwt_secret,
-        jwt_public_key=cfg.jwt_public_key,
-        jwt_issuer=cfg.jwt_issuer,
-        jwt_audience=cfg.jwt_audience,
-        jwks_url=cfg.jwks_url,
-        jwks_resolver=jwks_resolver,
-        jwks_cache_ttl_seconds=cfg.jwks_cache_ttl_seconds,
-        oidc_group_mapping=OIDCGroupMappingConfig(group_map=cfg.oidc_group_map),
-        allow_anonymous_dev=cfg.allow_anonymous_dev,
-    )
     rate_limiter = DistributedRateLimiter(
         max_requests=cfg.rate_limit_per_minute,
         window_seconds=60.0,
@@ -1495,6 +1529,7 @@ def create_production_app(
         delivery_store=active_delivery_store,
         idp_event_bus=active_idp_event_bus,
         shadow_store=active_shadow_store,
+        policy_port=active_policy_port,
     )
     from product_value_system.gateway.live_assist import LiveModelAssist
 
@@ -1570,6 +1605,8 @@ def create_production_app(
     app.state.worker = active_worker
     app.state.audit_logger = active_audit
     app.state.authenticator = authenticator
+    app.state.policy_port = active_policy_port
+    app.state.edition_config = active_edition
     app.state.settings = cfg
     app.state.mcp_server = active_mcp
     app.state.a2a_registry = a2a_registry
