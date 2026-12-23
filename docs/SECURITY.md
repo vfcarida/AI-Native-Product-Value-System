@@ -25,7 +25,7 @@ Include:
 - Initial assessment: Within 1 week
 - Fix target: Within 7 days (critical), 30 days (high)
 
-## Production Security Posture (v6.0.0)
+## Production Security Posture (v6.1.0)
 
 The AI-Native Product Value System implements defense-in-depth controls across the Control Plane, Worker/Sandbox plane, and Next.js Web Portal:
 

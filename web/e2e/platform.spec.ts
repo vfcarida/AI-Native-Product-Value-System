@@ -472,4 +472,39 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(harnessRes).toContainText(/cedar_allowed:\s*true/i);
     await expect(harnessRes).toContainText(/local_worktree\s*→\s*cloud_microvm/i);
   });
+
+  test("14 — Wave 20: Live RuleWriter Diff Preview, Live SRE Connector Dispatch & Zero-PII Live Shadow Replay Probe", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/fabric");
+
+    // 1. Approving a retrospective proposal generates a LiveRuleWriter unified diff preview
+    const approveProp = page.getByTestId("approve-proposal-ret_assertion_guard_02");
+    await expect(approveProp).toBeVisible();
+    await approveProp.click();
+    const diffPreview = page.getByTestId("live-rule-diff-preview");
+    await expect(diffPreview).toBeVisible();
+    await expect(diffPreview).toContainText(/LiveRuleWriter Preview/i);
+    await expect(diffPreview).toContainText(/dry_run:\s*true/i);
+
+    // 2. HITL-approved SRE run dispatches through LiveSREConnector (Flagger Canary / GitHub Draft PR)
+    const approveSlo = page.getByTestId("approve-sre-sre_slo_seeded_02");
+    await expect(approveSlo).toBeVisible();
+    await approveSlo.click();
+    const dispatchBtn = page.getByTestId("dispatch-sre-sre_slo_seeded_02");
+    await expect(dispatchBtn).toBeVisible();
+    await dispatchBtn.click();
+    const receipt = page.getByTestId("sre-receipt-sre_slo_seeded_02");
+    await expect(receipt).toBeVisible();
+    await expect(receipt).toContainText(/flagger_canary_rollback/i);
+    await expect(receipt).toContainText(/manifest_ready|dispatched/i);
+
+    // 3. Live ASGI/HTTP Zero-PII Shadow Replay Probe executes & returns 100% parity
+    await page.getByTestId("live-shadow-replay-btn").click();
+    const probeRes = page.getByTestId("live-shadow-replay-result");
+    await expect(probeRes).toBeVisible();
+    await expect(probeRes).toContainText(/parity:\s*100%/i);
+    await expect(probeRes).toContainText(/allow_canary_cutover/i);
+    await expect(probeRes).toContainText(/privacy_safe:\s*true/i);
+  });
 });

@@ -1837,6 +1837,26 @@ export interface HandoffBundle {
   created_at: string;
 }
 
+export interface RuleApplyResult {
+  proposal_id: string;
+  target_path: string;
+  applied: boolean;
+  dry_run: boolean;
+  changed: boolean;
+  unified_diff: string;
+  details: Record<string, unknown>;
+}
+
+export interface LiveDispatchReceipt {
+  receipt_id: string;
+  connector: "github_draft_pr" | "flagger_canary_rollback" | "rule_writer";
+  status: "dispatched" | "manifest_ready" | "dry_run" | "blocked" | "failed";
+  external_ref: string;
+  external_url: string;
+  details: Record<string, unknown>;
+  dispatched_at: string;
+}
+
 export interface FederatedExecResult {
   exec_id: string;
   harness_id: string;
@@ -1851,5 +1871,6 @@ export interface FederatedExecResult {
   context_manifest_sha256: string;
   context_tokens: number;
   handoff_bundle: HandoffBundle;
+  live_worktree_output?: Record<string, unknown> | null;
   executed_at: string;
 }

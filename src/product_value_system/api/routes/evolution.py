@@ -32,10 +32,12 @@ from product_value_system.fabric.harness_federation import (
     FederatedExecRequest,
     FederatedHarnessExecutor,
 )
+from product_value_system.fabric.live_connectors import LiveRuleWriter, LiveSREConnector
 from product_value_system.fabric.retrospective_engine import (
     RetrospectiveEngine,
     apply_proposal_decision,
 )
+from product_value_system.fabric.shadow_middleware import invoke_live_shadow_probe
 from product_value_system.fabric.sre_agent import (
     AutonomousSREAgent,
     CVEAdvisoryInput,
@@ -58,6 +60,34 @@ class ProposalDecisionRequest(BaseModel):
 
     decision: str = Field(pattern="^(approve|reject)$")
     promote_to_registry: bool = True
+    apply_to_workspace: bool = False
+    apply_dry_run: bool = True
+
+
+class SRELiveDispatchRequest(BaseModel):
+    """Live connector dispatch options for an HITL-approved SRE remediation run."""
+
+    connector: str = Field(
+        default="auto", pattern="^(auto|github_draft_pr|flagger_canary_rollback)$"
+    )
+    target_repo: str = Field(default="acme/platform", max_length=128)
+    base_branch: str = Field(default="main", max_length=64)
+    namespace: str = Field(default="production", max_length=64)
+    flagger_webhook_url: str = Field(default="", max_length=512)
+
+
+class LiveShadowReplayRequest(BaseModel):
+    """Live HTTP/ASGI split-replay shadow parity probe request (PII-redacted)."""
+
+    service_name: str = Field(default="control-plane-api", min_length=1, max_length=128)
+    endpoint: str = Field(default="/api/v1/fabric/shadow/probe", min_length=1, max_length=256)
+    method: str = Field(default="GET", pattern="^(GET|HEAD|OPTIONS|POST)$")
+    primary_payload: dict[str, Any] = Field(default_factory=dict)
+    candidate_payload: dict[str, Any] | None = None
+    candidate_url: str = Field(default="", max_length=512)
+    side_effects_isolated: bool = True
+    primary_label: str = Field(default="python-primary", max_length=64)
+    candidate_label: str = Field(default="candidate-live", max_length=64)
 
 
 class CVERemediationRequest(BaseModel):
@@ -172,9 +202,11 @@ def _register_retrospective_routes(
     shadow_store: Any | None,
     skill_registry_store: Any | None,
     audit_logger: AuditLogger | None,
+    repo_root: Path,
     require_fn: Any,
 ) -> None:
     engine = RetrospectiveEngine()
+    rule_writer = LiveRuleWriter()
 
     @router.get("/retrospectives")
     async def list_retrospective_proposals(
@@ -265,15 +297,32 @@ def _register_retrospective_routes(
             created_tile = await skill_registry_store.upsert_tile(tile)
             promoted_tile_id = str(created_tile.tile_id)
 
+        workspace_apply: dict[str, Any] | None = None
+        if body.decision == "approve" and body.apply_to_workspace:
+            try:
+                apply_res = rule_writer.apply_proposal(
+                    saved, repo_root=repo_root, dry_run=body.apply_dry_run
+                )
+                workspace_apply = apply_res.to_dict()
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
         await _emit_evolution_audit(
             audit_logger,
             ctx,
             f"fabric.retrospective.{body.decision}",
             "retrospective_proposal",
             saved.proposal_id,
-            metadata={"promoted_tile_id": promoted_tile_id},
+            metadata={
+                "promoted_tile_id": promoted_tile_id,
+                "workspace_applied": bool(workspace_apply and workspace_apply.get("applied")),
+            },
         )
-        return {"proposal": dict(saved.to_dict()), "promoted_tile_id": promoted_tile_id}
+        return {
+            "proposal": dict(saved.to_dict()),
+            "promoted_tile_id": promoted_tile_id,
+            "workspace_apply": workspace_apply,
+        }
 
 
 def _register_sre_and_harness_routes(
@@ -436,6 +485,94 @@ def _register_sre_and_harness_routes(
         return res.to_dict()
 
 
+def _register_live_connector_routes(
+    router: APIRouter,
+    *,
+    sre_store: Any,
+    shadow_store: Any | None,
+    audit_logger: AuditLogger | None,
+    require_fn: Any,
+) -> None:
+    sre_connector = LiveSREConnector()
+
+    @router.post("/sre/runs/{run_id}/dispatch")
+    async def dispatch_sre_live_action(
+        run_id: str, body: SRELiveDispatchRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Dispatch an HITL-approved SRE run to GitHub Draft PR or Flagger Canary Rollback."""
+        ctx = await require_fn(request, response, "runs:write")
+        await sre_store.ensure_seeded(ctx.tenant_id)
+        rec = await sre_store.get_run(run_id, tenant_id=ctx.tenant_id)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="SRE incident run not found")
+
+        connector_kind = body.connector
+        if connector_kind == "auto":
+            connector_kind = (
+                "flagger_canary_rollback"
+                if rec.recommended_action == "canary_rollback_flagger"
+                else "github_draft_pr"
+            )
+        if connector_kind == "flagger_canary_rollback":
+            receipt = await sre_connector.dispatch_flagger_canary_rollback(
+                rec,
+                webhook_url=body.flagger_webhook_url,
+                namespace=body.namespace,
+            )
+        else:
+            receipt = await sre_connector.dispatch_github_draft_pr(
+                rec,
+                repo=body.target_repo,
+                base_branch=body.base_branch,
+            )
+
+        ok_statuses = {"dispatched", "manifest_ready", "dry_run"}
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            f"fabric.sre.dispatch.{connector_kind}",
+            "sre_run",
+            rec.run_id,
+            result="success" if receipt.status in ok_statuses else "denied",
+            metadata={"receipt_status": receipt.status, "external_ref": receipt.external_ref},
+        )
+        return {"run_id": rec.run_id, "receipt": receipt.to_dict()}
+
+    @router.post("/shadow/replay-live")
+    async def run_live_shadow_replay(
+        body: LiveShadowReplayRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Execute a live zero-PII split-replay shadow parity probe and persist its report."""
+        ctx = await require_fn(request, response, "runs:write")
+        try:
+            report = await invoke_live_shadow_probe(
+                service_name=body.service_name,
+                endpoint=body.endpoint,
+                method=body.method,
+                primary_payload=body.primary_payload,
+                candidate_payload=body.candidate_payload,
+                candidate_url=body.candidate_url,
+                side_effects_isolated=body.side_effects_isolated,
+                tenant_id=ctx.tenant_id,
+                primary_label=body.primary_label,
+                candidate_label=body.candidate_label,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if shadow_store is not None:
+            await shadow_store.save_run(report)
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            "fabric.shadow.replay_live",
+            "shadow_parity",
+            report.run_id,
+            metadata={"decision": report.cutover_decision, "parity_pct": report.parity_pct},
+        )
+        return report.to_dict()
+
+
 def create_evolution_router(
     *,
     retrospective_store: Any,
@@ -473,6 +610,7 @@ def create_evolution_router(
         shadow_store=shadow_store,
         skill_registry_store=skill_registry_store,
         audit_logger=audit_logger,
+        repo_root=root,
         require_fn=_require,
     )
     _register_sre_and_harness_routes(
@@ -482,6 +620,13 @@ def create_evolution_router(
         delivery_store=delivery_store,
         audit_logger=audit_logger,
         repo_root=root,
+        require_fn=_require,
+    )
+    _register_live_connector_routes(
+        router,
+        sre_store=sre_store,
+        shadow_store=shadow_store,
+        audit_logger=audit_logger,
         require_fn=_require,
     )
     return router

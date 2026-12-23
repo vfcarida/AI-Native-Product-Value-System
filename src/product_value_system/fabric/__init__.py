@@ -60,6 +60,14 @@ if TYPE_CHECKING:
         InnerLoopValidator,
         ValidationCheckResult,
     )
+    from product_value_system.fabric.live_connectors import (
+        LiveDispatchReceipt,
+        LiveRuleWriter,
+        LiveSREConnector,
+        LiveWorktreeHarnessRunner,
+        RuleApplyResult,
+        WorktreeExecOutput,
+    )
     from product_value_system.fabric.merge_queue import (
         MergeQueueDecision,
         MergeQueueTrafficController,
@@ -98,6 +106,11 @@ if TYPE_CHECKING:
         SelfHealingCIController,
         SelfHealingInvariants,
         SelfHealingResult,
+    )
+    from product_value_system.fabric.shadow_middleware import (
+        ShadowReplayMiddleware,
+        invoke_live_shadow_probe,
+        redact_shadow_payload,
     )
     from product_value_system.fabric.shadow_verifier import (
         MismatchCluster,
@@ -313,6 +326,30 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     ),
     "HandoffBundle": ("product_value_system.fabric.harness_federation", "HandoffBundle"),
     "HarnessDescriptor": ("product_value_system.fabric.harness_federation", "HarnessDescriptor"),
+    "LiveDispatchReceipt": (
+        "product_value_system.fabric.live_connectors",
+        "LiveDispatchReceipt",
+    ),
+    "LiveRuleWriter": ("product_value_system.fabric.live_connectors", "LiveRuleWriter"),
+    "LiveSREConnector": ("product_value_system.fabric.live_connectors", "LiveSREConnector"),
+    "LiveWorktreeHarnessRunner": (
+        "product_value_system.fabric.live_connectors",
+        "LiveWorktreeHarnessRunner",
+    ),
+    "RuleApplyResult": ("product_value_system.fabric.live_connectors", "RuleApplyResult"),
+    "WorktreeExecOutput": ("product_value_system.fabric.live_connectors", "WorktreeExecOutput"),
+    "ShadowReplayMiddleware": (
+        "product_value_system.fabric.shadow_middleware",
+        "ShadowReplayMiddleware",
+    ),
+    "invoke_live_shadow_probe": (
+        "product_value_system.fabric.shadow_middleware",
+        "invoke_live_shadow_probe",
+    ),
+    "redact_shadow_payload": (
+        "product_value_system.fabric.shadow_middleware",
+        "redact_shadow_payload",
+    ),
 }
 
 
@@ -358,6 +395,10 @@ __all__ = [
     "InitFactoryResult",
     "InnerLoopReport",
     "InnerLoopValidator",
+    "LiveDispatchReceipt",
+    "LiveRuleWriter",
+    "LiveSREConnector",
+    "LiveWorktreeHarnessRunner",
     "MergeQueueDecision",
     "MergeQueueTrafficController",
     "MismatchCluster",
@@ -382,6 +423,7 @@ __all__ = [
     "ReviewHarnessFinding",
     "ReviewHarnessReport",
     "ReviewRuleConfig",
+    "RuleApplyResult",
     "RuleProposalRecord",
     "SLOIncidentInput",
     "SQLiteMissionStore",
@@ -396,6 +438,7 @@ __all__ = [
     "SelfHealingResult",
     "ShadowDifferentialVerifier",
     "ShadowParityReport",
+    "ShadowReplayMiddleware",
     "ShadowSampleInput",
     "SkillDefinition",
     "SkillEvalRunRecord",
@@ -408,10 +451,13 @@ __all__ = [
     "VerificationGuardReport",
     "VerificationGuardSuite",
     "VerifiedMainState",
+    "WorktreeExecOutput",
     "compute_cost_per_pr",
     "discover_repo_tiles",
     "install_tile_to_repo",
+    "invoke_live_shadow_probe",
     "lint_skill_tile",
     "load_or_synthesize_factory_blueprint",
+    "redact_shadow_payload",
     "scan_skill_tile_security",
 ]

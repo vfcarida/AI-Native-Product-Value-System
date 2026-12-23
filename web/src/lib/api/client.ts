@@ -87,6 +87,8 @@ import type {
   SpecInterviewResponse,
   SpotlightResponse,
   SquadListResponse,
+  LiveDispatchReceipt,
+  RuleApplyResult,
   SquadRecord,
   StreamConnectionState,
   TileLintReport,
@@ -1720,15 +1722,61 @@ export const pvsApi = {
   decideRetrospectiveProposal(
     proposalId: string,
     decision: "approve" | "reject",
-    promoteToRegistry = true
-  ): Promise<{ proposal: RuleProposalRecord; promoted_tile_id: string | null }> {
+    promoteToRegistry = true,
+    options?: { applyToWorkspace?: boolean; applyDryRun?: boolean }
+  ): Promise<{
+    proposal: RuleProposalRecord;
+    promoted_tile_id: string | null;
+    workspace_apply?: RuleApplyResult | null;
+  }> {
     return requestJson(
       `/api/proxy/api/v1/fabric/retrospectives/${encodeURIComponent(proposalId)}/decide`,
       {
         method: "POST",
-        body: JSON.stringify({ decision, promote_to_registry: promoteToRegistry }),
+        body: JSON.stringify({
+          decision,
+          promote_to_registry: promoteToRegistry,
+          apply_to_workspace: options?.applyToWorkspace ?? false,
+          apply_dry_run: options?.applyDryRun ?? true,
+        }),
       }
     );
+  },
+
+  dispatchSreLiveAction(
+    runId: string,
+    payload?: {
+      connector?: "auto" | "github_draft_pr" | "flagger_canary_rollback";
+      target_repo?: string;
+      base_branch?: string;
+      namespace?: string;
+      flagger_webhook_url?: string;
+    }
+  ): Promise<{ run_id: string; receipt: LiveDispatchReceipt }> {
+    return requestJson(
+      `/api/proxy/api/v1/fabric/sre/runs/${encodeURIComponent(runId)}/dispatch`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload ?? { connector: "auto" }),
+      }
+    );
+  },
+
+  runLiveShadowReplay(payload: {
+    service_name?: string;
+    endpoint?: string;
+    method?: "GET" | "HEAD" | "OPTIONS" | "POST";
+    primary_payload: Record<string, unknown>;
+    candidate_payload?: Record<string, unknown> | null;
+    candidate_url?: string;
+    side_effects_isolated?: boolean;
+    primary_label?: string;
+    candidate_label?: string;
+  }): Promise<ShadowParityReportResponse> {
+    return requestJson<ShadowParityReportResponse>("/api/proxy/api/v1/fabric/shadow/replay-live", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   listSreRuns(): Promise<{ count: number; runs: SREIncidentRunRecord[] }> {

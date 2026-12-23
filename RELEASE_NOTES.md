@@ -1,3 +1,21 @@
+# Release Notes: v6.1.0 (Wave 20 — Live Execution Runtime & Real External Connectors)
+
+**Date**: 2026-12-22  
+**Status**: v6.1.0 Live-Governed AI Software Factory & Enterprise IDP Platform (Real Git-Worktree Subprocess Runner + HITL GitHub Draft PR / Flagger Rollback Dispatch + Live `AGENTS.md` Rule Writer + Zero-PII ASGI Shadow Replay Middleware)
+
+## Highlights Since v6.0.0 (Wave 20)
+
+1. **Live Ephemeral `git worktree` BYO Harness Runner (`fabric/live_connectors.py`)**:
+   - Run real `shell=False` agent commands inside isolated `git worktree` sandboxes, capture real unified diffs, enforce `VerificationGuardSuite` on every modified line, and clean up worktrees unconditionally without touching the primary working tree.
+2. **HITL-Gated Live SRE Dispatch (`POST /api/v1/fabric/sre/runs/{run_id}/dispatch`)**:
+   - Dispatch approved CVE remediations to real GitHub `draft=True` PRs and approved SLO burn-rate rollbacks to SSRF-hardened, HMAC-SHA256 signed Flagger Canary Rollback webhooks (with deterministic dry-run/manifest receipts when outbound credentials are absent).
+3. **Idempotent `LiveRuleWriter` (`AGENTS.md`, `.pvs/review-rules.yaml`, `tile.json`)**:
+   - Preview or apply approved Outermost Memory Loop rule proposals and noisy-rule prunes directly inside governance-allowlisted repository files with strict path-traversal protection and unified diff previews in `/fabric`.
+4. **Pure-ASGI Zero-PII `ShadowReplayMiddleware` & Live Probe (`POST /api/v1/fabric/shadow/replay-live`)**:
+   - Perform non-blocking split shadow replay over real HTTP/ASGI traffic with automatic credential/email redaction, refusing to replay unisolated mutations — verified across **14 Platform Chromium E2E + 2 Enterprise OIDC PKCE E2E scenarios**.
+
+---
+
 # Release Notes: v6.0.0 (Wave 19 — Self-Improving Outermost Memory Loop, Autonomous CVE/SRE Agent, Multi-Harness BYO Federation & Grade E Paydown)
 
 **Date**: 2026-12-22  

@@ -1,4 +1,4 @@
-# Full Local & Staging Internal Engineering Platform Stack (v6.0)
+# Full Local & Staging Internal Engineering Platform Stack (v6.1)
 # Usage:
 #   docker compose up --build                               # Core stack: Postgres 16 RLS, Redis, Alembic, API, Worker, Web Portal
 #   docker compose --profile oidc up --build                # Core + Enterprise Dex OIDC IdP (PKCE + RS256 JWKS)

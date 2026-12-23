@@ -19,7 +19,10 @@ import { pvsApi } from "@/lib/api/client";
 import type {
   FederatedExecResult,
   HarnessDescriptor,
+  LiveDispatchReceipt,
+  RuleApplyResult,
   RuleProposalRecord,
+  ShadowParityReportResponse,
   SREIncidentRunRecord,
 } from "@/lib/api/types";
 
@@ -39,6 +42,9 @@ export function FabricWave19Panels() {
   );
   const [execEnv, setExecEnv] = useState<"local_worktree" | "cloud_microvm">("local_worktree");
   const [execResult, setExecResult] = useState<FederatedExecResult | null>(null);
+  const [ruleDiffPreview, setRuleDiffPreview] = useState<RuleApplyResult | null>(null);
+  const [sreReceipts, setSreReceipts] = useState<Record<string, LiveDispatchReceipt>>({});
+  const [liveShadowResult, setLiveShadowResult] = useState<ShadowParityReportResponse | null>(null);
 
   const loadEvolutionState = useCallback(async () => {
     try {
@@ -86,7 +92,13 @@ export function FabricWave19Panels() {
   async function handleDecideProposal(proposalId: string, decision: "approve" | "reject") {
     setBusy(true);
     try {
-      const res = await pvsApi.decideRetrospectiveProposal(proposalId, decision, true);
+      const res = await pvsApi.decideRetrospectiveProposal(proposalId, decision, true, {
+        applyToWorkspace: decision === "approve",
+        applyDryRun: true,
+      });
+      if (res.workspace_apply) {
+        setRuleDiffPreview(res.workspace_apply);
+      }
       pushToast(
         "success",
         `Proposta ${res.proposal.status.toUpperCase()}`,
@@ -97,6 +109,57 @@ export function FabricWave19Panels() {
       await loadEvolutionState();
     } catch (err) {
       pushToast("error", "Falha na decisão", err instanceof Error ? err.message : "Erro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDispatchSreLive(runId: string) {
+    setBusy(true);
+    try {
+      const res = await pvsApi.dispatchSreLiveAction(runId, { connector: "auto" });
+      setSreReceipts((prev) => ({ ...prev, [runId]: res.receipt }));
+      pushToast(
+        res.receipt.status === "blocked" ? "warning" : "success",
+        `Live Connector (${res.receipt.connector}): ${res.receipt.status}`,
+        res.receipt.external_ref || res.receipt.receipt_id
+      );
+    } catch (err) {
+      pushToast("error", "Falha no Live SRE Dispatch", err instanceof Error ? err.message : "Erro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLiveShadowProbe() {
+    setBusy(true);
+    try {
+      const report = await pvsApi.runLiveShadowReplay({
+        service_name: "control-plane-api",
+        endpoint: "/api/v1/fabric/shadow/probe",
+        method: "GET",
+        side_effects_isolated: true,
+        primary_payload: {
+          status: "ok",
+          customer_email: "alice@example.com",
+          session_cookie: "demo-cookie-redacted",
+          emoji: "\u2705",
+        },
+        candidate_payload: {
+          status: "ok",
+          customer_email: "alice@example.com",
+          session_cookie: "demo-cookie-redacted",
+          emoji: "\u2705",
+        },
+      });
+      setLiveShadowResult(report);
+      pushToast(
+        "success",
+        `Live Shadow Probe (${report.parity_pct}%)`,
+        `Decisão: ${report.cutover_decision} · PII scrubbed.`
+      );
+    } catch (err) {
+      pushToast("error", "Falha no Live Shadow Probe", err instanceof Error ? err.message : "Erro.");
     } finally {
       setBusy(false);
     }
@@ -225,7 +288,10 @@ export function FabricWave19Panels() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-3 text-xs">
-          {proposals.slice(0, 6).map((prop) => (
+          {[...proposals]
+            .sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1))
+            .slice(0, 12)
+            .map((prop) => (
             <div
               key={prop.proposal_id}
               data-testid={`proposal-card-${prop.proposal_id}`}
@@ -285,6 +351,21 @@ export function FabricWave19Panels() {
             </div>
           ))}
         </div>
+
+        {ruleDiffPreview && (
+          <div
+            data-testid="live-rule-diff-preview"
+            className="rounded-lg border border-purple-500/40 bg-purple-950/20 p-3 text-[11px] font-mono space-y-1"
+          >
+            <div className="text-purple-200 font-semibold">
+              LiveRuleWriter Preview · target: {ruleDiffPreview.target_path} · dry_run:{" "}
+              {String(ruleDiffPreview.dry_run)} · changed: {String(ruleDiffPreview.changed)}
+            </div>
+            <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-slate-300">
+              {ruleDiffPreview.unified_diff || "(no diff — rule already present)"}
+            </pre>
+          </div>
+        )}
       </section>
 
       {/* W19-02: Autonomous CVE Remediation & Incident/Reliability SRE Agent */}
@@ -328,45 +409,75 @@ export function FabricWave19Panels() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 text-xs">
-          {sreRuns.slice(0, 4).map((run) => (
-            <div
-              key={run.run_id}
-              data-testid={`sre-run-card-${run.run_id}`}
-              className="rounded-lg border border-slate-800 bg-slate-900/70 p-3.5 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-200 uppercase">
-                  {run.severity} · {run.recommended_action}
-                </span>
-                <span
-                  className={
-                    run.hitl_status === "approved" ? "text-emerald-300" : "text-amber-300"
-                  }
-                >
-                  HITL: {run.hitl_status}
-                </span>
-              </div>
-              <div className="font-semibold text-white">{run.title}</div>
-              <p className="text-[11px] text-slate-300">{run.rca_summary}</p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[11px]">
-                <span className="font-mono text-sky-300">
-                  blast={run.blast_radius_score} · guard=
-                  {run.verification_guard_passed ? "PASS" : "BLOCKED"}
-                </span>
-                {run.hitl_status === "pending_approval" && (
-                  <button
-                    type="button"
-                    data-testid={`approve-sre-${run.run_id}`}
-                    disabled={busy}
-                    onClick={() => void handleResolveSreHitl(run.run_id, "approve")}
-                    className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+          {[...sreRuns]
+            .sort(
+              (a, b) =>
+                (a.hitl_status === "pending_approval" ? 0 : 1) -
+                (b.hitl_status === "pending_approval" ? 0 : 1)
+            )
+            .slice(0, 8)
+            .map((run) => {
+            const receipt = sreReceipts[run.run_id];
+            return (
+              <div
+                key={run.run_id}
+                data-testid={`sre-run-card-${run.run_id}`}
+                className="rounded-lg border border-slate-800 bg-slate-900/70 p-3.5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                  <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-200 uppercase">
+                    {run.severity} · {run.recommended_action}
+                  </span>
+                  <span
+                    className={
+                      run.hitl_status === "approved" ? "text-emerald-300" : "text-amber-300"
+                    }
                   >
-                    Aprovar HITL
-                  </button>
+                    HITL: {run.hitl_status}
+                  </span>
+                </div>
+                <div className="font-semibold text-white">{run.title}</div>
+                <p className="text-[11px] text-slate-300">{run.rca_summary}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[11px]">
+                  <span className="font-mono text-sky-300">
+                    blast={run.blast_radius_score} · guard=
+                    {run.verification_guard_passed ? "PASS" : "BLOCKED"}
+                  </span>
+                  {run.hitl_status === "pending_approval" && (
+                    <button
+                      type="button"
+                      data-testid={`approve-sre-${run.run_id}`}
+                      disabled={busy}
+                      onClick={() => void handleResolveSreHitl(run.run_id, "approve")}
+                      className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+                    >
+                      Aprovar HITL
+                    </button>
+                  )}
+                  {run.hitl_status === "approved" && (
+                    <button
+                      type="button"
+                      data-testid={`dispatch-sre-${run.run_id}`}
+                      disabled={busy}
+                      onClick={() => void handleDispatchSreLive(run.run_id)}
+                      className="rounded bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-500"
+                    >
+                      Dispatch Live Connector
+                    </button>
+                  )}
+                </div>
+                {receipt && (
+                  <div
+                    data-testid={`sre-receipt-${run.run_id}`}
+                    className="rounded border border-sky-500/35 bg-sky-950/25 px-2.5 py-1.5 font-mono text-[10px] text-sky-200"
+                  >
+                    connector: {receipt.connector} · status: {receipt.status} · ref:{" "}
+                    {receipt.external_ref || receipt.receipt_id}
+                  </div>
                 )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -460,6 +571,33 @@ export function FabricWave19Panels() {
               context_manifest_sha256: {execResult.context_manifest_sha256} · tokens:{" "}
               {execResult.context_tokens}
             </div>
+          </div>
+        )}
+
+        <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[11px] text-slate-400">
+            <strong>Wave 20 Live Split-Replay Middleware</strong>: dispara probe ASGI/HTTP
+            somente-leitura com redação automática de PII/tokens antes da comparação de paridade.
+          </div>
+          <button
+            type="button"
+            data-testid="live-shadow-replay-btn"
+            disabled={busy}
+            onClick={() => void handleLiveShadowProbe()}
+            className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+          >
+            Executar Live Shadow Probe (Zero-PII)
+          </button>
+        </div>
+
+        {liveShadowResult && (
+          <div
+            data-testid="live-shadow-replay-result"
+            className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-3 font-mono text-[11px] text-emerald-200"
+          >
+            run: {liveShadowResult.run_id} · parity: {liveShadowResult.parity_pct}% · decision:{" "}
+            {liveShadowResult.cutover_decision} · privacy_safe:{" "}
+            {String(liveShadowResult.privacy_safe)}
           </div>
         )}
       </section>

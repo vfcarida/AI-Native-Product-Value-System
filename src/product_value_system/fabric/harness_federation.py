@@ -130,6 +130,7 @@ class FederatedExecRequest:
     environment: str = "local_worktree"  # local_worktree | cloud_microvm
     dry_run: bool = True
     proposed_patches: dict[str, str] = field(default_factory=dict)
+    live_command: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -180,6 +181,7 @@ class FederatedExecResult:
     context_manifest_sha256: str
     context_tokens: int
     handoff_bundle: HandoffBundle
+    live_worktree_output: dict[str, Any] | None = None
     executed_at: str = field(default_factory=now_iso)
 
     def to_dict(self) -> dict[str, Any]:
@@ -198,6 +200,9 @@ class FederatedExecResult:
             "context_manifest_sha256": self.context_manifest_sha256,
             "context_tokens": self.context_tokens,
             "handoff_bundle": self.handoff_bundle.to_dict(),
+            "live_worktree_output": (
+                dict(self.live_worktree_output) if self.live_worktree_output is not None else None
+            ),
             "executed_at": self.executed_at,
         }
 
@@ -213,9 +218,11 @@ class FederatedHarnessExecutor:
         *,
         harnesses: dict[str, HarnessDescriptor] | None = None,
         custom_runner: RunnerFn | None = None,
+        live_runner: Any | None = None,
     ) -> None:
         self._harnesses = dict(harnesses or BUILTIN_HARNESSES)
         self._custom_runner = custom_runner
+        self._live_runner = live_runner
 
     def list_harnesses(self) -> list[HarnessDescriptor]:
         """Return all registered BYO agent harnesses sorted by ID."""
@@ -268,6 +275,36 @@ class FederatedHarnessExecutor:
             return "blocked_guard", 2
         return ("dry_run_ready" if dry_run else "completed"), 0
 
+    async def _collect_execution_patches(
+        self,
+        req: FederatedExecRequest,
+        descriptor: HarnessDescriptor,
+        *,
+        repo_root: Path,
+        branch: str,
+        blocked: bool,
+    ) -> tuple[dict[str, str], dict[str, Any] | None]:
+        patches = dict(req.proposed_patches)
+        if patches or req.dry_run or blocked:
+            return patches, None
+        if self._custom_runner is not None:
+            return dict(self._custom_runner(req, descriptor)), None
+        if req.live_command:
+            from product_value_system.fabric.live_connectors import LiveWorktreeHarnessRunner
+
+            runner = self._live_runner or LiveWorktreeHarnessRunner()
+            wt_out = await runner.execute_in_worktree(
+                repo_root=repo_root,
+                branch=branch,
+                command=req.live_command,
+                env_overrides={
+                    "PVS_HARNESS_ID": descriptor.harness_id,
+                    "PVS_TENANT_ID": req.tenant_id,
+                },
+            )
+            return dict(wt_out.patches), wt_out.to_dict()
+        return patches, None
+
     async def execute(
         self,
         req: FederatedExecRequest,
@@ -310,9 +347,9 @@ class FederatedHarnessExecutor:
                 f"FinOps budget exceeded: estimated ${est_cost:.4f} > limit ${req.budget_usd:.4f}"
             )
 
-        patches = dict(req.proposed_patches)
-        if not patches and not req.dry_run and self._custom_runner is not None and not blocking:
-            patches = dict(self._custom_runner(req, descriptor))
+        patches, live_out = await self._collect_execution_patches(
+            req, descriptor, repo_root=root, branch=branch, blocked=bool(blocking)
+        )
 
         guard_report = VerificationGuardSuite.evaluate_patches(patches) if patches else None
         verification_ok = guard_report.passed if guard_report is not None else True
@@ -341,6 +378,7 @@ class FederatedHarnessExecutor:
             context_manifest_sha256=manifest_sha,
             context_tokens=xray.total_context_tokens,
             handoff_bundle=handoff,
+            live_worktree_output=live_out,
         )
 
 

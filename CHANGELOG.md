@@ -5,6 +5,21 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.0] - 2026-12-22
+
+### Added (Wave 20 — Live Execution Runtime & Real External Connectors)
+
+- **Live Ephemeral Git-Worktree Harness Runner (`fabric/live_connectors.py`, `fabric/harness_federation.py`)**:
+  - Added `LiveWorktreeHarnessRunner` executing `shell=False` commands inside isolated temporary `git worktree` checkouts, capturing real tracked and untracked unified diffs, validating every diff through `VerificationGuardSuite`, and cleaning up ephemeral worktrees and branches unconditionally.
+- **HITL-Gated Live SRE Connectors (`fabric/live_connectors.py`, `POST /api/v1/fabric/sre/runs/{run_id}/dispatch`)**:
+  - Added `LiveSREConnector.dispatch_github_draft_pr` (strictly requiring `hitl_status == "approved"` and `verification_guard_passed=True`, always enforcing `draft=True`) and `dispatch_flagger_canary_rollback` (SSRF-validated via `validate_outbound_url` + HMAC-SHA256 signed webhook or ready-to-apply Flagger Canary manifest).
+- **Idempotent Outermost Loop `LiveRuleWriter` (`fabric/live_connectors.py`, `POST /api/v1/fabric/retrospectives/{proposal_id}/decide`)**:
+  - Added path-traversal-guarded writer applying or dry-run previewing approved `AGENTS.md` blocks, `.pvs/review-rules.yaml` appends and noisy-rule prunes, and `.pvs/skills/*/tile.json` packages with unified diff output.
+- **Pure-ASGI Zero-PII `ShadowReplayMiddleware` & Live Probe (`fabric/shadow_middleware.py`, `POST /api/v1/fabric/shadow/replay-live`)**:
+  - Added non-blocking single-execution split replay middleware redacting bearer tokens, secrets, and email PII, strictly skipping unisolated mutating requests, and persisting zero-PII parity reports into `shadow_store`.
+- **Web Portal & Verification (`FabricWave19Panels.tsx`, `test_wave21_live_runtime_connectors.py`, `platform.spec.ts`)**:
+  - Added Live RuleWriter diff preview, Live SRE Connector dispatch receipts, and Live Zero-PII Shadow Probe controls in `/fabric`, expanded OpenAPI to **159 paths**, and expanded Playwright Chromium E2E to **14 scenarios**.
+
 ## [6.0.0] - 2026-12-22
 
 ### Added (Wave 19 — Outermost Memory Loop Rule Compiler, Autonomous CVE/SRE Agent, Multi-Harness BYO Federation & Grade E Paydown)
