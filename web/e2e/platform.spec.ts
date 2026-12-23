@@ -507,4 +507,36 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     await expect(probeRes).toContainText(/allow_canary_cutover/i);
     await expect(probeRes).toContainText(/privacy_safe:\s*true/i);
   });
+
+  test("15 — Wave 21: Playwright Visual Proof Bundle, Multiplayer Presence & Bidirectional ChatOps HITL", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/missions");
+
+    // 1. Live Multiplayer Presence bar renders active reviewer
+    const presenceBar = page.getByTestId("mission-presence-bar");
+    await expect(presenceBar).toBeVisible();
+    await expect(presenceBar).toContainText(/Live Presence/i);
+
+    // 2. Capture Visual Proof Evidence Bundle (SHA-256 + SVG preview + worker log stream)
+    await page.getByTestId("capture-visual-proof-btn").click();
+    const proofArtifact = page.getByTestId("visual-proof-artifact");
+    await expect(proofArtifact).toBeVisible();
+    await expect(proofArtifact).toContainText(/proof_id:\s*vpf_/i);
+    await expect(proofArtifact).toContainText(/console_errors:\s*0/i);
+    await expect(page.getByTestId("mission-worker-logs")).toContainText(/Visual Proof captured/i);
+
+    // 3. Bidirectional ChatOps HITL Bridge (Slack card preview + /pvs approve execution)
+    await expect(page.getByTestId("chatops-hitl-panel")).toBeVisible();
+    await page.getByTestId("chatops-notify-btn").click();
+    const receiptBox = page.getByTestId("chatops-receipt-box");
+    await expect(receiptBox).toBeVisible();
+    await expect(receiptBox).toContainText(/preview_ready/i);
+
+    await page.getByTestId("chatops-exec-btn").click();
+    const decisionOut = page.getByTestId("chatops-decision-result");
+    await expect(decisionOut).toBeVisible();
+    await expect(decisionOut).toContainText(/ret_prune_legacy_03\s*=\s*APPROVE/i);
+    await expect(decisionOut).toContainText(/chatops:slack:/i);
+  });
 });

@@ -12,11 +12,15 @@ Exposes authenticated, multi-tenant routes under ``/api/v1/missions``:
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from product_value_system.api.auth import (
@@ -25,6 +29,7 @@ from product_value_system.api.auth import (
     TenantContext,
 )
 from product_value_system.compliance.audit_logger import AuditEvent, AuditEventType, AuditLogger
+from product_value_system.fabric.mission_collab import MissionCollaborationHub
 from product_value_system.fabric.missions import (
     VALID_CONTROL_ACTIONS,
     MissionRecord,
@@ -33,6 +38,10 @@ from product_value_system.fabric.missions import (
     build_default_milestones,
     check_moving_target_drift,
     new_mission_id,
+)
+from product_value_system.fabric.visual_proof import (
+    VisualEvidenceBundler,
+    attach_visual_proof_to_milestone,
 )
 
 logger = logging.getLogger(__name__)
@@ -75,6 +84,31 @@ class MovingTargetCheckRequest(BaseModel):
     create_board_item: bool = False
 
 
+class CaptureVisualProofRequest(BaseModel):
+    """Request to capture and attach a Playwright Visual Proof Evidence Bundle."""
+
+    route_tested: str = Field(default="/missions", min_length=1, max_length=256)
+    viewport: str = Field(default="1440x900", min_length=3, max_length=32)
+    console_errors: list[str] = Field(default_factory=list)
+    failed_requests: list[dict[str, Any]] = Field(default_factory=list)
+    checks: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class MissionPresenceRequest(BaseModel):
+    """Multiplayer reviewer presence heartbeat & cursor update."""
+
+    active_milestone_id: str | None = None
+    cursor_line: int | None = Field(default=None, ge=1)
+
+
+class MissionWorkerLogRequest(BaseModel):
+    """Structured worker or operator log event pushed to the mission stream."""
+
+    milestone_id: str = Field(min_length=1, max_length=64)
+    message: str = Field(min_length=2, max_length=2000)
+    level: str = Field(default="info", pattern="^(debug|info|warning|error)$")
+
+
 async def _emit_mission_audit(
     audit_logger: AuditLogger | None,
     ctx: TenantContext,
@@ -113,6 +147,159 @@ def _summarize_task_matrix(missions: list[MissionRecord]) -> dict[str, int]:
     return counts
 
 
+def _register_mission_collab_routes(
+    router: APIRouter,
+    *,
+    mission_store: Any,
+    collab_hub: MissionCollaborationHub,
+    audit_logger: AuditLogger | None,
+    require_fn: Any,
+) -> None:
+    bundler = VisualEvidenceBundler()
+
+    @router.post("/{mission_id}/milestones/{milestone_id}/visual-proof", status_code=201)
+    async def capture_milestone_visual_proof(
+        mission_id: str,
+        milestone_id: str,
+        body: CaptureVisualProofRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Capture and attach a SHA-256 Visual Proof Evidence Bundle to a milestone."""
+        ctx = await require_fn(request, response, "runs:write")
+        await mission_store.ensure_seeded(ctx.tenant_id)
+        mission = await mission_store.get_mission(mission_id, tenant_id=ctx.tenant_id)
+        if mission is None:
+            raise HTTPException(status_code=404, detail="Mission not found")
+        bundle = bundler.capture_bundle(
+            mission_id=mission_id,
+            milestone_id=milestone_id,
+            route_tested=body.route_tested,
+            viewport=body.viewport,
+            checks=body.checks,
+            console_errors=body.console_errors,
+            failed_requests=body.failed_requests,
+        )
+        try:
+            milestone = attach_visual_proof_to_milestone(mission, milestone_id, bundle)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        saved = await mission_store.upsert_mission(mission)
+        collab_hub.append_log(
+            tenant_id=ctx.tenant_id,
+            mission_id=mission_id,
+            milestone_id=milestone_id,
+            message=f"Visual Proof captured ({bundle.status.upper()} sha256:{bundle.sha256[:12]})",
+            actor=ctx.user_id,
+        )
+        collab_hub.publish(
+            tenant_id=ctx.tenant_id,
+            mission_id=mission_id,
+            event_type="visual_proof.captured",
+            payload=bundle.to_dict(),
+        )
+        await _emit_mission_audit(
+            audit_logger,
+            ctx,
+            "mission.visual_proof.captured",
+            saved.mission_id,
+            {"milestone_id": milestone_id, "proof_id": bundle.proof_id, "sha256": bundle.sha256},
+        )
+        return {"visual_proof": bundle.to_dict(), "milestone": milestone}
+
+    @router.post("/{mission_id}/presence")
+    async def update_mission_presence(
+        mission_id: str,
+        body: MissionPresenceRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Record active multiplayer reviewer presence and return live collaborators."""
+        ctx = await require_fn(request, response, "agents:read")
+        participants = collab_hub.upsert_presence(
+            tenant_id=ctx.tenant_id,
+            mission_id=mission_id,
+            user_id=ctx.user_id,
+            role=ctx.role,
+            active_milestone_id=body.active_milestone_id,
+            cursor_line=body.cursor_line,
+        )
+        logs = collab_hub.list_logs(tenant_id=ctx.tenant_id, mission_id=mission_id)
+        return {
+            "mission_id": mission_id,
+            "active_count": len(participants),
+            "participants": participants,
+            "recent_logs": logs[-20:],
+        }
+
+    @router.post("/{mission_id}/logs", status_code=201)
+    async def append_mission_log(
+        mission_id: str,
+        body: MissionWorkerLogRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        """Append a structured worker log line and fan out over the Mission SSE stream."""
+        ctx = await require_fn(request, response, "runs:write")
+        entry = collab_hub.append_log(
+            tenant_id=ctx.tenant_id,
+            mission_id=mission_id,
+            milestone_id=body.milestone_id,
+            message=body.message,
+            level=body.level,
+            actor=ctx.user_id,
+        )
+        return {"log": entry}
+
+    @router.get("/{mission_id}/stream")
+    async def stream_mission_events(
+        mission_id: str,
+        request: Request,
+        response: Response,
+        max_events: int = 20,
+        timeout_seconds: float = 15.0,
+    ) -> StreamingResponse:
+        """Stream live multiplayer presence, worker logs, and visual-proof events via SSE."""
+        ctx = await require_fn(request, response, "agents:read")
+        queue = collab_hub.subscribe(tenant_id=ctx.tenant_id, mission_id=mission_id)
+        bounded_max = max(1, min(max_events, 100))
+        bounded_timeout = max(0.2, min(timeout_seconds, 60.0))
+
+        async def _event_gen() -> AsyncIterator[str]:
+            sent = 0
+            try:
+                init_payload = {
+                    "event_type": "mission.connected",
+                    "mission_id": mission_id,
+                    "participants": collab_hub.list_presence(
+                        tenant_id=ctx.tenant_id, mission_id=mission_id
+                    ),
+                    "recent_logs": collab_hub.list_logs(
+                        tenant_id=ctx.tenant_id, mission_id=mission_id
+                    )[-15:],
+                }
+                yield f"event: mission.connected\ndata: {json.dumps(init_payload)}\n\n"
+                sent += 1
+                while sent < bounded_max:
+                    try:
+                        evt = await asyncio.wait_for(queue.get(), timeout=bounded_timeout)
+                    except TimeoutError:
+                        break
+                    yield (
+                        f"id: {evt.event_id}\n"
+                        f"event: {evt.event_type}\n"
+                        f"data: {json.dumps(evt.to_dict())}\n\n"
+                    )
+                    sent += 1
+            finally:
+                collab_hub.unsubscribe(
+                    tenant_id=ctx.tenant_id, mission_id=mission_id, queue=queue
+                )
+
+        return StreamingResponse(_event_gen(), media_type="text/event-stream")
+
+
 def create_missions_router(
     *,
     mission_store: Any,
@@ -124,6 +311,7 @@ def create_missions_router(
 ) -> APIRouter:
     """Create the authenticated ``/api/v1/missions`` Multiplayer Mission Control router."""
     limiter = rate_limiter or DistributedRateLimiter()
+    collab_hub = MissionCollaborationHub()
     router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
     async def _require(request: Request, response: Response, permission: str) -> TenantContext:
@@ -220,6 +408,13 @@ def create_missions_router(
             updated_plan_steps=body.updated_plan_steps,
         )
         saved = await mission_store.upsert_mission(updated)
+        collab_hub.append_log(
+            tenant_id=ctx.tenant_id,
+            mission_id=saved.mission_id,
+            milestone_id=body.milestone_id or "mission",
+            message=detail,
+            actor=ctx.user_id,
+        )
         await _emit_mission_audit(
             audit_logger, ctx, f"mission.{body.action}", saved.mission_id, {"detail": detail}
         )
@@ -312,6 +507,13 @@ def create_missions_router(
             "mission": saved.to_dict(),
         }
 
+    _register_mission_collab_routes(
+        router,
+        mission_store=mission_store,
+        collab_hub=collab_hub,
+        audit_logger=audit_logger,
+        require_fn=_require,
+    )
     return router
 
 

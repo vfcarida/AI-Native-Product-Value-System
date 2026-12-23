@@ -1,3 +1,19 @@
+# Release Notes: v6.2.0 (Wave 21 — Visual Proof Evidence Bundles, Live Mission Collaboration & Bidirectional ChatOps HITL)
+
+**Date**: 2026-12-23  
+**Status**: v6.2.0 Visually Verified & Multiplayer AI Software Factory (Playwright Visual Proof Bundles + Live Mission Presence & Worker Log SSE + Slack/Teams/GitHub ChatOps HITL)
+
+## Highlights Since v6.1.0 (Wave 21)
+
+1. **Visual Proof / Computer-Use Evidence Bundles (`fabric/visual_proof.py`)**:
+   - Capture SHA-256-anchored visual proofs (screenshot/SVG render, console/network zero-error checks, trace ref, and Draft PR Markdown evidence) directly on Mission milestones and inspect them inline in `/missions`.
+2. **Real-Time Multiplayer Presence & Worker Log Streaming (`fabric/mission_collab.py`)**:
+   - Track active human reviewers, cursor lines, and worker/steering events per Mission with live `GET /api/v1/missions/{id}/stream` SSE frames and tenant isolation.
+3. **Bidirectional ChatOps HITL Bridge (`fabric/chatops_hitl.py`)**:
+   - Dispatch Slack Block Kit, Microsoft Teams Adaptive Cards, or GitHub PR HITL prompts and resolve SRE/Retrospective approvals directly via `/pvs approve <id>` / `/pvs reject <id>` with constant-time HMAC verification and SSRF guards — verified across **15 Platform Chromium E2E + 2 Enterprise OIDC PKCE E2E scenarios**.
+
+---
+
 # Release Notes: v6.1.0 (Wave 20 — Live Execution Runtime & Real External Connectors)
 
 **Date**: 2026-12-22  

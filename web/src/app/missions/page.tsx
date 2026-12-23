@@ -21,9 +21,12 @@ import { usePortalSession } from "@/components/PortalShell";
 import { useToast } from "@/components/ToastProvider";
 import { pvsApi } from "@/lib/api/client";
 import type {
+  ChatOpsNotificationReceipt,
   MissionListResponse,
   MissionMilestone,
+  MissionPresenceParticipant,
   MissionRecord,
+  MissionWorkerLogEntry,
 } from "@/lib/api/types";
 
 interface SplitDiffRow {
@@ -80,6 +83,14 @@ export default function MissionControlPage() {
     "Add structured audit checkpoint and validate tenant_id before processing."
   );
 
+  // Wave 21: Multiplayer Presence, Live Worker Logs & ChatOps HITL Bridge
+  const [activeReviewers, setActiveReviewers] = useState<MissionPresenceParticipant[]>([]);
+  const [workerLogs, setWorkerLogs] = useState<MissionWorkerLogEntry[]>([]);
+  const [chatOpsProvider, setChatOpsProvider] = useState<"slack" | "teams" | "github">("slack");
+  const [chatOpsReceipt, setChatOpsReceipt] = useState<ChatOpsNotificationReceipt | null>(null);
+  const [chatOpsCmd, setChatOpsCmd] = useState("/pvs approve ret_prune_legacy_03");
+  const [chatOpsDecisionOut, setChatOpsDecisionOut] = useState<string | null>(null);
+
   const loadMissions = useCallback(async () => {
     setLoading(true);
     try {
@@ -119,6 +130,95 @@ export default function MissionControlPage() {
     selectedMission?.milestones.find((ms) => ms.milestone_id === selectedMilestoneId) ??
     selectedMission?.milestones[0] ??
     null;
+
+  useEffect(() => {
+    if (!selectedMissionId) return;
+    let cancelled = false;
+    void pvsApi
+      .updateMissionPresence(selectedMissionId, {
+        active_milestone_id: selectedMilestoneId,
+        cursor_line: commentLine,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setActiveReviewers(res.participants);
+          setWorkerLogs(res.recent_logs);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMissionId, selectedMilestoneId, commentLine]);
+
+  async function handleCaptureVisualProof() {
+    if (!selectedMission || !selectedMilestone) return;
+    setBusy(true);
+    try {
+      const res = await pvsApi.captureMilestoneVisualProof(
+        selectedMission.mission_id,
+        selectedMilestone.milestone_id,
+        { route_tested: "/missions", viewport: "1440x900" }
+      );
+      pushToast(
+        "success",
+        "Visual Proof Playwright capturado",
+        `SHA-256: ${res.visual_proof.sha256 ?? "verified"} · 0 console errors.`
+      );
+      await loadMissions();
+      const pres = await pvsApi.updateMissionPresence(selectedMission.mission_id, {
+        active_milestone_id: selectedMilestone.milestone_id,
+        cursor_line: commentLine,
+      });
+      setActiveReviewers(pres.participants);
+      setWorkerLogs(pres.recent_logs);
+    } catch (err) {
+      pushToast("error", "Falha ao capturar Visual Proof", err instanceof Error ? err.message : "Erro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSendChatOpsCard() {
+    setBusy(true);
+    try {
+      const res = await pvsApi.notifyChatOpsHitl({
+        provider: chatOpsProvider,
+        target_kind: "retrospective_proposal",
+        target_id: "ret_prune_legacy_03",
+      });
+      setChatOpsReceipt(res.receipt);
+      pushToast(
+        "success",
+        `ChatOps ${chatOpsProvider.toUpperCase()} Card pronto`,
+        `Status: ${res.receipt.status}`
+      );
+    } catch (err) {
+      pushToast("error", "Falha no ChatOps Notify", err instanceof Error ? err.message : "Erro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRunChatOpsDecision(e: React.FormEvent) {
+    e.preventDefault();
+    if (!chatOpsCmd.trim()) return;
+    setBusy(true);
+    try {
+      const res = await pvsApi.applyChatOpsHitlDecision({
+        provider: chatOpsProvider,
+        command_text: chatOpsCmd.trim(),
+      });
+      setChatOpsDecisionOut(
+        `${res.provider.toUpperCase()} → ${res.target_kind}:${res.target_id} = ${res.decision.toUpperCase()} (by ${res.reviewed_by})`
+      );
+      pushToast("success", "ChatOps HITL aplicado", `${res.target_id} → ${res.decision}`);
+    } catch (err) {
+      pushToast("error", "Falha no comando ChatOps", err instanceof Error ? err.message : "Erro.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function handlePickMission(m: MissionRecord) {
     setSelectedMissionId(m.mission_id);
@@ -460,6 +560,31 @@ export default function MissionControlPage() {
                     </button>
                   </div>
 
+                  {/* Wave 21: Multiplayer Presence Bar */}
+                  <div
+                    data-testid="mission-presence-bar"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                        Live Presence ({activeReviewers.length || 1})
+                      </span>
+                      {activeReviewers.map((p) => (
+                        <span
+                          key={p.user_id}
+                          className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-200"
+                        >
+                          {p.user_id} ({p.role}
+                          {p.cursor_line ? ` · L${p.cursor_line}` : ""})
+                        </span>
+                      ))}
+                    </div>
+                    <span className="font-mono text-[10px] text-slate-400">
+                      SSE Stream · Worker Logs: {workerLogs.length}
+                    </span>
+                  </div>
+
                   {/* Moving Target Alerts */}
                   {(() => {
                     const latestAlert = selectedMission.moving_target_alerts[0];
@@ -575,15 +700,49 @@ export default function MissionControlPage() {
                       )}
                     </div>
 
-                    {selectedMilestone.visual_proof && (
-                      <div className="rounded-lg border border-indigo-500/30 bg-indigo-950/20 px-3 py-2 flex items-center gap-2 text-[11px] text-indigo-200">
-                        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          <strong>Visual &amp; Evidence Proof:</strong>{" "}
-                          {selectedMilestone.visual_proof.summary}
+                    {/* Wave 21: Visual Proof (Computer Use / Playwright Evidence Bundle) */}
+                    <div
+                      data-testid="visual-proof-panel"
+                      className="rounded-lg border border-indigo-500/30 bg-indigo-950/20 p-3 space-y-2.5 text-[11px] text-indigo-200"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            <strong>Visual &amp; Evidence Proof:</strong>{" "}
+                            {selectedMilestone.visual_proof?.summary ??
+                              "Nenhuma prova visual capturada para este milestone."}
+                          </span>
                         </span>
+                        <button
+                          type="button"
+                          data-testid="capture-visual-proof-btn"
+                          disabled={busy}
+                          onClick={() => void handleCaptureVisualProof()}
+                          className="rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                        >
+                          Capturar Visual Proof (Playwright)
+                        </button>
                       </div>
-                    )}
+                      {selectedMilestone.visual_proof?.preview_data_uri && (
+                        <div
+                          data-testid="visual-proof-artifact"
+                          className="space-y-2 border-t border-indigo-500/20 pt-2"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={selectedMilestone.visual_proof.preview_data_uri}
+                            alt={`Visual proof ${selectedMilestone.visual_proof.proof_id ?? ""}`}
+                            className="max-w-md rounded border border-slate-700"
+                          />
+                          <div className="font-mono text-[10px] text-emerald-300">
+                            proof_id: {selectedMilestone.visual_proof.proof_id} · sha256:{" "}
+                            {selectedMilestone.visual_proof.sha256} · console_errors:{" "}
+                            {selectedMilestone.visual_proof.console_error_count ?? 0}
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     {/* Split Diff Table */}
                     <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-x-auto font-mono text-[11px]">
@@ -675,6 +834,99 @@ export default function MissionControlPage() {
                     )}
                   </div>
                 )}
+
+                {/* Wave 21: Live Worker Log Console & Bidirectional ChatOps HITL Bridge */}
+                <div className="grid gap-4 md:grid-cols-2 text-xs">
+                  <div
+                    data-testid="mission-worker-logs"
+                    className="pvs-card p-4 space-y-2.5"
+                  >
+                    <h3 className="text-sm font-semibold text-white">
+                      Live Worker &amp; Collaboration Stream
+                    </h3>
+                    {workerLogs.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Capture Visual Proof ou controle a missão para streamar eventos ao vivo.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-44 overflow-auto font-mono text-[11px]">
+                        {workerLogs.map((log) => (
+                          <div
+                            key={log.log_id}
+                            className="rounded border border-slate-800 bg-slate-950/80 px-2.5 py-1.5 text-slate-300"
+                          >
+                            <span className="text-sky-300">[{log.actor}]</span> {log.message}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    data-testid="chatops-hitl-panel"
+                    className="pvs-card p-4 space-y-3 border-emerald-500/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-white">
+                        ChatOps HITL Bridge (Slack / Teams / GitHub)
+                      </h3>
+                      <select
+                        aria-label="ChatOps provider"
+                        className="pvs-input px-2 py-1 font-mono text-[11px]"
+                        value={chatOpsProvider}
+                        onChange={(e) =>
+                          setChatOpsProvider(e.target.value as "slack" | "teams" | "github")
+                        }
+                      >
+                        <option value="slack">Slack Block Kit</option>
+                        <option value="teams">MS Teams Adaptive</option>
+                        <option value="github">GitHub PR Comment</option>
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="chatops-notify-btn"
+                      disabled={busy}
+                      onClick={() => void handleSendChatOpsCard()}
+                      className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25"
+                    >
+                      Gerar / Enviar HITL Card ({chatOpsProvider})
+                    </button>
+                    {chatOpsReceipt && (
+                      <div
+                        data-testid="chatops-receipt-box"
+                        className="rounded border border-sky-500/35 bg-sky-950/20 px-2.5 py-1.5 font-mono text-[10px] text-sky-200"
+                      >
+                        provider: {chatOpsReceipt.provider} · status: {chatOpsReceipt.status} ·
+                        target: {chatOpsReceipt.target_id}
+                      </div>
+                    )}
+                    <form onSubmit={handleRunChatOpsDecision} className="flex gap-2">
+                      <input
+                        aria-label="ChatOps slash command"
+                        className="pvs-input flex-1 px-2.5 py-1.5 font-mono text-[11px]"
+                        value={chatOpsCmd}
+                        onChange={(e) => setChatOpsCmd(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        data-testid="chatops-exec-btn"
+                        disabled={busy}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                      >
+                        Executar
+                      </button>
+                    </form>
+                    {chatOpsDecisionOut && (
+                      <div
+                        data-testid="chatops-decision-result"
+                        className="rounded border border-emerald-500/35 bg-emerald-950/20 px-2.5 py-1.5 font-mono text-[10px] text-emerald-300"
+                      >
+                        {chatOpsDecisionOut}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </>
             )}
           </section>

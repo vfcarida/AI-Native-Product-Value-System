@@ -5,6 +5,19 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] - 2026-12-23
+
+### Added (Wave 21 — Visual Proof Evidence Bundles, Live Mission Collaboration & ChatOps HITL)
+
+- **Visual Proof / Computer-Use Evidence Bundle Engine (`fabric/visual_proof.py`, `POST /api/v1/missions/{id}/milestones/{mid}/visual-proof`)**:
+  - Added `VisualEvidenceBundler` generating SHA-256-anchored evidence bundles containing viewport screenshots (PNG or XSS-escaped SVG preview), console error and failed network counts, Playwright trace references, and GitHub Draft PR Markdown evidence tables.
+- **Multiplayer Presence & Live Worker Log SSE Hub (`fabric/mission_collab.py`, `/api/v1/missions/{id}/{presence,logs,stream}`)**:
+  - Added tenant-scoped `MissionCollaborationHub` tracking active reviewers, focused milestones, inline cursor lines (with TTL expiry), bounded worker log ring buffers, and real-time `text/event-stream` SSE fan-out.
+- **Bidirectional ChatOps HITL Bridge (`fabric/chatops_hitl.py`, `/api/v1/fabric/chatops/{notify,decision}`)**:
+  - Added Slack Block Kit, Microsoft Teams Adaptive Card, and GitHub PR comment (`/pvs approve <id>` / `/pvs reject <id>`) builders, constant-time HMAC signature verification (Slack `v0=`, GitHub `sha256=`, Teams `X-PVS-Signature-256`), and SSRF-guarded outbound webhook delivery tied directly to SRE and Retrospective stores.
+- **Mission Control UI & Verification (`web/src/app/missions/page.tsx`, `test_wave22_visual_proof_collab_chatops.py`, `platform.spec.ts`)**:
+  - Added Live Presence bar, 1-click Visual Proof Playwright capture & inline preview, Live Worker Log console, and interactive ChatOps HITL Bridge on `/missions`, expanded OpenAPI to **165 paths**, and expanded Playwright Chromium E2E to **15 scenarios**.
+
 ## [6.1.0] - 2026-12-22
 
 ### Added (Wave 20 — Live Execution Runtime & Real External Connectors)

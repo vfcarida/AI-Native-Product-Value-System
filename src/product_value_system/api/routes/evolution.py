@@ -15,6 +15,7 @@ Mounted under ``/api/v1/fabric``:
 from __future__ import annotations
 
 import logging
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,11 @@ from product_value_system.api.auth import (
     TenantContext,
 )
 from product_value_system.compliance.audit_logger import AuditEvent, AuditEventType, AuditLogger
+from product_value_system.fabric.chatops_hitl import (
+    dispatch_chatops_notification,
+    parse_chatops_command,
+    verify_chatops_signature,
+)
 from product_value_system.fabric.harness_federation import (
     FederatedExecRequest,
     FederatedHarnessExecutor,
@@ -88,6 +94,27 @@ class LiveShadowReplayRequest(BaseModel):
     side_effects_isolated: bool = True
     primary_label: str = Field(default="python-primary", max_length=64)
     candidate_label: str = Field(default="candidate-live", max_length=64)
+
+
+class ChatOpsNotifyRequest(BaseModel):
+    """Build or dispatch a Slack, MS Teams, or GitHub PR HITL approval card."""
+
+    provider: str = Field(default="slack", pattern="^(slack|teams|github)$")
+    target_kind: str = Field(default="sre_run", pattern="^(sre_run|retrospective_proposal)$")
+    target_id: str = Field(min_length=2, max_length=128)
+    webhook_url: str = Field(default="", max_length=512)
+
+
+class ChatOpsDecisionRequest(BaseModel):
+    """Inbound ChatOps HITL approval/rejection from Slack, Teams, or GitHub PR comments."""
+
+    provider: str = Field(default="github", pattern="^(slack|teams|github)$")
+    target_kind: str | None = Field(default=None, pattern="^(sre_run|retrospective_proposal)$")
+    target_id: str | None = None
+    decision: str | None = Field(default=None, pattern="^(approve|reject)$")
+    command_text: str = Field(default="", max_length=500)
+    actor: str = Field(default="", max_length=128)
+    comment: str = Field(default="", max_length=1000)
 
 
 class CVERemediationRequest(BaseModel):
@@ -573,6 +600,130 @@ def _register_live_connector_routes(
         return report.to_dict()
 
 
+def _register_chatops_routes(
+    router: APIRouter,
+    *,
+    sre_store: Any,
+    retrospective_store: Any,
+    audit_logger: AuditLogger | None,
+    require_fn: Any,
+) -> None:
+    @router.post("/chatops/notify")
+    async def notify_chatops_hitl(
+        body: ChatOpsNotifyRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Build or dispatch a Slack, MS Teams, or GitHub PR HITL approval card."""
+        ctx = await require_fn(request, response, "runs:write")
+        title, summary, severity, blast = "", "", "high", 0.0
+        if body.target_kind == "sre_run":
+            await sre_store.ensure_seeded(ctx.tenant_id)
+            run = await sre_store.get_run(body.target_id, tenant_id=ctx.tenant_id)
+            if run is None:
+                raise HTTPException(status_code=404, detail="SRE incident run not found")
+            title, summary, severity, blast = (
+                run.title,
+                run.rca_summary,
+                run.severity,
+                run.blast_radius_score,
+            )
+        else:
+            await retrospective_store.ensure_seeded(ctx.tenant_id)
+            prop = await retrospective_store.get_proposal(body.target_id, tenant_id=ctx.tenant_id)
+            if prop is None:
+                raise HTTPException(status_code=404, detail="Retrospective proposal not found")
+            title, summary, severity, blast = (
+                prop.title,
+                prop.rationale,
+                "medium",
+                abs(prop.empirical_delta_pct),
+            )
+
+        receipt = await dispatch_chatops_notification(
+            provider=body.provider,
+            target_kind=body.target_kind,
+            target_id=body.target_id,
+            title=title,
+            summary=summary,
+            severity=severity,
+            blast_radius=blast,
+            webhook_url=body.webhook_url,
+            signing_secret=os.environ.get("PVS_CHATOPS_SECRET", ""),
+        )
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            f"fabric.chatops.notify.{body.provider}",
+            body.target_kind,
+            body.target_id,
+            metadata={"status": receipt.status},
+        )
+        return {"receipt": receipt.to_dict()}
+
+    @router.post("/chatops/decision")
+    async def apply_chatops_hitl_decision(
+        body: ChatOpsDecisionRequest, request: Request, response: Response
+    ) -> dict[str, Any]:
+        """Apply a ChatOps HITL approval/rejection from Slack, MS Teams, or GitHub PR comments."""
+        ctx = await require_fn(request, response, "runs:write")
+        secret = os.environ.get("PVS_CHATOPS_SECRET", "").strip()
+        if secret:
+            raw = await request.body()
+            if not verify_chatops_signature(body.provider, raw, dict(request.headers), secret):
+                raise HTTPException(status_code=401, detail="Invalid ChatOps HMAC signature")
+        try:
+            event = parse_chatops_command(
+                body.provider,
+                {
+                    "target_kind": body.target_kind,
+                    "target_id": body.target_id,
+                    "decision": body.decision,
+                    "command_text": body.command_text,
+                    "actor": body.actor or ctx.user_id,
+                    "comment": body.comment,
+                },
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        reviewer_tag = f"chatops:{event.provider}:{event.actor}"
+        updated_dict: dict[str, Any]
+        if event.target_kind == "sre_run":
+            await sre_store.ensure_seeded(ctx.tenant_id)
+            rec = await sre_store.get_run(event.target_id, tenant_id=ctx.tenant_id)
+            if rec is None:
+                raise HTTPException(status_code=404, detail="SRE incident run not found")
+            saved_sre = await sre_store.upsert_run(
+                resolve_sre_hitl(rec, decision=event.decision, actor=reviewer_tag)
+            )
+            updated_dict = saved_sre.to_dict()
+        else:
+            await retrospective_store.ensure_seeded(ctx.tenant_id)
+            prop = await retrospective_store.get_proposal(event.target_id, tenant_id=ctx.tenant_id)
+            if prop is None:
+                raise HTTPException(status_code=404, detail="Retrospective proposal not found")
+            saved_prop = await retrospective_store.upsert_proposal(
+                apply_proposal_decision(prop, decision=event.decision, actor=reviewer_tag)
+            )
+            updated_dict = saved_prop.to_dict()
+
+        await _emit_evolution_audit(
+            audit_logger,
+            ctx,
+            f"fabric.chatops.{event.provider}.{event.decision}",
+            event.target_kind,
+            event.target_id,
+            metadata={"actor": reviewer_tag},
+        )
+        return {
+            "provider": event.provider,
+            "target_kind": event.target_kind,
+            "target_id": event.target_id,
+            "decision": event.decision,
+            "reviewed_by": reviewer_tag,
+            "record": updated_dict,
+        }
+
+
 def create_evolution_router(
     *,
     retrospective_store: Any,
@@ -626,6 +777,13 @@ def create_evolution_router(
         router,
         sre_store=sre_store,
         shadow_store=shadow_store,
+        audit_logger=audit_logger,
+        require_fn=_require,
+    )
+    _register_chatops_routes(
+        router,
+        sre_store=sre_store,
+        retrospective_store=retrospective_store,
         audit_logger=audit_logger,
         require_fn=_require,
     )

@@ -87,7 +87,10 @@ import type {
   SpecInterviewResponse,
   SpotlightResponse,
   SquadListResponse,
+  ChatOpsNotificationReceipt,
   LiveDispatchReceipt,
+  MissionPresenceParticipant,
+  MissionWorkerLogEntry,
   RuleApplyResult,
   SquadRecord,
   StreamConnectionState,
@@ -1839,6 +1842,87 @@ export const pvsApi = {
     dry_run?: boolean;
   }): Promise<FederatedExecResult> {
     return requestJson<FederatedExecResult>("/api/proxy/api/v1/fabric/harnesses/exec", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  captureMilestoneVisualProof(
+    missionId: string,
+    milestoneId: string,
+    payload?: {
+      route_tested?: string;
+      viewport?: string;
+      console_errors?: string[];
+    }
+  ): Promise<{ visual_proof: NonNullable<MissionMilestone["visual_proof"]>; milestone: MissionMilestone }> {
+    return requestJson(
+      `/api/proxy/api/v1/missions/${encodeURIComponent(missionId)}/milestones/${encodeURIComponent(
+        milestoneId
+      )}/visual-proof`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload ?? { route_tested: "/missions", viewport: "1440x900" }),
+      }
+    );
+  },
+
+  updateMissionPresence(
+    missionId: string,
+    payload: { active_milestone_id?: string | null; cursor_line?: number | null }
+  ): Promise<{
+    mission_id: string;
+    active_count: number;
+    participants: MissionPresenceParticipant[];
+    recent_logs: MissionWorkerLogEntry[];
+  }> {
+    return requestJson(
+      `/api/proxy/api/v1/missions/${encodeURIComponent(missionId)}/presence`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  appendMissionWorkerLog(
+    missionId: string,
+    payload: { milestone_id: string; message: string; level?: "debug" | "info" | "warning" | "error" }
+  ): Promise<{ log: MissionWorkerLogEntry }> {
+    return requestJson(`/api/proxy/api/v1/missions/${encodeURIComponent(missionId)}/logs`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  notifyChatOpsHitl(payload: {
+    provider: "slack" | "teams" | "github";
+    target_kind: "sre_run" | "retrospective_proposal";
+    target_id: string;
+    webhook_url?: string;
+  }): Promise<{ receipt: ChatOpsNotificationReceipt }> {
+    return requestJson("/api/proxy/api/v1/fabric/chatops/notify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  applyChatOpsHitlDecision(payload: {
+    provider: "slack" | "teams" | "github";
+    command_text?: string;
+    target_kind?: "sre_run" | "retrospective_proposal";
+    target_id?: string;
+    decision?: "approve" | "reject";
+    actor?: string;
+  }): Promise<{
+    provider: string;
+    target_kind: string;
+    target_id: string;
+    decision: string;
+    reviewed_by: string;
+    record: Record<string, unknown>;
+  }> {
+    return requestJson("/api/proxy/api/v1/fabric/chatops/decision", {
       method: "POST",
       body: JSON.stringify(payload),
     });

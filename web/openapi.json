@@ -238,6 +238,150 @@
         "title": "CVERemediationRequest",
         "type": "object"
       },
+      "CaptureVisualProofRequest": {
+        "description": "Request to capture and attach a Playwright Visual Proof Evidence Bundle.",
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "console_errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Console Errors",
+            "type": "array"
+          },
+          "failed_requests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Failed Requests",
+            "type": "array"
+          },
+          "route_tested": {
+            "default": "/missions",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Route Tested",
+            "type": "string"
+          },
+          "viewport": {
+            "default": "1440x900",
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Viewport",
+            "type": "string"
+          }
+        },
+        "title": "CaptureVisualProofRequest",
+        "type": "object"
+      },
+      "ChatOpsDecisionRequest": {
+        "description": "Inbound ChatOps HITL approval/rejection from Slack, Teams, or GitHub PR comments.",
+        "properties": {
+          "actor": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Actor",
+            "type": "string"
+          },
+          "command_text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Command Text",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Comment",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "pattern": "^(approve|reject)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "provider": {
+            "default": "github",
+            "pattern": "^(slack|teams|github)$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_kind": {
+            "anyOf": [
+              {
+                "pattern": "^(sre_run|retrospective_proposal)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Kind"
+          }
+        },
+        "title": "ChatOpsDecisionRequest",
+        "type": "object"
+      },
+      "ChatOpsNotifyRequest": {
+        "description": "Build or dispatch a Slack, MS Teams, or GitHub PR HITL approval card.",
+        "properties": {
+          "provider": {
+            "default": "slack",
+            "pattern": "^(slack|teams|github)$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "default": "sre_run",
+            "pattern": "^(sre_run|retrospective_proposal)$",
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "webhook_url": {
+            "default": "",
+            "maxLength": 512,
+            "title": "Webhook Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id"
+        ],
+        "title": "ChatOpsNotifyRequest",
+        "type": "object"
+      },
       "ContextIndexRequest": {
         "description": "Request payload for full or incremental Engineering Context Graph indexing.",
         "properties": {
@@ -1999,6 +2143,65 @@
           "action"
         ],
         "title": "MissionControlRequest",
+        "type": "object"
+      },
+      "MissionPresenceRequest": {
+        "description": "Multiplayer reviewer presence heartbeat & cursor update.",
+        "properties": {
+          "active_milestone_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Milestone Id"
+          },
+          "cursor_line": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor Line"
+          }
+        },
+        "title": "MissionPresenceRequest",
+        "type": "object"
+      },
+      "MissionWorkerLogRequest": {
+        "description": "Structured worker or operator log event pushed to the mission stream.",
+        "properties": {
+          "level": {
+            "default": "info",
+            "pattern": "^(debug|info|warning|error)$",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Message",
+            "type": "string"
+          },
+          "milestone_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Milestone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestone_id",
+          "message"
+        ],
+        "title": "MissionWorkerLogRequest",
         "type": "object"
       },
       "MovingTargetCheckRequest": {
@@ -4509,7 +4712,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "6.1.0"
+    "version": "6.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6299,6 +6502,94 @@
         "summary": "Get Factory Blueprint",
         "tags": [
           "ai-fabric"
+        ]
+      }
+    },
+    "/api/v1/fabric/chatops/decision": {
+      "post": {
+        "description": "Apply a ChatOps HITL approval/rejection from Slack, MS Teams, or GitHub PR comments.",
+        "operationId": "apply_chatops_hitl_decision_api_v1_fabric_chatops_decision_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatOpsDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Apply Chatops Hitl Decision Api V1 Fabric Chatops Decision Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Chatops Hitl Decision",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/chatops/notify": {
+      "post": {
+        "description": "Build or dispatch a Slack, MS Teams, or GitHub PR HITL approval card.",
+        "operationId": "notify_chatops_hitl_api_v1_fabric_chatops_notify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatOpsNotifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Notify Chatops Hitl Api V1 Fabric Chatops Notify Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Notify Chatops Hitl",
+        "tags": [
+          "ai-fabric-evolution"
         ]
       }
     },
@@ -11263,6 +11554,61 @@
         ]
       }
     },
+    "/api/v1/missions/{mission_id}/logs": {
+      "post": {
+        "description": "Append a structured worker log line and fan out over the Mission SSE stream.",
+        "operationId": "append_mission_log_api_v1_missions__mission_id__logs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionWorkerLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Append Mission Log Api V1 Missions  Mission Id  Logs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Mission Log",
+        "tags": [
+          "missions"
+        ]
+      }
+    },
     "/api/v1/missions/{mission_id}/milestones/{milestone_id}/comments": {
       "post": {
         "description": "Post an inline split-diff comment and optionally run 1-click guarded Agent Re-Prompt.",
@@ -11327,6 +11673,70 @@
         ]
       }
     },
+    "/api/v1/missions/{mission_id}/milestones/{milestone_id}/visual-proof": {
+      "post": {
+        "description": "Capture and attach a SHA-256 Visual Proof Evidence Bundle to a milestone.",
+        "operationId": "capture_milestone_visual_proof_api_v1_missions__mission_id__milestones__milestone_id__visual_proof_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureVisualProofRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capture Milestone Visual Proof Api V1 Missions  Mission Id  Milestones  Milestone Id  Visual Proof Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Milestone Visual Proof",
+        "tags": [
+          "missions"
+        ]
+      }
+    },
     "/api/v1/missions/{mission_id}/moving-target-check": {
       "post": {
         "description": "Detect Moving-Target Parity Drift when base-branch commits overlap active worktrees.",
@@ -11377,6 +11787,122 @@
           }
         },
         "summary": "Moving Target Parity Check",
+        "tags": [
+          "missions"
+        ]
+      }
+    },
+    "/api/v1/missions/{mission_id}/presence": {
+      "post": {
+        "description": "Record active multiplayer reviewer presence and return live collaborators.",
+        "operationId": "update_mission_presence_api_v1_missions__mission_id__presence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionPresenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Mission Presence Api V1 Missions  Mission Id  Presence Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Mission Presence",
+        "tags": [
+          "missions"
+        ]
+      }
+    },
+    "/api/v1/missions/{mission_id}/stream": {
+      "get": {
+        "description": "Stream live multiplayer presence, worker logs, and visual-proof events via SSE.",
+        "operationId": "stream_mission_events_api_v1_missions__mission_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_events",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Max Events",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeout_seconds",
+            "required": false,
+            "schema": {
+              "default": 15.0,
+              "title": "Timeout Seconds",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Mission Events",
         "tags": [
           "missions"
         ]

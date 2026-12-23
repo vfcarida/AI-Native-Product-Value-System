@@ -19,6 +19,14 @@ if TYPE_CHECKING:
         BlueprintStepResult,
         BuildBlueprintResult,
     )
+    from product_value_system.fabric.chatops_hitl import (
+        ChatOpsDecisionEvent,
+        ChatOpsNotificationReceipt,
+        build_chatops_hitl_card,
+        dispatch_chatops_notification,
+        parse_chatops_command,
+        verify_chatops_signature,
+    )
     from product_value_system.fabric.config_as_code import (
         FactoryConfigLoader,
         FactoryRepoConfig,
@@ -74,6 +82,11 @@ if TYPE_CHECKING:
         PRSizeClass,
         QueueAction,
         VerifiedMainState,
+    )
+    from product_value_system.fabric.mission_collab import (
+        MissionCollaborationHub,
+        MissionStreamEvent,
+        PresenceParticipant,
     )
     from product_value_system.fabric.missions import (
         MissionRecord,
@@ -146,6 +159,11 @@ if TYPE_CHECKING:
         GuardViolation,
         VerificationGuardReport,
         VerificationGuardSuite,
+    )
+    from product_value_system.fabric.visual_proof import (
+        VisualEvidenceBundler,
+        VisualProofBundle,
+        attach_visual_proof_to_milestone,
     )
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
@@ -350,6 +368,54 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.fabric.shadow_middleware",
         "redact_shadow_payload",
     ),
+    "ChatOpsDecisionEvent": (
+        "product_value_system.fabric.chatops_hitl",
+        "ChatOpsDecisionEvent",
+    ),
+    "ChatOpsNotificationReceipt": (
+        "product_value_system.fabric.chatops_hitl",
+        "ChatOpsNotificationReceipt",
+    ),
+    "build_chatops_hitl_card": (
+        "product_value_system.fabric.chatops_hitl",
+        "build_chatops_hitl_card",
+    ),
+    "dispatch_chatops_notification": (
+        "product_value_system.fabric.chatops_hitl",
+        "dispatch_chatops_notification",
+    ),
+    "parse_chatops_command": (
+        "product_value_system.fabric.chatops_hitl",
+        "parse_chatops_command",
+    ),
+    "verify_chatops_signature": (
+        "product_value_system.fabric.chatops_hitl",
+        "verify_chatops_signature",
+    ),
+    "MissionCollaborationHub": (
+        "product_value_system.fabric.mission_collab",
+        "MissionCollaborationHub",
+    ),
+    "MissionStreamEvent": (
+        "product_value_system.fabric.mission_collab",
+        "MissionStreamEvent",
+    ),
+    "PresenceParticipant": (
+        "product_value_system.fabric.mission_collab",
+        "PresenceParticipant",
+    ),
+    "VisualEvidenceBundler": (
+        "product_value_system.fabric.visual_proof",
+        "VisualEvidenceBundler",
+    ),
+    "VisualProofBundle": (
+        "product_value_system.fabric.visual_proof",
+        "VisualProofBundle",
+    ),
+    "attach_visual_proof_to_milestone": (
+        "product_value_system.fabric.visual_proof",
+        "attach_visual_proof_to_milestone",
+    ),
 }
 
 
@@ -375,6 +441,8 @@ __all__ = [
     "BuildBlueprintResult",
     "CIFailureClassifier",
     "CVEAdvisoryInput",
+    "ChatOpsDecisionEvent",
+    "ChatOpsNotificationReceipt",
     "ContextXRayBuilder",
     "ContextXRayReport",
     "CostPerPRBreakdown",
@@ -402,7 +470,9 @@ __all__ = [
     "MergeQueueDecision",
     "MergeQueueTrafficController",
     "MismatchCluster",
+    "MissionCollaborationHub",
     "MissionRecord",
+    "MissionStreamEvent",
     "PRSizeClass",
     "PillarScore",
     "PostgresMissionStore",
@@ -410,6 +480,7 @@ __all__ = [
     "PostgresSREIncidentStore",
     "PostgresShadowParityStore",
     "PostgresSkillRegistryStore",
+    "PresenceParticipant",
     "QueueAction",
     "ReadOnlyCodeToolBox",
     "ReadOnlyReviewHarness",
@@ -451,13 +522,20 @@ __all__ = [
     "VerificationGuardReport",
     "VerificationGuardSuite",
     "VerifiedMainState",
+    "VisualEvidenceBundler",
+    "VisualProofBundle",
     "WorktreeExecOutput",
+    "attach_visual_proof_to_milestone",
+    "build_chatops_hitl_card",
     "compute_cost_per_pr",
     "discover_repo_tiles",
+    "dispatch_chatops_notification",
     "install_tile_to_repo",
     "invoke_live_shadow_probe",
     "lint_skill_tile",
     "load_or_synthesize_factory_blueprint",
+    "parse_chatops_command",
     "redact_shadow_payload",
     "scan_skill_tile_security",
+    "verify_chatops_signature",
 ]

@@ -1720,6 +1720,16 @@ export interface MissionMilestone {
     captured: boolean;
     kind: string;
     summary: string;
+    proof_id?: string;
+    route_tested?: string;
+    viewport?: string;
+    status?: string;
+    console_error_count?: number;
+    failed_request_count?: number;
+    preview_data_uri?: string;
+    trace_ref?: string;
+    sha256?: string;
+    evidence_markdown?: string;
   } | null;
   verification_summary: {
     passed: boolean;
@@ -1855,6 +1865,34 @@ export interface LiveDispatchReceipt {
   external_url: string;
   details: Record<string, unknown>;
   dispatched_at: string;
+}
+
+export interface MissionPresenceParticipant {
+  user_id: string;
+  role: string;
+  active_milestone_id: string | null;
+  cursor_line: number | null;
+  last_seen_at: string;
+}
+
+export interface MissionWorkerLogEntry {
+  log_id: string;
+  milestone_id: string;
+  level: string;
+  actor: string;
+  message: string;
+  created_at: string;
+}
+
+export interface ChatOpsNotificationReceipt {
+  receipt_id: string;
+  provider: "slack" | "teams" | "github";
+  target_kind: "sre_run" | "retrospective_proposal";
+  target_id: string;
+  status: string;
+  card_payload: Record<string, unknown>;
+  details: Record<string, unknown>;
+  sent_at: string;
 }
 
 export interface FederatedExecResult {
