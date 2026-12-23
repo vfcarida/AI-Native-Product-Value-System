@@ -32,6 +32,9 @@ from product_value_system.protocols.a2a import (
     A2ATaskDispatcher,
 )
 from product_value_system.protocols.mcp import MCPServer
+from product_value_system.security.prompt_injection_detector import PromptInjectionDetector
+
+_A2A_INJECTION_DETECTOR = PromptInjectionDetector()
 
 _ROLE_ALLOWED_MCP_AGENTS: dict[str, frozenset[str] | None] = {
     "viewer": frozenset({"discovery", "specification", "architecture_review", "security_review"}),
@@ -172,15 +175,50 @@ def create_protocols_router(
         require_approval = bool(
             params.get("require_human_approval", payload.require_human_approval)
         )
+        if not require_approval and not ctx.has_permission("runs:approve"):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Bypassing decision_gate (require_human_approval=false) requires "
+                    "'runs:approve' permission"
+                ),
+            )
         metadata = dict(params.get("metadata") or payload.metadata)
+        message_obj = A2AMessage(
+            role=str(raw_msg.get("role", "user")),
+            parts=list(raw_msg["parts"]),
+        )
+        raw_text = message_obj.extract_text()
+        if raw_text:
+            inj = _A2A_INJECTION_DETECTOR.detect(raw_text)
+            if inj.detected:
+                if audit_logger is not None:
+                    await audit_logger.log(
+                        AuditEvent(
+                            event_type=AuditEventType.AGENT_FAILED,
+                            timestamp=datetime.now(UTC),
+                            user_id=ctx.user_id,
+                            subject_id=None,
+                            action="Blocked A2A task payload (OWASP LLM01 prompt injection)",
+                            resource_type="a2a_task",
+                            resource_id=str(task_id or "pending"),
+                            result="denied",
+                            metadata={
+                                "tenant_id": ctx.tenant_id,
+                                "confidence": inj.confidence,
+                                "category": inj.category.value if inj.category else "unknown",
+                            },
+                        )
+                    )
+                raise HTTPException(
+                    status_code=400,
+                    detail="A2A task payload blocked by OWASP LLM01 prompt injection guard",
+                )
 
         task = await a2a_dispatcher.send_task(
             tenant_id=ctx.tenant_id,
             user_id=ctx.user_id,
-            message=A2AMessage(
-                role=str(raw_msg.get("role", "user")),
-                parts=list(raw_msg["parts"]),
-            ),
+            message=message_obj,
             agent_name=agent_name,
             task_id=str(task_id) if task_id else None,
             require_human_approval=require_approval,

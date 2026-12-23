@@ -179,16 +179,103 @@ class MCPServer:
                 )
         return _jsonrpc_ok(req_id, {"tools": tools_out})
 
+    def _authorize_read_access(
+        self,
+        *,
+        agent_name: str,
+        resource_name: str,
+        tenant_id: str,
+        user_id: str,
+        extra_context: dict[str, Any] | None,
+    ) -> tuple[bool, str]:
+        """Evaluate Cedar PolicyEngine for read-only MCP resources, meta-tools & platform tools."""
+        exec_context: dict[str, Any] = {
+            "environment": self.default_environment,
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "protocol": "mcp",
+        }
+        if agent_name in {"architecture_review", "security_review"}:
+            exec_context.setdefault("stage", "review")
+        if extra_context:
+            exec_context.update(extra_context)
+
+        action_name = "query" if agent_name == "discovery" else "read"
+        cedar_resource = "knowledge_base" if agent_name == "discovery" else resource_name
+        decision = self.tool_registry.policy_engine.authorize(
+            principal={"type": "Agent", "name": agent_name},
+            action={"type": action_name},
+            resource={"type": "Tool", "name": cedar_resource},
+            context=exec_context,
+        )
+        return decision.is_allowed(), decision.reason
+
+    def _sanitize_read_output(self, payload: Any) -> tuple[bool, Any, str]:
+        """Run ToolOutputSanitizer (OWASP ASI01/ASI04) on platform tool or resource payloads."""
+        sanitizer = getattr(self.tool_registry, "_output_sanitizer", None)
+        if sanitizer is None or payload is None:
+            return True, payload, ""
+        serialized = payload if isinstance(payload, str) else json.dumps(payload, default=str)
+        result = sanitizer.sanitize(serialized)
+        if not result.allowed:
+            reason = "; ".join(result.findings)
+            return (
+                False,
+                None,
+                f"Output blocked (OWASP ASI01/ASI04 indirect injection / tool poisoning): {reason}",
+            )
+        if isinstance(payload, str) and result.findings:
+            return True, result.sanitized_text, ""
+        return True, payload, ""
+
     async def _handle_resources_read(
-        self, req_id: Any, params: dict[str, Any]
+        self,
+        req_id: Any,
+        params: dict[str, Any],
+        *,
+        agent_name: str = "discovery",
+        tenant_id: str = "default",
+        user_id: str = "mcp-caller",
+        extra_context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Return JSON-RPC ``resources/read`` contents for a registered URI."""
+        """Return JSON-RPC ``resources/read`` contents gated by Cedar & ToolOutputSanitizer."""
         uri = str(params.get("uri") or "")
+        allowed, reason = self._authorize_read_access(
+            agent_name=agent_name,
+            resource_name=uri or "mcp_resource",
+            tenant_id=tenant_id,
+            user_id=user_id,
+            extra_context=extra_context,
+        )
+        if not allowed:
+            await self._audit_tool_call(
+                agent_name=agent_name,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                tool_name=f"resource:{uri}",
+                authorized=False,
+                error=reason,
+            )
+            return _jsonrpc_err(
+                req_id,
+                ERR_FORBIDDEN,
+                f"Cedar policy denied resources/read for '{uri}': {reason}",
+                data={"uri": uri, "agent": agent_name},
+            )
+
         resource = self._resources.get(uri)
         if resource is None:
             return _jsonrpc_err(req_id, ERR_INVALID_PARAMS, f"Unknown resource URI: {uri}")
         raw_content = resource.reader()
         content = await raw_content if inspect.isawaitable(raw_content) else str(raw_content)
+        safe_ok, safe_content, err_msg = self._sanitize_read_output(str(content))
+        if not safe_ok:
+            return _jsonrpc_err(
+                req_id,
+                ERR_FORBIDDEN,
+                err_msg,
+                data={"uri": uri, "agent": agent_name},
+            )
         return _jsonrpc_ok(
             req_id,
             {
@@ -196,7 +283,7 @@ class MCPServer:
                     {
                         "uri": resource.uri,
                         "mimeType": resource.mime_type,
-                        "text": str(content),
+                        "text": str(safe_content),
                     }
                 ]
             },
@@ -254,7 +341,14 @@ class MCPServer:
                 extra_context=extra_context,
             )
         if method == "resources/read":
-            return await self._handle_resources_read(req_id, params)
+            return await self._handle_resources_read(
+                req_id,
+                params,
+                agent_name=agent_name,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                extra_context=extra_context,
+            )
 
         sync_handlers: dict[str, Callable[[], dict[str, Any]]] = {
             "initialize": lambda: self._handle_initialize(req_id),

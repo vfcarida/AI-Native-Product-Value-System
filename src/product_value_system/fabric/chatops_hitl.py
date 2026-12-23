@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -179,8 +180,11 @@ def verify_chatops_signature(
     raw_body: bytes,
     headers: dict[str, str],
     secret: str,
+    *,
+    max_skew_seconds: int = 300,
+    now: float | None = None,
 ) -> bool:
-    """Verify Slack ``v0=``, GitHub ``sha256=``, or Teams HMAC signatures in constant time."""
+    """Verify Slack ``v0=`` (with 300s replay check), GitHub ``sha256=``, or Teams HMAC."""
     if not secret:
         return False
     norm = {k.lower(): v.strip() for k, v in headers.items()}
@@ -190,6 +194,13 @@ def verify_chatops_signature(
         ts = norm.get("x-slack-request-timestamp", "")
         sig = norm.get("x-slack-signature", "")
         if not ts or not sig.startswith("v0="):
+            return False
+        try:
+            ts_int = int(ts)
+        except ValueError:
+            return False
+        current = time.time() if now is None else float(now)
+        if abs(current - ts_int) > max(1, int(max_skew_seconds)):
             return False
         basestring = f"v0:{ts}:".encode() + raw_body
         expected = "v0=" + hmac.new(secret.encode("utf-8"), basestring, hashlib.sha256).hexdigest()

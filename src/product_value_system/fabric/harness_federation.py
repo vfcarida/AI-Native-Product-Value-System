@@ -131,6 +131,9 @@ class FederatedExecRequest:
     dry_run: bool = True
     proposed_patches: dict[str, str] = field(default_factory=dict)
     live_command: tuple[str, ...] = ()
+    agent_role: str = "build"
+    has_human_approval: bool = False
+    cost_so_far: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -219,10 +222,19 @@ class FederatedHarnessExecutor:
         harnesses: dict[str, HarnessDescriptor] | None = None,
         custom_runner: RunnerFn | None = None,
         live_runner: Any | None = None,
+        policy_engine: Any | None = None,
     ) -> None:
         self._harnesses = dict(harnesses or BUILTIN_HARNESSES)
         self._custom_runner = custom_runner
         self._live_runner = live_runner
+        self._policy_engine = policy_engine
+
+    def _get_policy_engine(self) -> Any:
+        if self._policy_engine is None:
+            from product_value_system.policy.engine import PolicyEngine
+
+            self._policy_engine = PolicyEngine()
+        return self._policy_engine
 
     def list_harnesses(self) -> list[HarnessDescriptor]:
         """Return all registered BYO agent harnesses sorted by ID."""
@@ -232,12 +244,42 @@ class FederatedHarnessExecutor:
         """Look up one harness descriptor by canonical ID."""
         return self._harnesses.get(harness_id.strip().lower())
 
-    @staticmethod
-    def _check_cedar_policy(task: str) -> tuple[bool, str]:
-        lowered = task.lower()
+    def _check_cedar_policy(
+        self,
+        task_or_req: str | FederatedExecRequest,
+        *,
+        estimated_cost_usd: float = 0.0,
+    ) -> tuple[bool, str]:
+        req = (
+            task_or_req
+            if isinstance(task_or_req, FederatedExecRequest)
+            else FederatedExecRequest(harness_id="pvs-native", task=task_or_req)
+        )
+        lowered = req.task.lower()
         for token in FORBIDDEN_UNATTENDED_TOKENS:
             if token in lowered:
                 return False, f"Cedar policy denied unattended directive containing '{token}'"
+
+        engine = self._get_policy_engine()
+        decision = engine.authorize(
+            principal={
+                "type": "Agent",
+                "name": req.agent_role,
+                "costBudget": float(req.budget_usd),
+            },
+            action={"type": "execute"},
+            resource={"type": "Tool", "name": "sandbox"},
+            context={
+                "environment": "sandbox",
+                "iteration_count": 0,
+                "has_human_approval": req.has_human_approval,
+                "cost_so_far": float(estimated_cost_usd),
+                "tenant_id": req.tenant_id,
+                "harness_id": req.harness_id,
+            },
+        )
+        if not decision.is_allowed():
+            return False, f"Cedar PolicyEngine denied harness execution: {decision.reason}"
         return True, ""
 
     def create_handoff(
@@ -336,12 +378,13 @@ class FederatedHarnessExecutor:
         )
 
         blocking: list[str] = []
-        cedar_ok, cedar_reason = self._check_cedar_policy(req.task)
-        if not cedar_ok:
-            blocking.append(cedar_reason)
-
         est_cost = round(descriptor.avg_cost_per_task_usd + xray.cost_per_pr.total_usd, 4)
         budget_ok = est_cost <= req.budget_usd
+        cedar_ok, cedar_reason = self._check_cedar_policy(
+            req, estimated_cost_usd=req.cost_so_far
+        )
+        if not cedar_ok:
+            blocking.append(cedar_reason)
         if not budget_ok:
             blocking.append(
                 f"FinOps budget exceeded: estimated ${est_cost:.4f} > limit ${req.budget_usd:.4f}"

@@ -38,8 +38,9 @@ from product_value_system.fabric.sre_agent import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _make_app_and_headers() -> tuple[Any, dict[str, str]]:
+def _make_app_and_headers() -> tuple[Any, dict[str, str], dict[str, str]]:
     api_key = "w19-test-key"
+    approver_key = "w19-approver-key"
     settings = ProductionSettings(
         database_url=":memory:",
         enable_tracing=False,
@@ -51,10 +52,16 @@ def _make_app_and_headers() -> tuple[Any, dict[str, str]]:
                 user_id="w19-admin",
                 role="platform_admin",
                 permissions=DEFAULT_ROLE_PERMISSIONS["platform_admin"],
-            )
+            ),
+            approver_key: TenantContext(
+                tenant_id="tenant-w19",
+                user_id="w19-reviewer",
+                role="appsec",
+                permissions=DEFAULT_ROLE_PERMISSIONS["appsec"],
+            ),
         },
     )
-    return create_production_app(settings), {"X-API-Key": api_key}
+    return create_production_app(settings), {"X-API-Key": api_key}, {"X-API-Key": approver_key}
 
 
 @pytest.mark.asyncio
@@ -289,7 +296,7 @@ def test_pvs_exec_cli_headless_json_and_cedar_block(
 
 def test_wave19_control_plane_retrospectives_sre_and_harnesses_api() -> None:
     """ASGI TestClient validates all 9 Wave 19 routes under `/api/v1/fabric/*`."""
-    app, headers = _make_app_and_headers()
+    app, headers, approver_headers = _make_app_and_headers()
     with TestClient(app) as client:
         # 1. Retrospectives list -> run -> approve & promote to Skills Registry
         ret_list = client.get("/api/v1/fabric/retrospectives", headers=headers)
@@ -357,9 +364,17 @@ def test_wave19_control_plane_retrospectives_sre_and_harnesses_api() -> None:
         assert slo_res.status_code == 201
         assert slo_res.json()["run"]["recommended_action"] == "canary_rollback_flagger"
 
-        hitl_res = client.post(
+        # Separation of duties: initiator cannot self-approve their own SRE run
+        self_hitl_res = client.post(
             f"/api/v1/fabric/sre/runs/{cve_run_id}/hitl",
             headers=headers,
+            json={"decision": "approve"},
+        )
+        assert self_hitl_res.status_code == 403
+
+        hitl_res = client.post(
+            f"/api/v1/fabric/sre/runs/{cve_run_id}/hitl",
+            headers=approver_headers,
             json={"decision": "approve"},
         )
         assert hitl_res.status_code == 200

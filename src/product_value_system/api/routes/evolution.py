@@ -50,8 +50,60 @@ from product_value_system.fabric.sre_agent import (
     SLOIncidentInput,
     resolve_sre_hitl,
 )
+from product_value_system.security.capability_guard import (
+    CapabilityGuard,
+    ExternalWriteSink,
+    ProvenanceLevel,
+    TaintContext,
+)
 
 logger = logging.getLogger(__name__)
+_SYSTEM_INITIATORS: frozenset[str] = frozenset({"", "sre-agent", "retrospective-engine", "system"})
+_CAPABILITY_GUARD = CapabilityGuard()
+
+
+def _assert_not_self_approval(initiator: str, actor: str, resource_label: str) -> None:
+    """Enforce separation of duties by blocking self-approval on human-initiated records."""
+    init_norm = (initiator or "").strip().lower()
+    actor_norm = (actor or "").strip().lower()
+    if init_norm not in _SYSTEM_INITIATORS and init_norm == actor_norm:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Separation of duties violation: initiator '{initiator}' cannot self-approve "
+                f"{resource_label}"
+            ),
+        )
+
+
+def _enforce_taint_guard(
+    request: Request,
+    ctx: TenantContext,
+    sink: ExternalWriteSink,
+    *,
+    hitl_approved: bool = False,
+    hitl_approver: str = "",
+) -> None:
+    """Evaluate CaMeL-inspired provenance taint guard before external write sinks."""
+    raw_prov = (request.headers.get("x-pvs-provenance") or "").strip().lower()
+    prov = (
+        ProvenanceLevel.UNTRUSTED_EXTERNAL
+        if raw_prov == ProvenanceLevel.UNTRUSTED_EXTERNAL.value
+        else ProvenanceLevel.TRUSTED_USER
+    )
+    taint_ctx = TaintContext(
+        session_id=request.headers.get("x-request-id") or f"{ctx.tenant_id}:{ctx.user_id}",
+        initiator=ctx.user_id,
+        provenance=prov,
+    )
+    decision = _CAPABILITY_GUARD.authorize_sink(
+        taint_ctx,
+        sink,
+        hitl_approved=hitl_approved,
+        hitl_approver=hitl_approver,
+    )
+    if not decision.allowed:
+        raise HTTPException(status_code=403, detail=decision.reason)
 
 
 class RunRetrospectiveRequest(BaseModel):
@@ -268,6 +320,8 @@ def _register_retrospective_routes(
             guard_violations=body.guard_violations,
             review_feedback=body.review_feedback,
         )
+        for item in compiled:
+            item.created_by = ctx.user_id
         saved = [await retrospective_store.upsert_proposal(p) for p in compiled]
         await _emit_evolution_audit(
             audit_logger,
@@ -287,11 +341,23 @@ def _register_retrospective_routes(
         response: Response,
     ) -> dict[str, Any]:
         """Approve or reject an Outermost Loop proposal and optionally promote into Registry."""
-        ctx = await require_fn(request, response, "runs:write")
+        ctx = await require_fn(request, response, "runs:approve")
         await retrospective_store.ensure_seeded(ctx.tenant_id)
         prop = await retrospective_store.get_proposal(proposal_id, tenant_id=ctx.tenant_id)
         if prop is None:
             raise HTTPException(status_code=404, detail="Retrospective proposal not found")
+        if body.decision == "approve":
+            _assert_not_self_approval(
+                getattr(prop, "created_by", ""), ctx.user_id, "retrospective proposal"
+            )
+            if body.apply_to_workspace and not body.apply_dry_run:
+                _enforce_taint_guard(
+                    request,
+                    ctx,
+                    ExternalWriteSink.WORKSPACE_WRITE,
+                    hitl_approved=True,
+                    hitl_approver=ctx.user_id,
+                )
 
         updated = apply_proposal_decision(prop, decision=body.decision, actor=ctx.user_id)
         saved = await retrospective_store.upsert_proposal(updated)
@@ -453,11 +519,13 @@ def _register_sre_and_harness_routes(
         run_id: str, body: SREHitlDecisionRequest, request: Request, response: Response
     ) -> dict[str, Any]:
         """Approve or reject an autonomous SRE remediation action under HITL governance."""
-        ctx = await require_fn(request, response, "runs:write")
+        ctx = await require_fn(request, response, "runs:approve")
         await sre_store.ensure_seeded(ctx.tenant_id)
         rec = await sre_store.get_run(run_id, tenant_id=ctx.tenant_id)
         if rec is None:
             raise HTTPException(status_code=404, detail="SRE incident run not found")
+        if body.decision == "approve":
+            _assert_not_self_approval(rec.created_by, ctx.user_id, "SRE remediation run")
         updated = resolve_sre_hitl(rec, decision=body.decision, actor=ctx.user_id)
         saved = await sre_store.upsert_run(updated)
         await _emit_evolution_audit(
@@ -527,7 +595,7 @@ def _register_live_connector_routes(
         run_id: str, body: SRELiveDispatchRequest, request: Request, response: Response
     ) -> dict[str, Any]:
         """Dispatch an HITL-approved SRE run to GitHub Draft PR or Flagger Canary Rollback."""
-        ctx = await require_fn(request, response, "runs:write")
+        ctx = await require_fn(request, response, "runs:approve")
         await sre_store.ensure_seeded(ctx.tenant_id)
         rec = await sre_store.get_run(run_id, tenant_id=ctx.tenant_id)
         if rec is None:
@@ -540,6 +608,18 @@ def _register_live_connector_routes(
                 if rec.recommended_action == "canary_rollback_flagger"
                 else "github_draft_pr"
             )
+        sink = (
+            ExternalWriteSink.FLAGGER_ROLLBACK
+            if connector_kind == "flagger_canary_rollback"
+            else ExternalWriteSink.GITHUB_PR_DISPATCH
+        )
+        _enforce_taint_guard(
+            request,
+            ctx,
+            sink,
+            hitl_approved=rec.hitl_status == "approved",
+            hitl_approver=rec.reviewed_by,
+        )
         if connector_kind == "flagger_canary_rollback":
             receipt = await sre_connector.dispatch_flagger_canary_rollback(
                 rec,
@@ -614,6 +694,8 @@ def _register_chatops_routes(
     ) -> dict[str, Any]:
         """Build or dispatch a Slack, MS Teams, or GitHub PR HITL approval card."""
         ctx = await require_fn(request, response, "runs:write")
+        if body.webhook_url.strip():
+            _enforce_taint_guard(request, ctx, ExternalWriteSink.CHATOPS_NOTIFY)
         title, summary, severity, blast = "", "", "high", 0.0
         if body.target_kind == "sre_run":
             await sre_store.ensure_seeded(ctx.tenant_id)
@@ -659,16 +741,55 @@ def _register_chatops_routes(
         )
         return {"receipt": receipt.to_dict()}
 
+    async def _apply_chatops_target(
+        *,
+        tenant_id: str,
+        event: Any,
+        acting_user: str,
+    ) -> tuple[str, dict[str, Any]]:
+        reviewer_tag = f"chatops:{event.provider}:{event.actor}"
+        if event.target_kind == "sre_run":
+            await sre_store.ensure_seeded(tenant_id)
+            rec = await sre_store.get_run(event.target_id, tenant_id=tenant_id)
+            if rec is None:
+                raise HTTPException(status_code=404, detail="SRE incident run not found")
+            if event.decision == "approve":
+                _assert_not_self_approval(rec.created_by, acting_user, "SRE remediation run")
+                _assert_not_self_approval(rec.created_by, event.actor, "SRE remediation run")
+            saved_sre = await sre_store.upsert_run(
+                resolve_sre_hitl(rec, decision=event.decision, actor=reviewer_tag)
+            )
+            return reviewer_tag, dict(saved_sre.to_dict())
+
+        await retrospective_store.ensure_seeded(tenant_id)
+        prop = await retrospective_store.get_proposal(event.target_id, tenant_id=tenant_id)
+        if prop is None:
+            raise HTTPException(status_code=404, detail="Retrospective proposal not found")
+        if event.decision == "approve":
+            creator = getattr(prop, "created_by", "")
+            _assert_not_self_approval(creator, acting_user, "retrospective proposal")
+            _assert_not_self_approval(creator, event.actor, "retrospective proposal")
+        saved_prop = await retrospective_store.upsert_proposal(
+            apply_proposal_decision(prop, decision=event.decision, actor=reviewer_tag)
+        )
+        return reviewer_tag, dict(saved_prop.to_dict())
+
     @router.post("/chatops/decision")
     async def apply_chatops_hitl_decision(
         body: ChatOpsDecisionRequest, request: Request, response: Response
     ) -> dict[str, Any]:
-        """Apply a ChatOps HITL approval/rejection from Slack, MS Teams, or GitHub PR comments."""
-        ctx = await require_fn(request, response, "runs:write")
-        secret = os.environ.get("PVS_CHATOPS_SECRET", "").strip()
-        if secret:
+        """Apply an authenticated Portal HITL decision gated by ``runs:approve``."""
+        ctx = await require_fn(request, response, "runs:approve")
+        has_sig_hdr = any(
+            h in {k.lower() for k in request.headers}
+            for h in ("x-slack-signature", "x-hub-signature-256", "x-pvs-signature-256")
+        )
+        if has_sig_hdr:
+            secret = os.environ.get("PVS_CHATOPS_SECRET", "").strip()
             raw = await request.body()
-            if not verify_chatops_signature(body.provider, raw, dict(request.headers), secret):
+            if not secret or not verify_chatops_signature(
+                body.provider, raw, dict(request.headers), secret
+            ):
                 raise HTTPException(status_code=401, detail="Invalid ChatOps HMAC signature")
         try:
             event = parse_chatops_command(
@@ -685,31 +806,69 @@ def _register_chatops_routes(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        reviewer_tag = f"chatops:{event.provider}:{event.actor}"
-        updated_dict: dict[str, Any]
-        if event.target_kind == "sre_run":
-            await sre_store.ensure_seeded(ctx.tenant_id)
-            rec = await sre_store.get_run(event.target_id, tenant_id=ctx.tenant_id)
-            if rec is None:
-                raise HTTPException(status_code=404, detail="SRE incident run not found")
-            saved_sre = await sre_store.upsert_run(
-                resolve_sre_hitl(rec, decision=event.decision, actor=reviewer_tag)
-            )
-            updated_dict = saved_sre.to_dict()
-        else:
-            await retrospective_store.ensure_seeded(ctx.tenant_id)
-            prop = await retrospective_store.get_proposal(event.target_id, tenant_id=ctx.tenant_id)
-            if prop is None:
-                raise HTTPException(status_code=404, detail="Retrospective proposal not found")
-            saved_prop = await retrospective_store.upsert_proposal(
-                apply_proposal_decision(prop, decision=event.decision, actor=reviewer_tag)
-            )
-            updated_dict = saved_prop.to_dict()
-
+        reviewer_tag, updated_dict = await _apply_chatops_target(
+            tenant_id=ctx.tenant_id, event=event, acting_user=ctx.user_id
+        )
         await _emit_evolution_audit(
             audit_logger,
             ctx,
             f"fabric.chatops.{event.provider}.{event.decision}",
+            event.target_kind,
+            event.target_id,
+            metadata={"actor": reviewer_tag},
+        )
+        return {
+            "provider": event.provider,
+            "target_kind": event.target_kind,
+            "target_id": event.target_id,
+            "decision": event.decision,
+            "reviewed_by": reviewer_tag,
+            "record": updated_dict,
+        }
+
+    @router.post("/chatops/webhook")
+    async def ingest_external_chatops_webhook(request: Request) -> dict[str, Any]:
+        """Ingest external Slack/Teams/GitHub ChatOps webhook with mandatory HMAC & replay check."""
+        secret = os.environ.get("PVS_CHATOPS_SECRET", "").strip()
+        if not secret:
+            raise HTTPException(
+                status_code=403,
+                detail="External ChatOps webhook ingestion disabled (PVS_CHATOPS_SECRET unset)",
+            )
+        raw = await request.body()
+        try:
+            payload = dict(await request.json())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON webhook payload") from exc
+
+        provider = str(payload.get("provider") or "github").strip().lower()
+        if not verify_chatops_signature(provider, raw, dict(request.headers), secret):
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or expired external ChatOps HMAC signature",
+            )
+        try:
+            event = parse_chatops_command(provider, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        tenant_id = str(
+            payload.get("tenant_id") or request.headers.get("x-tenant-id") or "default"
+        ).strip()
+        reviewer_tag, updated_dict = await _apply_chatops_target(
+            tenant_id=tenant_id, event=event, acting_user=event.actor
+        )
+        webhook_ctx = TenantContext(
+            tenant_id=tenant_id,
+            user_id=reviewer_tag,
+            role="approver",
+            permissions=frozenset({"runs:approve"}),
+            auth_method="chatops_hmac",
+        )
+        await _emit_evolution_audit(
+            audit_logger,
+            webhook_ctx,
+            f"fabric.chatops.webhook.{event.provider}.{event.decision}",
             event.target_kind,
             event.target_id,
             metadata={"actor": reviewer_tag},

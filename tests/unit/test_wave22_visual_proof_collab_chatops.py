@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import time
 
 import httpx
 import pytest
@@ -131,10 +132,10 @@ async def test_chatops_cards_hmac_verification_commands_and_ssrf_guard() -> None
     )
     assert "/pvs approve ret_unicode_parity_01" in gh_card["body"]
 
-    # Slack v0 HMAC signature check
+    # Slack v0 HMAC signature check (fresh timestamp within 300s replay window)
     secret = "chatops-signing-secret"
     raw_body = b'{"command_text":"/pvs approve sre_cve_seeded_01"}'
-    ts = "1735000000"
+    ts = str(int(time.time()))
     slack_base = f"v0:{ts}:".encode() + raw_body
     slack_sig = "v0=" + hmac.new(secret.encode(), slack_base, hashlib.sha256).hexdigest()
     assert verify_chatops_signature(

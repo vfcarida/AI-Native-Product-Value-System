@@ -6507,7 +6507,7 @@
     },
     "/api/v1/fabric/chatops/decision": {
       "post": {
-        "description": "Apply a ChatOps HITL approval/rejection from Slack, MS Teams, or GitHub PR comments.",
+        "description": "Apply an authenticated Portal HITL decision gated by ``runs:approve``.",
         "operationId": "apply_chatops_hitl_decision_api_v1_fabric_chatops_decision_post",
         "requestBody": {
           "content": {
@@ -6588,6 +6588,30 @@
           }
         },
         "summary": "Notify Chatops Hitl",
+        "tags": [
+          "ai-fabric-evolution"
+        ]
+      }
+    },
+    "/api/v1/fabric/chatops/webhook": {
+      "post": {
+        "description": "Ingest external Slack/Teams/GitHub ChatOps webhook with mandatory HMAC & replay check.",
+        "operationId": "ingest_external_chatops_webhook_api_v1_fabric_chatops_webhook_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ingest External Chatops Webhook Api V1 Fabric Chatops Webhook Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ingest External Chatops Webhook",
         "tags": [
           "ai-fabric-evolution"
         ]

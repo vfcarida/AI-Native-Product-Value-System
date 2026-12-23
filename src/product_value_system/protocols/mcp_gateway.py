@@ -604,6 +604,28 @@ class MCPGateway(MCPServer):
             )
 
         if tool_name in self.META_TOOL_NAMES:
+            allowed, reason = self._authorize_read_access(
+                agent_name=agent_name,
+                resource_name=tool_name,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                extra_context=extra_context,
+            )
+            if not allowed:
+                await self._audit_tool_call(
+                    agent_name=agent_name,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    tool_name=tool_name,
+                    authorized=False,
+                    error=reason,
+                )
+                return _jsonrpc_err(
+                    req_id,
+                    ERR_FORBIDDEN,
+                    f"Cedar policy denied meta-tool '{tool_name}': {reason}",
+                    data={"tool": tool_name, "agent": agent_name},
+                )
             return await self._execute_meta_tool(req_id, tool_name, arguments)
 
         sanitized_args = arguments
@@ -611,6 +633,28 @@ class MCPGateway(MCPServer):
             sanitized_args = _redact_payload(arguments, self._get_secret_detector())
 
         if tool_name in self._platform_tools:
+            allowed, reason = self._authorize_read_access(
+                agent_name=agent_name,
+                resource_name=tool_name,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                extra_context=extra_context,
+            )
+            if not allowed:
+                await self._audit_tool_call(
+                    agent_name=agent_name,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    tool_name=tool_name,
+                    authorized=False,
+                    error=reason,
+                )
+                return _jsonrpc_err(
+                    req_id,
+                    ERR_FORBIDDEN,
+                    f"Cedar policy denied platform tool '{tool_name}': {reason}",
+                    data={"tool": tool_name, "agent": agent_name},
+                )
             return await self._execute_platform_tool(
                 req_id=req_id,
                 tool_name=tool_name,
@@ -664,6 +708,21 @@ class MCPGateway(MCPServer):
             )
         if self.enable_secret_redaction:
             payload = _redact_payload(payload, self._get_secret_detector())
+        safe_ok, safe_payload, err_msg = self._sanitize_read_output(payload)
+        if not safe_ok:
+            await self._audit_tool_call(
+                agent_name=agent_name,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                tool_name=tool_name,
+                authorized=True,
+                error=err_msg,
+            )
+            return _jsonrpc_ok(
+                req_id,
+                {"content": [{"type": "text", "text": err_msg}], "isError": True},
+            )
+        payload = safe_payload
         await self._audit_tool_call(
             agent_name=agent_name,
             tenant_id=tenant_id,

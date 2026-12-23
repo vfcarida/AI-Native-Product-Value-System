@@ -59,6 +59,7 @@ class RuleProposalRecord:
     empirical_delta_pct: float = 0.0
     empirical_verdict: str = "approved"
     status: str = "pending"  # pending | approved | rejected
+    created_by: str = "retrospective-engine"
     reviewed_by: str = ""
     created_at: str = field(default_factory=now_iso)
     updated_at: str = field(default_factory=now_iso)
@@ -78,6 +79,7 @@ class RuleProposalRecord:
             "empirical_delta_pct": round(self.empirical_delta_pct, 2),
             "empirical_verdict": self.empirical_verdict,
             "status": self.status,
+            "created_by": self.created_by,
             "reviewed_by": self.reviewed_by,
             "created_at": self.created_at,
             "updated_at": self.updated_at,

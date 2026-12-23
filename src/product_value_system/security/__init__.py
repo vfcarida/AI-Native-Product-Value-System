@@ -12,6 +12,13 @@ from typing import TYPE_CHECKING, Any
 from product_value_system._lazy import resolve_lazy_export
 
 if TYPE_CHECKING:
+    from product_value_system.security.capability_guard import (
+        CapabilityDecision,
+        CapabilityGuard,
+        ExternalWriteSink,
+        ProvenanceLevel,
+        TaintContext,
+    )
     from product_value_system.security.command_sanitization import (
         CommandInjectionError,
         CommandSanitizer,
@@ -115,6 +122,8 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "AgencyGuardController",
     ),
     "CalibrationResult": ("product_value_system.security.misinformation", "CalibrationResult"),
+    "CapabilityDecision": ("product_value_system.security.capability_guard", "CapabilityDecision"),
+    "CapabilityGuard": ("product_value_system.security.capability_guard", "CapabilityGuard"),
     "ClaimCheckResult": ("product_value_system.security.misinformation", "ClaimCheckResult"),
     "CommandInjectionError": (
         "product_value_system.security.command_sanitization",
@@ -147,6 +156,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "DetectorConfig",
     ),
     "ExtractionAlert": ("product_value_system.security.model_theft", "ExtractionAlert"),
+    "ExternalWriteSink": ("product_value_system.security.capability_guard", "ExternalWriteSink"),
     "ExtractionDetector": ("product_value_system.security.model_theft", "ExtractionDetector"),
     "FactCheckClient": ("product_value_system.security.misinformation", "FactCheckClient"),
     "HallucinationDetector": (
@@ -225,6 +235,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.security.input_validator",
         "ValidationResult",
     ),
+    "ProvenanceLevel": ("product_value_system.security.capability_guard", "ProvenanceLevel"),
     "QueryPatternAnalyzer": ("product_value_system.security.model_theft", "QueryPatternAnalyzer"),
     "QueryProfile": ("product_value_system.security.model_theft", "QueryProfile"),
     "SBOM": ("product_value_system.security.supply_chain", "SBOM"),
@@ -244,6 +255,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "product_value_system.security.supply_chain",
         "SupplyChainRiskAssessment",
     ),
+    "TaintContext": ("product_value_system.security.capability_guard", "TaintContext"),
     "TrainingDataValidator": (
         "product_value_system.security.data_poisoning",
         "TrainingDataValidator",
@@ -280,6 +292,8 @@ __all__ = [
     "AccessAnomalyReport",
     "AgencyGuardController",
     "CalibrationResult",
+    "CapabilityDecision",
+    "CapabilityGuard",
     "ClaimCheckResult",
     "CommandInjectionError",
     "CommandSanitizer",
@@ -293,6 +307,7 @@ __all__ = [
     "DependencyScanner",
     "DetectionResult",
     "DetectorConfig",
+    "ExternalWriteSink",
     "ExtractionAlert",
     "ExtractionDetector",
     "FactCheckClient",
@@ -324,6 +339,7 @@ __all__ = [
     "PromptInjectionDetector",
     "PromptInputValidator",
     "PromptValidationResult",
+    "ProvenanceLevel",
     "QueryPatternAnalyzer",
     "QueryProfile",
     "SBOM",
@@ -334,6 +350,7 @@ __all__ = [
     "SecurityCheckResult",
     "SecurityError",
     "SupplyChainRiskAssessment",
+    "TaintContext",
     "TrainingDataValidator",
     "TrainingRunAudit",
     "ValidationError",

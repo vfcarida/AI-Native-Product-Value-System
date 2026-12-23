@@ -133,6 +133,54 @@ def _collect_worktree_patches(worktree_dir: Path, timeout: float) -> dict[str, s
     return patches
 
 
+_SAFE_SUBPROCESS_ENV_KEYS: frozenset[str] = frozenset(
+    {
+        "PATH",
+        "PATHEXT",
+        "HOME",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "TERM",
+        "PROGRAMFILES",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PYTHONPATH",
+    }
+)
+_BLOCKED_GIT_ENV_KEYS: frozenset[str] = frozenset(
+    {
+        "GIT_ASKPASS",
+        "GIT_SSH_COMMAND",
+        "GIT_SSH",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CREDENTIAL_HELPER",
+    }
+)
+
+
+def _build_safe_subprocess_env(env_overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """Construct a least-privilege subprocess env stripping parent API keys, tokens, and DSNs."""
+    safe_env: dict[str, str] = {}
+    for key, val in os.environ.items():
+        upper = key.upper()
+        if upper in _SAFE_SUBPROCESS_ENV_KEYS:
+            safe_env[key] = val
+        elif upper.startswith("GIT_") and upper not in _BLOCKED_GIT_ENV_KEYS:
+            safe_env[key] = val
+    if env_overrides:
+        safe_env.update(env_overrides)
+    return safe_env
+
+
 class LiveWorktreeHarnessRunner:
     """Execute a BYO harness command inside a real, ephemeral ``git worktree``."""
 
@@ -159,9 +207,7 @@ class LiveWorktreeHarnessRunner:
                 ["worktree", "add", "-b", branch, str(worktree_dir), "HEAD"],
                 timeout=self._timeout_seconds,
             )
-            run_env = dict(os.environ)
-            if env_overrides:
-                run_env.update(env_overrides)
+            run_env = _build_safe_subprocess_env(env_overrides)
             proc = subprocess.run(
                 list(command),
                 cwd=str(worktree_dir),
