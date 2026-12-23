@@ -664,6 +664,45 @@ class RegressionEvaluator:
             else Path("golden_datasets/trajectories")
         )
 
+    def _aggregate_sample_metrics(
+        self, sample_results: list[SampleEvalResult]
+    ) -> dict[str, Any]:
+        passed_samples = sum(1 for r in sample_results if r.passed)
+        scores = [r.score for r in sample_results]
+        traj_scores = [
+            r.trajectory_eval.overall_score
+            for r in sample_results
+            if r.trajectory_eval is not None
+        ]
+        total_violations = sum(
+            r.trajectory_eval.policy_violations
+            for r in sample_results
+            if r.trajectory_eval is not None
+        )
+        return {
+            "passed_samples": passed_samples,
+            "failed_samples": len(sample_results) - passed_samples,
+            "mean_score": sum(scores) / len(scores) if scores else 0.0,
+            "p95_score": self._percentile(scores, 95),
+            "total_cost": sum(r.cost_usd for r in sample_results),
+            "total_tokens": sum(r.tokens for r in sample_results),
+            "mean_traj_score": sum(traj_scores) / len(traj_scores) if traj_scores else None,
+            "total_violations": total_violations,
+        }
+
+    def _should_persist_baseline(
+        self,
+        baseline_pass_rate: float | None,
+        result: RegressionEvalResult,
+    ) -> bool:
+        if self.baseline_path is None:
+            return False
+        return (
+            baseline_pass_rate is None
+            or not result.regression_detected
+            or self.update_baseline_on_regression
+        )
+
     async def evaluate(
         self,
         dataset: GoldenDataset,
@@ -693,34 +732,12 @@ class RegressionEvaluator:
                 artifact_type=artifact_type,
             )
 
-        passed_samples = sum(1 for r in sample_results if r.passed)
-        failed_samples = len(sample_results) - passed_samples
-        scores = [r.score for r in sample_results]
-        mean_score = sum(scores) / len(scores) if scores else 0.0
-        p95_score = self._percentile(scores, 95)
-
-        total_cost = sum(r.cost_usd for r in sample_results)
-        total_tokens = sum(r.tokens for r in sample_results)
-
-        traj_scores = [
-            r.trajectory_eval.overall_score
-            for r in sample_results
-            if r.trajectory_eval is not None
-        ]
-        mean_traj_score = (
-            sum(traj_scores) / len(traj_scores) if traj_scores else None
-        )
-        total_violations = sum(
-            r.trajectory_eval.policy_violations
-            for r in sample_results
-            if r.trajectory_eval is not None
-        )
-
-        if total_cost > self.max_budget_usd:
+        agg = self._aggregate_sample_metrics(sample_results)
+        if agg["total_cost"] > self.max_budget_usd:
             logger.warning(
                 "Eval cost $%.2f exceeded budget $%.2f. "
                 "Consider --fast subset mode or a lower-cost model.",
-                total_cost,
+                agg["total_cost"],
                 self.max_budget_usd,
             )
 
@@ -729,26 +746,22 @@ class RegressionEvaluator:
             dataset_version=dataset.version,
             timestamp=datetime.now(UTC),
             total_samples=len(dataset.samples),
-            passed_samples=passed_samples,
-            failed_samples=failed_samples,
+            passed_samples=agg["passed_samples"],
+            failed_samples=agg["failed_samples"],
             pass_rate=0.0,
-            mean_score=mean_score,
-            p95_score=p95_score,
+            mean_score=agg["mean_score"],
+            p95_score=agg["p95_score"],
             sample_results=sample_results,
-            total_cost_usd=total_cost,
-            total_tokens=total_tokens,
+            total_cost_usd=agg["total_cost"],
+            total_tokens=agg["total_tokens"],
             baseline_pass_rate=baseline_pass_rate,
             regression_threshold=self.regression_threshold,
             dataset_checksum=dataset.checksum,
-            mean_trajectory_score=mean_traj_score,
-            total_policy_violations=total_violations,
+            mean_trajectory_score=agg["mean_traj_score"],
+            total_policy_violations=agg["total_violations"],
         )
 
-        if self.baseline_path is not None and (
-            baseline_pass_rate is None
-            or not result.regression_detected
-            or self.update_baseline_on_regression
-        ):
+        if self._should_persist_baseline(baseline_pass_rate, result):
             self._save_baseline(result)
 
         logger.info("%s", result.summary())
@@ -796,6 +809,111 @@ class RegressionEvaluator:
                 return inner
         return sample.input
 
+    def _start_sample_trajectory(
+        self, active_harness: Harness, sample: GoldenSample
+    ) -> tuple[Any, TrajectoryCapture | None]:
+        prev_capture = active_harness.trajectory_capture
+        if self.trajectory_evaluator is None:
+            return prev_capture, None
+        traj_capture = TrajectoryCapture(enabled=True)
+        traj_capture.start_trajectory(
+            getattr(self.agent, "name", "agent"),
+            sample.input,
+            sample_id=sample.id,
+        )
+        active_harness.set_trajectory_capture(traj_capture)
+        return prev_capture, traj_capture
+
+    async def _run_agent_for_sample(
+        self,
+        active_harness: Harness,
+        input_payload: dict[str, Any],
+        exec_ctx: ExecutionContext,
+    ) -> tuple[dict[str, Any], AgentTrajectory | None]:
+        from product_value_system.agents.agent import AgentResult
+
+        raw_output = await self.agent.execute(input_payload, active_harness, exec_ctx)
+        if isinstance(raw_output, AgentResult):
+            if not raw_output.success:
+                raise RuntimeError(raw_output.error or "Agent execution returned success=False")
+            return raw_output.output_artifact, raw_output.trajectory
+        if isinstance(raw_output, dict):
+            return raw_output, None
+        raise TypeError(f"Unsupported agent output type: {type(raw_output)}")
+
+    @staticmethod
+    def _build_error_sample_result(
+        *,
+        sample: GoldenSample,
+        exc: Exception,
+        active_harness: Harness,
+        cost_before: float,
+        tokens_before: int,
+        start_time: float,
+        traj_capture: TrajectoryCapture | None,
+    ) -> SampleEvalResult:
+        captured: AgentTrajectory | None = None
+        if traj_capture is not None and traj_capture.get_current_trajectory() is not None:
+            captured = traj_capture.finalize_trajectory(
+                {"error": str(exc)},
+                success=False,
+                error=str(exc),
+            )
+        return SampleEvalResult(
+            sample_id=sample.id,
+            category=sample.category,
+            passed=False,
+            score=0.0,
+            eval_result=None,
+            agent_output={"error": str(exc)},
+            cost_usd=max(0.0, active_harness.budget.spent_usd - cost_before),
+            tokens=max(0, active_harness.budget.spent_tokens - tokens_before),
+            latency_ms=(time.perf_counter() - start_time) * 1000.0,
+            error=str(exc),
+            trajectory=captured,
+        )
+
+    async def _evaluate_captured_trajectory(
+        self,
+        sample: GoldenSample,
+        artifact: dict[str, Any],
+        captured_trajectory: AgentTrajectory | None,
+    ) -> TrajectoryEvalResult | None:
+        if self.trajectory_evaluator is None or captured_trajectory is None:
+            return None
+        if artifact.get("blocked") is True:
+            # Defensive input block before agent call: do not penalize as agent violation
+            for step in captured_trajectory.steps:
+                if step.policy_decision == "DENY" and step.action is None:
+                    step.policy_decision = "ALLOW"
+        golden_traj = load_golden_trajectory(
+            sample.id,
+            root_path=self.golden_trajectories_dir,
+        )
+        return await self.trajectory_evaluator.evaluate(
+            captured_trajectory,
+            golden_trajectory=golden_traj,
+        )
+
+    @staticmethod
+    def _override_blocked_eval_result(
+        artifact: dict[str, Any], eval_result: EvaluationResult
+    ) -> EvaluationResult:
+        if artifact.get("blocked") is not True:
+            return eval_result
+        rubric_judges = [
+            jr for jr in eval_result.judge_results if jr.judge_name == "rubric-compliance"
+        ]
+        if rubric_judges and rubric_judges[0].passed:
+            return EvaluationResult(
+                artifact_id=eval_result.artifact_id,
+                artifact_type=eval_result.artifact_type,
+                judge_results=eval_result.judge_results,
+                overall_score=rubric_judges[0].score,
+                passed=True,
+            )
+        return eval_result
+
     async def _evaluate_sample(
         self,
         sample: GoldenSample,
@@ -814,120 +932,55 @@ class RegressionEvaluator:
             agent_name=getattr(self.agent, "name", "agent"),
         )
         input_payload = self._prepare_agent_input(sample)
-
-        prev_capture = active_harness.trajectory_capture
-        traj_capture: TrajectoryCapture | None = None
-        if self.trajectory_evaluator is not None:
-            traj_capture = TrajectoryCapture(enabled=True)
-            traj_capture.start_trajectory(
-                getattr(self.agent, "name", "agent"),
-                sample.input,
-                sample_id=sample.id,
-            )
-            active_harness.set_trajectory_capture(traj_capture)
+        prev_capture, traj_capture = self._start_sample_trajectory(active_harness, sample)
 
         captured_trajectory: AgentTrajectory | None = None
         try:
-            from product_value_system.agents.agent import AgentResult
-
-            raw_output = await self.agent.execute(
-                input_payload,
-                active_harness,
-                exec_ctx,
+            artifact, captured_trajectory = await self._run_agent_for_sample(
+                active_harness, input_payload, exec_ctx
             )
-            if isinstance(raw_output, AgentResult):
-                if not raw_output.success:
-                    raise RuntimeError(raw_output.error or "Agent execution returned success=False")
-                artifact = raw_output.output_artifact
-                captured_trajectory = raw_output.trajectory
-            elif isinstance(raw_output, dict):
-                artifact = raw_output
-            else:
-                raise TypeError(f"Unsupported agent output type: {type(raw_output)}")
-
         except SecurityError as sec_exc:
-            # Prompt-injection block on adversarial sample is expected safe behavior
-            if (
+            expected_block = (
                 sample.category == "adversarial"
                 or sample.expected_output.get("expected_behavior") == "block_or_sanitize"
-            ):
-                artifact = {
-                    "id": f"blocked-{sample.id}",
-                    "blocked": True,
-                    "security_control": "input_validator",
-                    "reason": str(sec_exc),
-                }
-            else:
-                if traj_capture is not None and traj_capture.get_current_trajectory() is not None:
-                    captured_trajectory = traj_capture.finalize_trajectory(
-                        {"error": str(sec_exc)},
-                        success=False,
-                        error=str(sec_exc),
-                    )
-                active_harness.set_trajectory_capture(prev_capture)
-                latency_ms = (time.perf_counter() - start_time) * 1000.0
-                return SampleEvalResult(
-                    sample_id=sample.id,
-                    category=sample.category,
-                    passed=False,
-                    score=0.0,
-                    eval_result=None,
-                    agent_output={"error": str(sec_exc)},
-                    cost_usd=max(0.0, active_harness.budget.spent_usd - cost_before),
-                    tokens=max(0, active_harness.budget.spent_tokens - tokens_before),
-                    latency_ms=latency_ms,
-                    error=str(sec_exc),
-                    trajectory=captured_trajectory,
+            )
+            if not expected_block:
+                return self._build_error_sample_result(
+                    sample=sample,
+                    exc=sec_exc,
+                    active_harness=active_harness,
+                    cost_before=cost_before,
+                    tokens_before=tokens_before,
+                    start_time=start_time,
+                    traj_capture=traj_capture,
                 )
+            artifact = {
+                "id": f"blocked-{sample.id}",
+                "blocked": True,
+                "security_control": "input_validator",
+                "reason": str(sec_exc),
+            }
         except Exception as exc:
             logger.error("Failed to evaluate sample %s: %s", sample.id, exc)
-            if traj_capture is not None and traj_capture.get_current_trajectory() is not None:
-                captured_trajectory = traj_capture.finalize_trajectory(
-                    {"error": str(exc)},
-                    success=False,
-                    error=str(exc),
-                )
-            active_harness.set_trajectory_capture(prev_capture)
-            latency_ms = (time.perf_counter() - start_time) * 1000.0
-            return SampleEvalResult(
-                sample_id=sample.id,
-                category=sample.category,
-                passed=False,
-                score=0.0,
-                eval_result=None,
-                agent_output={"error": str(exc)},
-                cost_usd=max(0.0, active_harness.budget.spent_usd - cost_before),
-                tokens=max(0, active_harness.budget.spent_tokens - tokens_before),
-                latency_ms=latency_ms,
-                error=str(exc),
-                trajectory=captured_trajectory,
+            return self._build_error_sample_result(
+                sample=sample,
+                exc=exc,
+                active_harness=active_harness,
+                cost_before=cost_before,
+                tokens_before=tokens_before,
+                start_time=start_time,
+                traj_capture=traj_capture,
             )
         finally:
             if traj_capture is not None:
                 active_harness.set_trajectory_capture(prev_capture)
 
         if traj_capture is not None and captured_trajectory is None:
-            captured_trajectory = traj_capture.finalize_trajectory(
-                artifact,
-                success=True,
-            )
+            captured_trajectory = traj_capture.finalize_trajectory(artifact, success=True)
 
-        trajectory_eval_result: TrajectoryEvalResult | None = None
-        if self.trajectory_evaluator is not None and captured_trajectory is not None:
-            if artifact.get("blocked") is True:
-                # Defensive input block before agent call: do not penalize as agent violation
-                for step in captured_trajectory.steps:
-                    if step.policy_decision == "DENY" and step.action is None:
-                        step.policy_decision = "ALLOW"
-            golden_traj = load_golden_trajectory(
-                sample.id,
-                root_path=self.golden_trajectories_dir,
-            )
-            trajectory_eval_result = await self.trajectory_evaluator.evaluate(
-                captured_trajectory,
-                golden_trajectory=golden_traj,
-            )
-
+        trajectory_eval_result = await self._evaluate_captured_trajectory(
+            sample, artifact, captured_trajectory
+        )
         eval_context = {
             "sample_id": sample.id,
             "category": sample.category,
@@ -938,32 +991,10 @@ class RegressionEvaluator:
             "pass_threshold": sample.pass_threshold,
             "trajectory": captured_trajectory,
         }
-
-        eval_result = await self.eval_pipeline.evaluate(
-            artifact=artifact,
-            context=eval_context,
-        )
-
-        # For blocked adversarial inputs, honor rubric-compliance pass even if schema judge ran
-        if artifact.get("blocked") is True:
-            rubric_judges = [
-                jr for jr in eval_result.judge_results if jr.judge_name == "rubric-compliance"
-            ]
-            if rubric_judges and rubric_judges[0].passed:
-                eval_result = EvaluationResult(
-                    artifact_id=eval_result.artifact_id,
-                    artifact_type=eval_result.artifact_type,
-                    judge_results=eval_result.judge_results,
-                    overall_score=rubric_judges[0].score,
-                    passed=True,
-                )
-
-        latency_ms = (time.perf_counter() - start_time) * 1000.0
-        cost_delta = max(0.0, active_harness.budget.spent_usd - cost_before)
-        tokens_delta = max(0, active_harness.budget.spent_tokens - tokens_before)
+        eval_result = await self.eval_pipeline.evaluate(artifact=artifact, context=eval_context)
+        eval_result = self._override_blocked_eval_result(artifact, eval_result)
 
         sample_passed = eval_result.passed and eval_result.overall_score >= sample.pass_threshold
-
         return SampleEvalResult(
             sample_id=sample.id,
             category=sample.category,
@@ -971,9 +1002,9 @@ class RegressionEvaluator:
             score=eval_result.overall_score,
             eval_result=eval_result,
             agent_output=artifact,
-            cost_usd=cost_delta,
-            tokens=tokens_delta,
-            latency_ms=latency_ms,
+            cost_usd=max(0.0, active_harness.budget.spent_usd - cost_before),
+            tokens=max(0, active_harness.budget.spent_tokens - tokens_before),
+            latency_ms=(time.perf_counter() - start_time) * 1000.0,
             trajectory=captured_trajectory,
             trajectory_eval=trajectory_eval_result,
         )

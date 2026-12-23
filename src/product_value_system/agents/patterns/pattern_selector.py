@@ -252,6 +252,29 @@ class PatternSelector:
 
         return recommendation
 
+    @staticmethod
+    def _parse_retry_count(raw: Any) -> int:
+        try:
+            return int(raw) if raw is not None else 0
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def _has_nonempty_signal(value: Any) -> bool:
+        if isinstance(value, (list, tuple, set)):
+            return len(value) > 0
+        return isinstance(value, str) and bool(value.strip())
+
+    @classmethod
+    def _detect_failure_context(cls, ctx: dict[str, Any], retry_count: int) -> bool:
+        return (
+            cls._has_nonempty_signal(ctx.get("failure_history"))
+            or cls._has_nonempty_signal(ctx.get("prior_errors"))
+            or bool(ctx.get("previous_attempt_failed"))
+            or bool(ctx.get("critical_recovery"))
+            or retry_count > 0
+        )
+
     def _analyze_task_complexity(
         self,
         task: str,
@@ -265,39 +288,13 @@ class PatternSelector:
         stripped = task.strip()
         lowered = stripped.lower()
         tokens = _TOKEN_RE.findall(lowered)
-
-        failure_history = ctx.get("failure_history")
-        prior_errors = ctx.get("prior_errors")
-        retry_count_raw = ctx.get("retry_count", 0)
-        try:
-            retry_count = int(retry_count_raw) if retry_count_raw is not None else 0
-        except (TypeError, ValueError):
-            retry_count = 0
-
-        has_failure_context = bool(
-            (isinstance(failure_history, (list, tuple, set)) and len(failure_history) > 0)
-            or (isinstance(failure_history, str) and failure_history.strip())
-            or (isinstance(prior_errors, (list, tuple, set)) and len(prior_errors) > 0)
-            or (isinstance(prior_errors, str) and prior_errors.strip())
-            or bool(ctx.get("previous_attempt_failed"))
-            or bool(ctx.get("critical_recovery"))
-            or retry_count > 0
-        )
-
-        recovery_hits = sum(1 for pat in _CRITICAL_RECOVERY_PATTERNS if pat.search(stripped))
-        exploration_hits = sum(1 for pat in _EXPLORATION_PATTERNS if pat.search(stripped))
-        retrieval_hits = sum(1 for pat in _RETRIEVAL_OR_STEP_PATTERNS if pat.search(stripped))
-        is_vague = any(pat.search(stripped) for pat in _VAGUE_PATTERNS)
-
-        starts_with_question = any(lowered.startswith(prefix) for prefix in _QUESTION_STARTERS)
-        has_question_mark = "?" in stripped
+        retry_count = self._parse_retry_count(ctx.get("retry_count", 0))
         preferred_raw = ctx.get("preferred_pattern")
         preferred_pattern = (
             normalize_pattern_name(preferred_raw)
             if isinstance(preferred_raw, str) and preferred_raw.strip()
             else None
         )
-        require_exploration = bool(ctx.get("require_exploration"))
         tools_available = ctx.get("tools_available")
         tool_count = len(tools_available) if isinstance(tools_available, (list, tuple, set)) else 0
 
@@ -305,22 +302,23 @@ class PatternSelector:
             "token_count": len(tokens),
             "char_count": len(stripped),
             "is_empty": len(stripped) == 0,
-            "starts_with_question": starts_with_question,
-            "has_question_mark": has_question_mark,
-            "has_failure_context": has_failure_context,
+            "starts_with_question": any(lowered.startswith(p) for p in _QUESTION_STARTERS),
+            "has_question_mark": "?" in stripped,
+            "has_failure_context": self._detect_failure_context(ctx, retry_count),
             "critical_recovery": bool(ctx.get("critical_recovery")),
             "retry_count": retry_count,
-            "recovery_hits": recovery_hits,
-            "exploration_hits": exploration_hits,
-            "retrieval_hits": retrieval_hits,
-            "is_vague": is_vague,
+            "recovery_hits": sum(1 for pat in _CRITICAL_RECOVERY_PATTERNS if pat.search(stripped)),
+            "exploration_hits": sum(1 for pat in _EXPLORATION_PATTERNS if pat.search(stripped)),
+            "retrieval_hits": sum(
+                1 for pat in _RETRIEVAL_OR_STEP_PATTERNS if pat.search(stripped)
+            ),
+            "is_vague": any(pat.search(stripped) for pat in _VAGUE_PATTERNS),
             "preferred_pattern": preferred_pattern,
-            "require_exploration": require_exploration,
+            "require_exploration": bool(ctx.get("require_exploration")),
             "tool_count": tool_count,
         }
 
-    def _apply_heuristics(self, features: dict[str, Any]) -> PatternRecommendation:
-        """Map extracted task features to a :class:`PatternRecommendation`."""
+    def _check_override_or_empty(self, features: dict[str, Any]) -> PatternRecommendation | None:
         preferred = features.get("preferred_pattern")
         if preferred and preferred != "auto":
             if preferred in CANONICAL_PATTERNS:
@@ -339,8 +337,12 @@ class PatternSelector:
                 reasoning="Empty task string lacks actionable reasoning cues.",
                 features=features,
             )
+        return None
 
-        # Priority 1: failure history / critical recovery -> Reflexion (zero FN focus)
+    @staticmethod
+    def _check_recovery_or_exploration(
+        features: dict[str, Any],
+    ) -> PatternRecommendation | None:
         if features["has_failure_context"]:
             confidence = (
                 0.95 if (features["critical_recovery"] or features["recovery_hits"] > 0) else 0.90
@@ -354,7 +356,6 @@ class PatternSelector:
                 ),
                 features=features,
             )
-
         if features["recovery_hits"] > 0:
             confidence = 0.92 if features["recovery_hits"] >= 2 else 0.88
             return PatternRecommendation(
@@ -365,8 +366,6 @@ class PatternSelector:
                 ),
                 features=features,
             )
-
-        # Priority 2: explicit exploration flag or open-ended optimization / branching design -> ToT
         if features["require_exploration"]:
             return PatternRecommendation(
                 pattern_name="tree_of_thoughts",
@@ -374,7 +373,6 @@ class PatternSelector:
                 reasoning="Context requests multi-branch exploration via Tree-of-Thoughts.",
                 features=features,
             )
-
         if features["exploration_hits"] > 0:
             confidence = 0.90 if features["exploration_hits"] >= 2 else 0.84
             return PatternRecommendation(
@@ -386,8 +384,9 @@ class PatternSelector:
                 ),
                 features=features,
             )
+        return None
 
-        # Priority 3: underspecified / ambiguous prompt -> low confidence so caller defaults safely
+    def _check_vague_or_react(self, features: dict[str, Any]) -> PatternRecommendation | None:
         if features["is_vague"]:
             return PatternRecommendation(
                 pattern_name=self.default_pattern,
@@ -395,7 +394,6 @@ class PatternSelector:
                 reasoning="Prompt is underspecified or ambiguous.",
                 features=features,
             )
-
         if (
             features["token_count"] <= 4
             and not features["starts_with_question"]
@@ -409,13 +407,8 @@ class PatternSelector:
                 ),
                 features=features,
             )
-
-        # Priority 4: direct QA, calculation, or scoped multi-step retrieval -> ReAct
-        if features["retrieval_hits"] > 0 and (
-            features["starts_with_question"]
-            or features["has_question_mark"]
-            or features["token_count"] >= 5
-        ):
+        is_question = features["starts_with_question"] or features["has_question_mark"]
+        if features["retrieval_hits"] > 0 and (is_question or features["token_count"] >= 5):
             confidence = (
                 0.91 if features["retrieval_hits"] >= 2 or features["tool_count"] > 0 else 0.86
             )
@@ -428,8 +421,7 @@ class PatternSelector:
                 ),
                 features=features,
             )
-
-        if features["starts_with_question"] or features["has_question_mark"]:
+        if is_question:
             confidence = 0.85 if features["token_count"] <= 28 else 0.72
             return PatternRecommendation(
                 pattern_name="react",
@@ -439,7 +431,6 @@ class PatternSelector:
                 ),
                 features=features,
             )
-
         if features["retrieval_hits"] > 0:
             return PatternRecommendation(
                 pattern_name="react",
@@ -449,8 +440,18 @@ class PatternSelector:
                 ),
                 features=features,
             )
+        return None
 
-        # Fallback for genuinely ambiguous medium-length statements with no clear cue
+    def _apply_heuristics(self, features: dict[str, Any]) -> PatternRecommendation:
+        """Map extracted task features to a :class:`PatternRecommendation`."""
+        for rule_fn in (
+            self._check_override_or_empty,
+            self._check_recovery_or_exploration,
+            self._check_vague_or_react,
+        ):
+            rec = rule_fn(features)
+            if rec is not None:
+                return rec
         return PatternRecommendation(
             pattern_name=self.default_pattern,
             confidence=0.38,

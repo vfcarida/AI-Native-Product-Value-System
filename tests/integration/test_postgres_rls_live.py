@@ -75,6 +75,20 @@ WAVE10_TO_12_RLS_TABLES: tuple[str, ...] = (
     "idp_integrations",
 )
 
+WAVE17_TO_19_RLS_TABLES: tuple[str, ...] = (
+    "skill_tiles",
+    "skill_eval_runs",
+    "fabric_missions",
+    "shadow_parity_runs",
+    "fabric_retrospective_proposals",
+    "sre_incident_runs",
+)
+
+ALL_POSTGRES_RLS_TABLES: tuple[str, ...] = (
+    *WAVE10_TO_12_RLS_TABLES,
+    *WAVE17_TO_19_RLS_TABLES,
+)
+
 pytestmark = [
     pytest.mark.skipif(not IS_POSTGRES, reason="Requires live PostgreSQL 16 DATABASE_URL"),
 ]
@@ -88,51 +102,118 @@ def _build_role_dsn(admin_dsn: str, username: str, password: str) -> str:
     return urlunparse(parsed._replace(netloc=netloc))
 
 
+async def _verify_rls_metadata_and_grant_role(
+    admin_db: PostgresDatabase, rls_role: str, rls_pass: str
+) -> None:
+    """Assert pg_class.relrowsecurity=true + policy presence on all 30 RLS tables (001->016)."""
+    cls_rows = await admin_db.fetch(
+        "SELECT relname, relrowsecurity FROM pg_class "
+        "WHERE relname = ANY($1::text[]) AND relkind = 'r'",
+        list(ALL_POSTGRES_RLS_TABLES),
+    )
+    rls_flags = {str(r["relname"]): bool(r["relrowsecurity"]) for r in cls_rows}
+    for tbl in ALL_POSTGRES_RLS_TABLES:
+        assert rls_flags.get(tbl) is True, f"Table {tbl} missing ENABLE ROW LEVEL SECURITY"
+
+    pol_rows = await admin_db.fetch(
+        "SELECT tablename, policyname FROM pg_policies WHERE tablename = ANY($1::text[])",
+        list(ALL_POSTGRES_RLS_TABLES),
+    )
+    pol_map = {str(r["tablename"]): str(r["policyname"]) for r in pol_rows}
+    for tbl in ALL_POSTGRES_RLS_TABLES:
+        assert pol_map.get(tbl) == f"{tbl}_tenant_isolation"
+
+    await admin_db.execute(
+        f"""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{rls_role}') THEN
+                CREATE ROLE {rls_role} LOGIN PASSWORD '{rls_pass}' NOSUPERUSER NOBYPASSRLS;
+            END IF;
+        END$$;
+        """
+    )
+    await admin_db.execute(f"GRANT USAGE ON SCHEMA public TO {rls_role}")
+    await admin_db.execute(
+        f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {rls_role}"
+    )
+    await admin_db.execute(
+        f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {rls_role}"
+    )
+
+
+async def _seed_wave17_to_19_tenant_a_rows(app_db: PostgresDatabase) -> None:
+    """Seed Tenant A records across all 6 Wave 17-19 RLS tables (Migrations 014-016)."""
+    now_iso = datetime.now(UTC).isoformat()
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO skill_tiles "
+        "(tile_id, tenant_id, name, version, kind, description, instructions, "
+        "author, sha256, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'alpha-skill', '1.0.0', 'rule', 'Alpha', 'Rules', "
+        "'platform', 'abc123', $2, $2) ON CONFLICT (tile_id) DO NOTHING",
+        "rls_tile_a",
+        now_iso,
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO skill_eval_runs "
+        "(eval_id, tenant_id, tile_id, tile_name, tile_version, baseline_pass_rate, "
+        "with_skill_pass_rate, delta_success_pct, baseline_avg_tokens, with_skill_avg_tokens, "
+        "delta_tokens, baseline_avg_turns, with_skill_avg_turns, delta_turns, verdict, "
+        "evaluated_at) "
+        "VALUES ($1, 'tenant_a', 'rls_tile_a', 'alpha-skill', '1.0.0', 0.8, 0.95, 15.0, "
+        "1000, 900, -100, 3.0, 2.5, -0.5, 'promote', $2) ON CONFLICT (eval_id) DO NOTHING",
+        "rls_eval_a",
+        now_iso,
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO fabric_missions "
+        "(mission_id, tenant_id, title, objective, status, payload_json, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'Alpha Mission', 'Secret goal', 'working', '{}', $2, $2) "
+        "ON CONFLICT (mission_id) DO NOTHING",
+        "rls_mission_a",
+        now_iso,
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO shadow_parity_runs "
+        "(run_id, tenant_id, service_name, parity_pct, cutover_decision, "
+        "report_json, evaluated_at) "
+        "VALUES ($1, 'tenant_a', 'alpha-api', 99.6, 'ready_for_cutover', '{}', $2) "
+        "ON CONFLICT (run_id) DO NOTHING",
+        "rls_shadow_a",
+        now_iso,
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO fabric_retrospective_proposals "
+        "(proposal_id, tenant_id, kind, status, payload_json, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'agents_rule', 'pending', '{}'::jsonb, NOW(), NOW()) "
+        "ON CONFLICT (proposal_id) DO NOTHING",
+        "rls_prop_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO sre_incident_runs "
+        "(run_id, tenant_id, trigger_kind, hitl_status, payload_json, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'cve', 'pending_hitl', '{}'::jsonb, NOW(), NOW()) "
+        "ON CONFLICT (run_id) DO NOTHING",
+        "rls_sre_a",
+    )
+
+
 @pytest.mark.asyncio
 async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -> None:
-    """Prove kernel-level PostgreSQL 16 RLS isolation across all 24 Wave 10–12 tables."""
+    """Prove kernel-level PostgreSQL 16 RLS isolation across all 30 tables (Migrations 001-016)."""
     admin_db = PostgresDatabase.from_env(dsn=PG_URL)
     await admin_db.initialize()
     rls_role = "pvs_rls_non_super"
     rls_pass = "pvs-rls-test-local"
 
     try:
-        # 1. Verify pg_class.relrowsecurity=true and policy presence for all 24 tables
-        cls_rows = await admin_db.fetch(
-            "SELECT relname, relrowsecurity FROM pg_class "
-            "WHERE relname = ANY($1::text[]) AND relkind = 'r'",
-            list(WAVE10_TO_12_RLS_TABLES),
-        )
-        rls_flags = {str(r["relname"]): bool(r["relrowsecurity"]) for r in cls_rows}
-        for tbl in WAVE10_TO_12_RLS_TABLES:
-            assert rls_flags.get(tbl) is True, f"Table {tbl} missing ENABLE ROW LEVEL SECURITY"
-
-        pol_rows = await admin_db.fetch(
-            "SELECT tablename, policyname FROM pg_policies WHERE tablename = ANY($1::text[])",
-            list(WAVE10_TO_12_RLS_TABLES),
-        )
-        pol_map = {str(r["tablename"]): str(r["policyname"]) for r in pol_rows}
-        for tbl in WAVE10_TO_12_RLS_TABLES:
-            assert pol_map.get(tbl) == f"{tbl}_tenant_isolation"
-
-        # 2. Provision a non-superuser role (NOBYPASSRLS) to enforce real RLS
-        await admin_db.execute(
-            f"""
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{rls_role}') THEN
-                    CREATE ROLE {rls_role} LOGIN PASSWORD '{rls_pass}' NOSUPERUSER NOBYPASSRLS;
-                END IF;
-            END$$;
-            """
-        )
-        await admin_db.execute(f"GRANT USAGE ON SCHEMA public TO {rls_role}")
-        await admin_db.execute(
-            f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {rls_role}"
-        )
-        await admin_db.execute(
-            f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {rls_role}"
-        )
+        await _verify_rls_metadata_and_grant_role(admin_db, rls_role, rls_pass)
     finally:
         await admin_db.close()
 
@@ -227,9 +308,10 @@ async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -
                 )
             ]
         )
+        await _seed_wave17_to_19_tenant_a_rows(app_db)
 
         # Unfiltered SELECT under Tenant B session MUST return zero Tenant A rows!
-        for tbl in (
+        checked_tables = (
             "initiatives",
             "product_memories",
             "product_specs",
@@ -242,19 +324,37 @@ async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -
             "idp_automations",
             "context_graph_nodes",
             "context_graph_edges",
-        ):
+            *WAVE17_TO_19_RLS_TABLES,
+        )
+        for tbl in checked_tables:
             leaked = await app_db.fetch_for_tenant(
                 "tenant_b", f"SELECT * FROM {tbl} WHERE tenant_id = 'tenant_a'"
             )
             assert leaked == [], f"RLS leakage detected on {tbl} for tenant_b!"
 
-        # Cross-tenant DELETE from Tenant B must affect 0 rows
+        # Cross-tenant DELETE from Tenant B must affect 0 rows on both Wave 10 and Wave 18-19
         await app_db.execute_for_tenant(
             "tenant_b", "DELETE FROM initiatives WHERE initiative_id = $1", "rls_init_a"
+        )
+        await app_db.execute_for_tenant(
+            "tenant_b", "DELETE FROM fabric_missions WHERE mission_id = $1", "rls_mission_a"
+        )
+        await app_db.execute_for_tenant(
+            "tenant_b", "DELETE FROM sre_incident_runs WHERE run_id = $1", "rls_sre_a"
         )
         still_present = await prod.get_initiative("rls_init_a", tenant_id="tenant_a")
         assert still_present is not None
         assert still_present.title == "Secret Alpha Roadmap"
+        mission_still = await app_db.fetch_for_tenant(
+            "tenant_a",
+            "SELECT mission_id FROM fabric_missions WHERE mission_id = $1",
+            "rls_mission_a",
+        )
+        assert len(mission_still) == 1
+        sre_still = await app_db.fetch_for_tenant(
+            "tenant_a", "SELECT run_id FROM sre_incident_runs WHERE run_id = $1", "rls_sre_a"
+        )
+        assert len(sre_still) == 1
 
         # Verify DeferredPostgresFlagRepository works against live PostgreSQL 16
         flag_repo = DeferredPostgresFlagRepository(app_db)

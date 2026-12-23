@@ -57,6 +57,53 @@ _HTTP_METHODS_LOWER: frozenset[str] = frozenset(
 )
 
 
+_DELIM_OPEN: dict[str, str] = {"(": "(", "[": "[", "{": "{", "<": "<"}
+_DELIM_CLOSE: dict[str, str] = {")": "(", "]": "[", "}": "{", ">": "<"}
+
+
+def _consume_line_comment(source: str, i: int, out: list[str]) -> int:
+    out.append("  ")
+    i += 2
+    n = len(source)
+    while i < n and source[i] != "\n":
+        out.append(" ")
+        i += 1
+    return i
+
+
+def _consume_block_comment(source: str, i: int, out: list[str]) -> int:
+    out.append("  ")
+    i += 2
+    n = len(source)
+    while i < n:
+        if source[i] == "*" and i + 1 < n and source[i + 1] == "/":
+            out.append("  ")
+            return i + 2
+        out.append("\n" if source[i] == "\n" else " ")
+        i += 1
+    return i
+
+
+def _consume_quoted_string(source: str, i: int, out: list[str]) -> int:
+    quote = source[i]
+    out.append(quote)
+    i += 1
+    n = len(source)
+    while i < n:
+        c = source[i]
+        if c == "\\" and quote != "`" and i + 1 < n:
+            out.append(" ")
+            out.append("\n" if source[i + 1] == "\n" else " ")
+            i += 2
+            continue
+        if c == quote:
+            out.append(quote)
+            return i + 1
+        out.append("\n" if c == "\n" else " ")
+        i += 1
+    return i
+
+
 def _mask_comments_and_strings(source: str, *, allow_backtick_strings: bool = True) -> str:
     """Return a same-length string with comments and string bodies masked to spaces.
 
@@ -64,58 +111,30 @@ def _mask_comments_and_strings(source: str, *, allow_backtick_strings: bool = Tr
     preventing keywords or braces inside strings/comments from causing false matches.
     """
     out: list[str] = []
+    quotes = {"'", '"', "`"} if allow_backtick_strings else {"'", '"'}
     n = len(source)
     i = 0
     while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-
-        # Line comment // ...
-        if ch == "/" and nxt == "/":
-            out.append("  ")
-            i += 2
-            while i < n and source[i] != "\n":
-                out.append(" ")
-                i += 1
-            continue
-
-        # Block comment /* ... */
-        if ch == "/" and nxt == "*":
-            out.append("  ")
-            i += 2
-            while i < n:
-                if source[i] == "*" and i + 1 < n and source[i + 1] == "/":
-                    out.append("  ")
-                    i += 2
-                    break
-                out.append("\n" if source[i] == "\n" else " ")
-                i += 1
-            continue
-
-        # Quoted strings ('...', "...", and optionally `...`)
-        if ch in {"'", '"'} or (allow_backtick_strings and ch == "`"):
-            quote = ch
-            out.append(quote)
+        pair = source[i : i + 2]
+        if pair == "//":
+            i = _consume_line_comment(source, i, out)
+        elif pair == "/*":
+            i = _consume_block_comment(source, i, out)
+        elif source[i] in quotes:
+            i = _consume_quoted_string(source, i, out)
+        else:
+            out.append(source[i])
             i += 1
-            while i < n:
-                c = source[i]
-                if c == "\\" and quote != "`" and i + 1 < n:
-                    out.append(" ")
-                    out.append("\n" if source[i + 1] == "\n" else " ")
-                    i += 2
-                    continue
-                if c == quote:
-                    out.append(quote)
-                    i += 1
-                    break
-                out.append("\n" if c == "\n" else " ")
-                i += 1
-            continue
-
-        out.append(ch)
-        i += 1
-
     return "".join(out)
+
+
+def _update_delim_counts(ch: str, counts: dict[str, int]) -> None:
+    if ch in _DELIM_OPEN:
+        counts[ch] += 1
+    elif ch in _DELIM_CLOSE:
+        opener = _DELIM_CLOSE[ch]
+        if counts[opener] > 0:
+            counts[opener] -= 1
 
 
 def _find_matching(text: str, start: int, open_ch: str, close_ch: str) -> int:
@@ -138,34 +157,16 @@ def _split_top_level(text: str, sep: str = ",") -> list[str]:
     """Split ``text`` by ``sep`` only at delimiter nesting depth 0."""
     parts: list[str] = []
     buf: list[str] = []
-    paren = bracket = brace = angle = 0
-
+    counts = {"(": 0, "[": 0, "{": 0, "<": 0}
     for ch in text:
-        if ch == "(":
-            paren += 1
-        elif ch == ")" and paren > 0:
-            paren -= 1
-        elif ch == "[":
-            bracket += 1
-        elif ch == "]" and bracket > 0:
-            bracket -= 1
-        elif ch == "{":
-            brace += 1
-        elif ch == "}" and brace > 0:
-            brace -= 1
-        elif ch == "<":
-            angle += 1
-        elif ch == ">" and angle > 0:
-            angle -= 1
-
-        if ch == sep and paren == 0 and bracket == 0 and brace == 0 and angle == 0:
+        _update_delim_counts(ch, counts)
+        if ch == sep and not any(counts.values()):
             item = "".join(buf).strip()
             if item:
                 parts.append(item)
             buf = []
         else:
             buf.append(ch)
-
     tail = "".join(buf).strip()
     if tail:
         parts.append(tail)
@@ -262,6 +263,115 @@ _TS_NEST_ROUTE_RE = re.compile(
 class TypeScriptScanner:
     """Structural lexer/parser extracting TypeScript/JavaScript functions & HTTP endpoints."""
 
+    @staticmethod
+    def _record_unique_sig(
+        sig: FunctionSignature | None,
+        seen: set[tuple[str | None, str, int]],
+        out: list[FunctionSignature],
+    ) -> None:
+        if sig is None:
+            return
+        key = (sig.class_name, sig.name, sig.line_number)
+        if key not in seen:
+            seen.add(key)
+            out.append(sig)
+
+    @staticmethod
+    def _skip_ws(text: str, pos: int) -> int:
+        n = len(text)
+        while pos < n and text[pos].isspace():
+            pos += 1
+        return pos
+
+    def _scan_ts_arrow_match(
+        self,
+        m: re.Match[str],
+        *,
+        source: str,
+        masked: str,
+        lines: list[str],
+        module_path: str,
+        class_spans: list[tuple[str, int, int]],
+        exclude_private: bool,
+    ) -> FunctionSignature | None:
+        name = m.group("name")
+        if exclude_private and name.startswith("_"):
+            return None
+        pos = self._skip_ws(masked, m.end())
+        if pos < len(masked) and masked[pos] == "<":
+            close_gen = _find_matching(masked, pos, "<", ">")
+            if close_gen == -1:
+                return None
+            pos = self._skip_ws(masked, close_gen + 1)
+        if pos >= len(masked) or masked[pos] != "(":
+            return None
+        close_paren = _find_matching(masked, pos, "(", ")")
+        if close_paren == -1:
+            return None
+        ret_str, arrow_pos = self._extract_ts_return_before_token(
+            source, masked, close_paren + 1, stop_tokens=("=>",)
+        )
+        if arrow_pos == -1:
+            return None
+        line_no = _line_of(source, m.start())
+        return FunctionSignature(
+            name=name,
+            module=module_path,
+            parameters=self._parse_ts_params(source[pos + 1 : close_paren]),
+            return_type=ret_str or "Any",
+            docstring=_extract_leading_doc(lines, line_no),
+            is_async=bool(m.group("async")),
+            line_number=line_no,
+            class_name=self._class_at(class_spans, m.start()),
+            language="typescript",
+        )
+
+    def _scan_ts_class_methods(
+        self,
+        *,
+        source: str,
+        masked: str,
+        lines: list[str],
+        module_path: str,
+        class_spans: list[tuple[str, int, int]],
+        exclude_private: bool,
+        seen_keys: set[tuple[str | None, str, int]],
+        signatures: list[FunctionSignature],
+    ) -> None:
+        for cls_name, body_start, body_end in class_spans:
+            for m in _TS_METHOD_RE.finditer(masked[body_start:body_end]):
+                name = m.group("name")
+                vis = m.group("vis") or ""
+                if name in _TS_KEYWORDS_NOT_METHODS:
+                    continue
+                if exclude_private and (vis == "private" or name.startswith("_")):
+                    continue
+                abs_start = body_start + m.start()
+                paren_pos = body_start + m.end() - 1
+                if self._brace_depth(masked, body_start + 1, abs_start) != 0:
+                    continue
+                close_paren = _find_matching(masked, paren_pos, "(", ")")
+                if close_paren == -1:
+                    continue
+                ret_str, body_brace = self._extract_ts_return_before_token(
+                    source, masked, close_paren + 1, stop_tokens=("{", ";")
+                )
+                if body_brace == -1:
+                    continue
+                line_no = _line_of(source, abs_start)
+                sig = FunctionSignature(
+                    name=name,
+                    module=module_path,
+                    parameters=self._parse_ts_params(source[paren_pos + 1 : close_paren]),
+                    return_type=ret_str or "Any",
+                    docstring=_extract_leading_doc(lines, line_no),
+                    is_async=bool(m.group("async")),
+                    line_number=line_no,
+                    class_name=cls_name,
+                    language="typescript",
+                )
+                self._record_unique_sig(sig, seen_keys, signatures)
+
     def scan_source(
         self,
         source: str,
@@ -274,11 +384,8 @@ class TypeScriptScanner:
         lines = source.splitlines()
         signatures: list[FunctionSignature] = []
         seen_keys: set[tuple[str | None, str, int]] = set()
-
-        # Map class body spans so methods attach to their enclosing class_name
         class_spans = self._find_class_spans(masked)
 
-        # 1. Named `function foo(...)` declarations
         for m in _TS_FUNC_RE.finditer(masked):
             name = m.group("name")
             if exclude_private and name.startswith("_"):
@@ -294,98 +401,30 @@ class TypeScriptScanner:
                 module_path=module_path,
                 class_name=self._class_at(class_spans, m.start()),
             )
-            if sig is not None:
-                key = (sig.class_name, sig.name, sig.line_number)
-                if key not in seen_keys:
-                    seen_keys.add(key)
-                    signatures.append(sig)
+            self._record_unique_sig(sig, seen_keys, signatures)
 
-        # 2. Arrow function bindings: `export const foo = async (a: string): Promise<void> =>`
         for m in _TS_ARROW_RE.finditer(masked):
-            name = m.group("name")
-            if exclude_private and name.startswith("_"):
-                continue
-            pos = m.end()
-            while pos < len(masked) and masked[pos].isspace():
-                pos += 1
-            # Optional generic type parameter list `<T>`
-            if pos < len(masked) and masked[pos] == "<":
-                close_gen = _find_matching(masked, pos, "<", ">")
-                if close_gen == -1:
-                    continue
-                pos = close_gen + 1
-                while pos < len(masked) and masked[pos].isspace():
-                    pos += 1
-            if pos >= len(masked) or masked[pos] != "(":
-                continue
-            close_paren = _find_matching(masked, pos, "(", ")")
-            if close_paren == -1:
-                continue
-            # Confirm `=>` follows optional `: ReturnType`
-            ret_str, arrow_pos = self._extract_ts_return_before_token(
-                source, masked, close_paren + 1, stop_tokens=("=>",)
+            sig = self._scan_ts_arrow_match(
+                m,
+                source=source,
+                masked=masked,
+                lines=lines,
+                module_path=module_path,
+                class_spans=class_spans,
+                exclude_private=exclude_private,
             )
-            if arrow_pos == -1:
-                continue
-            params = self._parse_ts_params(source[pos + 1 : close_paren])
-            line_no = _line_of(source, m.start())
-            sig = FunctionSignature(
-                name=name,
-                module=module_path,
-                parameters=params,
-                return_type=ret_str or "Any",
-                docstring=_extract_leading_doc(lines, line_no),
-                is_async=bool(m.group("async")),
-                line_number=line_no,
-                class_name=self._class_at(class_spans, m.start()),
-                language="typescript",
-            )
-            key = (sig.class_name, sig.name, sig.line_number)
-            if key not in seen_keys:
-                seen_keys.add(key)
-                signatures.append(sig)
+            self._record_unique_sig(sig, seen_keys, signatures)
 
-        # 3. Class methods inside each class body
-        for cls_name, body_start, body_end in class_spans:
-            cls_masked = masked[body_start:body_end]
-            for m in _TS_METHOD_RE.finditer(cls_masked):
-                name = m.group("name")
-                vis = m.group("vis") or ""
-                if name in _TS_KEYWORDS_NOT_METHODS:
-                    continue
-                if exclude_private and (vis == "private" or name.startswith("_")):
-                    continue
-                abs_start = body_start + m.start()
-                paren_pos = body_start + m.end() - 1
-                # Only accept methods at top-level of the class body (brace depth 0 inside class)
-                if self._brace_depth(masked, body_start + 1, abs_start) != 0:
-                    continue
-                close_paren = _find_matching(masked, paren_pos, "(", ")")
-                if close_paren == -1:
-                    continue
-                ret_str, body_brace = self._extract_ts_return_before_token(
-                    source, masked, close_paren + 1, stop_tokens=("{", ";")
-                )
-                if body_brace == -1:
-                    continue
-                params = self._parse_ts_params(source[paren_pos + 1 : close_paren])
-                line_no = _line_of(source, abs_start)
-                sig = FunctionSignature(
-                    name=name,
-                    module=module_path,
-                    parameters=params,
-                    return_type=ret_str or "Any",
-                    docstring=_extract_leading_doc(lines, line_no),
-                    is_async=bool(m.group("async")),
-                    line_number=line_no,
-                    class_name=cls_name,
-                    language="typescript",
-                )
-                key = (sig.class_name, sig.name, sig.line_number)
-                if key not in seen_keys:
-                    seen_keys.add(key)
-                    signatures.append(sig)
-
+        self._scan_ts_class_methods(
+            source=source,
+            masked=masked,
+            lines=lines,
+            module_path=module_path,
+            class_spans=class_spans,
+            exclude_private=exclude_private,
+            seen_keys=seen_keys,
+            signatures=signatures,
+        )
         signatures.sort(key=lambda s: s.line_number)
         return signatures
 
@@ -570,31 +609,13 @@ class TypeScriptScanner:
 
         if pos < n and masked[pos] == ":":
             ret_start = pos + 1
-            i = ret_start
-            angle = paren = bracket = brace = 0
-            while i < n:
-                if angle == 0 and paren == 0 and bracket == 0 and brace == 0:
-                    for tok in stop_tokens:
-                        if masked.startswith(tok, i):
-                            return source[ret_start:i].strip(), i
-                ch = masked[i]
-                if ch == "<":
-                    angle += 1
-                elif ch == ">" and angle > 0:
-                    angle -= 1
-                elif ch == "(":
-                    paren += 1
-                elif ch == ")" and paren > 0:
-                    paren -= 1
-                elif ch == "[":
-                    bracket += 1
-                elif ch == "]" and bracket > 0:
-                    bracket -= 1
-                elif ch == "{":
-                    brace += 1
-                elif ch == "}" and brace > 0:
-                    brace -= 1
-                i += 1
+            counts = {"<": 0, "(": 0, "[": 0, "{": 0}
+            for i in range(ret_start, n):
+                if not any(counts.values()) and any(
+                    masked.startswith(tok, i) for tok in stop_tokens
+                ):
+                    return source[ret_start:i].strip(), i
+                _update_delim_counts(masked[i], counts)
             return source[ret_start:].strip(), n
 
         for tok in stop_tokens:
@@ -666,6 +687,71 @@ _GO_FRAMEWORK_ROUTE_RE = re.compile(
 class GoScanner:
     """Structural lexer/parser extracting Go functions, receiver methods, and HTTP routes."""
 
+    @staticmethod
+    def _skip_ws_go(masked: str, pos: int) -> int:
+        n = len(masked)
+        while pos < n and masked[pos].isspace():
+            pos += 1
+        return pos
+
+    def _parse_go_func_match(
+        self,
+        m: re.Match[str],
+        *,
+        source: str,
+        masked: str,
+        lines: list[str],
+        module_path: str,
+        exclude_private: bool,
+    ) -> FunctionSignature | None:
+        n = len(masked)
+        if self._brace_depth_before(masked, m.start()) != 0:
+            return None
+        pos = self._skip_ws_go(masked, m.end())
+        if pos >= n:
+            return None
+
+        class_name: str | None = None
+        if masked[pos] == "(":
+            recv_end = _find_matching(masked, pos, "(", ")")
+            if recv_end == -1:
+                return None
+            class_name = self._parse_go_receiver(source[pos + 1 : recv_end])
+            pos = self._skip_ws_go(masked, recv_end + 1)
+
+        ident_match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", masked[pos:])
+        if not ident_match:
+            return None
+        name = ident_match.group(1)
+        if exclude_private and name[0].islower():
+            return None
+        pos = self._skip_ws_go(masked, pos + ident_match.end())
+
+        if pos < n and masked[pos] == "[":
+            gen_end = _find_matching(masked, pos, "[", "]")
+            if gen_end == -1:
+                return None
+            pos = self._skip_ws_go(masked, gen_end + 1)
+
+        if pos >= n or masked[pos] != "(":
+            return None
+        params_end = _find_matching(masked, pos, "(", ")")
+        if params_end == -1:
+            return None
+
+        line_no = _line_of(source, m.start())
+        return FunctionSignature(
+            name=name,
+            module=module_path,
+            parameters=self._parse_go_params(source[pos + 1 : params_end]),
+            return_type=self._extract_go_return_type(source, masked, params_end + 1),
+            docstring=_extract_leading_doc(lines, line_no),
+            is_async=False,
+            line_number=line_no,
+            class_name=class_name,
+            language="go",
+        )
+
     def scan_source(
         self,
         source: str,
@@ -677,74 +763,17 @@ class GoScanner:
         masked = _mask_comments_and_strings(source, allow_backtick_strings=True)
         lines = source.splitlines()
         signatures: list[FunctionSignature] = []
-        n = len(masked)
-
         for m in _GO_FUNC_KW_RE.finditer(masked):
-            # Only top-level package declarations (brace depth 0)
-            if self._brace_depth_before(masked, m.start()) != 0:
-                continue
-
-            pos = m.end()
-            while pos < n and masked[pos].isspace():
-                pos += 1
-            if pos >= n:
-                continue
-
-            # Optional receiver: `func (s *PaymentService) Refund(...)`
-            class_name: str | None = None
-            if masked[pos] == "(":
-                recv_end = _find_matching(masked, pos, "(", ")")
-                if recv_end == -1:
-                    continue
-                class_name = self._parse_go_receiver(source[pos + 1 : recv_end])
-                pos = recv_end + 1
-                while pos < n and masked[pos].isspace():
-                    pos += 1
-
-            # Function / method identifier (skip anonymous `func(...)`)
-            ident_match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", masked[pos:])
-            if not ident_match:
-                continue
-            name = ident_match.group(1)
-            if exclude_private and name[0].islower():
-                continue
-            pos += ident_match.end()
-
-            # Optional Go 1.18+ generic type parameter list `[T any]`
-            while pos < n and masked[pos].isspace():
-                pos += 1
-            if pos < n and masked[pos] == "[":
-                gen_end = _find_matching(masked, pos, "[", "]")
-                if gen_end == -1:
-                    continue
-                pos = gen_end + 1
-                while pos < n and masked[pos].isspace():
-                    pos += 1
-
-            if pos >= n or masked[pos] != "(":
-                continue
-            params_end = _find_matching(masked, pos, "(", ")")
-            if params_end == -1:
-                continue
-
-            params = self._parse_go_params(source[pos + 1 : params_end])
-            ret_type = self._extract_go_return_type(source, masked, params_end + 1)
-            line_no = _line_of(source, m.start())
-
-            signatures.append(
-                FunctionSignature(
-                    name=name,
-                    module=module_path,
-                    parameters=params,
-                    return_type=ret_type,
-                    docstring=_extract_leading_doc(lines, line_no),
-                    is_async=False,
-                    line_number=line_no,
-                    class_name=class_name,
-                    language="go",
-                )
+            sig = self._parse_go_func_match(
+                m,
+                source=source,
+                masked=masked,
+                lines=lines,
+                module_path=module_path,
+                exclude_private=exclude_private,
             )
-
+            if sig is not None:
+                signatures.append(sig)
         return signatures
 
     def scan_file(

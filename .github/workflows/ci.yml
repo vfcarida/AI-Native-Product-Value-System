@@ -65,6 +65,9 @@ jobs:
       - name: Run Hybrid ML secret scan on src/, config/, deploy/, prompts/, .github/, and web/src/
         run: python -m product_value_system.security.detect_secrets src/ config/ deploy/ prompts/ .github/ web/src/
 
+      - name: Run Day-2 Ops Verification Kit (Zero Grade E, Helm/OTel, 30-Table RLS, AES-GCM DR)
+        run: python scripts/day2-ops-verify.py --repo-root .
+
       - name: Run OWASP, vulnerability & AST security posture audit suite
         run: pytest tests/security/ tests/operations/ -m "not integration_real" -v
 
@@ -287,7 +290,7 @@ jobs:
           DATABASE_URL: postgresql://pvs@localhost:5432/pvs_test
         run: |
           alembic upgrade head
-          alembic current
+          alembic current | grep -q "9a0123456789"
 
       - name: Run OpenAPI Contract, Real PostgreSQL 16 RLS, OWASP Red-Team & Governance Gates
         env:

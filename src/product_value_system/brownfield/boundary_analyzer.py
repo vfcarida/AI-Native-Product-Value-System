@@ -196,6 +196,59 @@ class BoundaryAnalyzer:
 
         return graph
 
+    def _partition_oversized_groups(
+        self,
+        raw_groups: dict[str, list[str]],
+        code_structure: dict[str, Any],
+    ) -> dict[str, list[str]]:
+        bounded: dict[str, list[str]] = {}
+        for mod_name in sorted(raw_groups):
+            files = sorted(raw_groups[mod_name])
+            total_loc = sum(_get_loc(code_structure[f]) for f in files)
+            if total_loc <= self.max_module_size_lines or len(files) <= 1:
+                bounded[mod_name] = files
+                continue
+            part_idx = 1
+            curr_files: list[str] = []
+            curr_loc = 0
+            for fp in files:
+                f_loc = _get_loc(code_structure[fp])
+                if curr_files and (curr_loc + f_loc) > self.max_module_size_lines:
+                    bounded[f"{mod_name}_part{part_idx}"] = curr_files
+                    part_idx += 1
+                    curr_files = [fp]
+                    curr_loc = f_loc
+                else:
+                    curr_files.append(fp)
+                    curr_loc += f_loc
+            if curr_files:
+                bounded[f"{mod_name}_part{part_idx}"] = curr_files
+        return bounded
+
+    @staticmethod
+    def _compute_module_coupling(
+        mod_name: str,
+        files: list[str],
+        import_graph: nx.DiGraph[str],
+        file_to_mod: dict[str, str],
+    ) -> tuple[float, list[str]]:
+        ext_deps: set[str] = set()
+        internal_edges = 0
+        external_edges = 0
+        for fp in files:
+            if fp not in import_graph:
+                continue
+            for neighbor in import_graph.successors(fp):
+                target_mod = file_to_mod.get(neighbor)
+                if target_mod == mod_name:
+                    internal_edges += 1
+                elif target_mod is not None:
+                    external_edges += 1
+                    ext_deps.add(target_mod)
+        total_edges = internal_edges + external_edges
+        coupling = (external_edges / total_edges) if total_edges > 0 else 0.0
+        return round(coupling, 4), sorted(ext_deps)
+
     def identify_modules(
         self,
         code_structure: dict[str, Any],
@@ -207,37 +260,12 @@ class BoundaryAnalyzer:
             return []
 
         import_graph = self.build_import_graph(code_structure, repo_path=repo_path)
-
         if self.method in {"dependency_graph", "ml"} and import_graph.number_of_edges() > 0:
             raw_groups = self._cluster_by_dependency_graph(code_structure, import_graph)
         else:
             raw_groups = self._group_by_package(code_structure)
 
-        # Split oversized modules exceeding max_module_size_lines
-        bounded_groups: dict[str, list[str]] = {}
-        for mod_name in sorted(raw_groups):
-            files = sorted(raw_groups[mod_name])
-            total_loc = sum(_get_loc(code_structure[f]) for f in files)
-            if total_loc <= self.max_module_size_lines or len(files) <= 1:
-                bounded_groups[mod_name] = files
-            else:
-                part_idx = 1
-                curr_files: list[str] = []
-                curr_loc = 0
-                for fp in files:
-                    f_loc = _get_loc(code_structure[fp])
-                    if curr_files and (curr_loc + f_loc) > self.max_module_size_lines:
-                        bounded_groups[f"{mod_name}_part{part_idx}"] = curr_files
-                        part_idx += 1
-                        curr_files = [fp]
-                        curr_loc = f_loc
-                    else:
-                        curr_files.append(fp)
-                        curr_loc += f_loc
-                if curr_files:
-                    bounded_groups[f"{mod_name}_part{part_idx}"] = curr_files
-
-        # Build Module objects & compute normalized complexity + structural coupling
+        bounded_groups = self._partition_oversized_groups(raw_groups, code_structure)
         file_to_mod = {fp: mod for mod, fps in bounded_groups.items() for fp in fps}
         modules: list[Module] = []
         raw_complexities: list[float] = []
@@ -252,22 +280,9 @@ class BoundaryAnalyzer:
                 if files
                 else 1.0
             )
-            ext_deps: set[str] = set()
-            internal_edges = 0
-            external_edges = 0
-            for fp in files:
-                if fp in import_graph:
-                    for neighbor in import_graph.successors(fp):
-                        target_mod = file_to_mod.get(neighbor)
-                        if target_mod == mod_name:
-                            internal_edges += 1
-                        elif target_mod is not None:
-                            external_edges += 1
-                            ext_deps.add(target_mod)
-
-            total_edges = internal_edges + external_edges
-            structural_coupling = (external_edges / total_edges) if total_edges > 0 else 0.0
-
+            coupling, ext_deps = self._compute_module_coupling(
+                mod_name, files, import_graph, file_to_mod
+            )
             raw_complexities.append(avg_cx)
             modules.append(
                 Module(
@@ -275,18 +290,16 @@ class BoundaryAnalyzer:
                     file_paths=files,
                     lines_of_code=total_loc,
                     complexity_score=0.0,
-                    coupling_score=round(structural_coupling, 4),
+                    coupling_score=coupling,
                     avg_cyclomatic_complexity=avg_cx,
-                    external_dependencies=sorted(ext_deps),
+                    external_dependencies=ext_deps,
                 )
             )
 
         # Normalize complexity_score into [0.0, 1.0] using saturation ceiling max(max_cx, 10.0)
-        cx_scale = max(raw_complexities, default=1.0)
-        cx_scale = max(cx_scale, 10.0)
+        cx_scale = max(max(raw_complexities, default=1.0), 10.0)
         for mod in modules:
             mod.complexity_score = round(min(1.0, mod.avg_cyclomatic_complexity / cx_scale), 4)
-
         return modules
 
     def _group_by_package(self, code_structure: dict[str, Any]) -> dict[str, list[str]]:

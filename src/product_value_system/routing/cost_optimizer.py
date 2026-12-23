@@ -53,6 +53,20 @@ class CostOptimizer:
         self.cost_weight = float(cost_weight) / w_sum
         self.latency_weight = float(latency_weight) / w_sum
 
+    @staticmethod
+    def _fallback_cost_and_latency(model: str) -> tuple[float, float]:
+        """Deterministic fallback for unregistered/synthetic models in tests."""
+        lower = model.lower()
+        tier_rules: tuple[tuple[tuple[str, ...], float, float], ...] = (
+            (("cheap", "haiku", "mini", "3.5"), 0.001, 600.0),
+            (("mid", "sonnet", "pro"), 0.004, 1500.0),
+            (("expensive", "opus", "gpt-4"), 0.015, 3200.0),
+        )
+        for tokens, cost, latency in tier_rules:
+            if any(tok in lower for tok in tokens):
+                return cost, latency
+        return 0.005, 1500.0
+
     def _resolve_cost_and_latency(
         self,
         model: str,
@@ -62,19 +76,9 @@ class CostOptimizer:
     ) -> tuple[float, float]:
         meta = self.registry.get_model(model)
         if meta is not None:
-            cost_per_1k = meta.cost_per_1k_tokens
-            latency_ms = meta.latency_p95_ms
+            cost_per_1k, latency_ms = meta.cost_per_1k_tokens, meta.latency_p95_ms
         else:
-            # Deterministic fallback for unregistered/synthetic models in tests
-            lower = model.lower()
-            if "cheap" in lower or "haiku" in lower or "mini" in lower or "3.5" in lower:
-                cost_per_1k, latency_ms = 0.001, 600.0
-            elif "mid" in lower or "sonnet" in lower or "pro" in lower:
-                cost_per_1k, latency_ms = 0.004, 1500.0
-            elif "expensive" in lower or "opus" in lower or "gpt-4" in lower:
-                cost_per_1k, latency_ms = 0.015, 3200.0
-            else:
-                cost_per_1k, latency_ms = 0.005, 1500.0
+            cost_per_1k, latency_ms = self._fallback_cost_and_latency(model)
 
         if cost_overrides and model in cost_overrides:
             cost_per_1k = float(cost_overrides[model])
@@ -175,6 +179,59 @@ class CostOptimizer:
 
         return sorted(candidates, key=lambda p: (p.is_dominated, p.cost, -p.quality, p.latency))
 
+    @staticmethod
+    def _filter_models(
+        pool: Sequence[ParetoModel],
+        *,
+        min_quality: float,
+        max_latency: float | None,
+        max_cost: float | None,
+    ) -> list[ParetoModel]:
+        out: list[ParetoModel] = []
+        for pm in pool:
+            if pm.quality < float(min_quality):
+                continue
+            if max_latency is not None and pm.latency > float(max_latency):
+                continue
+            if max_cost is not None and pm.cost > float(max_cost):
+                continue
+            out.append(pm)
+        return out
+
+    def _eligible_models(
+        self,
+        pareto_models: Sequence[ParetoModel],
+        *,
+        min_quality: float,
+        max_latency: float | None,
+        max_cost: float | None,
+        prefer_frontier: bool = True,
+    ) -> list[ParetoModel]:
+        frontier_pool = [p for p in pareto_models if not p.is_dominated]
+        eligible = (
+            self._filter_models(
+                frontier_pool,
+                min_quality=min_quality,
+                max_latency=max_latency,
+                max_cost=max_cost,
+            )
+            if prefer_frontier
+            else self._filter_models(
+                pareto_models,
+                min_quality=min_quality,
+                max_latency=max_latency,
+                max_cost=max_cost,
+            )
+        )
+        if not eligible and prefer_frontier:
+            eligible = self._filter_models(
+                pareto_models,
+                min_quality=min_quality,
+                max_latency=max_latency,
+                max_cost=max_cost,
+            )
+        return eligible
+
     def select_cheapest(
         self,
         pareto_models: Sequence[ParetoModel],
@@ -193,23 +250,13 @@ class CostOptimizer:
         if not pareto_models:
             raise NoEligibleModelError("No candidate models supplied to CostOptimizer")
 
-        def _filter(pool: Sequence[ParetoModel]) -> list[ParetoModel]:
-            out: list[ParetoModel] = []
-            for pm in pool:
-                if pm.quality < float(min_quality):
-                    continue
-                if max_latency is not None and pm.latency > float(max_latency):
-                    continue
-                if max_cost is not None and pm.cost > float(max_cost):
-                    continue
-                out.append(pm)
-            return out
-
-        frontier_pool = [p for p in pareto_models if not p.is_dominated]
-        eligible = _filter(frontier_pool) if prefer_frontier else _filter(pareto_models)
-        if not eligible and prefer_frontier:
-            eligible = _filter(pareto_models)
-
+        eligible = self._eligible_models(
+            pareto_models,
+            min_quality=min_quality,
+            max_latency=max_latency,
+            max_cost=max_cost,
+            prefer_frontier=prefer_frontier,
+        )
         if not eligible:
             raise NoEligibleModelError(
                 f"No model satisfies constraints: min_quality={min_quality}, "
@@ -218,6 +265,19 @@ class CostOptimizer:
 
         best = min(eligible, key=lambda p: (p.cost, -p.quality, p.latency, p.model))
         return best.model
+
+    @staticmethod
+    def _weighted_utility(
+        model: ParetoModel,
+        bounds: tuple[float, float, float, float, float, float],
+        weights: tuple[float, float, float],
+    ) -> float:
+        min_q, max_q, min_c, max_c, min_l, max_l = bounds
+        qw, cw, lw = weights
+        q_norm = (model.quality - min_q) / (max_q - min_q) if max_q > min_q else 1.0
+        c_norm = 1.0 - ((model.cost - min_c) / (max_c - min_c)) if max_c > min_c else 1.0
+        l_norm = 1.0 - ((model.latency - min_l) / (max_l - min_l)) if max_l > min_l else 1.0
+        return qw * q_norm + cw * c_norm + lw * l_norm
 
     def select_weighted(
         self,
@@ -240,47 +300,35 @@ class CostOptimizer:
         cw = self.cost_weight if cost_weight is None else float(cost_weight)
         lw = self.latency_weight if latency_weight is None else float(latency_weight)
         w_sum = max(1e-9, qw + cw + lw)
-        qw, cw, lw = qw / w_sum, cw / w_sum, lw / w_sum
+        weights = (qw / w_sum, cw / w_sum, lw / w_sum)
 
-        eligible = [
-            p
-            for p in pareto_models
-            if not p.is_dominated
-            and p.quality >= float(min_quality)
-            and (max_latency is None or p.latency <= float(max_latency))
-            and (max_cost is None or p.cost <= float(max_cost))
-        ]
-        if not eligible:
-            eligible = [
-                p
-                for p in pareto_models
-                if p.quality >= float(min_quality)
-                and (max_latency is None or p.latency <= float(max_latency))
-                and (max_cost is None or p.cost <= float(max_cost))
-            ]
+        eligible = self._eligible_models(
+            pareto_models,
+            min_quality=min_quality,
+            max_latency=max_latency,
+            max_cost=max_cost,
+            prefer_frontier=True,
+        )
         if not eligible:
             raise NoEligibleModelError(
                 f"No model satisfies Pareto weighted constraints: min_quality={min_quality}, "
                 f"max_cost={max_cost}, max_latency={max_latency}"
             )
-
         if len(eligible) == 1:
             return eligible[0].model
 
-        min_c = min(p.cost for p in eligible)
-        max_c = max(p.cost for p in eligible)
-        min_l = min(p.latency for p in eligible)
-        max_l = max(p.latency for p in eligible)
-        min_q = min(p.quality for p in eligible)
-        max_q = max(p.quality for p in eligible)
-
-        def _utility(p: ParetoModel) -> float:
-            q_norm = (p.quality - min_q) / (max_q - min_q) if max_q > min_q else 1.0
-            c_norm = 1.0 - ((p.cost - min_c) / (max_c - min_c)) if max_c > min_c else 1.0
-            l_norm = 1.0 - ((p.latency - min_l) / (max_l - min_l)) if max_l > min_l else 1.0
-            return qw * q_norm + cw * c_norm + lw * l_norm
-
-        best = max(eligible, key=lambda p: (_utility(p), -p.cost, p.quality))
+        bounds = (
+            min(p.quality for p in eligible),
+            max(p.quality for p in eligible),
+            min(p.cost for p in eligible),
+            max(p.cost for p in eligible),
+            min(p.latency for p in eligible),
+            max(p.latency for p in eligible),
+        )
+        best = max(
+            eligible,
+            key=lambda p: (self._weighted_utility(p, bounds, weights), -p.cost, p.quality),
+        )
         return best.model
 
 

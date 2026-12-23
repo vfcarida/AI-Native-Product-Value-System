@@ -194,6 +194,42 @@ class SpecScanner:
                 examples.append(match.group(0))
         return examples
 
+    @staticmethod
+    def _extract_openapi_properties(operation: dict[str, Any]) -> dict[str, Any]:
+        properties: dict[str, Any] = {}
+        req_body = operation.get("requestBody", {})
+        if isinstance(req_body, dict):
+            if isinstance(req_body.get("properties"), dict):
+                properties.update(req_body["properties"])
+            content = req_body.get("content", {})
+            if isinstance(content, dict):
+                for media_obj in content.values():
+                    schema = media_obj.get("schema", {}) if isinstance(media_obj, dict) else {}
+                    if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+                        properties.update(schema["properties"])
+
+        for param in operation.get("parameters", []):
+            if isinstance(param, dict) and param.get("name"):
+                param_schema = param.get("schema", {})
+                properties[str(param["name"])] = (
+                    param_schema.get("type", "Any") if isinstance(param_schema, dict) else "Any"
+                )
+        return properties
+
+    @staticmethod
+    def _extract_openapi_status_codes(responses: Any) -> dict[int, str]:
+        status_codes: dict[int, str] = {}
+        if not isinstance(responses, dict):
+            return status_codes
+        for code, resp_obj in responses.items():
+            try:
+                code_int = int(code)
+            except (TypeError, ValueError):
+                continue
+            desc = resp_obj.get("description", "") if isinstance(resp_obj, dict) else ""
+            status_codes[code_int] = str(desc)
+        return status_codes
+
     def scan_openapi_spec(self, spec_path: str | Path) -> list[SpecEndpoint]:
         """Parse OpenAPI 3.x YAML or JSON file into ``SpecEndpoint`` contracts."""
         path = Path(spec_path)
@@ -203,52 +239,15 @@ class SpecScanner:
             return []
 
         endpoints: list[SpecEndpoint] = []
+        valid_methods = {"get", "post", "put", "delete", "patch"}
         for route_path, path_item in spec.get("paths", {}).items():
             if not isinstance(path_item, dict):
                 continue
             for method, operation in path_item.items():
-                if method.lower() not in {"get", "post", "put", "delete", "patch"}:
+                if method.lower() not in valid_methods or not isinstance(operation, dict):
                     continue
-                if not isinstance(operation, dict):
-                    continue
-
-                properties: dict[str, Any] = {}
-                # Extract OpenAPI 3 requestBody properties (both shorthand and application/json)
-                req_body = operation.get("requestBody", {})
-                if isinstance(req_body, dict):
-                    if isinstance(req_body.get("properties"), dict):
-                        properties.update(req_body["properties"])
-                    content = req_body.get("content", {})
-                    if isinstance(content, dict):
-                        for media_obj in content.values():
-                            if isinstance(media_obj, dict):
-                                schema = media_obj.get("schema", {})
-                                if isinstance(schema, dict) and isinstance(
-                                    schema.get("properties"), dict
-                                ):
-                                    properties.update(schema["properties"])
-
-                # Also extract query/path parameters
-                for param in operation.get("parameters", []):
-                    if isinstance(param, dict) and param.get("name"):
-                        param_schema = param.get("schema", {})
-                        properties[str(param["name"])] = (
-                            param_schema.get("type", "Any")
-                            if isinstance(param_schema, dict)
-                            else "Any"
-                        )
-
-                status_codes: dict[int, str] = {}
+                properties = self._extract_openapi_properties(operation)
                 responses = operation.get("responses", {})
-                if isinstance(responses, dict):
-                    for code, resp_obj in responses.items():
-                        try:
-                            code_int = int(code)
-                        except (TypeError, ValueError):
-                            continue
-                        desc = resp_obj.get("description", "") if isinstance(resp_obj, dict) else ""
-                        status_codes[code_int] = str(desc)
-
                 endpoints.append(
                     SpecEndpoint(
                         path=str(route_path),
@@ -258,11 +257,82 @@ class SpecScanner:
                         ),
                         request_body={"properties": properties},
                         response_body=responses if isinstance(responses, dict) else {},
-                        status_codes=status_codes,
+                        status_codes=self._extract_openapi_status_codes(responses),
                         source_file=str(spec_path),
                     )
                 )
         return endpoints
+
+    @staticmethod
+    def _scan_structured_behavioral_specs(
+        path: Path, suffix: str, spec_path: str
+    ) -> list[BehavioralSpec]:
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw) if suffix == ".json" else yaml.safe_load(raw)
+        if not isinstance(data, dict):
+            return []
+        specs: list[BehavioralSpec] = []
+        for entry in data.get("behavioral_slas", []):
+            if not (isinstance(entry, dict) and entry.get("operation")):
+                continue
+            specs.append(
+                BehavioralSpec(
+                    operation=str(entry["operation"]),
+                    max_latency_ms=(
+                        float(entry["max_latency_ms"])
+                        if entry.get("max_latency_ms") is not None
+                        else None
+                    ),
+                    min_latency_ms=(
+                        float(entry["min_latency_ms"])
+                        if entry.get("min_latency_ms") is not None
+                        else None
+                    ),
+                    max_error_rate=(
+                        float(entry["max_error_rate"])
+                        if entry.get("max_error_rate") is not None
+                        else None
+                    ),
+                    source_file=spec_path,
+                    raw_clause=str(entry.get("description", "")),
+                )
+            )
+        return specs
+
+    @staticmethod
+    def _parse_markdown_sla_line(
+        line: str, current_op: str, spec_path: str, line_no: int
+    ) -> BehavioralSpec | None:
+        lat_match = _LATENCY_RANGE_RE.search(line)
+        err_match = _ERROR_RATE_RE.search(line)
+        if not lat_match and not err_match:
+            return None
+
+        backtick_op = re.search(r"`([A-Za-z_][A-Za-z0-9_.-]+)`", line)
+        op_name = backtick_op.group(1) if backtick_op else current_op
+        min_ms: float | None = None
+        max_ms: float | None = None
+        max_err: float | None = None
+
+        if lat_match:
+            mult = 1000.0 if lat_match.group("unit").lower().startswith("s") else 1.0
+            max_ms = float(lat_match.group("max_val")) * mult
+            if lat_match.group("min_val") is not None:
+                min_ms = float(lat_match.group("min_val")) * mult
+
+        if err_match:
+            val = float(err_match.group("val"))
+            max_err = val / 100.0 if err_match.group("pct") == "%" else val
+
+        return BehavioralSpec(
+            operation=op_name,
+            max_latency_ms=max_ms,
+            min_latency_ms=min_ms,
+            max_error_rate=max_err,
+            source_file=spec_path,
+            line_number=line_no,
+            raw_clause=line.strip(),
+        )
 
     def scan_behavioral_specs(self, spec_path: str | Path) -> list[BehavioralSpec]:
         """
@@ -274,85 +344,22 @@ class SpecScanner:
         """
         path = Path(spec_path)
         suffix = path.suffix.lower()
-        specs: list[BehavioralSpec] = []
-
         if suffix in {".yaml", ".yml", ".json"}:
-            raw = path.read_text(encoding="utf-8")
-            data = json.loads(raw) if suffix == ".json" else yaml.safe_load(raw)
-            if not isinstance(data, dict):
-                return []
-            for entry in data.get("behavioral_slas", []):
-                if isinstance(entry, dict) and entry.get("operation"):
-                    specs.append(
-                        BehavioralSpec(
-                            operation=str(entry["operation"]),
-                            max_latency_ms=(
-                                float(entry["max_latency_ms"])
-                                if entry.get("max_latency_ms") is not None
-                                else None
-                            ),
-                            min_latency_ms=(
-                                float(entry["min_latency_ms"])
-                                if entry.get("min_latency_ms") is not None
-                                else None
-                            ),
-                            max_error_rate=(
-                                float(entry["max_error_rate"])
-                                if entry.get("max_error_rate") is not None
-                                else None
-                            ),
-                            source_file=str(spec_path),
-                            raw_clause=str(entry.get("description", "")),
-                        )
-                    )
-            return specs
+            return self._scan_structured_behavioral_specs(path, suffix, str(spec_path))
 
-        # Markdown natural-language SLA extraction
-        lines = path.read_text(encoding="utf-8").splitlines()
+        specs: list[BehavioralSpec] = []
         current_op = "*"
-        for idx, line in enumerate(lines, start=1):
+        ignored_headings = {"performance", "sla", "slas", "overview", "api"}
+        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             heading = re.match(r"^#{1,6}\s+`?([A-Za-z_][A-Za-z0-9_.-]*)`?", line.strip())
             if heading:
                 candidate = heading.group(1)
-                if candidate.lower() not in {"performance", "sla", "slas", "overview", "api"}:
+                if candidate.lower() not in ignored_headings:
                     current_op = candidate
                 continue
-
-            lat_match = _LATENCY_RANGE_RE.search(line)
-            err_match = _ERROR_RATE_RE.search(line)
-            if not lat_match and not err_match:
-                continue
-
-            # Detect inline backticked operation name if present
-            backtick_op = re.search(r"`([A-Za-z_][A-Za-z0-9_.-]+)`", line)
-            op_name = backtick_op.group(1) if backtick_op else current_op
-
-            min_ms: float | None = None
-            max_ms: float | None = None
-            max_err: float | None = None
-
-            if lat_match:
-                unit = lat_match.group("unit").lower()
-                mult = 1000.0 if unit.startswith("s") else 1.0
-                max_ms = float(lat_match.group("max_val")) * mult
-                if lat_match.group("min_val") is not None:
-                    min_ms = float(lat_match.group("min_val")) * mult
-
-            if err_match:
-                val = float(err_match.group("val"))
-                max_err = val / 100.0 if err_match.group("pct") == "%" else val
-
-            specs.append(
-                BehavioralSpec(
-                    operation=op_name,
-                    max_latency_ms=max_ms,
-                    min_latency_ms=min_ms,
-                    max_error_rate=max_err,
-                    source_file=str(spec_path),
-                    line_number=idx,
-                    raw_clause=line.strip(),
-                )
-            )
+            parsed = self._parse_markdown_sla_line(line, current_op, str(spec_path), idx)
+            if parsed is not None:
+                specs.append(parsed)
         return specs
 
     def scan_directory(

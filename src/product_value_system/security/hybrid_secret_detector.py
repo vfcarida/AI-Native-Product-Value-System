@@ -327,36 +327,41 @@ def _extract_assignment_rhs(value: str) -> tuple[str, bool]:
     return raw_rhs, raw_rhs.startswith(("'", '"'))
 
 
+def _is_credential_false_positive(val: str) -> bool:
+    rhs, quoted = _extract_assignment_rhs(val)
+    if not quoted and _UNQUOTED_CODE_RHS_RE.fullmatch(rhs):
+        return True
+    return bool(_PLACEHOLDER_VALUE_RE.search(rhs))
+
+
+def _is_credit_card_false_positive(val: str, context: str) -> bool:
+    digits = "".join(ch for ch in val if ch.isdigit())
+    if len(digits) < 13 or len(digits) > 19:
+        return True
+    return not passes_luhn_check(digits) and not _EXPLICIT_CARD_CTX_RE.search(context)
+
+
+def _is_phone_false_positive(val: str, context: str) -> bool:
+    # Avoid flagging dashed dates/order numbers overlapping with credit card or SSN context
+    if "ssn" in context.lower() or _EXPLICIT_CARD_CTX_RE.search(context):
+        digits = "".join(ch for ch in val if ch.isdigit())
+        return len(digits) <= 9
+    return False
+
+
 def _is_false_positive(finding: SecretFinding) -> bool:
     """Filter benign code references, placeholders, and non-Luhn uncontextualized IDs."""
     entity = finding.entity_type
     val = finding.value.strip()
 
     if entity in {"PASSWORD", "API_KEY", "BEARER_TOKEN"}:
-        rhs, quoted = _extract_assignment_rhs(val)
-        if not quoted and _UNQUOTED_CODE_RHS_RE.fullmatch(rhs):
-            return True
-        if _PLACEHOLDER_VALUE_RE.search(rhs):
-            return True
-
+        return _is_credential_false_positive(val)
     if entity in {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"}:
-        if _PLACEHOLDER_VALUE_RE.search(val):
-            return True
-
+        return bool(_PLACEHOLDER_VALUE_RE.search(val))
     if entity == "CREDIT_CARD":
-        digits = "".join(ch for ch in val if ch.isdigit())
-        if len(digits) < 13 or len(digits) > 19:
-            return True
-        if not passes_luhn_check(digits) and not _EXPLICIT_CARD_CTX_RE.search(finding.context):
-            return True
-
+        return _is_credit_card_false_positive(val, finding.context)
     if entity == "PHONE_NUMBER":
-        # Avoid flagging dashed dates/order numbers overlapping with credit card or SSN context
-        if "ssn" in finding.context.lower() or _EXPLICIT_CARD_CTX_RE.search(finding.context):
-            digits = "".join(ch for ch in val if ch.isdigit())
-            if len(digits) <= 9:
-                return True
-
+        return _is_phone_false_positive(val, finding.context)
     return False
 
 
@@ -548,72 +553,69 @@ class HybridSecretDetector:
         with self._lock:
             self._cache.clear()
 
-    def detect(self, text: str) -> list[SecretFinding]:
-        """Detect secrets and PII in ``text`` using hybrid regex fast-path + Presidio ML.
+    def _lookup_cache(self, text: str) -> tuple[str, list[SecretFinding] | None]:
+        if not (self._cache_enabled and len(text) <= 8_192):
+            return "", None
+        cache_key = hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest()
+        with self._lock:
+            cached = self._cache.get(cache_key)
+            if cached is not None:
+                self._cache.move_to_end(cache_key)
+                return cache_key, list(cached)
+        return cache_key, None
 
-        Args:
-            text: Non-empty text to scan.
+    def _store_cache(self, cache_key: str, filtered: list[SecretFinding]) -> None:
+        if not cache_key:
+            return
+        with self._lock:
+            self._cache[cache_key] = tuple(filtered)
+            while len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
 
-        Returns:
-            Sorted, deduplicated list of :class:`SecretFinding` above threshold.
-
-        Raises:
-            ValueError: If ``text`` is empty or whitespace-only.
-        """
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError("Text cannot be empty")
-
-        cache_key = ""
-        if self._cache_enabled and len(text) <= 8_192:
-            cache_key = hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest()
-            with self._lock:
-                cached = self._cache.get(cache_key)
-                if cached is not None:
-                    self._cache.move_to_end(cache_key)
-                    return list(cached)
-
-        started = time.perf_counter()
-        segments = self._slice_segments(text)
+    def _run_regex_phase(
+        self, segments: list[tuple[int, str]], text: str
+    ) -> list[SecretFinding]:
+        if not self.enable_regex_fastpath:
+            return []
         regex_findings: list[SecretFinding] = []
-        ml_findings: list[SecretFinding] = []
+        try:
+            for offset, seg in segments:
+                regex_findings.extend(self._regex_detect(seg, offset=offset, full_text=text))
+        except Exception as exc:
+            logger.error("Regex secret detection failed: %s", exc)
+        return regex_findings
 
-        # Phase 1: Deterministic regex fast-path
-        if self.enable_regex_fastpath:
-            try:
-                for offset, seg in segments:
-                    regex_findings.extend(self._regex_detect(seg, offset=offset, full_text=text))
-            except Exception as exc:
-                logger.error("Regex secret detection failed: %s", exc)
-
-        # Phase 2: Skip ML only when a single-token text is completely matched by high-conf regex
-        single_token_resolved = (
+    @staticmethod
+    def _is_single_token_resolved(regex_findings: list[SecretFinding], text: str) -> bool:
+        return (
             len(regex_findings) == 1
             and regex_findings[0].confidence >= 0.94
             and regex_findings[0].start == 0
             and regex_findings[0].end == len(text.strip())
         )
 
-        if self.enable_ml and not single_token_resolved:
-            self._ensure_ml_ready()
-            if self._analyzer is not None:
-                try:
-                    for offset, seg in segments:
-                        ml_findings.extend(self._ml_detect(seg, offset=offset, full_text=text))
-                except Exception as exc:
-                    logger.warning("Presidio ML detection failed, using regex only: %s", exc)
+    def _run_ml_phase(
+        self,
+        segments: list[tuple[int, str]],
+        text: str,
+        regex_findings: list[SecretFinding],
+    ) -> list[SecretFinding]:
+        if not self.enable_ml or self._is_single_token_resolved(regex_findings, text):
+            return []
+        self._ensure_ml_ready()
+        if self._analyzer is None:
+            return []
+        ml_findings: list[SecretFinding] = []
+        try:
+            for offset, seg in segments:
+                ml_findings.extend(self._ml_detect(seg, offset=offset, full_text=text))
+        except Exception as exc:
+            logger.warning("Presidio ML detection failed, using regex only: %s", exc)
+        return ml_findings
 
-        merged = self._merge_findings(regex_findings, ml_findings)
-        allowed = set(self.entities) if self.entities is not None else None
-        filtered = [
-            f
-            for f in merged
-            if f.confidence >= self.confidence_threshold
-            and (allowed is None or f.entity_type in allowed)
-            and not _is_false_positive(f)
-        ]
-        filtered.sort(key=lambda f: (f.start, -f.confidence))
-
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
+    def _log_detection_metrics(
+        self, text: str, filtered: list[SecretFinding], elapsed_ms: float
+    ) -> None:
         if self.timeout_ms > 0 and elapsed_ms > self.timeout_ms:
             logger.warning(
                 "hybrid_secret_detection.slow latency_ms=%.2f budget_ms=%d text_len=%d",
@@ -630,12 +632,44 @@ class HybridSecretDetector:
                 elapsed_ms,
             )
 
-        if cache_key:
-            with self._lock:
-                self._cache[cache_key] = tuple(filtered)
-                while len(self._cache) > self._cache_size:
-                    self._cache.popitem(last=False)
+    def detect(self, text: str) -> list[SecretFinding]:
+        """Detect secrets and PII in ``text`` using hybrid regex fast-path + Presidio ML.
 
+        Args:
+            text: Non-empty text to scan.
+
+        Returns:
+            Sorted, deduplicated list of :class:`SecretFinding` above threshold.
+
+        Raises:
+            ValueError: If ``text`` is empty or whitespace-only.
+        """
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Text cannot be empty")
+
+        cache_key, cached = self._lookup_cache(text)
+        if cached is not None:
+            return cached
+
+        started = time.perf_counter()
+        segments = self._slice_segments(text)
+        regex_findings = self._run_regex_phase(segments, text)
+        ml_findings = self._run_ml_phase(segments, text, regex_findings)
+
+        merged = self._merge_findings(regex_findings, ml_findings)
+        allowed = set(self.entities) if self.entities is not None else None
+        filtered = [
+            f
+            for f in merged
+            if f.confidence >= self.confidence_threshold
+            and (allowed is None or f.entity_type in allowed)
+            and not _is_false_positive(f)
+        ]
+        filtered.sort(key=lambda f: (f.start, -f.confidence))
+
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self._log_detection_metrics(text, filtered, elapsed_ms)
+        self._store_cache(cache_key, filtered)
         return filtered
 
     def anonymize(

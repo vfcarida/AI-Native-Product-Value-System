@@ -115,55 +115,76 @@ _SEMANTIC_CONCEPTS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+def _l2_normalize(vec: np.ndarray) -> tuple[np.ndarray, float]:
+    norm = float(np.linalg.norm(vec))
+    return (vec / norm if norm > 0 else vec), norm
+
+
+def _build_tfidf_vector(
+    tokens: list[str],
+    vocab_index: dict[str, int],
+    df: Counter[str],
+    n_docs: int,
+    *,
+    sublinear: bool = False,
+) -> tuple[np.ndarray, float]:
+    vec = np.zeros(len(vocab_index), dtype=float)
+    for tok, count in Counter(tokens).items():
+        if tok not in vocab_index:
+            continue
+        idf = math.log((1 + n_docs) / (1 + df[tok])) + 1.0
+        tf = (1.0 + math.log(count)) if sublinear else float(count)
+        vec[vocab_index[tok]] = tf * idf
+    return _l2_normalize(vec)
+
+
+def _build_concept_vector(text: str) -> tuple[np.ndarray, float]:
+    vec = np.zeros(len(_SEMANTIC_CONCEPTS), dtype=float)
+    for c_idx, (_, pattern) in enumerate(_SEMANTIC_CONCEPTS):
+        matches = pattern.findall(text)
+        if matches:
+            vec[c_idx] = 1.0 + 0.25 * min(len(matches) - 1, 3)
+    return _l2_normalize(vec)
+
+
+def _extract_char_trigrams(text: str) -> list[str]:
+    norm_text = " ".join(text.lower().split())
+    return [norm_text[i : i + 3] for i in range(max(0, len(norm_text) - 2))]
+
+
+def _build_vocab_and_df(
+    docs: list[list[str]],
+) -> tuple[dict[str, int], Counter[str]]:
+    vocab = sorted({tok for doc in docs for tok in doc})
+    idx = {tok: i for i, tok in enumerate(vocab)}
+    df = Counter(tok for doc in docs for tok in set(doc))
+    return idx, df
+
+
 def default_semantic_embeddings(texts: list[str]) -> list[list[float]]:
     """Deterministic semantic-concept + TF-IDF embedding model for offline clustering."""
-    tokenized = [re.findall(r"[a-z0-9]+", t.lower()) for t in texts]
-    vocab = sorted({tok for tokens in tokenized for tok in tokens if tok not in _STOPWORDS})
-    vocab_index = {tok: idx for idx, tok in enumerate(vocab)}
+    tokenized = [
+        [tok for tok in re.findall(r"[a-z0-9]+", t.lower()) if tok not in _STOPWORDS]
+        for t in texts
+    ]
+    vocab_index, df = _build_vocab_and_df(tokenized)
     n_docs = max(1, len(texts))
-
-    df = Counter(tok for tokens in tokenized for tok in set(tokens) if tok in vocab_index)
-    concept_dim = len(_SEMANTIC_CONCEPTS)
-    total_dim = concept_dim + len(vocab)
-    if total_dim == 0:
+    if len(_SEMANTIC_CONCEPTS) + len(vocab_index) == 0:
         return [[1.0] for _ in texts]
 
     vectors: list[list[float]] = []
     for text, tokens in zip(texts, tokenized, strict=True):
-        concept_vec = np.zeros(concept_dim, dtype=float)
-        for c_idx, (_, pattern) in enumerate(_SEMANTIC_CONCEPTS):
-            matches = pattern.findall(text)
-            if matches:
-                concept_vec[c_idx] = 1.0 + 0.25 * min(len(matches) - 1, 3)
-
-        tfidf_vec = np.zeros(len(vocab), dtype=float)
-        counts = Counter(tok for tok in tokens if tok in vocab_index)
-        for tok, tf in counts.items():
-            idf = math.log((1 + n_docs) / (1 + df[tok])) + 1.0
-            tfidf_vec[vocab_index[tok]] = tf * idf
-
-        c_norm = float(np.linalg.norm(concept_vec))
-        t_norm = float(np.linalg.norm(tfidf_vec))
-        if c_norm > 0:
-            concept_vec = concept_vec / c_norm
-        if t_norm > 0:
-            tfidf_vec = tfidf_vec / t_norm
-
+        concept_vec, c_norm = _build_concept_vector(text)
+        tfidf_vec, t_norm = _build_tfidf_vector(tokens, vocab_index, df, n_docs)
         if c_norm > 0 and t_norm > 0:
             # Weight semantic concept subspace (0.90) vs lexical TF-IDF (0.435) so
             # paraphrases sharing a concept achieve >=0.81 cosine similarity while
             # distinct concepts remain well-separated (<0.10) even with shared nouns.
             combined = np.concatenate([0.90 * concept_vec, 0.435 * tfidf_vec])
-        elif c_norm > 0:
-            combined = np.concatenate([concept_vec, tfidf_vec])
         else:
             combined = np.concatenate([concept_vec, tfidf_vec])
-
-        norm = float(np.linalg.norm(combined))
-        if norm > 0:
-            combined = combined / norm
-        vectors.append(combined.tolist())
-
+        normed, _ = _l2_normalize(combined)
+        vectors.append(normed.tolist())
     return vectors
 
 
@@ -179,46 +200,18 @@ def domain_agnostic_tfidf_embeddings(texts: list[str]) -> list[list[float]]:
         [tok for tok in re.findall(r"[a-z0-9]{2,}", t.lower()) if tok not in _STOPWORDS]
         for t in texts
     ]
-    trigrams_per_doc = [
-        [
-            " ".join(t.lower().split())[i : i + 3]
-            for i in range(max(0, len(" ".join(t.lower().split())) - 2))
-        ]
-        for t in texts
-    ]
-    word_vocab = sorted({tok for tokens in tokenized for tok in tokens})
-    tri_vocab = sorted({tri for tris in trigrams_per_doc for tri in tris})
-    w_idx = {tok: i for i, tok in enumerate(word_vocab)}
-    t_idx = {tri: i for i, tri in enumerate(tri_vocab)}
-    n_docs = len(texts)
-
-    w_df = Counter(tok for tokens in tokenized for tok in set(tokens))
-    t_df = Counter(tri for tris in trigrams_per_doc for tri in set(tris))
-    if not word_vocab and not tri_vocab:
+    trigrams_per_doc = [_extract_char_trigrams(t) for t in texts]
+    w_idx, w_df = _build_vocab_and_df(tokenized)
+    t_idx, t_df = _build_vocab_and_df(trigrams_per_doc)
+    if not w_idx and not t_idx:
         return [[1.0] for _ in texts]
 
+    n_docs = len(texts)
     vectors: list[list[float]] = []
     for tokens, tris in zip(tokenized, trigrams_per_doc, strict=True):
-        w_vec = np.zeros(len(word_vocab), dtype=float)
-        for tok, count in Counter(tokens).items():
-            idf = math.log((1 + n_docs) / (1 + w_df[tok])) + 1.0
-            w_vec[w_idx[tok]] = (1.0 + math.log(count)) * idf
-        w_norm = float(np.linalg.norm(w_vec))
-        if w_norm > 0:
-            w_vec = w_vec / w_norm
-
-        t_vec = np.zeros(len(tri_vocab), dtype=float)
-        for tri, count in Counter(tris).items():
-            idf = math.log((1 + n_docs) / (1 + t_df[tri])) + 1.0
-            t_vec[t_idx[tri]] = (1.0 + math.log(count)) * idf
-        t_norm = float(np.linalg.norm(t_vec))
-        if t_norm > 0:
-            t_vec = t_vec / t_norm
-
-        combined = np.concatenate([0.82 * w_vec, 0.57 * t_vec])
-        norm = float(np.linalg.norm(combined))
-        if norm > 0:
-            combined = combined / norm
+        w_vec, _ = _build_tfidf_vector(tokens, w_idx, w_df, n_docs, sublinear=True)
+        t_vec, _ = _build_tfidf_vector(tris, t_idx, t_df, n_docs, sublinear=True)
+        combined, _ = _l2_normalize(np.concatenate([0.82 * w_vec, 0.57 * t_vec]))
         vectors.append(combined.tolist())
     return vectors
 

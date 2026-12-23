@@ -662,6 +662,104 @@ class MemoryManager:
             "stats": self.get_stats(),
         }
 
+    def _evict_working_for_token_budget(
+        self, working_cap: int, task_ref: str
+    ) -> list[MemoryEntry]:
+        removed: list[MemoryEntry] = []
+        target_tokens = working_cap
+        if working_cap > 0 and self._working_tokens() >= math.ceil(
+            working_cap * self.prune_threshold
+        ):
+            target_tokens = max(1, int(working_cap * min(self.prune_threshold, 0.85)))
+
+        while len(self._working) > 1 and (
+            self._working_tokens() > target_tokens or self.compute_budget_utilization() > 1.0
+        ):
+            entries = list(self._working.values())
+            total = len(entries)
+            # Protect the newest item only while older candidates exist.
+            victim = min(
+                enumerate(entries[:-1]),
+                key=lambda pair: (
+                    self.pruning_strategy.score_entry(
+                        pair[1], index=pair[0], total=total, current_task=task_ref
+                    ),
+                    pair[1].sequence,
+                ),
+            )[1]
+            self._working.pop(victim.entry_id, None)
+            removed.append(victim)
+            self._tokens_pruned += victim.tokens
+        return removed
+
+    def _truncate_residual_working_entry(self, working_cap: int) -> None:
+        if len(self._working) != 1:
+            return
+        if not (self._working_tokens() > working_cap or self.compute_budget_utilization() > 1.0):
+            return
+        only_key = next(iter(self._working))
+        only = self._working[only_key]
+        clipped, new_tok = self._truncate_to_tokens(only.content, max(0, working_cap))
+        self._tokens_pruned += max(0, only.tokens - new_tok)
+        only.content = clipped
+        only.tokens = new_tok
+        only.metadata["truncated"] = True
+        self._prune_count += 1
+
+    async def _maybe_append_pruned_summary(
+        self, removed_entries: list[MemoryEntry], working_cap: int
+    ) -> None:
+        if not (self.summarization_enabled and working_cap > 20):
+            return
+        if (
+            len(self._working) >= self.budget.max_working_messages
+            and self.budget.max_working_messages >= 2
+        ):
+            _extra_k, extra_old = self._working.popitem(last=False)
+            removed_entries.append(extra_old)
+            self._tokens_pruned += extra_old.tokens
+            self._prune_count += 1
+        spare = working_cap - self._working_tokens()
+        if not (spare >= 12 and len(self._working) < self.budget.max_working_messages):
+            return
+        msg_dicts = [e.to_message_dict() for e in removed_entries]
+        try:
+            summary = await self.summarize_old_context(msg_dicts)
+        except Exception as exc:
+            logger.warning("memory.summarization_fallback error=%s", exc)
+            summary = self._extractive_summary(msg_dicts)
+        clipped_sum, sum_tokens = self._truncate_to_tokens(summary, spare)
+        if clipped_sum and sum_tokens <= spare:
+            self._sequence += 1
+            sum_id = f"sum_{self._sequence}"
+            self._working[sum_id] = MemoryEntry(
+                entry_id=sum_id,
+                role="assistant",
+                content=clipped_sum,
+                tokens=sum_tokens,
+                timestamp=time.time(),
+                sequence=self._sequence,
+                metadata={"summary": True, "summarized_count": len(removed_entries)},
+                importance=0.75,
+            )
+            self._working.move_to_end(sum_id, last=False)
+
+    def _evict_semantic_overflow(self, removed_entries: list[MemoryEntry]) -> None:
+        while self._semantic and self.compute_budget_utilization() > 1.0:
+            evicted_sem = self._semantic.pop(0)
+            self._tokens_pruned += evicted_sem.tokens
+            self._prune_count += 1
+            removed_entries.append(
+                MemoryEntry(
+                    entry_id=evicted_sem.record_id,
+                    role="semantic",
+                    content=evicted_sem.content,
+                    tokens=evicted_sem.tokens,
+                    timestamp=evicted_sem.timestamp,
+                    sequence=0,
+                )
+            )
+
     async def prune(self, current_task: str | None = None) -> int:
         """Evict lowest-scoring working entries (with optional summary) to fit budgets."""
         task_ref = self.current_task if current_task is None else current_task
@@ -675,100 +773,16 @@ class MemoryManager:
 
         # 2. Enforce working and total token ceilings using configured pruning strategy.
         working_cap = self._effective_working_cap()
-        target_tokens = working_cap
-        if working_cap > 0 and self._working_tokens() >= math.ceil(
-            working_cap * self.prune_threshold
-        ):
-            target_tokens = max(1, int(working_cap * min(self.prune_threshold, 0.85)))
-
-        while len(self._working) > 1 and (
-            self._working_tokens() > target_tokens or self.compute_budget_utilization() > 1.0
-        ):
-            entries = list(self._working.values())
-            total = len(entries)
-            # Protect the newest item only while older candidates exist.
-            candidates = entries[:-1]
-            victim = min(
-                enumerate(candidates),
-                key=lambda pair: (
-                    self.pruning_strategy.score_entry(
-                        pair[1], index=pair[0], total=total, current_task=task_ref
-                    ),
-                    pair[1].sequence,
-                ),
-            )[1]
-            self._working.pop(victim.entry_id, None)
-            removed_entries.append(victim)
-            self._tokens_pruned += victim.tokens
+        removed_entries.extend(self._evict_working_for_token_budget(working_cap, task_ref))
 
         # If a single residual working message still overflows, truncate in place.
-        if len(self._working) == 1 and (
-            self._working_tokens() > working_cap or self.compute_budget_utilization() > 1.0
-        ):
-            only_key = next(iter(self._working))
-            only = self._working[only_key]
-            clipped, new_tok = self._truncate_to_tokens(only.content, max(0, working_cap))
-            self._tokens_pruned += max(0, only.tokens - new_tok)
-            only.content = clipped
-            only.tokens = new_tok
-            only.metadata["truncated"] = True
-            self._prune_count += 1
+        self._truncate_residual_working_entry(working_cap)
 
         if removed_entries:
             self._prune_count += len(removed_entries)
-            if self.summarization_enabled and working_cap > 20:
-                if (
-                    len(self._working) >= self.budget.max_working_messages
-                    and self.budget.max_working_messages >= 2
-                ):
-                    _extra_k, extra_old = self._working.popitem(last=False)
-                    removed_entries.append(extra_old)
-                    self._tokens_pruned += extra_old.tokens
-                    self._prune_count += 1
-                spare = working_cap - self._working_tokens()
-                if spare >= 12 and len(self._working) < self.budget.max_working_messages:
-                    try:
-                        summary = await self.summarize_old_context(
-                            [e.to_message_dict() for e in removed_entries]
-                        )
-                    except Exception as exc:
-                        logger.warning("memory.summarization_fallback error=%s", exc)
-                        summary = self._extractive_summary(
-                            [e.to_message_dict() for e in removed_entries]
-                        )
-                    clipped_sum, sum_tokens = self._truncate_to_tokens(summary, spare)
-                    if clipped_sum and sum_tokens <= spare:
-                        self._sequence += 1
-                        sum_id = f"sum_{self._sequence}"
-                        summary_entry = MemoryEntry(
-                            entry_id=sum_id,
-                            role="assistant",
-                            content=clipped_sum,
-                            tokens=sum_tokens,
-                            timestamp=time.time(),
-                            sequence=self._sequence,
-                            metadata={"summary": True, "summarized_count": len(removed_entries)},
-                            importance=0.75,
-                        )
-                        self._working[sum_id] = summary_entry
-                        self._working.move_to_end(sum_id, last=False)
+            await self._maybe_append_pruned_summary(removed_entries, working_cap)
 
-        if self.compute_budget_utilization() > 1.0:
-            while self._semantic and self.compute_budget_utilization() > 1.0:
-                evicted_sem = self._semantic.pop(0)
-                self._tokens_pruned += evicted_sem.tokens
-                self._prune_count += 1
-                removed_entries.append(
-                    MemoryEntry(
-                        entry_id=evicted_sem.record_id,
-                        role="semantic",
-                        content=evicted_sem.content,
-                        tokens=evicted_sem.tokens,
-                        timestamp=evicted_sem.timestamp,
-                        sequence=0,
-                    )
-                )
-
+        self._evict_semantic_overflow(removed_entries)
         return len(removed_entries)
 
     def truncate_fallback(self) -> int:

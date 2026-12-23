@@ -5,6 +5,19 @@ All notable changes to the **AI-Native Product Value System** are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.4.0] - 2026-12-23
+
+### Changed & Added (Wave 23 — Zero Grade-E Debt, PG16 30-Table RLS & Day-2 Operations Verification Kit)
+
+- **Zero Grade-E Architectural Debt Paydown (20 Core Modules Refactored)**:
+  - Refactored all **5 remaining Grade-E modules (`CC 31–34`)** (`drift/multilang_scanner.py`, `sandbox/network_filter.py`, `orchestrator/stage.py`, `evaluation/judges/reasoning_quality_judge.py`, `adapters/openai_adapter.py`) and all **15 Top Grade-D modules (`CC 26–30`)** (`integrations/github_pr_triage.py`, `evaluation/regression_eval.py`, `security/hybrid_secret_detector.py`, `review/synthesizer.py`, `experiment/power_analysis.py`, `metrics/space_calculator.py`, `discovery/insight_extractor.py`, `security/patterns/encoding_attacks.py`, `routing/cost_optimizer.py`, `agents/patterns/pattern_selector.py`, `integrations/work_tracking.py`, `harness/memory_manager.py`, `drift/spec_scanner.py`, `discovery/theme_clusterer.py`, `brownfield/boundary_analyzer.py`) to `CC <= 15` per function.
+  - Across all **5,917 functions** in `src/product_value_system/`: **0 Grade-F**, **0 Grade-E**, **0 functions > CC 25** (`max_cc 34 → 25`, `complex(>15) 114 → 81`).
+- **Live PostgreSQL 16 + pgvector 30-Table RLS Integration & CI Enforcement (`tests/integration/test_postgres_rls_live.py`, `.github/workflows/ci.yml`)**:
+  - Extended non-superuser (`NOBYPASSRLS`) live RLS metadata and cross-tenant isolation assertions to cover all **30 RLS tables** across Migrations `001 → 016` (24 Wave 10–12 + 6 Wave 17–19 tables: `skill_tiles`, `skill_eval_runs`, `fabric_missions`, `shadow_parity_runs`, `fabric_retrospective_proposals`, `sre_incident_runs`) and added an explicit `alembic current | grep -q "9a0123456789"` CI check.
+- **Day-2 Operations Verification Kit & Grafana AI Fabric v6.4 Dashboard (`scripts/day2-ops-verify.py`, `deploy/monitoring/grafana-ai-fabric-v6-dashboard.json`, `test_wave23_zero_grade_e_and_day2_ops.py`)**:
+  - Added provisioned Grafana dashboard covering Loops 1–5, Shadow Parity %, Outermost Rule Compiler eval lift, Autonomous SRE MTTR, BYO Harness FinOps USD/PR, ChatOps HITL decisions, and PostgreSQL 16 RLS health.
+  - Added deterministic `scripts/day2-ops-verify.py` CLI wired into CI (`security-and-governance`) verifying Helm gVisor Zero-Trust posture, Grafana/OTel Collector, k6 load/soak scripts, 30-table Alembic RLS parity, live AES-256-GCM DR GameDay backup/restore, and the Zero Grade-E complexity ceiling.
+
 ## [6.3.0] - 2026-12-23
 
 ### Added (Wave 22 — Full Global i18n Across 27/27 Pages, Zero-Warning Standalone Server & WCAG UX Polish)

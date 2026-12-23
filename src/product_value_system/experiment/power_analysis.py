@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -153,6 +154,100 @@ def _chisq_power(total_n: float, w: float, alpha: float, df: int) -> float:
     return float(ncx2.sf(crit, df, ncp))
 
 
+def _resolve_effective_size(
+    effect_size: float,
+    test_type: TestKind,
+    baseline_rate: float | None,
+) -> float:
+    eff = float(effect_size)
+    if test_type == "z_test_proportions" and baseline_rate is not None:
+        p2 = baseline_rate + eff
+        if not (0.0 < baseline_rate < 1.0) or not (0.0 < p2 < 1.0):
+            raise ValueError(
+                f"baseline_rate ({baseline_rate}) and baseline_rate + effect_size ({p2}) "
+                "must lie strictly inside (0, 1)"
+            )
+        return cohen_h(baseline_rate, p2)
+    return eff
+
+
+def _bracket_and_solve_n(
+    power_fn: Callable[[float], float],
+    target_power: float,
+    lo: float,
+    hi: float,
+    *,
+    shrink_lo: bool = False,
+    xtol: float = 1e-7,
+    rtol: float = 1e-9,
+) -> float:
+    while shrink_lo and lo > 2.0 and power_fn(lo) > target_power:
+        lo = max(2.0, lo * 0.5)
+    while power_fn(hi) < target_power:
+        hi *= 2.0
+        if hi > _MAX_FEASIBLE_SAMPLE_SIZE * 10:
+            break
+    if power_fn(lo) >= target_power:
+        return lo
+    if power_fn(hi) < target_power:
+        return hi
+    return float(brentq(lambda x: power_fn(x) - target_power, lo, hi, xtol=xtol, rtol=rtol))
+
+
+def _solve_sample_size_for_test(
+    eff: float,
+    alpha: float,
+    power: float,
+    test_type: TestKind,
+    alternative: AlternativeKind,
+    df: int,
+) -> tuple[float, int, int]:
+    if test_type in ("t_test", "paired_t_test"):
+        paired = test_type == "paired_t_test"
+        z_a = float(norm.ppf(1.0 - (alpha / 2.0 if alternative == "two_sided" else alpha)))
+        z_b = float(norm.ppf(power))
+        init = ((1.0 if paired else 2.0) * ((z_a + z_b) / eff) ** 2) + 2.0
+        lo = max(2.0, init * 0.75)
+        hi = max(lo + 4.0, init * 1.35)
+        exact_n = _bracket_and_solve_n(
+            lambda x: _ttest_power(x, eff, alpha, alternative, paired=paired),
+            power,
+            lo,
+            hi,
+            shrink_lo=True,
+            xtol=1e-5,
+            rtol=1e-6,
+        )
+        n_per_group = max(2, int(math.ceil(exact_n)))
+        return exact_n, n_per_group, (n_per_group if paired else n_per_group * 2)
+
+    if test_type == "z_test_proportions":
+        z_a = float(norm.ppf(1.0 - (alpha / 2.0 if alternative == "two_sided" else alpha)))
+        z_b = float(norm.ppf(power))
+        hi = max(10.0, 8.0 * ((z_a + z_b) / eff) ** 2)
+        exact_n = _bracket_and_solve_n(
+            lambda x: _proportion_z_power(x, eff, alpha, alternative),
+            power,
+            1.0,
+            hi,
+        )
+        n_per_group = max(2, int(math.ceil(exact_n)))
+        return exact_n, n_per_group, n_per_group * 2
+
+    if test_type == "chi_square":
+        hi = max(20.0, (20.0 / (eff**2)) * math.sqrt(df))
+        exact_total = _bracket_and_solve_n(
+            lambda x: _chisq_power(x, eff, alpha, df),
+            power,
+            1.0,
+            hi,
+        )
+        total_n = max(2, int(math.ceil(exact_total)))
+        return exact_total, max(1, int(math.ceil(total_n / 2.0))), total_n
+
+    raise ValueError(f"Unsupported test_type: {test_type!r}")
+
+
 class PowerAnalysis:
     """
     Comprehensive frequentist power analysis engine (W6-02).
@@ -184,97 +279,10 @@ class PowerAnalysis:
             raise ValueError(f"df must be >= 1, got {df}")
 
         warnings_list: list[str] = []
-        eff = float(effect_size)
-        if test_type == "z_test_proportions" and baseline_rate is not None:
-            p2 = baseline_rate + eff
-            if not (0.0 < baseline_rate < 1.0) or not (0.0 < p2 < 1.0):
-                raise ValueError(
-                    f"baseline_rate ({baseline_rate}) and baseline_rate + effect_size ({p2}) "
-                    "must lie strictly inside (0, 1)"
-                )
-            eff = cohen_h(baseline_rate, p2)
-
-        if test_type in ("t_test", "paired_t_test"):
-            paired = test_type == "paired_t_test"
-            z_a = float(norm.ppf(1.0 - (alpha / 2.0 if alternative == "two_sided" else alpha)))
-            z_b = float(norm.ppf(power))
-            init = ((1.0 if paired else 2.0) * ((z_a + z_b) / eff) ** 2) + 2.0
-            lo = max(2.0, init * 0.75)
-            hi = max(lo + 4.0, init * 1.35)
-            while lo > 2.0 and _ttest_power(lo, eff, alpha, alternative, paired=paired) > power:
-                lo = max(2.0, lo * 0.5)
-            while _ttest_power(hi, eff, alpha, alternative, paired=paired) < power:
-                hi *= 2.0
-                if hi > _MAX_FEASIBLE_SAMPLE_SIZE * 10:
-                    break
-            if _ttest_power(lo, eff, alpha, alternative, paired=paired) >= power:
-                exact_n = lo
-            elif _ttest_power(hi, eff, alpha, alternative, paired=paired) < power:
-                exact_n = hi
-            else:
-                exact_n = float(
-                    brentq(
-                        lambda x: _ttest_power(x, eff, alpha, alternative, paired=paired) - power,
-                        lo,
-                        hi,
-                        xtol=1e-5,
-                        rtol=1e-6,
-                    )
-                )
-            n_per_group = max(2, int(math.ceil(exact_n)))
-            total_n = n_per_group if paired else n_per_group * 2
-        elif test_type == "z_test_proportions":
-            z_a = float(norm.ppf(1.0 - (alpha / 2.0 if alternative == "two_sided" else alpha)))
-            z_b = float(norm.ppf(power))
-            init = 2.0 * ((z_a + z_b) / eff) ** 2
-            lo = 1.0
-            hi = max(10.0, init * 4.0)
-            while _proportion_z_power(hi, eff, alpha, alternative) < power:
-                hi *= 2.0
-                if hi > _MAX_FEASIBLE_SAMPLE_SIZE * 10:
-                    break
-            if _proportion_z_power(lo, eff, alpha, alternative) >= power:
-                exact_n = lo
-            elif _proportion_z_power(hi, eff, alpha, alternative) < power:
-                exact_n = hi
-            else:
-                exact_n = float(
-                    brentq(
-                        lambda x: _proportion_z_power(x, eff, alpha, alternative) - power,
-                        lo,
-                        hi,
-                        xtol=1e-7,
-                        rtol=1e-9,
-                    )
-                )
-            n_per_group = max(2, int(math.ceil(exact_n)))
-            total_n = n_per_group * 2
-        elif test_type == "chi_square":
-            lo = 1.0
-            hi = max(20.0, (20.0 / (eff**2)) * math.sqrt(df))
-            while _chisq_power(hi, eff, alpha, df) < power:
-                hi *= 2.0
-                if hi > _MAX_FEASIBLE_SAMPLE_SIZE * 10:
-                    break
-            if _chisq_power(lo, eff, alpha, df) >= power:
-                exact_total = lo
-            elif _chisq_power(hi, eff, alpha, df) < power:
-                exact_total = hi
-            else:
-                exact_total = float(
-                    brentq(
-                        lambda x: _chisq_power(x, eff, alpha, df) - power,
-                        lo,
-                        hi,
-                        xtol=1e-7,
-                        rtol=1e-9,
-                    )
-                )
-            exact_n = exact_total
-            total_n = max(2, int(math.ceil(exact_total)))
-            n_per_group = max(1, int(math.ceil(total_n / 2.0)))
-        else:
-            raise ValueError(f"Unsupported test_type: {test_type!r}")
+        eff = _resolve_effective_size(effect_size, test_type, baseline_rate)
+        exact_n, n_per_group, total_n = _solve_sample_size_for_test(
+            eff, alpha, power, test_type, alternative, df
+        )
 
         if n_per_group > _MAX_FEASIBLE_SAMPLE_SIZE or total_n > _MAX_FEASIBLE_SAMPLE_SIZE:
             msg = (

@@ -116,6 +116,32 @@ class LocalDevXQueryAdapter:
     def __init__(self, tracker: DevXTracker) -> None:
         self.tracker = tracker
 
+    def _query_satisfaction_metric(self, q: str) -> float | None:
+        if 'dimension="tool_satisfaction"' in q:
+            vals = self.tracker.satisfaction_scores.get("tool_satisfaction", [])
+            return statistics.mean(vals) if vals else None
+        all_vals = [v for bucket in self.tracker.satisfaction_scores.values() for v in bucket]
+        return statistics.mean(all_vals) if all_vals else None
+
+    def _query_tasks_completed_metric(self, q: str) -> float | None:
+        timings = self.tracker.cycle_time_tracker.completed_timings
+        if 'success="True"' in q:
+            return float(sum(1 for t in timings if t.success))
+        return float(len(timings)) if timings else None
+
+    def _query_ai_usage_metric(self, q: str) -> float | None:
+        if 'accepted="True"' in q:
+            return float(sum(1 for e in self.tracker.ai_events if e.accepted))
+        return float(len(self.tracker.ai_events))
+
+    def _query_cycle_time_metric(self, q: str) -> float | None:
+        timings = self.tracker.cycle_time_tracker.completed_timings
+        for stage_name in ("discovery", "specification", "build", "review", "deploy"):
+            if f'stage="{stage_name}"' in q:
+                stage_vals = [t.duration_seconds for t in timings if t.stage == stage_name]
+                return statistics.mean(stage_vals) if stage_vals else None
+        return statistics.mean(t.duration_seconds for t in timings) if timings else None
+
     async def query(self, promql: str) -> float | None:
         """Execute query for ``LocalDevXQueryAdapter``.
 
@@ -126,41 +152,17 @@ class LocalDevXQueryAdapter:
             float | None: Computed result of ``query``.
         """
         q = promql.strip()
-
         if "devx_satisfaction_score" in q:
-            if 'dimension="tool_satisfaction"' in q:
-                vals = self.tracker.satisfaction_scores.get("tool_satisfaction", [])
-                return statistics.mean(vals) if vals else None
-            all_vals = [v for bucket in self.tracker.satisfaction_scores.values() for v in bucket]
-            return statistics.mean(all_vals) if all_vals else None
-
-        if "devx_tasks_completed_total" in q and 'success="True"' in q:
-            return float(
-                sum(1 for t in self.tracker.cycle_time_tracker.completed_timings if t.success)
-            )
-
+            return self._query_satisfaction_metric(q)
         if "devx_tasks_completed_total" in q:
-            count = len(self.tracker.cycle_time_tracker.completed_timings)
-            return float(count) if count > 0 else None
-
-        if "devx_ai_usage_total" in q and 'accepted="True"' in q:
-            return float(sum(1 for e in self.tracker.ai_events if e.accepted))
-
+            return self._query_tasks_completed_metric(q)
         if "devx_ai_usage_total" in q:
-            return float(len(self.tracker.ai_events))
-
+            return self._query_ai_usage_metric(q)
         if "devx_pr_review_turnaround_seconds" in q:
             vals = self.tracker.pr_review_turnarounds
             return statistics.mean(vals) if vals else None
-
         if "devx_cycle_time_seconds" in q:
-            timings = self.tracker.cycle_time_tracker.completed_timings
-            for stage_name in ("discovery", "specification", "build", "review", "deploy"):
-                if f'stage="{stage_name}"' in q:
-                    stage_vals = [t.duration_seconds for t in timings if t.stage == stage_name]
-                    return statistics.mean(stage_vals) if stage_vals else None
-            return statistics.mean(t.duration_seconds for t in timings) if timings else None
-
+            return self._query_cycle_time_metric(q)
         return None
 
 

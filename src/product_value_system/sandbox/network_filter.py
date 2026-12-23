@@ -284,6 +284,15 @@ class AllowlistEntry:
             rules.append(" ".join(parts))
         return rules
 
+    @staticmethod
+    def _ip_matches_candidates(
+        target_ip: ipaddress.IPv4Address | ipaddress.IPv6Address,
+        entry_ip: str | None,
+        resolved_ips: list[str] | None,
+    ) -> bool:
+        candidates = ([entry_ip] if entry_ip else []) + list(resolved_ips or [])
+        return any(target_ip in ipaddress.ip_network(ip_s, strict=False) for ip_s in candidates)
+
     def matches_destination(
         self,
         host: str,
@@ -292,32 +301,18 @@ class AllowlistEntry:
         resolved_ips: list[str] | None = None,
     ) -> bool:
         """Check whether a connection target matches this entry."""
-        proto_l = protocol.strip().lower()
-        if self.protocol != "any" and self.protocol != proto_l:
+        if self.protocol != "any" and self.protocol != protocol.strip().lower():
             return False
         if self.port != "any" and str(port).lower() != "any" and int(port) != int(self.port):
             return False
-
         target = host.strip().lower().rstrip(".")
         if self.domain and target == self.domain:
             return True
-
         try:
             target_ip = ipaddress.ip_address(target)
         except ValueError:
-            target_ip = None
-
-        if self.ip:
-            entry_net = ipaddress.ip_network(self.ip, strict=False)
-            if target_ip is not None and target_ip in entry_net:
-                return True
-
-        if resolved_ips and target_ip is not None:
-            for ip_str in resolved_ips:
-                if target_ip in ipaddress.ip_network(ip_str, strict=False):
-                    return True
-
-        return False
+            return False
+        return self._ip_matches_candidates(target_ip, self.ip, resolved_ips)
 
 
 @dataclass
@@ -370,6 +365,92 @@ class NetworkFilter:
     or non-privileged hosts when ``fallback_on_error`` is True.
     """
 
+    def _load_sequence_config(
+        self,
+        items: Sequence[NetworkRule | AllowlistEntry],
+        *,
+        dns_cache_ttl_seconds: float | None,
+        log_blocked_connections: bool | None,
+        fallback_on_error: bool | None,
+    ) -> dict[str, Any]:
+        entries_raw: list[Any] = []
+        for item in items:
+            if isinstance(item, NetworkRule):
+                self.rules.append(item)
+                converted = item.to_allowlist_entry()
+                if converted is not None:
+                    entries_raw.append(converted)
+            elif isinstance(item, AllowlistEntry):
+                entries_raw.append(item)
+                dest = item.ip or item.domain or ""
+                if dest:
+                    self.rules.append(
+                        NetworkRule(destination=dest, port=item.port, protocol=item.protocol)
+                    )
+        return {
+            "filtering_enabled": True,
+            "mode": "allowlist",
+            "dns_cache_ttl_seconds": (
+                3600.0 if dns_cache_ttl_seconds is None else dns_cache_ttl_seconds
+            ),
+            "log_blocked_connections": (
+                True if log_blocked_connections is None else log_blocked_connections
+            ),
+            "fallback_on_error": True if fallback_on_error is None else fallback_on_error,
+            "allowlist": entries_raw,
+        }
+
+    @staticmethod
+    def _unwrap_dict_config(config: dict[str, Any] | None) -> dict[str, Any]:
+        raw = dict(config or {})
+        if isinstance(raw.get("sandbox"), dict):
+            return dict(raw["sandbox"].get("network", raw["sandbox"]))
+        if isinstance(raw.get("network"), dict):
+            return dict(raw["network"])
+        return raw
+
+    @staticmethod
+    def _coerce_allowlist(entries_list: Sequence[Any]) -> list[AllowlistEntry]:
+        return [
+            entry
+            if isinstance(entry, AllowlistEntry)
+            else AllowlistEntry(
+                domain=entry.get("domain"),
+                ip=entry.get("ip"),
+                port=entry.get("port", 443),
+                protocol=entry.get("protocol", "tcp"),
+            )
+            for entry in entries_list
+        ]
+
+    def _resolve_raw_config(
+        self,
+        config: dict[str, Any] | Sequence[NetworkRule | AllowlistEntry] | None,
+        *,
+        dns_cache_ttl_seconds: float | None,
+        log_blocked_connections: bool | None,
+        fallback_on_error: bool | None,
+    ) -> dict[str, Any]:
+        if isinstance(config, Sequence) and not isinstance(config, (str, bytes)):
+            return self._load_sequence_config(
+                config,
+                dns_cache_ttl_seconds=dns_cache_ttl_seconds,
+                log_blocked_connections=log_blocked_connections,
+                fallback_on_error=fallback_on_error,
+            )
+        return self._unwrap_dict_config(config if isinstance(config, dict) else None)
+
+    @staticmethod
+    def _build_rules_from_allowlist(allowlist: Sequence[AllowlistEntry]) -> list[NetworkRule]:
+        rules: list[NetworkRule] = []
+        for entry in allowlist:
+            dest = entry.ip or entry.domain or ""
+            if dest:
+                rules.append(
+                    NetworkRule(destination=dest, port=entry.port, protocol=entry.protocol)
+                )
+        return rules
+
     def __init__(
         self,
         config: dict[str, Any] | Sequence[NetworkRule | AllowlistEntry] | None = None,
@@ -387,39 +468,12 @@ class NetworkFilter:
             k.strip().lower(): list(v) for k, v in (wildcard_subdomains or {}).items()
         }
 
-        if isinstance(config, Sequence) and not isinstance(config, (str, bytes)):
-            raw: dict[str, Any] = {
-                "filtering_enabled": True,
-                "mode": "allowlist",
-                "dns_cache_ttl_seconds": (
-                    dns_cache_ttl_seconds if dns_cache_ttl_seconds is not None else 3600.0
-                ),
-                "log_blocked_connections": (
-                    True if log_blocked_connections is None else log_blocked_connections
-                ),
-                "fallback_on_error": True if fallback_on_error is None else fallback_on_error,
-            }
-            entries_raw: list[Any] = []
-            for item in config:
-                if isinstance(item, NetworkRule):
-                    self.rules.append(item)
-                    converted = item.to_allowlist_entry()
-                    if converted is not None:
-                        entries_raw.append(converted)
-                elif isinstance(item, AllowlistEntry):
-                    entries_raw.append(item)
-                    dest = item.ip or item.domain or ""
-                    if dest:
-                        self.rules.append(
-                            NetworkRule(destination=dest, port=item.port, protocol=item.protocol)
-                        )
-            raw["allowlist"] = entries_raw
-        else:
-            raw = dict(config or {})
-            if "sandbox" in raw and isinstance(raw["sandbox"], dict):
-                raw = dict(raw["sandbox"].get("network", raw["sandbox"]))
-            elif "network" in raw and isinstance(raw["network"], dict):
-                raw = dict(raw["network"])
+        raw = self._resolve_raw_config(
+            config,
+            dns_cache_ttl_seconds=dns_cache_ttl_seconds,
+            log_blocked_connections=log_blocked_connections,
+            fallback_on_error=fallback_on_error,
+        )
 
         self.config: dict[str, Any] = raw
         self.enabled: bool = bool(raw.get("filtering_enabled", False))
@@ -428,42 +482,25 @@ class NetworkFilter:
             raise ValueError(f"Unsupported network filter mode: {self.mode!r}")
 
         self.log_blocked_connections: bool = (
-            bool(log_blocked_connections)
-            if log_blocked_connections is not None
-            else bool(raw.get("log_blocked_connections", True))
+            bool(raw.get("log_blocked_connections", True))
+            if log_blocked_connections is None
+            else bool(log_blocked_connections)
         )
         self.log_path: str = str(raw.get("log_path", "/var/log/sandbox_network_blocks.log"))
         self.fallback_on_error: bool = (
-            bool(fallback_on_error)
-            if fallback_on_error is not None
-            else bool(raw.get("fallback_on_error", True))
+            bool(raw.get("fallback_on_error", True))
+            if fallback_on_error is None
+            else bool(fallback_on_error)
         )
-        self.dns_cache_ttl_seconds: float = (
-            float(dns_cache_ttl_seconds)
-            if dns_cache_ttl_seconds is not None
-            else float(raw.get("dns_cache_ttl_seconds", 300.0))
+        self.dns_cache_ttl_seconds: float = float(
+            raw.get("dns_cache_ttl_seconds", 300.0)
+            if dns_cache_ttl_seconds is None
+            else dns_cache_ttl_seconds
         )
         self.dns_resolve_retries: int = max(1, int(raw.get("dns_resolve_retries", 2)))
-
-        entries_list = raw.get("allowlist", [])
-        self.allowlist: list[AllowlistEntry] = [
-            entry
-            if isinstance(entry, AllowlistEntry)
-            else AllowlistEntry(
-                domain=entry.get("domain"),
-                ip=entry.get("ip"),
-                port=entry.get("port", 443),
-                protocol=entry.get("protocol", "tcp"),
-            )
-            for entry in entries_list
-        ]
+        self.allowlist: list[AllowlistEntry] = self._coerce_allowlist(raw.get("allowlist", []))
         if not self.rules:
-            for entry in self.allowlist:
-                dest = entry.ip or entry.domain or ""
-                if dest:
-                    self.rules.append(
-                        NetworkRule(destination=dest, port=entry.port, protocol=entry.protocol)
-                    )
+            self.rules = self._build_rules_from_allowlist(self.allowlist)
 
         self.iptables: IptablesManager = iptables or IptablesManager()
         self._dns_resolver: DNSResolverFn = dns_resolver or _system_dns_resolve
@@ -594,6 +631,62 @@ class NetworkFilter:
         logger.info("Reloaded %d network allowlist rule(s) from %s", len(self.rules), config_path)
         return len(self.rules)
 
+    def _resolve_domains_for_rules(self, *, force_refresh_dns: bool) -> dict[str, list[str]]:
+        domains: list[str] = []
+        for rule in self.rules:
+            if self._is_ip_or_cidr(rule.destination):
+                continue
+            if rule.is_wildcard:
+                domains.extend(self._wildcard_subdomains.get(rule.destination, []))
+            else:
+                domains.append(rule.destination)
+        unique_domains = list(dict.fromkeys(domains))
+        resolved_map: dict[str, list[str]] = {}
+        uncached = [d for d in unique_domains if force_refresh_dns or d not in self._dns_cache]
+        if len(uncached) > 1:
+            with ThreadPoolExecutor(max_workers=min(8, len(uncached))) as pool:
+                futures = {
+                    d: pool.submit(self._resolve_domain, d, force_refresh=force_refresh_dns)
+                    for d in uncached
+                }
+                for domain, fut in futures.items():
+                    resolved_map[domain] = sorted(fut.result())
+        for domain in unique_domains:
+            if domain not in resolved_map:
+                resolved_map[domain] = sorted(
+                    self._resolve_domain(domain, force_refresh=force_refresh_dns)
+                )
+        return resolved_map
+
+    @staticmethod
+    def _format_accept_rule(ip_dest: str, rule: NetworkRule) -> str:
+        parts = ["iptables", "-A", "OUTPUT"]
+        if rule.protocol != "any":
+            parts.extend(["-p", rule.protocol])
+        parts.extend(["-d", ip_dest])
+        if rule.port != "any" and rule.protocol in {"tcp", "udp"}:
+            parts.extend(["--dport", str(rule.port)])
+        parts.extend(["-j", "ACCEPT"])
+        return " ".join(parts)
+
+    def _rule_target_ips(
+        self, rule: NetworkRule, resolved_map: dict[str, list[str]]
+    ) -> list[str]:
+        if self._is_ip_or_cidr(rule.destination):
+            return [rule.destination]
+        if rule.is_wildcard:
+            subdomains = self._wildcard_subdomains.get(rule.destination, [])
+            if not subdomains:
+                logger.debug(
+                    "Wildcard allowlist rule %s requires pre-resolved subdomains for iptables",
+                    rule.destination,
+                )
+            ips = [ip for sub in subdomains for ip in resolved_map.get(sub, [])]
+        else:
+            ips = list(resolved_map.get(rule.destination, []))
+        self._resolved_ips.update(ips)
+        return ips
+
     def generate_iptables_rules(self, *, force_refresh_dns: bool = False) -> list[str]:
         """Generate complete in-container ``iptables`` commands enforcing default-deny egress."""
         commands: list[str] = [
@@ -604,74 +697,14 @@ class NetworkFilter:
             "iptables -A OUTPUT -p udp --dport 53 -j ACCEPT",
             "iptables -A OUTPUT -p tcp --dport 53 -j ACCEPT",
         ]
-
-        # Collect concrete domains needing resolution and resolve concurrently for <50ms setup
-        domains_to_resolve: list[str] = []
+        resolved_map = self._resolve_domains_for_rules(force_refresh_dns=force_refresh_dns)
         for rule in self.rules:
-            if self._is_ip_or_cidr(rule.destination):
-                continue
-            if rule.is_wildcard:
-                subdomains = self._wildcard_subdomains.get(rule.destination, [])
-                domains_to_resolve.extend(subdomains)
-            else:
-                domains_to_resolve.append(rule.destination)
-
-        unique_domains = list(dict.fromkeys(domains_to_resolve))
-        resolved_map: dict[str, list[str]] = {}
-        if unique_domains:
-            uncached = [
-                d
-                for d in unique_domains
-                if force_refresh_dns or d not in self._dns_cache
-            ]
-            if len(uncached) > 1:
-                with ThreadPoolExecutor(max_workers=min(8, len(uncached))) as pool:
-                    futures = {
-                        d: pool.submit(self._resolve_domain, d, force_refresh=force_refresh_dns)
-                        for d in uncached
-                    }
-                    for domain, fut in futures.items():
-                        resolved_map[domain] = sorted(fut.result())
-            for domain in unique_domains:
-                if domain not in resolved_map:
-                    resolved_map[domain] = sorted(
-                        self._resolve_domain(domain, force_refresh=force_refresh_dns)
-                    )
-
-        def _append_rule(ip_dest: str, rule: NetworkRule) -> None:
-            parts = ["iptables", "-A", "OUTPUT"]
-            if rule.protocol != "any":
-                parts.extend(["-p", rule.protocol])
-            parts.extend(["-d", ip_dest])
-            if rule.port != "any" and rule.protocol in {"tcp", "udp"}:
-                parts.extend(["--dport", str(rule.port)])
-            parts.extend(["-j", "ACCEPT"])
-            commands.append(" ".join(parts))
-
-        for rule in self.rules:
-            if self._is_ip_or_cidr(rule.destination):
-                _append_rule(rule.destination, rule)
-            elif rule.is_wildcard:
-                subdomains = self._wildcard_subdomains.get(rule.destination, [])
-                if not subdomains:
-                    logger.debug(
-                        "Wildcard allowlist rule %s requires pre-resolved subdomains for iptables",
-                        rule.destination,
-                    )
-                for sub in subdomains:
-                    for ip_addr in resolved_map.get(sub, []):
-                        _append_rule(ip_addr, rule)
-                        self._resolved_ips.add(ip_addr)
-            else:
-                for ip_addr in resolved_map.get(rule.destination, []):
-                    _append_rule(ip_addr, rule)
-                    self._resolved_ips.add(ip_addr)
-
+            for ip_addr in self._rule_target_ips(rule, resolved_map):
+                commands.append(self._format_accept_rule(ip_addr, rule))
         if self.log_blocked_connections:
             commands.append(
                 'iptables -A OUTPUT -j LOG --log-prefix "SANDBOX-DENIED: " --log-level 4'
             )
-
         return commands
 
     @staticmethod

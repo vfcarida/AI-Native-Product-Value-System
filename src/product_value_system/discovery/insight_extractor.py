@@ -591,62 +591,67 @@ Output JSON array of theme strings:
         )
         return (await self._call_llm(prompt, temperature=0.3)).strip()
 
-    def _extract_offline_heuristic(
-        self,
-        transcript: ProcessedTranscript,
-        redaction_counts: dict[str, int],
-    ) -> InterviewInsights:
-        """Deterministic offline insight extractor for CLI/local usage without LLM API keys."""
-        participant_segments = [
-            seg
-            for seg in transcript.segments
-            if seg.speaker.strip().lower() not in {"interviewer", "moderator", "researcher", "host"}
-        ]
-        if not participant_segments:
-            participant_segments = list(transcript.segments)
+    @staticmethod
+    def _attach_supporting_quote(
+        pain_points: list[PainPoint], label: str, text: str, turn_number: int
+    ) -> None:
+        for existing in pain_points:
+            if existing.description.startswith(label):
+                existing.frequency += 1
+                if text not in existing.quotes:
+                    existing.quotes.append(text)
+                if turn_number not in existing.segment_turns:
+                    existing.segment_turns.append(turn_number)
+                existing.confidence = min(0.95, existing.confidence + 0.08)
+                break
 
+    @classmethod
+    def _heuristic_pain_points_and_themes(
+        cls, participant_segments: list[Any], interview_id: str
+    ) -> tuple[list[PainPoint], list[str]]:
         pain_points: list[PainPoint] = []
         themes: list[str] = []
         seen_descriptions: set[str] = set()
-
         for seg in participant_segments:
             for pattern, severity, label, theme in _PAIN_CUES:
-                if pattern.search(seg.text):
-                    desc = f"{label}: {seg.text[:90].rstrip('. ')}"
-                    if label not in seen_descriptions:
-                        seen_descriptions.add(label)
-                        pain_points.append(
-                            PainPoint(
-                                description=desc,
-                                severity=severity,
-                                frequency=1,
-                                quotes=[seg.text],
-                                confidence=0.72,
-                                interview_id=transcript.interview_id,
-                                segment_turns=[seg.turn_number],
-                            )
+                if not pattern.search(seg.text):
+                    continue
+                if label not in seen_descriptions:
+                    seen_descriptions.add(label)
+                    pain_points.append(
+                        PainPoint(
+                            description=f"{label}: {seg.text[:90].rstrip('. ')}",
+                            severity=severity,
+                            frequency=1,
+                            quotes=[seg.text],
+                            confidence=0.72,
+                            interview_id=interview_id,
+                            segment_turns=[seg.turn_number],
                         )
-                    else:
-                        # Increment frequency and attach additional supporting quote
-                        for existing in pain_points:
-                            if existing.description.startswith(label):
-                                existing.frequency += 1
-                                if seg.text not in existing.quotes:
-                                    existing.quotes.append(seg.text)
-                                if seg.turn_number not in existing.segment_turns:
-                                    existing.segment_turns.append(seg.turn_number)
-                                existing.confidence = min(0.95, existing.confidence + 0.08)
-                                break
-                    if theme not in themes:
-                        themes.append(theme)
+                    )
+                else:
+                    cls._attach_supporting_quote(pain_points, label, seg.text, seg.turn_number)
+                if theme not in themes:
+                    themes.append(theme)
+        return pain_points, themes
 
+    @staticmethod
+    def _previous_turn_text(
+        transcript: ProcessedTranscript, turn_number: int, default: str
+    ) -> str:
+        if 0 < turn_number <= len(transcript.segments):
+            return transcript.segments[turn_number - 1].text
+        return default
+
+    @classmethod
+    def _heuristic_jtbd(
+        cls, participant_segments: list[Any], transcript: ProcessedTranscript
+    ) -> list[JobToBeDone]:
         jtbd_list: list[JobToBeDone] = []
         for idx, seg in enumerate(participant_segments):
             if _JTBD_CUES.search(seg.text):
-                prev_prompt = (
-                    transcript.segments[seg.turn_number - 1].text
-                    if seg.turn_number > 0 and seg.turn_number - 1 < len(transcript.segments)
-                    else "Customer workflow discussion"
+                prev_prompt = cls._previous_turn_text(
+                    transcript, seg.turn_number, "Customer workflow discussion"
                 )
                 jtbd_list.append(
                     JobToBeDone(
@@ -675,8 +680,12 @@ Output JSON array of theme strings:
                         confidence=0.6,
                     )
                 )
+        return jtbd_list
 
-        # Select top participant quotes with timestamp & turn attribution
+    @classmethod
+    def _heuristic_quotes(
+        cls, participant_segments: list[Any], transcript: ProcessedTranscript
+    ) -> list[Quote]:
         ranked_segments = sorted(
             participant_segments,
             key=lambda s: (
@@ -685,14 +694,12 @@ Output JSON array of theme strings:
             ),
             reverse=True,
         )[:4]
-        quotes = [
+        return [
             Quote(
                 text=seg.text,
                 speaker=seg.speaker,
-                context=(
-                    transcript.segments[seg.turn_number - 1].text
-                    if seg.turn_number > 0 and seg.turn_number - 1 < len(transcript.segments)
-                    else "Interview discussion"
+                context=cls._previous_turn_text(
+                    transcript, seg.turn_number, "Interview discussion"
                 ),
                 timestamp=format_timestamp(seg.timestamp),
                 interview_id=transcript.interview_id,
@@ -702,6 +709,23 @@ Output JSON array of theme strings:
             for seg in ranked_segments
         ]
 
+    def _extract_offline_heuristic(
+        self,
+        transcript: ProcessedTranscript,
+        redaction_counts: dict[str, int],
+    ) -> InterviewInsights:
+        """Deterministic offline insight extractor for CLI/local usage without LLM API keys."""
+        participant_segments = [
+            seg
+            for seg in transcript.segments
+            if seg.speaker.strip().lower() not in {"interviewer", "moderator", "researcher", "host"}
+        ] or list(transcript.segments)
+
+        pain_points, themes = self._heuristic_pain_points_and_themes(
+            participant_segments, transcript.interview_id
+        )
+        jtbd_list = self._heuristic_jtbd(participant_segments, transcript)
+        quotes = self._heuristic_quotes(participant_segments, transcript)
         if not themes:
             themes = ["Customer Feedback"]
 

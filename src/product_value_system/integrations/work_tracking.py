@@ -50,6 +50,27 @@ class JiraRunTrigger:
     repo_id: str | None = None
 
 
+def _extract_jira_reporter(fields: dict[str, Any]) -> str:
+    reporter_obj = fields.get("reporter") or {}
+    for key in ("emailAddress", "displayName", "accountId"):
+        val = reporter_obj.get(key)
+        if val:
+            return str(val).strip()
+    return "jira-user"
+
+
+def _extract_jira_scope_labels(labels: tuple[str, ...]) -> tuple[str | None, str | None]:
+    squad_id: str | None = None
+    repo_id: str | None = None
+    for lbl in labels:
+        low = lbl.lower()
+        if low.startswith("squad:"):
+            squad_id = lbl.split(":", 1)[1].strip() or None
+        elif low.startswith("repo:"):
+            repo_id = lbl.split(":", 1)[1].strip() or None
+    return squad_id, repo_id
+
+
 def parse_jira_trigger_event(
     payload: dict[str, Any],
     *,
@@ -66,34 +87,20 @@ def parse_jira_trigger_event(
     if not isinstance(fields, dict):
         return None
 
-    labels_raw = fields.get("labels") or []
-    labels = tuple(str(lbl).strip() for lbl in labels_raw if str(lbl).strip())
+    labels = tuple(str(lbl).strip() for lbl in (fields.get("labels") or []) if str(lbl).strip())
     if trigger_label and trigger_label.lower() not in {lbl.lower() for lbl in labels}:
         return None
 
     issue_key = str(issue.get("key") or "").strip()
     if not issue_key:
         return None
-    project_key = str((fields.get("project") or {}).get("key") or issue_key.split("-")[0]).strip()
+    project_obj = fields.get("project") or {}
+    project_key = str(project_obj.get("key") or issue_key.split("-")[0]).strip()
     summary = str(fields.get("summary") or issue_key).strip()
     desc_raw = fields.get("description")
     description = desc_raw if isinstance(desc_raw, str) else str(desc_raw or "")
-    reporter_obj = fields.get("reporter") or {}
-    reporter = str(
-        reporter_obj.get("emailAddress")
-        or reporter_obj.get("displayName")
-        or reporter_obj.get("accountId")
-        or "jira-user"
-    ).strip()
-
-    squad_id: str | None = None
-    repo_id: str | None = None
-    for lbl in labels:
-        low = lbl.lower()
-        if low.startswith("squad:"):
-            squad_id = lbl.split(":", 1)[1].strip() or None
-        elif low.startswith("repo:"):
-            repo_id = lbl.split(":", 1)[1].strip() or None
+    reporter = _extract_jira_reporter(fields)
+    squad_id, repo_id = _extract_jira_scope_labels(labels)
 
     return JiraRunTrigger(
         issue_key=issue_key,

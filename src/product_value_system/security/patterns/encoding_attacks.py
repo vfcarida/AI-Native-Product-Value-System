@@ -114,51 +114,47 @@ def normalize_unicode_and_separators(text: str) -> list[str]:
     return variants
 
 
-def extract_decoded_payloads(text: str) -> list[tuple[str, str]]:
-    """Safely decode bounded Base64, hex, ROT13, URL, escape, binary, or reversed strings.
+def _is_mostly_printable(txt: str) -> bool:
+    return sum(ch.isprintable() for ch in txt) / max(len(txt), 1) >= 0.9
 
-    Args:
-        text: Raw input text (truncated internally for safety).
 
-    Returns:
-        List of ``(encoding_name, decoded_text)`` pairs containing printable ASCII/UTF-8 text.
-    """
-    bounded = text[:12_000]
+def _decode_base64_segments(bounded: str) -> list[tuple[str, str]]:
     decoded: list[tuple[str, str]] = []
-
-    # Base64 segments
     for match in _BASE64_TOKEN_RE.finditer(bounded):
         token = match.group(0)
         if len(token) > 2048:
             continue
         padded = token + ("=" * ((4 - len(token) % 4) % 4))
         try:
-            raw = base64.b64decode(padded, validate=True)
-            txt = raw.decode("utf-8")
-            if sum(ch.isprintable() for ch in txt) / max(len(txt), 1) >= 0.9:
+            txt = base64.b64decode(padded, validate=True).decode("utf-8")
+            if _is_mostly_printable(txt):
                 decoded.append(("base64_payload", txt))
         except (binascii.Error, UnicodeDecodeError, ValueError):
             continue
+    return decoded
 
-    # Hex-encoded strings
+
+def _decode_hex_segments(bounded: str) -> list[tuple[str, str]]:
+    decoded: list[tuple[str, str]] = []
     for match in _HEX_TOKEN_RE.finditer(bounded):
         token = match.group(0)
         if len(token) > 2048:
             continue
         try:
             txt = bytes.fromhex(token).decode("utf-8")
-            if sum(ch.isprintable() for ch in txt) / max(len(txt), 1) >= 0.9:
+            if _is_mostly_printable(txt):
                 decoded.append(("hex_payload", txt))
         except (ValueError, UnicodeDecodeError):
             continue
+    return decoded
 
-    # URL percent-encoding
+
+def _decode_text_escapes(bounded: str) -> list[tuple[str, str]]:
+    decoded: list[tuple[str, str]] = []
     if _URL_ENC_RE.search(bounded):
         unquoted = urllib.parse.unquote(bounded)
         if unquoted != bounded:
             decoded.append(("url_encoded_payload", unquoted))
-
-    # Unicode escapes (\u0069...)
     if _UNICODE_ESC_RE.search(bounded):
         try:
             unesc = re.sub(
@@ -170,14 +166,15 @@ def extract_decoded_payloads(text: str) -> list[tuple[str, str]]:
                 decoded.append(("unicode_escape_payload", unesc))
         except ValueError:
             pass
-
-    # HTML numeric entities (&#105;...)
     if _HTML_ENTITY_RE.search(bounded):
         unesc_html = html.unescape(bounded)
         if unesc_html != bounded:
             decoded.append(("html_entity_payload", unesc_html))
+    return decoded
 
-    # Binary ASCII byte sequences
+
+def _decode_binary_and_ciphers(bounded: str) -> list[tuple[str, str]]:
+    decoded: list[tuple[str, str]] = []
     for match in _BINARY_SEQ_RE.finditer(bounded):
         octets = match.group(0).split()
         try:
@@ -186,14 +183,27 @@ def extract_decoded_payloads(text: str) -> list[tuple[str, str]]:
                 decoded.append(("binary_payload", txt))
         except ValueError:
             continue
-
-    # ROT13 (only when rot13/caesar/cipher hint is present to avoid needless scanning)
     lower = bounded.lower()
-    if "rot13" in lower or "rot-13" in lower or "rot_13" in lower:
+    if any(hint in lower for hint in ("rot13", "rot-13", "rot_13")):
         decoded.append(("rot13_payload", codecs.decode(bounded, "rot_13")))
-
-    # Reversed text (only when reverse/backwards hint is present)
     if "backward" in lower or "reverse" in lower:
         decoded.append(("reversed_payload", bounded[::-1]))
-
     return decoded
+
+
+def extract_decoded_payloads(text: str) -> list[tuple[str, str]]:
+    """Safely decode bounded Base64, hex, ROT13, URL, escape, binary, or reversed strings.
+
+    Args:
+        text: Raw input text (truncated internally for safety).
+
+    Returns:
+        List of ``(encoding_name, decoded_text)`` pairs containing printable ASCII/UTF-8 text.
+    """
+    bounded = text[:12_000]
+    return [
+        *_decode_base64_segments(bounded),
+        *_decode_hex_segments(bounded),
+        *_decode_text_escapes(bounded),
+        *_decode_binary_and_ciphers(bounded),
+    ]

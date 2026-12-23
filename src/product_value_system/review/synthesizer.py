@@ -93,24 +93,14 @@ class ReviewSynthesizer:
         self.max_high_findings = max_high_findings
         self.llm_judge = llm_judge
 
-    async def synthesize(
-        self,
-        security_result: dict[str, Any] | None = None,
-        performance_result: dict[str, Any] | None = None,
-        maintainability_result: dict[str, Any] | None = None,
-        architecture_result: dict[str, Any] | None = None,
-        *,
-        reviewer_outputs: list[dict[str, Any]] | None = None,
-        specification_id: str | None = None,
-        duration_seconds: float = 0.0,
-        total_cost_usd: float = 0.0,
-    ) -> ReviewResult:
-        """
-        Synthesize independent reviewer outputs into a consolidated ``ReviewResult``.
-
-        Accepts either the 4 standard positional/keyword dicts or an arbitrary
-        ``reviewer_outputs`` list (supporting custom reviewers).
-        """
+    @staticmethod
+    def _collect_reviewer_sources(
+        security_result: dict[str, Any] | None,
+        performance_result: dict[str, Any] | None,
+        maintainability_result: dict[str, Any] | None,
+        architecture_result: dict[str, Any] | None,
+        reviewer_outputs: list[dict[str, Any]] | None,
+    ) -> list[tuple[dict[str, Any], str, FindingCategory]]:
         sources: list[tuple[dict[str, Any], str, FindingCategory]] = []
         named_pairs = [
             (security_result, "security-review-agent", FindingCategory.SECURITY),
@@ -126,11 +116,16 @@ class ReviewSynthesizer:
             if res is not None:
                 sources.append((res, default_name, default_cat))
 
-        if reviewer_outputs:
-            for extra in reviewer_outputs:
-                rev_name = str(extra.get("reviewer", "custom-reviewer"))
-                sources.append((extra, rev_name, FindingCategory.ARCHITECTURE))
+        for extra in reviewer_outputs or []:
+            rev_name = str(extra.get("reviewer", "custom-reviewer"))
+            sources.append((extra, rev_name, FindingCategory.ARCHITECTURE))
+        return sources
 
+    @staticmethod
+    def _extract_findings_and_metadata(
+        sources: list[tuple[dict[str, Any], str, FindingCategory]],
+        specification_id: str | None,
+    ) -> tuple[list[ReviewFinding], list[str], str | None]:
         resolved_spec_id = specification_id
         reviewers_executed: list[str] = []
         all_findings: list[ReviewFinding] = []
@@ -158,49 +153,82 @@ class ReviewSynthesizer:
                             default_category=default_cat,
                         )
                     )
+        return all_findings, reviewers_executed, resolved_spec_id
 
-        # Sort prioritized findings: CRITICAL -> LOW, then category precedence
-        all_findings.sort(
-            key=lambda f: (
-                -f.severity.rank,
-                CATEGORY_PRIORITY.index(f.category)
-                if f.category in CATEGORY_PRIORITY
-                else len(CATEGORY_PRIORITY),
-                f.id,
-            )
+    @staticmethod
+    def _finding_sort_key(finding: ReviewFinding) -> tuple[int, int, str]:
+        cat_idx = (
+            CATEGORY_PRIORITY.index(finding.category)
+            if finding.category in CATEGORY_PRIORITY
+            else len(CATEGORY_PRIORITY)
         )
+        return (-finding.severity.rank, cat_idx, finding.id)
 
-        # Detect and resolve inter-reviewer conflicts
-        raw_conflicts = self._detect_conflicts(all_findings)
-        resolved_conflicts: list[ReviewConflict] = []
-        for pair in raw_conflicts:
-            resolved_conflicts.append(await self._resolve_conflict(pair))
-
+    def _summarize_and_gate(
+        self, all_findings: list[ReviewFinding]
+    ) -> tuple[dict[str, int], str, str, str]:
         summary = {
             "CRITICAL": sum(1 for f in all_findings if f.severity == FindingSeverity.CRITICAL),
             "HIGH": sum(1 for f in all_findings if f.severity == FindingSeverity.HIGH),
             "MEDIUM": sum(1 for f in all_findings if f.severity == FindingSeverity.MEDIUM),
             "LOW": sum(1 for f in all_findings if f.severity == FindingSeverity.LOW),
         }
-
         if summary["CRITICAL"] > 0:
-            gate_decision = "FAIL"
-            gate_reason = f"{summary['CRITICAL']} CRITICAL finding(s) must be resolved"
-            verdict = "REJECTED"
-        elif summary["HIGH"] > self.max_high_findings:
-            gate_decision = "FAIL"
-            gate_reason = (
-                f"{summary['HIGH']} HIGH findings exceed threshold (max {self.max_high_findings})"
+            return (
+                summary,
+                "FAIL",
+                f"{summary['CRITICAL']} CRITICAL finding(s) must be resolved",
+                "REJECTED",
             )
-            verdict = "APPROVED_WITH_CONCERNS"
-        else:
-            gate_decision = "PASS"
-            gate_reason = (
-                "No blocking critical or excessive high findings"
-                if summary["HIGH"] == 0
-                else f"Passed with {summary['HIGH']} HIGH finding(s) tracked for remediation"
+        if summary["HIGH"] > self.max_high_findings:
+            return (
+                summary,
+                "FAIL",
+                f"{summary['HIGH']} HIGH findings exceed threshold (max {self.max_high_findings})",
+                "APPROVED_WITH_CONCERNS",
             )
-            verdict = "APPROVED" if summary["HIGH"] == 0 else "APPROVED_WITH_CONCERNS"
+        if summary["HIGH"] == 0:
+            return summary, "PASS", "No blocking critical or excessive high findings", "APPROVED"
+        return (
+            summary,
+            "PASS",
+            f"Passed with {summary['HIGH']} HIGH finding(s) tracked for remediation",
+            "APPROVED_WITH_CONCERNS",
+        )
+
+    async def synthesize(
+        self,
+        security_result: dict[str, Any] | None = None,
+        performance_result: dict[str, Any] | None = None,
+        maintainability_result: dict[str, Any] | None = None,
+        architecture_result: dict[str, Any] | None = None,
+        *,
+        reviewer_outputs: list[dict[str, Any]] | None = None,
+        specification_id: str | None = None,
+        duration_seconds: float = 0.0,
+        total_cost_usd: float = 0.0,
+    ) -> ReviewResult:
+        """
+        Synthesize independent reviewer outputs into a consolidated ``ReviewResult``.
+
+        Accepts either the 4 standard positional/keyword dicts or an arbitrary
+        ``reviewer_outputs`` list (supporting custom reviewers).
+        """
+        sources = self._collect_reviewer_sources(
+            security_result,
+            performance_result,
+            maintainability_result,
+            architecture_result,
+            reviewer_outputs,
+        )
+        all_findings, reviewers_executed, resolved_spec_id = (
+            self._extract_findings_and_metadata(sources, specification_id)
+        )
+        all_findings.sort(key=self._finding_sort_key)
+
+        raw_conflicts = self._detect_conflicts(all_findings)
+        resolved_conflicts = [await self._resolve_conflict(pair) for pair in raw_conflicts]
+        summary, gate_decision, gate_reason, verdict = self._summarize_and_gate(all_findings)
 
         return ReviewResult(
             review_id=f"review-{uuid4().hex[:8]}",

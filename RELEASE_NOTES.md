@@ -1,3 +1,19 @@
+# Release Notes: v6.4.0 (Wave 23 — Zero Grade-E Debt, PG16 30-Table RLS & Day-2 Operations Verification Kit)
+
+**Date**: 2026-12-23  
+**Status**: v6.4.0 Zero-Grade-E Hardened AI-Native Product & IDP Platform (0 Grade-E Functions, Max CC <= 25 + Live 30-Table PostgreSQL 16 RLS + Grafana v6.4 Dashboard + Automated Day-2 Ops Verification Kit)
+
+## Highlights Since v6.3.0 (Wave 23)
+
+1. **Zero Grade-E Architectural Debt Across 5,917 Functions**:
+   - Refactored all 20 highest-complexity modules (`CC 26–34 → <= 15`), eliminating every Grade-E function (`CC >= 31`) across `src/product_value_system/`, cutting `max_cc` from `34` to `25`, and shrinking `complex(>15)` functions from `114` to `81` (`-28.9%` in Wave 23, `-42.6%` since v5.9.0) with 1,225+ targeted unit/integration tests passing.
+2. **PostgreSQL 16 + pgvector Live 30-Table RLS Parity (`001 → 016`)**:
+   - Extended `tests/integration/test_postgres_rls_live.py` (`NOBYPASSRLS` non-superuser role) and `.github/workflows/ci.yml` (`alembic current | grep -q "9a0123456789"`) to verify kernel-level multi-tenant isolation across all **30 RLS tables** including Wave 17–19 (`skill_tiles`, `skill_eval_runs`, `fabric_missions`, `shadow_parity_runs`, `fabric_retrospective_proposals`, `sre_incident_runs`).
+3. **Day-2 Operations Verification Kit & Grafana AI Fabric v6.4 Dashboard**:
+   - Shipped `deploy/monitoring/grafana-ai-fabric-v6-dashboard.json` (12 panels across Nested Loops, Shadow Parity, Rule Compiler Lift, Autonomous SRE MTTR, Multi-Harness FinOps, ChatOps HITL, and RLS health) and `scripts/day2-ops-verify.py` (wired into CI, including a live AES-256-GCM DR GameDay backup/restore verification drill).
+
+---
+
 # Release Notes: v6.3.0 (Wave 22 — Full 27-Page Global i18n, Zero-Warning Standalone Server & WCAG UX Polish)
 
 **Date**: 2026-12-23  

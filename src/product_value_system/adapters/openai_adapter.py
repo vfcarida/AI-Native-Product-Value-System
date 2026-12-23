@@ -125,6 +125,77 @@ class OpenAIModelAdapter:
         """Return underlying HTTP client."""
         return self._client
 
+    async def _maybe_get_cached(
+        self,
+        *,
+        should_cache: bool,
+        messages: list[Message | dict[str, Any]],
+        model_name: str,
+        temperature: float,
+        max_tokens: int | None,
+        tools: list[Tool | dict[str, Any]] | None,
+    ) -> ModelResponse | None:
+        if not should_cache or self.cache is None:
+            return None
+        from product_value_system.caching.prompt_cache import deserialize_model_response
+
+        cached = await self.cache.get(
+            messages=messages,
+            model=model_name,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            tools=tools,
+        )
+        if cached is not None:
+            logger.info("PromptCache hit for OpenAI model %s", model_name)
+            return deserialize_model_response(cached)
+        return None
+
+    async def _maybe_set_cached(
+        self,
+        *,
+        should_cache: bool,
+        messages: list[Message | dict[str, Any]],
+        model_name: str,
+        temperature: float,
+        max_tokens: int | None,
+        tools: list[Tool | dict[str, Any]] | None,
+        model_response: ModelResponse,
+    ) -> None:
+        if not should_cache or self.cache is None:
+            return
+        from product_value_system.caching.prompt_cache import serialize_model_response
+
+        await self.cache.set(
+            messages=messages,
+            model=model_name,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            response=serialize_model_response(model_response),
+            tools=tools,
+        )
+
+    async def _handle_rate_limit_or_error(
+        self, response: httpx.Response, *, attempt: int, max_attempts: int, is_stream: bool = False
+    ) -> bool:
+        """Handle 429/4xx/5xx responses; returns True to retry or raises."""
+        if response.status_code == 429:
+            retry_after = float(response.headers.get("Retry-After", 5))
+            if attempt < max_attempts - 1:
+                await asyncio.sleep(retry_after)
+                return True
+            raise RateLimitError(retry_after)
+        if response.status_code >= 400:
+            raw_err = (
+                (await response.aread()).decode("utf-8", errors="replace")
+                if is_stream
+                else response.text
+            )
+            safe_text = self._secret_detector.redact_secrets(raw_err)
+            prefix = "OpenAI API error" if is_stream else "API error"
+            raise ModelError(f"{prefix}: {response.status_code} {safe_text}")
+        return False
+
     async def invoke(
         self,
         messages: list[Message | dict[str, Any]],
@@ -157,52 +228,36 @@ class OpenAIModelAdapter:
             and flag_res.enable_caching
             and temperature < self.cache_max_temperature
         )
-        if should_cache and self.cache is not None:
-            from product_value_system.caching.prompt_cache import deserialize_model_response
-
-            cached = await self.cache.get(
-                messages=messages,
-                model=model_name,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                tools=tools,
-            )
-            if cached is not None:
-                logger.info("PromptCache hit for OpenAI model %s", model_name)
-                return deserialize_model_response(cached)
+        cached_resp = await self._maybe_get_cached(
+            should_cache=should_cache,
+            messages=messages,
+            model_name=model_name,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            tools=tools,
+        )
+        if cached_resp is not None:
+            return cached_resp
 
         payload = self._build_payload(messages, tools, temperature, max_tokens, **kwargs)
-
         for attempt in range(max_attempts):
             try:
                 response = await self._client.post("/chat/completions", json=payload)
-
-                if response.status_code == 429:
-                    retry_after = float(response.headers.get("Retry-After", 5))
-                    if attempt < max_attempts - 1:
-                        await asyncio.sleep(retry_after)
-                        continue
-                    raise RateLimitError(retry_after)
-
-                if response.status_code >= 400:
-                    safe_text = self._secret_detector.redact_secrets(response.text)
-                    raise ModelError(f"API error: {response.status_code} {safe_text}")
-
-                data: dict[str, Any] = response.json()
-                model_response = self._parse_response(data)
-                if should_cache and self.cache is not None:
-                    from product_value_system.caching.prompt_cache import serialize_model_response
-
-                    await self.cache.set(
-                        messages=messages,
-                        model=model_name,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        response=serialize_model_response(model_response),
-                        tools=tools,
-                    )
+                if await self._handle_rate_limit_or_error(
+                    response, attempt=attempt, max_attempts=max_attempts
+                ):
+                    continue
+                model_response = self._parse_response(response.json())
+                await self._maybe_set_cached(
+                    should_cache=should_cache,
+                    messages=messages,
+                    model_name=model_name,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    tools=tools,
+                    model_response=model_response,
+                )
                 return model_response
-
             except httpx.RequestError as e:
                 if attempt < max_attempts - 1:
                     await asyncio.sleep(2**attempt)
@@ -210,6 +265,107 @@ class OpenAIModelAdapter:
                 raise NetworkError(f"Request failed: {e}") from e
 
         raise ModelError("Max retries exceeded")
+
+    @staticmethod
+    def _parse_stream_usage(data: dict[str, Any]) -> ModelUsage | None:
+        usage_data = data.get("usage")
+        if not isinstance(usage_data, dict):
+            return None
+        prompt_tokens = int(usage_data.get("prompt_tokens", 0))
+        completion_tokens = int(usage_data.get("completion_tokens", 0))
+        total_tokens = int(usage_data.get("total_tokens", prompt_tokens + completion_tokens))
+        return ModelUsage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+        )
+
+    @staticmethod
+    def _decode_sse_data(raw_line: str) -> tuple[bool, dict[str, Any] | None]:
+        """Parse one SSE line; returns ``(is_done, json_payload_or_none)``."""
+        line = raw_line.strip()
+        if not line or line.startswith(":"):
+            return False, None
+        if line == "data: [DONE]":
+            return True, None
+        if not line.startswith("data: "):
+            return False, None
+        try:
+            return False, json.loads(line[6:])
+        except json.JSONDecodeError:
+            logger.warning("Skipping malformed OpenAI SSE JSON payload")
+            return False, None
+
+    @staticmethod
+    def _chunk_from_sse_payload(
+        data: dict[str, Any],
+        accumulated_usage: ModelUsage | None,
+        finish_reason: str | None,
+        yielded_final: bool,
+    ) -> tuple[ModelChunk | None, str | None, bool]:
+        choices = data.get("choices", [])
+        if not choices:
+            if accumulated_usage is not None and not yielded_final:
+                return (
+                    ModelChunk(
+                        delta="",
+                        finish_reason=finish_reason or "stop",
+                        usage=accumulated_usage,
+                    ),
+                    finish_reason,
+                    True,
+                )
+            return None, finish_reason, yielded_final
+
+        choice = choices[0]
+        content_delta = str(choice.get("delta", {}).get("content") or "")
+        chunk_finish = choice.get("finish_reason")
+        next_finish = str(chunk_finish) if chunk_finish else finish_reason
+        if not (content_delta or chunk_finish):
+            return None, next_finish, yielded_final
+        return (
+            ModelChunk(
+                delta=content_delta,
+                finish_reason=next_finish if chunk_finish else None,
+                usage=accumulated_usage if chunk_finish else None,
+            ),
+            next_finish,
+            bool(chunk_finish) or yielded_final,
+        )
+
+    async def _consume_sse_lines(
+        self,
+        response: httpx.Response,
+    ) -> AsyncIterator[ModelChunk]:
+        accumulated_usage: ModelUsage | None = None
+        finish_reason: str | None = None
+        yielded_any = False
+        yielded_final = False
+        async for raw_line in response.aiter_lines():
+            is_done, data = self._decode_sse_data(raw_line)
+            if is_done:
+                break
+            if data is None:
+                continue
+            parsed_usage = self._parse_stream_usage(data)
+            if parsed_usage is not None:
+                accumulated_usage = parsed_usage
+            chunk, finish_reason, yielded_final = self._chunk_from_sse_payload(
+                data, accumulated_usage, finish_reason, yielded_final
+            )
+            if chunk is not None:
+                yielded_any = True
+                yield chunk
+
+        if not yielded_final and (yielded_any or accumulated_usage is not None):
+            final_usage = accumulated_usage or ModelUsage(
+                prompt_tokens=0, completion_tokens=0, total_tokens=0
+            )
+            yield ModelChunk(
+                delta="",
+                finish_reason=finish_reason or "stop",
+                usage=final_usage,
+            )
 
     async def stream(
         self,
@@ -219,128 +375,70 @@ class OpenAIModelAdapter:
         max_tokens: int | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ModelChunk]:
-        """
-        Stream model response with real Server-Sent Events parsing.
-
-        This method provides true streaming with incremental token delivery.
-        Content arrives in chunks (typically word-by-word), improving
-        perceived responsiveness.
-
-        Example::
-
-            async for chunk in adapter.stream(messages):
-                print(chunk.delta, end="", flush=True)
-            print(f"\\nUsage: {chunk.usage}")
-
-        Note:
-            Final chunk contains usage statistics and finish_reason.
-
-        Raises:
-            RateLimitError: Rate limit exceeded (HTTP 429)
-            ModelError: API error or stream error
-            NetworkError: Connection dropped before or during streaming
-        """
+        """Stream model response with real Server-Sent Events parsing."""
         payload = self._build_payload(messages, tools, temperature, max_tokens, **kwargs)
         payload["stream"] = True
-
-        accumulated_usage: ModelUsage | None = None
-        finish_reason: str | None = None
         yielded_any = False
-        yielded_final = False
 
         for attempt in range(self.max_retries):
             try:
                 async with self._client.stream(
                     "POST", "/chat/completions", json=payload
                 ) as response:
-                    if response.status_code == 429:
-                        retry_after = float(response.headers.get("Retry-After", 5))
-                        if attempt < self.max_retries - 1:
-                            await asyncio.sleep(retry_after)
-                            continue
-                        raise RateLimitError(retry_after)
-
-                    if response.status_code >= 400:
-                        error_bytes = await response.aread()
-                        safe_error = self._secret_detector.redact_secrets(
-                            error_bytes.decode("utf-8", errors="replace")
-                        )
-                        raise ModelError(f"OpenAI API error: {response.status_code} {safe_error}")
-
-                    async for raw_line in response.aiter_lines():
-                        line = raw_line.strip()
-                        if not line or line.startswith(":"):
-                            continue
-
-                        if line == "data: [DONE]":
-                            break
-
-                        if not line.startswith("data: "):
-                            continue
-
-                        data_str = line[6:]
-                        try:
-                            data: dict[str, Any] = json.loads(data_str)
-                        except json.JSONDecodeError:
-                            logger.warning("Skipping malformed OpenAI SSE JSON payload")
-                            continue
-
-                        usage_data = data.get("usage")
-                        if isinstance(usage_data, dict):
-                            prompt_tokens = int(usage_data.get("prompt_tokens", 0))
-                            completion_tokens = int(usage_data.get("completion_tokens", 0))
-                            total_tokens = int(
-                                usage_data.get("total_tokens", prompt_tokens + completion_tokens)
-                            )
-                            accumulated_usage = ModelUsage(
-                                prompt_tokens=prompt_tokens,
-                                completion_tokens=completion_tokens,
-                                total_tokens=total_tokens,
-                            )
-
-                        choices = data.get("choices", [])
-                        if not choices:
-                            if accumulated_usage is not None and not yielded_final:
-                                yielded_any = True
-                                yielded_final = True
-                                yield ModelChunk(
-                                    delta="",
-                                    finish_reason=finish_reason or "stop",
-                                    usage=accumulated_usage,
-                                )
-                            continue
-
-                        choice = choices[0]
-                        delta = choice.get("delta", {})
-                        content_delta = str(delta.get("content") or "")
-                        chunk_finish = choice.get("finish_reason")
-                        if chunk_finish:
-                            finish_reason = str(chunk_finish)
-
-                        if content_delta or chunk_finish:
-                            yielded_any = True
-                            if chunk_finish:
-                                yielded_final = True
-                            yield ModelChunk(
-                                delta=content_delta,
-                                finish_reason=finish_reason if chunk_finish else None,
-                                usage=accumulated_usage if chunk_finish else None,
-                            )
-
-                if not yielded_final and (yielded_any or accumulated_usage is not None):
-                    yield ModelChunk(
-                        delta="",
-                        finish_reason=finish_reason or "stop",
-                        usage=accumulated_usage
-                        or ModelUsage(prompt_tokens=0, completion_tokens=0, total_tokens=0),
-                    )
+                    if await self._handle_rate_limit_or_error(
+                        response, attempt=attempt, max_attempts=self.max_retries, is_stream=True
+                    ):
+                        continue
+                    async for chunk in self._consume_sse_lines(response):
+                        yielded_any = True
+                        yield chunk
                 return
-
             except httpx.RequestError as exc:
                 if not yielded_any and attempt < self.max_retries - 1:
                     await asyncio.sleep(2**attempt)
                     continue
                 raise NetworkError(f"Stream connection failed: {exc}") from exc
+
+    @staticmethod
+    def _format_messages_for_payload(
+        messages: list[Message | dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        formatted: list[dict[str, Any]] = []
+        cached_segments: list[str] = []
+        for msg in messages:
+            if isinstance(msg, Message):
+                formatted.append({"role": msg.role.value, "content": msg.content})
+                if msg.cache_control:
+                    cached_segments.append(f"{msg.role.value}:{msg.content}")
+            elif isinstance(msg, dict):
+                role_val = msg.get("role", "user")
+                role_str = role_val.value if isinstance(role_val, Role) else str(role_val)
+                content_str = str(msg.get("content", ""))
+                formatted.append({"role": role_str, "content": content_str})
+                if msg.get("cache_control"):
+                    cached_segments.append(f"{role_str}:{content_str}")
+            else:
+                raise ValueError(f"Unsupported message type: {type(msg)}")
+        return formatted, cached_segments
+
+    @staticmethod
+    def _format_tools_for_payload(tools: list[Tool | dict[str, Any]]) -> list[dict[str, Any]]:
+        formatted_tools: list[dict[str, Any]] = []
+        for tool in tools:
+            if isinstance(tool, Tool):
+                formatted_tools.append(
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": tool.name,
+                            "description": tool.description,
+                            "parameters": tool.parameters,
+                        },
+                    }
+                )
+            elif isinstance(tool, dict):
+                formatted_tools.append(tool)
+        return formatted_tools
 
     def _build_payload(
         self,
@@ -355,68 +453,28 @@ class OpenAIModelAdapter:
 
         response_schema = kwargs.pop("response_schema", None)
         prompt_cache_key = kwargs.pop("prompt_cache_key", None)
-
-        formatted_messages: list[dict[str, Any]] = []
-        cached_segments: list[str] = []
-        for msg in messages:
-            if isinstance(msg, Message):
-                formatted_messages.append({"role": msg.role.value, "content": msg.content})
-                if msg.cache_control:
-                    cached_segments.append(f"{msg.role.value}:{msg.content}")
-            elif isinstance(msg, dict):
-                role_val = msg.get("role", "user")
-                role_str = role_val.value if isinstance(role_val, Role) else str(role_val)
-                content_str = str(msg.get("content", ""))
-                formatted_messages.append({"role": role_str, "content": content_str})
-                if msg.get("cache_control"):
-                    cached_segments.append(f"{role_str}:{content_str}")
-            else:
-                raise ValueError(f"Unsupported message type: {type(msg)}")
+        formatted_messages, cached_segments = self._format_messages_for_payload(messages)
 
         payload: dict[str, Any] = {
             "model": kwargs.pop("model", self.model),
             "messages": formatted_messages,
             "temperature": temperature,
         }
-
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
-
         if response_schema is not None and "response_format" not in kwargs:
             schema_name, json_schema = self._normalize_response_schema(response_schema)
             payload["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {
-                    "name": schema_name,
-                    "strict": True,
-                    "schema": json_schema,
-                },
+                "json_schema": {"name": schema_name, "strict": True, "schema": json_schema},
             }
-
         if prompt_cache_key:
             payload["prompt_cache_key"] = str(prompt_cache_key)
         elif cached_segments:
             prefix_hash = hashlib.sha256("\n".join(cached_segments).encode("utf-8")).hexdigest()
             payload["prompt_cache_key"] = f"pvs-cache-{prefix_hash[:16]}"
-
         if tools:
-            formatted_tools: list[dict[str, Any]] = []
-            for tool in tools:
-                if isinstance(tool, Tool):
-                    formatted_tools.append(
-                        {
-                            "type": "function",
-                            "function": {
-                                "name": tool.name,
-                                "description": tool.description,
-                                "parameters": tool.parameters,
-                            },
-                        }
-                    )
-                elif isinstance(tool, dict):
-                    formatted_tools.append(tool)
-            payload["tools"] = formatted_tools
-
+            payload["tools"] = self._format_tools_for_payload(tools)
         payload.update(kwargs)
         return payload
 
