@@ -25,8 +25,8 @@ from typing import Any
 
 import yaml
 
-EXPECTED_ALEMBIC_HEAD = "9a0123456789"
-EXPECTED_RLS_TABLE_COUNT = 30
+EXPECTED_ALEMBIC_HEAD = "ab1234567890"
+EXPECTED_RLS_TABLE_COUNT = 51
 REQUIRED_K6_SCRIPTS: tuple[str, ...] = (
     "k6-common.js",
     "k6-greenfield.js",
@@ -211,11 +211,11 @@ def _extract_alembic_revisions(versions_dir: Path) -> tuple[dict[str, str | None
         if "ENABLE ROW LEVEL SECURITY" in text:
             for block in rls_tuple_re.findall(text):
                 rls_tables.extend(tbl_re.findall(block))
-    return chain, rls_tables
+    return chain, list(dict.fromkeys(rls_tables))
 
 
 def check_postgres16_alembic_rls_parity(repo_root: Path) -> CheckResult:
-    """Verify linear Alembic chain 000->016, head revision, and 30-table RLS test parity."""
+    """Verify linear Alembic chain 000->017, head revision, and 51-table FORCE RLS parity."""
     versions_dir = repo_root / "alembic" / "versions"
     chain, rls_tables = _extract_alembic_revisions(versions_dir)
     parents = {p for p in chain.values() if p is not None}

@@ -290,7 +290,7 @@ jobs:
           DATABASE_URL: postgresql://pvs@localhost:5432/pvs_test
         run: |
           alembic upgrade head
-          alembic current | grep -q "9a0123456789"
+          alembic current | grep -q "ab1234567890"
 
       - name: Run OpenAPI Contract, Real PostgreSQL 16 RLS, OWASP Red-Team & Governance Gates
         env:

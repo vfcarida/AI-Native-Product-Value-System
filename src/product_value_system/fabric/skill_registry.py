@@ -1052,80 +1052,28 @@ class SQLiteSkillRegistryStore:
 
 
 class PostgresSkillRegistryStore:
-    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store for Skill Registry (Wave 17)."""
+    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store on shared ``asyncpg`` pool."""
 
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 5) -> None:
-        self._dsn = dsn
-        self._min_size = min_size
-        self._max_size = max_size
-        self._pool: Any = None
+    def __init__(self, database: Any, *, min_size: int = 1, max_size: int = 5) -> None:
+        if isinstance(database, str):
+            from product_value_system.persistence.postgres import PostgresDatabase
+
+            self._db: Any = PostgresDatabase(database, min_size=min_size, max_size=max_size)
+            self._owns_db = True
+        else:
+            self._db = database
+            self._owns_db = False
         self._seed_locks: dict[str, asyncio.Lock] = {}
 
     async def initialize(self) -> None:
-        """Open psycopg async connection pool and ensure schema exists."""
-        from psycopg_pool import AsyncConnectionPool
-
-        self._pool = AsyncConnectionPool(
-            self._dsn, min_size=self._min_size, max_size=self._max_size, open=False
-        )
-        await self._pool.open()
-        async with self._pool.connection() as conn:
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS skill_tiles (
-                    tile_id TEXT PRIMARY KEY,
-                    tenant_id TEXT NOT NULL,
-                    name TEXT NOT NULL,
-                    version TEXT NOT NULL,
-                    kind TEXT NOT NULL,
-                    description TEXT NOT NULL,
-                    instructions TEXT NOT NULL,
-                    paths_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    triggers_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    dependencies_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    tags_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    author TEXT NOT NULL,
-                    sha256 TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    lint_score INTEGER NOT NULL DEFAULT 0,
-                    security_clean BOOLEAN NOT NULL DEFAULT TRUE,
-                    last_eval_delta_pct DOUBLE PRECISION,
-                    activation_count INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS skill_eval_runs (
-                    eval_id TEXT PRIMARY KEY,
-                    tenant_id TEXT NOT NULL,
-                    tile_id TEXT NOT NULL,
-                    tile_name TEXT NOT NULL,
-                    tile_version TEXT NOT NULL,
-                    baseline_pass_rate DOUBLE PRECISION NOT NULL,
-                    with_skill_pass_rate DOUBLE PRECISION NOT NULL,
-                    delta_success_pct DOUBLE PRECISION NOT NULL,
-                    baseline_avg_tokens INTEGER NOT NULL,
-                    with_skill_avg_tokens INTEGER NOT NULL,
-                    delta_tokens INTEGER NOT NULL,
-                    baseline_avg_turns DOUBLE PRECISION NOT NULL,
-                    with_skill_avg_turns DOUBLE PRECISION NOT NULL,
-                    delta_turns DOUBLE PRECISION NOT NULL,
-                    verdict TEXT NOT NULL,
-                    scenarios_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    evaluated_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.commit()
+        """Connect owned ``PostgresDatabase`` pool if instantiated from a raw DSN."""
+        if self._owns_db:
+            await self._db.connect()
 
     async def close(self) -> None:
-        """Close the PostgreSQL connection pool gracefully."""
-        if self._pool is not None:
-            await self._pool.close()
-            self._pool = None
+        """Close owned ``PostgresDatabase`` pool; shared lifespan pools stay open."""
+        if self._owns_db:
+            await self._db.close()
 
     @staticmethod
     def _decode_json_list(val: Any) -> list[Any]:
@@ -1136,49 +1084,53 @@ class PostgresSkillRegistryStore:
             return parsed if isinstance(parsed, list) else []
         return []
 
-    def _row_to_tile(self, row: tuple[Any, ...]) -> SkillTileRecord:
+    def _row_to_tile(self, row: Any) -> SkillTileRecord:
         return SkillTileRecord(
-            tile_id=str(row[0]),
-            tenant_id=str(row[1]),
-            name=str(row[2]),
-            version=str(row[3]),
-            kind=str(row[4]),
-            description=str(row[5]),
-            instructions=str(row[6]),
-            paths=self._decode_json_list(row[7]),
-            triggers=self._decode_json_list(row[8]),
-            dependencies=self._decode_json_list(row[9]),
-            tags=self._decode_json_list(row[10]),
-            author=str(row[11]),
-            sha256=str(row[12]),
-            status=str(row[13]),
-            lint_score=int(row[14]),
-            security_clean=bool(row[15]),
-            last_eval_delta_pct=float(row[16]) if row[16] is not None else None,
-            activation_count=int(row[17]),
-            created_at=str(row[18]),
-            updated_at=str(row[19]),
+            tile_id=str(row["tile_id"]),
+            tenant_id=str(row["tenant_id"]),
+            name=str(row["name"]),
+            version=str(row["version"]),
+            kind=str(row["kind"]),
+            description=str(row["description"]),
+            instructions=str(row["instructions"]),
+            paths=self._decode_json_list(row["paths_json"]),
+            triggers=self._decode_json_list(row["triggers_json"]),
+            dependencies=self._decode_json_list(row["dependencies_json"]),
+            tags=self._decode_json_list(row["tags_json"]),
+            author=str(row["author"]),
+            sha256=str(row["sha256"]),
+            status=str(row["status"]),
+            lint_score=int(row["lint_score"]),
+            security_clean=bool(row["security_clean"]),
+            last_eval_delta_pct=(
+                float(row["last_eval_delta_pct"])
+                if row["last_eval_delta_pct"] is not None
+                else None
+            ),
+            activation_count=int(row["activation_count"]),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
         )
 
-    def _row_to_eval(self, row: tuple[Any, ...]) -> SkillEvalRunRecord:
+    def _row_to_eval(self, row: Any) -> SkillEvalRunRecord:
         return SkillEvalRunRecord(
-            eval_id=str(row[0]),
-            tenant_id=str(row[1]),
-            tile_id=str(row[2]),
-            tile_name=str(row[3]),
-            tile_version=str(row[4]),
-            baseline_pass_rate=float(row[5]),
-            with_skill_pass_rate=float(row[6]),
-            delta_success_pct=float(row[7]),
-            baseline_avg_tokens=int(row[8]),
-            with_skill_avg_tokens=int(row[9]),
-            delta_tokens=int(row[10]),
-            baseline_avg_turns=float(row[11]),
-            with_skill_avg_turns=float(row[12]),
-            delta_turns=float(row[13]),
-            verdict=str(row[14]),
-            scenarios=self._decode_json_list(row[15]),
-            evaluated_at=str(row[16]),
+            eval_id=str(row["eval_id"]),
+            tenant_id=str(row["tenant_id"]),
+            tile_id=str(row["tile_id"]),
+            tile_name=str(row["tile_name"]),
+            tile_version=str(row["tile_version"]),
+            baseline_pass_rate=float(row["baseline_pass_rate"]),
+            with_skill_pass_rate=float(row["with_skill_pass_rate"]),
+            delta_success_pct=float(row["delta_success_pct"]),
+            baseline_avg_tokens=int(row["baseline_avg_tokens"]),
+            with_skill_avg_tokens=int(row["with_skill_avg_tokens"]),
+            delta_tokens=int(row["delta_tokens"]),
+            baseline_avg_turns=float(row["baseline_avg_turns"]),
+            with_skill_avg_turns=float(row["with_skill_avg_turns"]),
+            delta_turns=float(row["delta_turns"]),
+            verdict=str(row["verdict"]),
+            scenarios=self._decode_json_list(row["scenarios_json"]),
+            evaluated_at=str(row["evaluated_at"]),
         )
 
     async def ensure_seeded(self, tenant_id: str) -> bool:
@@ -1195,55 +1147,49 @@ class PostgresSkillRegistryStore:
         """Insert or update a tenant-scoped Skill Tile in PostgreSQL under RLS."""
         tile.updated_at = now_iso()
         tile.sha256 = compute_tile_sha256(tile.name, tile.version, tile.kind, tile.instructions)
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tile.tenant_id,)
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO skill_tiles (
-                        tile_id, tenant_id, name, version, kind, description, instructions,
-                        paths_json, triggers_json, dependencies_json, tags_json, author, sha256,
-                        status, lint_score, security_clean, last_eval_delta_pct,
-                        activation_count, created_at, updated_at
-                    ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb,
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s
-                    )
-                    ON CONFLICT(tile_id) DO UPDATE SET
-                        name=EXCLUDED.name, version=EXCLUDED.version, kind=EXCLUDED.kind,
-                        description=EXCLUDED.description, instructions=EXCLUDED.instructions,
-                        paths_json=EXCLUDED.paths_json, triggers_json=EXCLUDED.triggers_json,
-                        dependencies_json=EXCLUDED.dependencies_json, tags_json=EXCLUDED.tags_json,
-                        author=EXCLUDED.author, sha256=EXCLUDED.sha256, status=EXCLUDED.status,
-                        lint_score=EXCLUDED.lint_score, security_clean=EXCLUDED.security_clean,
-                        last_eval_delta_pct=EXCLUDED.last_eval_delta_pct,
-                        activation_count=EXCLUDED.activation_count, updated_at=EXCLUDED.updated_at
-                    """,
-                    (
-                        tile.tile_id,
-                        tile.tenant_id,
-                        tile.name,
-                        tile.version,
-                        tile.kind,
-                        tile.description,
-                        tile.instructions,
-                        json.dumps(tile.paths),
-                        json.dumps(tile.triggers),
-                        json.dumps(tile.dependencies),
-                        json.dumps(tile.tags),
-                        tile.author,
-                        tile.sha256,
-                        tile.status,
-                        tile.lint_score,
-                        tile.security_clean,
-                        tile.last_eval_delta_pct,
-                        tile.activation_count,
-                        tile.created_at,
-                        tile.updated_at,
-                    ),
-                )
+        await self._db.execute_for_tenant(
+            tile.tenant_id,
+            """
+            INSERT INTO skill_tiles (
+                tile_id, tenant_id, name, version, kind, description, instructions,
+                paths_json, triggers_json, dependencies_json, tags_json, author, sha256,
+                status, lint_score, security_clean, last_eval_delta_pct,
+                activation_count, created_at, updated_at
+            ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                $12, $13, $14, $15, $16, $17, $18, $19, $20
+            )
+            ON CONFLICT(tile_id) DO UPDATE SET
+                name=EXCLUDED.name, version=EXCLUDED.version, kind=EXCLUDED.kind,
+                description=EXCLUDED.description, instructions=EXCLUDED.instructions,
+                paths_json=EXCLUDED.paths_json, triggers_json=EXCLUDED.triggers_json,
+                dependencies_json=EXCLUDED.dependencies_json, tags_json=EXCLUDED.tags_json,
+                author=EXCLUDED.author, sha256=EXCLUDED.sha256, status=EXCLUDED.status,
+                lint_score=EXCLUDED.lint_score, security_clean=EXCLUDED.security_clean,
+                last_eval_delta_pct=EXCLUDED.last_eval_delta_pct,
+                activation_count=EXCLUDED.activation_count, updated_at=EXCLUDED.updated_at
+            """,
+            tile.tile_id,
+            tile.tenant_id,
+            tile.name,
+            tile.version,
+            tile.kind,
+            tile.description,
+            tile.instructions,
+            json.dumps(tile.paths),
+            json.dumps(tile.triggers),
+            json.dumps(tile.dependencies),
+            json.dumps(tile.tags),
+            tile.author,
+            tile.sha256,
+            tile.status,
+            tile.lint_score,
+            tile.security_clean,
+            tile.last_eval_delta_pct,
+            tile.activation_count,
+            tile.created_at,
+            tile.updated_at,
+        )
         return tile
 
     async def list_tiles(
@@ -1255,16 +1201,11 @@ class PostgresSkillRegistryStore:
         query: str = "",
     ) -> list[SkillTileRecord]:
         """List tenant-scoped Context Tiles from PostgreSQL under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT * FROM skill_tiles WHERE tenant_id = %s ORDER BY name ASC",
-                    (tenant_id,),
-                )
-                rows = await cur.fetchall()
+        rows = await self._db.fetch_for_tenant(
+            tenant_id,
+            "SELECT * FROM skill_tiles WHERE tenant_id = $1 ORDER BY name ASC",
+            tenant_id,
+        )
         tiles = [self._row_to_tile(r) for r in rows]
         if kind:
             tiles = [t for t in tiles if t.kind == kind]
@@ -1283,120 +1224,104 @@ class PostgresSkillRegistryStore:
 
     async def get_tile(self, tile_id: str, *, tenant_id: str) -> SkillTileRecord | None:
         """Fetch a single Context Tile under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT * FROM skill_tiles "
-                    "WHERE tenant_id = %s AND (tile_id = %s OR name = %s)",
-                    (tenant_id, tile_id, tile_id),
-                )
-                row = await cur.fetchone()
+        row = await self._db.fetchrow_for_tenant(
+            tenant_id,
+            "SELECT * FROM skill_tiles WHERE tenant_id = $1 AND (tile_id = $2 OR name = $2)",
+            tenant_id,
+            tile_id,
+        )
         return self._row_to_tile(row) if row is not None else None
 
     async def delete_tile(self, tile_id: str, *, tenant_id: str) -> bool:
         """Delete a Context Tile under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "DELETE FROM skill_tiles WHERE tenant_id = %s AND tile_id = %s",
-                    (tenant_id, tile_id),
-                )
-                return bool(cur.rowcount and cur.rowcount > 0)
+        res = str(
+            await self._db.execute_for_tenant(
+                tenant_id,
+                "DELETE FROM skill_tiles WHERE tenant_id = $1 AND tile_id = $2",
+                tenant_id,
+                tile_id,
+            )
+        )
+        return not res.endswith(" 0")
 
     async def increment_activation(self, tile_id: str, *, tenant_id: str) -> int:
         """Increment activation counter under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    """
-                    UPDATE skill_tiles
-                    SET activation_count = activation_count + 1, updated_at = %s
-                    WHERE tenant_id = %s AND tile_id = %s
-                    RETURNING activation_count
-                    """,
-                    (now_iso(), tenant_id, tile_id),
-                )
-                row = await cur.fetchone()
-                return int(row[0]) if row is not None else 0
+        row = await self._db.fetchrow_for_tenant(
+            tenant_id,
+            """
+            UPDATE skill_tiles
+            SET activation_count = activation_count + 1, updated_at = $1
+            WHERE tenant_id = $2 AND tile_id = $3
+            RETURNING activation_count
+            """,
+            now_iso(),
+            tenant_id,
+            tile_id,
+        )
+        return int(row["activation_count"]) if row is not None else 0
 
     async def record_eval_run(self, run: SkillEvalRunRecord) -> SkillEvalRunRecord:
         """Persist an empirical skill evaluation run under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (run.tenant_id,)
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO skill_eval_runs (
-                        eval_id, tenant_id, tile_id, tile_name, tile_version,
-                        baseline_pass_rate, with_skill_pass_rate, delta_success_pct,
-                        baseline_avg_tokens, with_skill_avg_tokens, delta_tokens,
-                        baseline_avg_turns, with_skill_avg_turns, delta_turns,
-                        verdict, scenarios_json, evaluated_at
-                    ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s
-                    )
-                    """,
-                    (
-                        run.eval_id,
-                        run.tenant_id,
-                        run.tile_id,
-                        run.tile_name,
-                        run.tile_version,
-                        run.baseline_pass_rate,
-                        run.with_skill_pass_rate,
-                        run.delta_success_pct,
-                        run.baseline_avg_tokens,
-                        run.with_skill_avg_tokens,
-                        run.delta_tokens,
-                        run.baseline_avg_turns,
-                        run.with_skill_avg_turns,
-                        run.delta_turns,
-                        run.verdict,
-                        json.dumps(run.scenarios),
-                        run.evaluated_at,
-                    ),
-                )
+        await self._db.execute_for_tenant(
+            run.tenant_id,
+            """
+            INSERT INTO skill_eval_runs (
+                eval_id, tenant_id, tile_id, tile_name, tile_version,
+                baseline_pass_rate, with_skill_pass_rate, delta_success_pct,
+                baseline_avg_tokens, with_skill_avg_tokens, delta_tokens,
+                baseline_avg_turns, with_skill_avg_turns, delta_turns,
+                verdict, scenarios_json, evaluated_at
+            ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+            )
+            """,
+            run.eval_id,
+            run.tenant_id,
+            run.tile_id,
+            run.tile_name,
+            run.tile_version,
+            run.baseline_pass_rate,
+            run.with_skill_pass_rate,
+            run.delta_success_pct,
+            run.baseline_avg_tokens,
+            run.with_skill_avg_tokens,
+            run.delta_tokens,
+            run.baseline_avg_turns,
+            run.with_skill_avg_turns,
+            run.delta_turns,
+            run.verdict,
+            json.dumps(run.scenarios),
+            run.evaluated_at,
+        )
         return run
 
     async def list_eval_runs(
         self, *, tenant_id: str, tile_id: str | None = None, limit: int = 25
     ) -> list[SkillEvalRunRecord]:
         """List empirical skill evaluation runs under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                if tile_id:
-                    cur = await conn.execute(
-                        """
-                        SELECT * FROM skill_eval_runs
-                        WHERE tenant_id = %s AND tile_id = %s
-                        ORDER BY evaluated_at DESC LIMIT %s
-                        """,
-                        (tenant_id, tile_id, limit),
-                    )
-                else:
-                    cur = await conn.execute(
-                        """
-                        SELECT * FROM skill_eval_runs
-                        WHERE tenant_id = %s
-                        ORDER BY evaluated_at DESC LIMIT %s
-                        """,
-                        (tenant_id, limit),
-                    )
-                rows = await cur.fetchall()
+        if tile_id:
+            rows = await self._db.fetch_for_tenant(
+                tenant_id,
+                """
+                SELECT * FROM skill_eval_runs
+                WHERE tenant_id = $1 AND tile_id = $2
+                ORDER BY evaluated_at DESC LIMIT $3
+                """,
+                tenant_id,
+                tile_id,
+                limit,
+            )
+        else:
+            rows = await self._db.fetch_for_tenant(
+                tenant_id,
+                """
+                SELECT * FROM skill_eval_runs
+                WHERE tenant_id = $1
+                ORDER BY evaluated_at DESC LIMIT $2
+                """,
+                tenant_id,
+                limit,
+            )
         return [self._row_to_eval(r) for r in rows]
 
 

@@ -13,7 +13,7 @@ import json
 import logging
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -630,10 +630,34 @@ class ControlPlaneAuthenticator:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
 
+_REDIS_SLIDING_WINDOW_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window_start = tonumber(ARGV[2])
+local max_requests = tonumber(ARGV[3])
+local window_seconds = tonumber(ARGV[4])
+local member = ARGV[5]
+
+redis.call('ZREMRANGEBYSCORE', key, '-inf', window_start)
+local count = redis.call('ZCARD', key)
+if count >= max_requests then
+    local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    local retry = math.max(1, math.ceil(window_seconds))
+    if oldest and oldest[2] then
+        retry = math.max(1, math.ceil(window_seconds - (now - tonumber(oldest[2]))))
+    end
+    return {0, retry}
+end
+redis.call('ZADD', key, now, member)
+redis.call('EXPIRE', key, math.ceil(window_seconds) + 5)
+return {1, 0}
+"""
+
+
 class DistributedRateLimiter:
     """
-    Multi-replica sliding-window rate limiter supporting Redis (when configured)
-    with deterministic in-memory fallback for single-node dev and unit testing.
+    Multi-replica sliding-window rate limiter supporting atomic Redis Lua ``EVAL``
+    (when configured) with bounded LRU in-memory fallback for single-node dev/testing.
     """
 
     def __init__(
@@ -643,12 +667,15 @@ class DistributedRateLimiter:
         window_seconds: float = 60.0,
         redis_client: Any | None = None,
         key_prefix: str = "pvs:ratelimit:",
+        max_local_keys: int = 10_000,
     ) -> None:
         self.max_requests = max(1, int(max_requests))
         self.window_seconds = max(1.0, float(window_seconds))
         self._redis = redis_client
         self._key_prefix = key_prefix
-        self._local_hits: dict[str, deque[float]] = {}
+        self._max_local_keys = max(1, int(max_local_keys))
+        self._local_hits: OrderedDict[str, deque[float]] = OrderedDict()
+        self._seq = 0
 
     def set_redis_client(self, redis_client: Any | None) -> None:
         """Attach or replace the async Redis client after lifespan startup."""
@@ -671,16 +698,34 @@ class DistributedRateLimiter:
         redis_key = f"{self._key_prefix}{key}"
         now = time.time()
         window_start = now - self.window_seconds
+        self._seq += 1
+        member = f"{now:.6f}-{self._seq}"
 
         async def _call(fn: Any, *args: Any) -> Any:
             res = fn(*args)
             return await res if inspect.isawaitable(res) else res
 
+        eval_fn = getattr(redis_client, "eval", None)
+        if callable(eval_fn):
+            raw = await _call(
+                eval_fn,
+                _REDIS_SLIDING_WINDOW_LUA,
+                1,
+                redis_key,
+                str(now),
+                str(window_start),
+                str(self.max_requests),
+                str(self.window_seconds),
+                member,
+            )
+            allowed = bool(int(raw[0]))
+            retry_after = int(raw[1]) if len(raw) > 1 else 0
+            return allowed, retry_after
+
         await _call(redis_client.zremrangebyscore, redis_key, "-inf", window_start)
         count = int(await _call(redis_client.zcard, redis_key))
         if count >= self.max_requests:
             return False, max(1, int(self.window_seconds))
-        member = f"{now:.6f}-{count}"
         await _call(redis_client.zadd, redis_key, {member: now})
         await _call(redis_client.expire, redis_key, int(self.window_seconds) + 5)
         return True, 0
@@ -688,7 +733,14 @@ class DistributedRateLimiter:
     def _check_local(self, key: str) -> tuple[bool, int]:
         now = time.monotonic()
         cutoff = now - self.window_seconds
-        bucket = self._local_hits.setdefault(key, deque())
+        bucket = self._local_hits.get(key)
+        if bucket is None:
+            if len(self._local_hits) >= self._max_local_keys:
+                self._local_hits.popitem(last=False)
+            bucket = deque()
+            self._local_hits[key] = bucket
+        else:
+            self._local_hits.move_to_end(key)
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
         if len(bucket) >= self.max_requests:

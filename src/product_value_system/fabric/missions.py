@@ -596,49 +596,32 @@ class SQLiteMissionStore:
 
 
 class PostgresMissionStore:
-    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store for Wave 18 Missions."""
+    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store on shared ``asyncpg`` pool."""
 
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 5) -> None:
-        self._dsn = dsn
-        self._min_size = min_size
-        self._max_size = max_size
-        self._pool: Any = None
+    def __init__(self, database: Any, *, min_size: int = 1, max_size: int = 5) -> None:
+        if isinstance(database, str):
+            from product_value_system.persistence.postgres import PostgresDatabase
+
+            self._db: Any = PostgresDatabase(database, min_size=min_size, max_size=max_size)
+            self._owns_db = True
+        else:
+            self._db = database
+            self._owns_db = False
         self._seed_locks: dict[str, asyncio.Lock] = {}
 
     async def initialize(self) -> None:
-        """Open psycopg pool and ensure ``fabric_missions`` table exists."""
-        from psycopg_pool import AsyncConnectionPool
-
-        self._pool = AsyncConnectionPool(
-            self._dsn, min_size=self._min_size, max_size=self._max_size, open=False
-        )
-        await self._pool.open()
-        async with self._pool.connection() as conn:
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS fabric_missions (
-                    mission_id TEXT PRIMARY KEY,
-                    tenant_id TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    objective TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.commit()
+        """Connect owned ``PostgresDatabase`` pool if instantiated from a raw DSN."""
+        if self._owns_db:
+            await self._db.connect()
 
     async def close(self) -> None:
-        """Close PostgreSQL pool gracefully."""
-        if self._pool is not None:
-            await self._pool.close()
-            self._pool = None
+        """Close owned ``PostgresDatabase`` pool; shared lifespan pools stay open."""
+        if self._owns_db:
+            await self._db.close()
 
     @staticmethod
-    def _decode(raw: str) -> MissionRecord:
-        d = json.loads(raw)
+    def _decode(raw: Any) -> MissionRecord:
+        d = json.loads(raw) if isinstance(raw, str) else dict(raw)
         return MissionRecord(
             mission_id=str(d["mission_id"]),
             tenant_id=str(d["tenant_id"]),
@@ -672,64 +655,48 @@ class PostgresMissionStore:
         """Insert or update a tenant-scoped Mission under PostgreSQL RLS."""
         mission.updated_at = now_iso()
         payload = json.dumps(mission.to_dict())
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (mission.tenant_id,)
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO fabric_missions (
-                        mission_id, tenant_id, title, objective, status,
-                        payload_json, created_at, updated_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT(mission_id) DO UPDATE SET
-                        title=EXCLUDED.title, objective=EXCLUDED.objective,
-                        status=EXCLUDED.status, payload_json=EXCLUDED.payload_json,
-                        updated_at=EXCLUDED.updated_at
-                    """,
-                    (
-                        mission.mission_id,
-                        mission.tenant_id,
-                        mission.title,
-                        mission.objective,
-                        mission.status,
-                        payload,
-                        mission.created_at,
-                        mission.updated_at,
-                    ),
-                )
+        await self._db.execute_for_tenant(
+            mission.tenant_id,
+            """
+            INSERT INTO fabric_missions (
+                mission_id, tenant_id, title, objective, status,
+                payload_json, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            ON CONFLICT(mission_id) DO UPDATE SET
+                title=EXCLUDED.title, objective=EXCLUDED.objective,
+                status=EXCLUDED.status, payload_json=EXCLUDED.payload_json,
+                updated_at=EXCLUDED.updated_at
+            """,
+            mission.mission_id,
+            mission.tenant_id,
+            mission.title,
+            mission.objective,
+            mission.status,
+            payload,
+            mission.created_at,
+            mission.updated_at,
+        )
         return mission
 
     async def list_missions(self, *, tenant_id: str) -> list[MissionRecord]:
         """List tenant-scoped Missions under PostgreSQL RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT payload_json FROM fabric_missions "
-                    "WHERE tenant_id = %s ORDER BY updated_at DESC",
-                    (tenant_id,),
-                )
-                rows = await cur.fetchall()
-        return [self._decode(str(r[0])) for r in rows]
+        rows = await self._db.fetch_for_tenant(
+            tenant_id,
+            "SELECT payload_json FROM fabric_missions "
+            "WHERE tenant_id = $1 ORDER BY updated_at DESC",
+            tenant_id,
+        )
+        return [self._decode(r["payload_json"]) for r in rows]
 
     async def get_mission(self, mission_id: str, *, tenant_id: str) -> MissionRecord | None:
         """Fetch one Mission under PostgreSQL RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT payload_json FROM fabric_missions "
-                    "WHERE tenant_id = %s AND mission_id = %s",
-                    (tenant_id, mission_id),
-                )
-                row = await cur.fetchone()
-        return self._decode(str(row[0])) if row is not None else None
+        row = await self._db.fetchrow_for_tenant(
+            tenant_id,
+            "SELECT payload_json FROM fabric_missions WHERE tenant_id = $1 AND mission_id = $2",
+            tenant_id,
+            mission_id,
+        )
+        return self._decode(row["payload_json"]) if row is not None else None
 
 
 __all__ = [

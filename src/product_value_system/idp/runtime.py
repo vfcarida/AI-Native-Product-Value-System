@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import os
+import uuid
 from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -58,11 +59,86 @@ class IDPEvent:
 class IDPEventBus:
     """Tenant-scoped real-time fan-out event bus for IDP Catalog, Actions & Automations."""
 
-    def __init__(self, *, history_per_tenant: int = 100) -> None:
+    def __init__(
+        self,
+        *,
+        history_per_tenant: int = 100,
+        redis_client: Any | None = None,
+        channel_prefix: str = "pvs:idp:",
+        pod_id: str | None = None,
+    ) -> None:
         self._seq = 0
         self._history_size = max(10, int(history_per_tenant))
+        self._redis = redis_client
+        self._channel_prefix = channel_prefix
+        self._pod_id = pod_id or f"pod-{uuid.uuid4().hex[:8]}"
         self._history: dict[str, deque[IDPEvent]] = {}
         self._subscribers: dict[str, set[asyncio.Queue[IDPEvent]]] = {}
+        self._bg_tasks: set[asyncio.Task[Any]] = set()
+
+    def set_redis_client(self, redis_client: Any | None) -> None:
+        """Attach or detach an async Redis client for cross-pod pub/sub fan-out."""
+        self._redis = redis_client
+
+    def _deliver_local(self, event: IDPEvent) -> None:
+        buf = self._history.setdefault(event.tenant_id, deque(maxlen=self._history_size))
+        buf.append(event)
+        for queue in list(self._subscribers.get(event.tenant_id, set())):
+            try:
+                queue.put_nowait(event)
+            except asyncio.QueueFull:
+                logger.debug(
+                    "Dropping slow IDP SSE subscriber event for tenant %s", event.tenant_id
+                )
+
+    def _schedule_redis_publish(self, event: IDPEvent) -> None:
+        redis_client = self._redis
+        if redis_client is None:
+            return
+        channel = f"{self._channel_prefix}{event.tenant_id}"
+        envelope = json.dumps(
+            {"origin_pod": self._pod_id, "event": event.to_dict()},
+            separators=(",", ":"),
+        )
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        async def _send() -> None:
+            try:
+                await redis_client.publish(channel, envelope)
+            except Exception as exc:
+                logger.warning("Redis IDP pub/sub publish failed: %s", exc)
+
+        task = loop.create_task(_send())
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+
+    def ingest_remote_message(self, raw_json: str) -> IDPEvent | None:
+        """Deliver a Redis pub/sub IDP event from a peer pod into local SSE queues."""
+        with contextlib.suppress(Exception):
+            data = json.loads(raw_json)
+            if not isinstance(data, dict) or data.get("origin_pod") == self._pod_id:
+                return None
+            raw_evt = data.get("event")
+            if not isinstance(raw_evt, dict):
+                return None
+            tenant_id = str(raw_evt.get("tenant_id", ""))
+            event_type = str(raw_evt.get("event_type", ""))
+            if not tenant_id or not event_type:
+                return None
+            self._seq = max(self._seq + 1, int(raw_evt.get("seq", self._seq + 1)))
+            event = IDPEvent(
+                seq=self._seq,
+                tenant_id=tenant_id,
+                event_type=event_type,
+                payload=dict(raw_evt.get("payload") or {}),
+                created_at=str(raw_evt.get("created_at") or now_iso()),
+            )
+            self._deliver_local(event)
+            return event
+        return None
 
     def publish(
         self,
@@ -70,7 +146,7 @@ class IDPEventBus:
         event_type: str,
         payload: dict[str, Any] | None = None,
     ) -> IDPEvent:
-        """Publish a tenant-scoped event to replay history and live subscribers."""
+        """Publish a tenant-scoped event to replay history, local queues, and Redis."""
         self._seq += 1
         event = IDPEvent(
             seq=self._seq,
@@ -78,13 +154,8 @@ class IDPEventBus:
             event_type=event_type,
             payload=dict(payload or {}),
         )
-        buf = self._history.setdefault(tenant_id, deque(maxlen=self._history_size))
-        buf.append(event)
-        for queue in list(self._subscribers.get(tenant_id, set())):
-            try:
-                queue.put_nowait(event)
-            except asyncio.QueueFull:
-                logger.debug("Dropping slow IDP SSE subscriber event for tenant %s", tenant_id)
+        self._deliver_local(event)
+        self._schedule_redis_publish(event)
         return event
 
     def recent_events(self, tenant_id: str, *, after_seq: int = 0) -> list[IDPEvent]:
@@ -173,10 +244,18 @@ class IDPBackgroundScheduler:
         allowed_hosts: tuple[str, ...] = (),
         transport: httpx.AsyncBaseTransport | None = None,
         retrospective_store: Any | None = None,
+        redis_client: Any | None = None,
+        pod_id: str | None = None,
+        lock_key: str = "pvs:idp:scheduler:leader",
+        lock_ttl_seconds: int = 55,
     ) -> None:
         self._store = idp_store
         self._event_bus = event_bus
         self._retrospective_store = retrospective_store
+        self._redis = redis_client
+        self._pod_id = pod_id or f"pod-{uuid.uuid4().hex[:8]}"
+        self._lock_key = lock_key
+        self._lock_ttl_seconds = max(5, int(lock_ttl_seconds))
         self.interval_seconds = max(1.0, float(interval_seconds))
         self.sla_warning_days = max(1, int(sla_warning_days))
         self._sla_webhook_url = (
@@ -210,10 +289,34 @@ class IDPBackgroundScheduler:
                 await self._task
             self._task = None
 
+    def set_redis_client(self, redis_client: Any | None) -> None:
+        """Attach or detach an async Redis client for distributed leader election."""
+        self._redis = redis_client
+
+    async def acquire_leader_lock(self) -> bool:
+        """Acquire an atomic Redis ``SET NX EX`` leader lease before sweeping.
+
+        Returns ``True`` unconditionally in single-node mode when Redis is unset.
+        """
+        if self._redis is None:
+            return True
+        try:
+            acquired = await self._redis.set(
+                self._lock_key,
+                self._pod_id,
+                nx=True,
+                ex=self._lock_ttl_seconds,
+            )
+            return bool(acquired)
+        except Exception as exc:
+            logger.warning("Redis scheduler leader lock failed (%s); skipping sweep", exc)
+            return False
+
     async def _loop(self) -> None:
         while not self._stop_event.is_set():
             try:
-                await self.run_sweep()
+                if await self.acquire_leader_lock():
+                    await self.run_sweep()
             except Exception as exc:
                 logger.warning("IDP background sweep failed: %s", exc)
             with contextlib.suppress(TimeoutError):

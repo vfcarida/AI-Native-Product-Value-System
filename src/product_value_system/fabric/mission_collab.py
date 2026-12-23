@@ -10,12 +10,17 @@ Provides tenant-scoped multiplayer collaboration state for ``/missions``:
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import json
+import logging
 import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def _now_iso() -> str:
@@ -66,14 +71,30 @@ class MissionStreamEvent:
 
 
 class MissionCollaborationHub:
-    """Tenant-scoped in-memory presence, worker log ring buffer, and SSE broker."""
+    """Tenant-scoped presence, worker log ring buffer, and Redis-capable SSE broker."""
 
-    def __init__(self, *, presence_ttl_seconds: float = 120.0, max_logs: int = 80) -> None:
+    def __init__(
+        self,
+        *,
+        presence_ttl_seconds: float = 120.0,
+        max_logs: int = 80,
+        redis_client: Any | None = None,
+        channel_prefix: str = "pvs:mission:",
+        pod_id: str | None = None,
+    ) -> None:
         self._presence_ttl = presence_ttl_seconds
         self._max_logs = max_logs
+        self._redis = redis_client
+        self._channel_prefix = channel_prefix
+        self._pod_id = pod_id or f"pod-{uuid.uuid4().hex[:8]}"
         self._presence: dict[tuple[str, str], dict[str, PresenceParticipant]] = {}
         self._logs: dict[tuple[str, str], deque[dict[str, Any]]] = {}
         self._subscribers: dict[tuple[str, str], set[asyncio.Queue[MissionStreamEvent]]] = {}
+        self._bg_tasks: set[asyncio.Task[Any]] = set()
+
+    def set_redis_client(self, redis_client: Any | None) -> None:
+        """Attach or detach an async Redis client for cross-pod pub/sub fan-out."""
+        self._redis = redis_client
 
     def _prune_presence(self, key: tuple[str, str]) -> dict[str, PresenceParticipant]:
         now_m = time.monotonic()
@@ -152,6 +173,68 @@ class MissionCollaborationHub:
         """Return recent worker logs for a tenant-scoped mission."""
         return list(self._logs.get((tenant_id, mission_id), ()))
 
+    def _deliver_local(
+        self, tenant_id: str, mission_id: str, evt: MissionStreamEvent
+    ) -> None:
+        for q in list(self._subscribers.get((tenant_id, mission_id), ())):
+            try:
+                q.put_nowait(evt)
+            except asyncio.QueueFull:
+                pass
+
+    def _schedule_redis_publish(
+        self, tenant_id: str, mission_id: str, evt: MissionStreamEvent
+    ) -> None:
+        redis_client = self._redis
+        if redis_client is None:
+            return
+        channel = f"{self._channel_prefix}{tenant_id}:{mission_id}"
+        envelope = json.dumps(
+            {
+                "origin_pod": self._pod_id,
+                "tenant_id": tenant_id,
+                "event": evt.to_dict(),
+            },
+            separators=(",", ":"),
+        )
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        async def _send() -> None:
+            try:
+                await redis_client.publish(channel, envelope)
+            except Exception as exc:
+                logger.warning("Redis mission pub/sub publish failed: %s", exc)
+
+        task = loop.create_task(_send())
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+
+    def ingest_remote_message(self, raw_json: str) -> MissionStreamEvent | None:
+        """Deliver a Redis pub/sub message received from another pod to local subscribers."""
+        with contextlib.suppress(Exception):
+            data = json.loads(raw_json)
+            if not isinstance(data, dict) or data.get("origin_pod") == self._pod_id:
+                return None
+            tenant_id = str(data.get("tenant_id", ""))
+            raw_evt = data.get("event")
+            if not tenant_id or not isinstance(raw_evt, dict):
+                return None
+            evt = MissionStreamEvent(
+                event_id=str(raw_evt.get("event_id", f"mev_{uuid.uuid4().hex[:10]}")),
+                event_type=str(raw_evt.get("event_type", "worker.log")),
+                mission_id=str(raw_evt.get("mission_id", "")),
+                payload=dict(raw_evt.get("payload") or {}),
+                created_at=str(raw_evt.get("created_at") or _now_iso()),
+            )
+            if not evt.mission_id:
+                return None
+            self._deliver_local(tenant_id, evt.mission_id, evt)
+            return evt
+        return None
+
     def publish(
         self,
         *,
@@ -160,18 +243,15 @@ class MissionCollaborationHub:
         event_type: str,
         payload: dict[str, Any],
     ) -> MissionStreamEvent:
-        """Broadcast a real-time event to all SSE subscribers on this mission."""
+        """Broadcast a real-time event locally and via Redis pub/sub when configured."""
         evt = MissionStreamEvent(
             event_id=f"mev_{uuid.uuid4().hex[:10]}",
             event_type=event_type,
             mission_id=mission_id,
             payload=payload,
         )
-        for q in list(self._subscribers.get((tenant_id, mission_id), ())):
-            try:
-                q.put_nowait(evt)
-            except asyncio.QueueFull:
-                pass
+        self._deliver_local(tenant_id, mission_id, evt)
+        self._schedule_redis_publish(tenant_id, mission_id, evt)
         return evt
 
     def subscribe(

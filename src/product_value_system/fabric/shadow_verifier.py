@@ -565,89 +565,68 @@ class SQLiteShadowParityStore:
 
 
 class PostgresShadowParityStore:
-    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store for Shadow Parity runs."""
+    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store on shared ``asyncpg`` pool."""
 
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 5) -> None:
-        self._dsn = dsn
-        self._min_size = min_size
-        self._max_size = max_size
-        self._pool: Any = None
+    def __init__(self, database: Any, *, min_size: int = 1, max_size: int = 5) -> None:
+        if isinstance(database, str):
+            from product_value_system.persistence.postgres import PostgresDatabase
+
+            self._db: Any = PostgresDatabase(database, min_size=min_size, max_size=max_size)
+            self._owns_db = True
+        else:
+            self._db = database
+            self._owns_db = False
 
     async def initialize(self) -> None:
-        """Open psycopg pool and ensure ``shadow_parity_runs`` table exists."""
-        from psycopg_pool import AsyncConnectionPool
-
-        self._pool = AsyncConnectionPool(
-            self._dsn, min_size=self._min_size, max_size=self._max_size, open=False
-        )
-        await self._pool.open()
-        async with self._pool.connection() as conn:
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS shadow_parity_runs (
-                    run_id TEXT PRIMARY KEY,
-                    tenant_id TEXT NOT NULL,
-                    service_name TEXT NOT NULL,
-                    parity_pct DOUBLE PRECISION NOT NULL,
-                    cutover_decision TEXT NOT NULL,
-                    report_json TEXT NOT NULL,
-                    evaluated_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.commit()
+        """Connect owned ``PostgresDatabase`` pool if instantiated from a raw DSN."""
+        if self._owns_db:
+            await self._db.connect()
 
     async def close(self) -> None:
-        """Close PostgreSQL pool gracefully."""
-        if self._pool is not None:
-            await self._pool.close()
-            self._pool = None
+        """Close owned ``PostgresDatabase`` pool; shared lifespan pools stay open."""
+        if self._owns_db:
+            await self._db.close()
 
     async def save_run(self, report: ShadowParityReport) -> dict[str, Any]:
         """Persist a tenant-scoped Shadow Parity report under RLS."""
         payload = report.to_dict()
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (report.tenant_id,)
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO shadow_parity_runs (
-                        run_id, tenant_id, service_name, parity_pct,
-                        cutover_decision, report_json, evaluated_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT(run_id) DO UPDATE SET
-                        parity_pct=EXCLUDED.parity_pct,
-                        cutover_decision=EXCLUDED.cutover_decision,
-                        report_json=EXCLUDED.report_json
-                    """,
-                    (
-                        report.run_id,
-                        report.tenant_id,
-                        report.service_name,
-                        report.parity_pct,
-                        report.cutover_decision,
-                        json.dumps(payload),
-                        report.evaluated_at,
-                    ),
-                )
+        await self._db.execute_for_tenant(
+            report.tenant_id,
+            """
+            INSERT INTO shadow_parity_runs (
+                run_id, tenant_id, service_name, parity_pct,
+                cutover_decision, report_json, evaluated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT(run_id) DO UPDATE SET
+                parity_pct=EXCLUDED.parity_pct,
+                cutover_decision=EXCLUDED.cutover_decision,
+                report_json=EXCLUDED.report_json
+            """,
+            report.run_id,
+            report.tenant_id,
+            report.service_name,
+            report.parity_pct,
+            report.cutover_decision,
+            json.dumps(payload),
+            report.evaluated_at,
+        )
         return payload
 
     async def list_runs(self, *, tenant_id: str, limit: int = 20) -> list[dict[str, Any]]:
         """List recent tenant-scoped Shadow Parity runs under RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT report_json FROM shadow_parity_runs "
-                    "WHERE tenant_id = %s ORDER BY evaluated_at DESC LIMIT %s",
-                    (tenant_id, limit),
-                )
-                rows = await cur.fetchall()
-        return [json.loads(str(r[0])) for r in rows]
+        rows = await self._db.fetch_for_tenant(
+            tenant_id,
+            "SELECT report_json FROM shadow_parity_runs "
+            "WHERE tenant_id = $1 ORDER BY evaluated_at DESC LIMIT $2",
+            tenant_id,
+            limit,
+        )
+        return [
+            json.loads(r["report_json"])
+            if isinstance(r["report_json"], str)
+            else dict(r["report_json"])
+            for r in rows
+        ]
 
 
 __all__ = [

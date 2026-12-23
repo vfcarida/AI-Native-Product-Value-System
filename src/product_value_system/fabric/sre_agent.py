@@ -412,104 +412,72 @@ class SQLiteSREIncidentStore:
 
 
 class PostgresSREIncidentStore:
-    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store for autonomous SRE runs."""
+    """Async PostgreSQL 16 + RLS (``app.current_tenant``) store on shared ``asyncpg`` pool."""
 
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 5) -> None:
-        self._dsn = dsn
-        self._min_size = min_size
-        self._max_size = max_size
-        self._pool: Any = None
+    def __init__(self, database: Any, *, min_size: int = 1, max_size: int = 5) -> None:
+        if isinstance(database, str):
+            from product_value_system.persistence.postgres import PostgresDatabase
+
+            self._db: Any = PostgresDatabase(database, min_size=min_size, max_size=max_size)
+            self._owns_db = True
+        else:
+            self._db = database
+            self._owns_db = False
 
     async def initialize(self) -> None:
-        """Open psycopg pool and ensure ``sre_incident_runs`` table exists."""
-        from psycopg_pool import AsyncConnectionPool
-
-        self._pool = AsyncConnectionPool(
-            self._dsn, min_size=self._min_size, max_size=self._max_size, open=False
-        )
-        await self._pool.open()
-        async with self._pool.connection() as conn:
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS sre_incident_runs (
-                    run_id TEXT PRIMARY KEY,
-                    tenant_id TEXT NOT NULL,
-                    trigger_kind TEXT NOT NULL,
-                    hitl_status TEXT NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
-                )
-                """
-            )
-            await conn.commit()
+        """Connect owned ``PostgresDatabase`` pool if instantiated from a raw DSN."""
+        if self._owns_db:
+            await self._db.connect()
 
     async def close(self) -> None:
-        """Close pool cleanly."""
-        if self._pool is not None:
-            await self._pool.close()
-            self._pool = None
+        """Close owned ``PostgresDatabase`` pool; shared lifespan pools stay open."""
+        if self._owns_db:
+            await self._db.close()
 
     async def upsert_run(self, rec: SREIncidentRunRecord) -> SREIncidentRunRecord:
         """Persist or update an SRE run under PostgreSQL RLS."""
         payload = json.dumps(rec.to_dict())
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (rec.tenant_id,)
-                )
-                await conn.execute(
-                    """
-                    INSERT INTO sre_incident_runs
-                        (run_id, tenant_id, trigger_kind, hitl_status, payload_json,
-                         created_at, updated_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (run_id) DO UPDATE SET
-                        hitl_status = EXCLUDED.hitl_status,
-                        payload_json = EXCLUDED.payload_json,
-                        updated_at = EXCLUDED.updated_at
-                    """,
-                    (
-                        rec.run_id,
-                        rec.tenant_id,
-                        rec.trigger_kind,
-                        rec.hitl_status,
-                        payload,
-                        rec.created_at,
-                        rec.updated_at,
-                    ),
-                )
+        await self._db.execute_for_tenant(
+            rec.tenant_id,
+            """
+            INSERT INTO sre_incident_runs
+                (run_id, tenant_id, trigger_kind, hitl_status, payload_json,
+                 created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz, $7::timestamptz)
+            ON CONFLICT (run_id) DO UPDATE SET
+                hitl_status = EXCLUDED.hitl_status,
+                payload_json = EXCLUDED.payload_json,
+                updated_at = EXCLUDED.updated_at
+            """,
+            rec.run_id,
+            rec.tenant_id,
+            rec.trigger_kind,
+            rec.hitl_status,
+            payload,
+            rec.created_at,
+            rec.updated_at,
+        )
         return rec
 
     async def list_runs(self, *, tenant_id: str) -> list[SREIncidentRunRecord]:
         """List SRE runs under PostgreSQL RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT payload_json FROM sre_incident_runs "
-                    "WHERE tenant_id = %s ORDER BY updated_at DESC",
-                    (tenant_id,),
-                )
-                rows = await cur.fetchall()
-        return [_sre_run_from_json(str(r[0])) for r in rows]
+        rows = await self._db.fetch_for_tenant(
+            tenant_id,
+            "SELECT payload_json FROM sre_incident_runs "
+            "WHERE tenant_id = $1 ORDER BY updated_at DESC",
+            tenant_id,
+        )
+        return [_sre_run_from_json(r["payload_json"]) for r in rows]
 
     async def get_run(self, run_id: str, *, tenant_id: str) -> SREIncidentRunRecord | None:
         """Fetch one SRE run under PostgreSQL RLS."""
-        async with self._pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT set_config('app.current_tenant', %s, true)", (tenant_id,)
-                )
-                cur = await conn.execute(
-                    "SELECT payload_json FROM sre_incident_runs "
-                    "WHERE run_id = %s AND tenant_id = %s",
-                    (run_id, tenant_id),
-                )
-                row = await cur.fetchone()
-        return _sre_run_from_json(str(row[0])) if row else None
+        row = await self._db.fetchrow_for_tenant(
+            tenant_id,
+            "SELECT payload_json FROM sre_incident_runs WHERE run_id = $1 AND tenant_id = $2",
+            run_id,
+            tenant_id,
+        )
+        return _sre_run_from_json(row["payload_json"]) if row is not None else None
 
     async def ensure_seeded(self, tenant_id: str) -> None:
         """Seed representative CVE & SLO runs once per tenant."""

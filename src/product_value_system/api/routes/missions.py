@@ -308,10 +308,11 @@ def create_missions_router(
     audit_logger: AuditLogger | None = None,
     delivery_store: Any | None = None,
     idp_event_bus: Any | None = None,
+    collab_hub: MissionCollaborationHub | None = None,
 ) -> APIRouter:
     """Create the authenticated ``/api/v1/missions`` Multiplayer Mission Control router."""
     limiter = rate_limiter or DistributedRateLimiter()
-    collab_hub = MissionCollaborationHub()
+    collab_hub = collab_hub or MissionCollaborationHub()
     router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
     async def _require(request: Request, response: Response, permission: str) -> TenantContext:

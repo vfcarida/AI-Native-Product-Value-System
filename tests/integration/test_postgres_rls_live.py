@@ -84,7 +84,32 @@ WAVE17_TO_19_RLS_TABLES: tuple[str, ...] = (
     "sre_incident_runs",
 )
 
+LEGACY_001_TO_008_RLS_TABLES: tuple[str, ...] = (
+    "audit_logs",
+    "durable_runs",
+    "run_approvals",
+    "semantic_cache_entries",
+    "semantic_memory_chunks",
+    "run_jobs",
+    "run_events",
+    "squads",
+    "repositories",
+    "approval_decisions",
+    "budget_ledger",
+    "budget_overrides",
+    "feature_flags",
+    "sagas",
+    "outcome_definitions",
+    "ai_recommendations",
+    "outcome_checkpoints",
+    "outcome_measurements",
+    "outcome_attributions",
+    "learning_loop_feedback",
+    "learning_config_updates",
+)
+
 ALL_POSTGRES_RLS_TABLES: tuple[str, ...] = (
+    *LEGACY_001_TO_008_RLS_TABLES,
     *WAVE10_TO_12_RLS_TABLES,
     *WAVE17_TO_19_RLS_TABLES,
 )
@@ -105,15 +130,17 @@ def _build_role_dsn(admin_dsn: str, username: str, password: str) -> str:
 async def _verify_rls_metadata_and_grant_role(
     admin_db: PostgresDatabase, rls_role: str, rls_pass: str
 ) -> None:
-    """Assert pg_class.relrowsecurity=true + policy presence on all 30 RLS tables (001->016)."""
+    """Assert relrowsecurity=true, relforcerowsecurity=true & policy presence on all 51 tables."""
     cls_rows = await admin_db.fetch(
-        "SELECT relname, relrowsecurity FROM pg_class "
+        "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
         "WHERE relname = ANY($1::text[]) AND relkind = 'r'",
         list(ALL_POSTGRES_RLS_TABLES),
     )
     rls_flags = {str(r["relname"]): bool(r["relrowsecurity"]) for r in cls_rows}
+    force_flags = {str(r["relname"]): bool(r["relforcerowsecurity"]) for r in cls_rows}
     for tbl in ALL_POSTGRES_RLS_TABLES:
         assert rls_flags.get(tbl) is True, f"Table {tbl} missing ENABLE ROW LEVEL SECURITY"
+        assert force_flags.get(tbl) is True, f"Table {tbl} missing FORCE ROW LEVEL SECURITY"
 
     pol_rows = await admin_db.fetch(
         "SELECT tablename, policyname FROM pg_policies WHERE tablename = ANY($1::text[])",
@@ -331,6 +358,11 @@ async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -
                 "tenant_b", f"SELECT * FROM {tbl} WHERE tenant_id = 'tenant_a'"
             )
             assert leaked == [], f"RLS leakage detected on {tbl} for tenant_b!"
+
+        # Unset app.current_tenant MUST fail closed (0 rows) even without tenant filter!
+        for tbl in checked_tables:
+            fail_closed_rows = await app_db.fetch(f"SELECT * FROM {tbl}")
+            assert fail_closed_rows == [], f"Fail-closed RLS violated on {tbl} when tenant unset!"
 
         # Cross-tenant DELETE from Tenant B must affect 0 rows on both Wave 10 and Wave 18-19
         await app_db.execute_for_tenant(

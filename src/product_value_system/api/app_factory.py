@@ -630,7 +630,7 @@ def _build_skill_registry_store(database_url: str, store: DurableRunStore) -> An
     )
 
     if isinstance(store, PostgresDurableRunStore):
-        return PostgresSkillRegistryStore(database_url)
+        return PostgresSkillRegistryStore(store._db)
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
         if store_path is not None:
@@ -649,7 +649,7 @@ def _build_wave18_stores(database_url: str, store: DurableRunStore) -> tuple[Any
     )
 
     if isinstance(store, PostgresDurableRunStore):
-        return PostgresMissionStore(database_url), PostgresShadowParityStore(database_url)
+        return PostgresMissionStore(store._db), PostgresShadowParityStore(store._db)
     path_str = ":memory:"
     if isinstance(store, SQLiteDurableRunStore):
         store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
@@ -677,8 +677,8 @@ def _build_wave19_stores(
 
     if isinstance(store, PostgresDurableRunStore):
         return (
-            PostgresRetrospectiveStore(cfg.database_url),
-            PostgresSREIncidentStore(cfg.database_url),
+            PostgresRetrospectiveStore(store._db),
+            PostgresSREIncidentStore(store._db),
         )
     path_str = ":memory:"
     if isinstance(store, SQLiteDurableRunStore):
@@ -875,7 +875,10 @@ def _mount_product_platform_routers(
         )
     if mission_store is not None:
         from product_value_system.api.routes.missions import create_missions_router
+        from product_value_system.fabric.mission_collab import MissionCollaborationHub
 
+        mission_collab_hub = MissionCollaborationHub()
+        app.state.mission_collab_hub = mission_collab_hub
         app.include_router(
             create_missions_router(
                 mission_store=mission_store,
@@ -884,6 +887,7 @@ def _mount_product_platform_routers(
                 audit_logger=audit,
                 delivery_store=delivery_store,
                 idp_event_bus=idp_event_bus,
+                collab_hub=mission_collab_hub,
             )
         )
 
@@ -1139,6 +1143,9 @@ def _configure_redis_clients(
     rate_limiter: DistributedRateLimiter,
     event_bus: RunEventBus,
     finops: DistributedFinOpsBudget | None,
+    idp_event_bus: Any | None = None,
+    idp_scheduler: Any | None = None,
+    mission_collab_hub: Any | None = None,
 ) -> None:
     """Attach an existing or URL-initialized async Redis client to runtime services."""
     if state["redis"] is None and cfg.redis_url:
@@ -1154,6 +1161,12 @@ def _configure_redis_clients(
         event_bus.set_redis_client(state["redis"])
         if finops is not None:
             finops.set_redis_client(state["redis"])
+        if idp_event_bus is not None and hasattr(idp_event_bus, "set_redis_client"):
+            idp_event_bus.set_redis_client(state["redis"])
+        if idp_scheduler is not None and hasattr(idp_scheduler, "set_redis_client"):
+            idp_scheduler.set_redis_client(state["redis"])
+        if mission_collab_hub is not None and hasattr(mission_collab_hub, "set_redis_client"):
+            mission_collab_hub.set_redis_client(state["redis"])
 
 
 def _build_lifespan(
@@ -1206,7 +1219,16 @@ def _build_lifespan(
         await _maybe_await(shadow_store, "initialize")
         await _maybe_await(retrospective_store, "initialize")
         await _maybe_await(sre_store, "initialize")
-        _configure_redis_clients(cfg, state, rate_limiter, event_bus, finops)
+        _configure_redis_clients(
+            cfg,
+            state,
+            rate_limiter,
+            event_bus,
+            finops,
+            idp_event_bus=getattr(_app.state, "idp_event_bus", None),
+            idp_scheduler=idp_scheduler,
+            mission_collab_hub=getattr(_app.state, "mission_collab_hub", None),
+        )
         if worker is not None:
             worker.start()
         if cfg.enable_worker and cfg.enable_idp_scheduler and idp_scheduler is not None:
