@@ -34,6 +34,12 @@ jobs:
       - name: Lint and type-check via Makefile
         run: make lint
 
+      - name: Enforce docstring coverage (>= 90%)
+        run: interrogate -v -f 90 src/product_value_system
+
+      - name: Verify SemVer release metadata parity
+        run: python scripts/bump-version.py --check
+
       - name: Verify Makefile clean idempotence
         run: make clean && make clean
 
@@ -141,8 +147,16 @@ jobs:
       - name: Install dependencies
         run: make install
 
-      - name: Run standard test suite with coverage via Makefile
+      - name: Run standard test suite with branch coverage (>= 75% repo-wide)
         run: make test-coverage
+
+      - name: Enforce >= 85% coverage on critical security, auth, and policy modules
+        run: |
+          pytest tests/security/ tests/policy/ tests/api/test_oauth21_jwks.py tests/unit/test_policy_engine.py -m "not integration_real" \
+            --cov=product_value_system.api.auth \
+            --cov=product_value_system.policy.engine \
+            --cov=product_value_system.security.capability_guard \
+            --cov-branch --cov-fail-under=85 --cov-report=term-missing
 
   eval-gate:
     name: Golden Dataset Evaluation Gate (W2-01)
@@ -318,15 +332,29 @@ jobs:
           cache: 'pip'
           cache-dependency-path: pyproject.toml
 
-      - name: Install dependencies & mutmut
+      - name: Install dependencies & pinned mutmut (<3.0)
         run: |
           make install
-          pip install --no-cache-dir mutmut
+          pip install --no-cache-dir "mutmut>=2.4.4,<3.0"
 
-      - name: Run targeted mutation check on security guardrails
+      - name: Run scoped mutation gates on 4 critical security/policy modules
         run: |
-          mutmut run || true
-          mutmut results
+          python scripts/generate_mutation_report.py \
+            --paths-to-mutate src/product_value_system/policy/engine.py \
+            --tests-dir tests/unit/test_policy_engine.py \
+            --min-score 75.0
+          python scripts/generate_mutation_report.py \
+            --paths-to-mutate src/product_value_system/security/capability_guard.py \
+            --tests-dir tests/security/test_task02_least_agency_and_taint.py \
+            --min-score 75.0
+          python scripts/generate_mutation_report.py \
+            --paths-to-mutate src/product_value_system/idp/executors.py \
+            --tests-dir tests/security/test_task01_ssrf_and_oidc_hardening.py \
+            --min-score 75.0
+          python scripts/generate_mutation_report.py \
+            --paths-to-mutate src/product_value_system/api/auth.py \
+            --tests-dir tests/api/test_oauth21_jwks.py \
+            --min-score 75.0
 
   web-frontend:
     name: Internal Engineering Portal (Next.js / TypeScript / Vitest)

@@ -99,9 +99,9 @@ test-all: ## Run all test tiers including opt-in live integration tests
 	@printf "$(BLUE)Running full test suite...$(NC)\n"
 	@RUN_REAL_INTEGRATION_TESTS=1 $(PYTHON) -m pytest tests/ -v
 
-test-coverage: ## Run tests with HTML and terminal coverage report
-	@printf "$(BLUE)Running tests with coverage...$(NC)\n"
-	@$(PYTHON) -m pytest -m "not integration_real" --cov=product_value_system --cov-report=html --cov-report=term-missing
+test-coverage: ## Run tests with branch coverage gate (>=75%) and HTML/terminal report
+	@printf "$(BLUE)Running tests with branch coverage...$(NC)\n"
+	@$(PYTHON) -m pytest -m "not integration_real" --cov=product_value_system --cov-branch --cov-fail-under=75 --cov-report=html --cov-report=term-missing
 	@printf "$(GREEN)✓ Coverage report generated in htmlcov/index.html$(NC)\n"
 
 watch-test: ## Re-run unit tests on source/test changes (uses watchfiles if installed, else pytest --looponfail)

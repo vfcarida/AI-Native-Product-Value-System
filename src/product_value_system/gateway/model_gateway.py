@@ -606,7 +606,12 @@ class ModelGateway:
         req: GatewayRequest,
         route: _RouteSelection,
     ) -> ModelResponse:
-        """Invoke the resolved adapter, forwarding ``model`` only when accepted."""
+        """Invoke the resolved adapter inside an OTel GenAI ``chat`` span."""
+        from opentelemetry import trace as otel_trace
+
+        from product_value_system.observability.genai_conventions import infer_genai_system
+        from product_value_system.observability.genai_tracer import GenAITracer
+
         kwargs: dict[str, Any] = {
             "tools": req.tools,
             "temperature": req.temperature,
@@ -618,10 +623,36 @@ class ModelGateway:
         )
         if accepts_kwargs or "model" in sig.parameters:
             kwargs["model"] = route.model
-        response = await adapter.invoke(messages, **kwargs)
-        if not response.model:
-            response.model = route.model
-        return response
+
+        genai_tracer = GenAITracer(otel_trace.get_tracer("product_value_system.gateway"))
+        inferred = infer_genai_system(route.model)
+        provider_name = inferred if inferred != "unknown" else route.provider
+        msg_dicts = [{"role": m.role.value, "content": m.content} for m in messages]
+        with genai_tracer.trace_chat_completion(
+            operation_name=f"gateway.chat.{req.task_type}",
+            model=route.model,
+            messages=msg_dicts,
+            temperature=req.temperature,
+            max_tokens=req.max_tokens,
+            system=provider_name,
+        ) as span:
+            response = await adapter.invoke(messages, **kwargs)
+            if not response.model:
+                response.model = route.model
+            usage = response.usage
+            in_tok = int(usage.input_tokens) if usage else 0
+            out_tok = int(usage.output_tokens) if usage else 0
+            est_cost = self._compute_cost_usd(response.model or route.model, usage)
+            span.record_completion(
+                response_id=f"gw_{req.run_id or 'call'}",
+                completion=str(response.content or ""),
+                prompt_tokens=in_tok,
+                completion_tokens=out_tok,
+                finish_reason=str(response.finish_reason or "stop"),
+                response_model=response.model,
+                cost_usd=est_cost,
+            )
+            return response
 
     async def _record_finops(
         self, req: GatewayRequest, route: _RouteSelection, response: ModelResponse, cost_usd: float

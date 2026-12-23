@@ -141,14 +141,15 @@ def test_chat_completion_optional_request_params(
 def test_chat_completion_prompt_and_completion_events(
     isolated_genai_tracer: tuple[GenAITracer, trace.Tracer, InMemorySpanExporter],
 ) -> None:
-    """Standard gen_ai.content.prompt and gen_ai.content.completion events are emitted."""
-    genai_tracer, _, exporter = isolated_genai_tracer
+    """Standard gen_ai.content.prompt and gen_ai.content.completion events are emitted on opt-in."""
+    _, tracer, exporter = isolated_genai_tracer
+    opt_in_tracer = GenAITracer(tracer, capture_message_content=True, sanitize_content=False)
 
     messages = [
         {"role": "system", "content": "You are a product strategist."},
         {"role": "user", "content": "Analyze checkout drop-off."},
     ]
-    with genai_tracer.trace_chat_completion(
+    with opt_in_tracer.trace_chat_completion(
         operation_name="chat.events",
         model="claude-sonnet-4",
         messages=messages,
@@ -182,9 +183,10 @@ def test_tool_call_and_tool_result_events(
     isolated_genai_tracer: tuple[GenAITracer, trace.Tracer, InMemorySpanExporter],
 ) -> None:
     """ChatCompletionSpan emits standard gen_ai.tool.call and gen_ai.tool.result events."""
-    genai_tracer, _, exporter = isolated_genai_tracer
+    _, tracer, exporter = isolated_genai_tracer
+    opt_in_tracer = GenAITracer(tracer, capture_message_content=True, sanitize_content=False)
 
-    with genai_tracer.trace_chat_completion(
+    with opt_in_tracer.trace_chat_completion(
         operation_name="chat.tools",
         model="claude-sonnet-4",
         messages=[{"role": "user", "content": "Query metrics"}],
@@ -221,10 +223,11 @@ def test_tool_call_and_tool_result_events(
 def test_text_completion_operation_span(
     isolated_genai_tracer: tuple[GenAITracer, trace.Tracer, InMemorySpanExporter],
 ) -> None:
-    """TextCompletionSpan records completion operation name and prompt/completion events."""
-    genai_tracer, _, exporter = isolated_genai_tracer
+    """TextCompletionSpan records completion operation name and opt-in prompt/completion events."""
+    _, tracer, exporter = isolated_genai_tracer
+    opt_in_tracer = GenAITracer(tracer, capture_message_content=True, sanitize_content=False)
 
-    with genai_tracer.trace_text_completion(
+    with opt_in_tracer.trace_text_completion(
         operation_name="completion.summarize",
         model="davinci-002",
         prompt="Summarize: PIX instant payments",
@@ -402,12 +405,17 @@ def test_sanitize_content_redacts_secrets_and_pii_in_events() -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    genai_tracer = GenAITracer(provider.get_tracer("test.sanitized"), sanitize_content=True)
+    genai_tracer = GenAITracer(
+        provider.get_tracer("test.sanitized"),
+        sanitize_content=True,
+        capture_message_content=True,
+    )
 
+    sample_key = "sk-" + "ant-1234567890"
     with genai_tracer.trace_chat_completion(
         operation_name="chat.sanitized",
         model="claude-sonnet-4",
-        messages=[{"role": "user", "content": "Contact alice@example.com with sk-ant-1234567890"}],
+        messages=[{"role": "user", "content": f"Contact alice@example.com with {sample_key}"}],
     ) as span:
         span.record_completion(
             response_id="msg_san",
@@ -468,6 +476,7 @@ async def test_harness_invoke_model_emits_standard_genai_span_and_events(
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+    monkeypatch.setenv("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "true")
 
     adapter = MockModelAdapter(responses=["Experiment hypothesis looks statistically sound."])
     harness = Harness(
@@ -515,6 +524,7 @@ async def test_harness_invoke_model_records_tool_calls_in_genai_span(
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+    monkeypatch.setenv("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "true")
 
     class _ToolCallingAdapter:
         model = "claude-sonnet-4"

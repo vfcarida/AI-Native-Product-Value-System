@@ -34,8 +34,9 @@ class GenAIEvents:
 class GenAIAttributes:
     """OpenTelemetry GenAI v1.28+ semantic convention attribute names."""
 
-    # System & Model
-    SYSTEM = "gen_ai.system"  # anthropic, openai, azure_openai, vertex_ai, etc.
+    # System / Provider & Model (OTel GenAI v1.37+ gen_ai.provider.name + legacy gen_ai.system)
+    PROVIDER_NAME = "gen_ai.provider.name"
+    SYSTEM = "gen_ai.system"  # legacy alias kept for backwards compatibility
     REQUEST_MODEL = "gen_ai.request.model"
     RESPONSE_MODEL = "gen_ai.response.model"
 
@@ -107,6 +108,14 @@ def infer_genai_system(model: str) -> str:
     return "unknown"
 
 
+def get_genai_provider(attributes: dict[str, object]) -> str | None:
+    """Read provider from ``gen_ai.provider.name`` with fallback to legacy ``gen_ai.system``."""
+    val = attributes.get(GenAIAttributes.PROVIDER_NAME)
+    if val is None:
+        val = attributes.get(GenAIAttributes.SYSTEM)
+    return str(val) if val is not None else None
+
+
 def instrument_model_call(
     span: trace.Span,
     system: str,
@@ -120,6 +129,7 @@ def instrument_model_call(
     response_model: str | None = None,
 ) -> None:
     """Attach standard OpenTelemetry GenAI semantic convention attributes to ``span``."""
+    span.set_attribute(GenAIAttributes.PROVIDER_NAME, system)
     span.set_attribute(GenAIAttributes.SYSTEM, system)
     span.set_attribute(GenAIAttributes.REQUEST_MODEL, model)
     span.set_attribute(GenAIAttributes.RESPONSE_MODEL, response_model or model)

@@ -207,8 +207,11 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W"]
-ignore = []
+select = ["E", "F", "I", "N", "W", "B", "UP"]
+ignore = ["UP042", "B008", "UP047", "B027", "B904", "UP036", "UP037", "UP012", "B010"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B007", "B009", "B011", "B017"]
 
 [tool.ruff.lint.isort]
 known-third-party = ["docker", "alembic"]
@@ -229,6 +232,14 @@ ignore_missing_imports = true
 paths_to_mutate = "src/product_value_system/policy/,src/product_value_system/security/,src/product_value_system/metrics/"
 tests_dir = "tests/"
 runner = "pytest -x -q -m 'not integration_real'"
+
+[tool.coverage.run]
+branch = true
+source = ["product_value_system"]
+
+[tool.coverage.report]
+show_missing = true
+precision = 1
 
 [tool.interrogate]
 ignore-init-method = true

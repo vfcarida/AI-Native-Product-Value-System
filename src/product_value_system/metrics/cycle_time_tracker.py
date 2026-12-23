@@ -46,7 +46,7 @@ class StageTiming:
 
 @dataclass
 class DORAMetrics:
-    """Four DORA engineering delivery metrics plus Accelerate tier classification."""
+    """Five DORA engineering delivery metrics plus Accelerate tier classification."""
 
     deployment_frequency_per_day: float
     lead_time_mean_seconds: float
@@ -56,6 +56,7 @@ class DORAMetrics:
     mttr_seconds: float
     performance_tier: str  # 'elite', 'high', 'medium', 'low'
     stage_averages_seconds: dict[str, float] = field(default_factory=dict)
+    deployment_rework_rate: float = 0.0  # DORA 5th metric: unplanned remediation / total deploys
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize this ``DORAMetrics`` instance to a plain dictionary.
@@ -69,6 +70,7 @@ class DORAMetrics:
             "lead_time_p50_seconds": round(self.lead_time_p50_seconds, 3),
             "lead_time_p95_seconds": round(self.lead_time_p95_seconds, 3),
             "change_failure_rate": round(self.change_failure_rate, 4),
+            "deployment_rework_rate": round(self.deployment_rework_rate, 4),
             "mttr_seconds": round(self.mttr_seconds, 3),
             "performance_tier": self.performance_tier,
             "stage_averages_seconds": {
@@ -105,6 +107,7 @@ class CycleTimeTracker:
         self._active: dict[tuple[str, str], tuple[str, datetime]] = {}
         self.completed_timings: list[StageTiming] = []
         self.deployments: list[tuple[datetime, bool]] = []
+        self.rework_deployments: list[bool] = []
         self.restore_durations: list[float] = []
 
     def start_stage(
@@ -186,16 +189,12 @@ class CycleTimeTracker:
         success: bool = True,
         restore_time_seconds: float | None = None,
         timestamp: datetime | None = None,
+        is_rework: bool = False,
     ) -> None:
-        """Record deployment for ``CycleTimeTracker``.
-
-        Args:
-            success: Input value for success.
-            restore_time_seconds: Input value for restore time seconds.
-            timestamp: Input value for timestamp.
-        """
+        """Record deployment outcome including DORA 5th metric (unplanned rework)."""
         ts = timestamp or datetime.now(UTC)
         self.deployments.append((ts, success))
+        self.rework_deployments.append(bool(is_rework))
         if not success and restore_time_seconds is not None and restore_time_seconds >= 0:
             self.restore_durations.append(float(restore_time_seconds))
 
@@ -224,6 +223,21 @@ class CycleTimeTracker:
             "max": ordered[-1],
         }
 
+    @staticmethod
+    def _classify_dora_tier(
+        total_deploys: int, has_lead_times: bool, deploy_freq: float, lead_p50: float, cfr: float
+    ) -> str:
+        """Classify Accelerate DORA performance tier without fabricating data."""
+        if total_deploys == 0 and not has_lead_times:
+            return "insufficient_data"
+        if deploy_freq >= 1.0 and lead_p50 <= 3600.0 and cfr <= 0.15:
+            return "elite"
+        if deploy_freq >= (1.0 / 7.0) and lead_p50 <= 86400.0 and cfr <= 0.20:
+            return "high"
+        if lead_p50 <= 7 * 86400.0 and cfr <= 0.30:
+            return "medium"
+        return "low"
+
     def compute_dora_metrics(self, *, window_days: float = 7.0) -> DORAMetrics:
         """Compute DORA delivery metrics over ``window_days``."""
         window = max(1.0, float(window_days))
@@ -246,19 +260,10 @@ class CycleTimeTracker:
         deploy_freq = total_deploys / window
         failed_deploys = sum(1 for _, ok in self.deployments if not ok)
         cfr = (failed_deploys / total_deploys) if total_deploys > 0 else 0.0
+        rework_count = sum(1 for flag in self.rework_deployments if flag)
+        rework_rate = (rework_count / total_deploys) if total_deploys > 0 else 0.0
         mttr = statistics.mean(self.restore_durations) if self.restore_durations else 0.0
-
-        # Accelerate DORA classification (avoid fabricating a tier when zero data exists)
-        if total_deploys == 0 and not lead_times:
-            tier = "insufficient_data"
-        elif deploy_freq >= 1.0 and lead_p50 <= 3600.0 and cfr <= 0.15:
-            tier = "elite"
-        elif deploy_freq >= (1.0 / 7.0) and lead_p50 <= 86400.0 and cfr <= 0.20:
-            tier = "high"
-        elif lead_p50 <= 7 * 86400.0 and cfr <= 0.30:
-            tier = "medium"
-        else:
-            tier = "low"
+        tier = self._classify_dora_tier(total_deploys, bool(lead_times), deploy_freq, lead_p50, cfr)
 
         return DORAMetrics(
             deployment_frequency_per_day=deploy_freq,
@@ -269,4 +274,5 @@ class CycleTimeTracker:
             mttr_seconds=mttr,
             performance_tier=tier,
             stage_averages_seconds=stage_avgs,
+            deployment_rework_rate=rework_rate,
         )

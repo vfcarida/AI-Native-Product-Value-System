@@ -65,6 +65,10 @@ devx_deployments_total = Counter(
     "Deployments tracked for DORA deployment frequency and change failure rate",
     ["success"],
 )
+devx_deployment_rework_rate = Gauge(
+    "devx_deployment_rework_rate",
+    "DORA 5th metric: fraction of deployments caused by unplanned remediation/rework",
+)
 devx_ai_code_churn_ratio = Gauge(
     "devx_ai_code_churn_ratio",
     "14-day code rework/churn ratio (reworked lines / added lines)",
@@ -192,6 +196,7 @@ class DevXTracker:
             self.space_score = devx_space_score
             self.pr_review_turnaround = devx_pr_review_turnaround_seconds
             self.deployments_total = devx_deployments_total
+            self.deployment_rework_rate = devx_deployment_rework_rate
             self.ai_code_churn_ratio = devx_ai_code_churn_ratio
             self.pr_queue_wait_seconds = devx_pr_queue_wait_seconds
             self.first_pass_acceptance_ratio = devx_first_pass_acceptance_ratio
@@ -244,6 +249,11 @@ class DevXTracker:
                 "devx_deployments_total",
                 "Deployments tracked for DORA deployment frequency and change failure rate",
                 ["success"],
+                registry=registry,
+            )
+            self.deployment_rework_rate = Gauge(
+                "devx_deployment_rework_rate",
+                "DORA 5th metric: fraction of deployments caused by unplanned remediation/rework",
                 registry=registry,
             )
             self.ai_code_churn_ratio = Gauge(
@@ -475,16 +485,20 @@ class DevXTracker:
         success: bool = True,
         restore_time_seconds: float | None = None,
         timestamp: datetime | None = None,
+        is_rework: bool = False,
     ) -> None:
-        """Record deployment outcome for DORA deployment frequency, CFR, and MTTR."""
+        """Record deployment outcome for DORA frequency, CFR, MTTR, and Rework Rate."""
         if not self.enabled:
             return
         self.cycle_time_tracker.record_deployment(
             success=success,
             restore_time_seconds=restore_time_seconds,
             timestamp=timestamp,
+            is_rework=is_rework,
         )
         self.deployments_total.labels(success=str(success)).inc()
+        dora = self.cycle_time_tracker.compute_dora_metrics()
+        self.deployment_rework_rate.set(round(dora.deployment_rework_rate, 4))
 
     def record_code_churn(
         self,
@@ -596,13 +610,11 @@ class DevXTracker:
             "median_pr_queue_wait_seconds": eff["median_pr_queue_wait_seconds"],
         }
 
-    def get_ai_effectiveness(self) -> dict[str, float]:
-        """Compute aggregate AI assist adoption, acceptance, rework/churn, and PR queue metrics."""
+    def _compute_rework_and_queue_stats(self) -> tuple[float, float, float]:
         ai_churn = self._churn_totals[True]
         total_added = sum(a for a, _ in ai_churn)
         total_reworked = sum(r for _, r in ai_churn)
         rework_rate = round(total_reworked / total_added, 4) if total_added > 0 else 0.0
-
         fp_ai = self._first_pass_outcomes[True]
         first_pass_rate = (
             round(sum(1 for ok in fp_ai if ok) / len(fp_ai), 4) if fp_ai else 0.0
@@ -612,7 +624,11 @@ class DevXTracker:
             if self.pr_queue_waits
             else 0.0
         )
+        return rework_rate, first_pass_rate, median_queue_wait
 
+    def get_ai_effectiveness(self) -> dict[str, float]:
+        """Compute aggregate AI assist adoption, acceptance, rework/churn, and PR queue metrics."""
+        rework_rate, first_pass_rate, median_queue_wait = self._compute_rework_and_queue_stats()
         total = len(self.ai_events)
         completed_tasks = len(self.cycle_time_tracker.completed_timings)
         if total == 0:

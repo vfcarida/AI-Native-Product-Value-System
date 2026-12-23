@@ -71,7 +71,7 @@ jobs:
 
       - name: Run W2-01 unit tests (judges, framework, regression detector)
         run: |
-          pytest tests/unit/test_judges.py tests/unit/test_regression_detector.py tests/unit/test_eval_framework.py -v --tb=short
+          pytest tests/unit/test_judges.py tests/unit/test_regression_detector.py tests/unit/test_eval_framework.py tests/eval/test_src_agent_eval_gate.py tests/eval/test_task06_evals_otel_dora_gates.py -v --tb=short
 
       - name: Run W4-01 deterministic trajectory evaluation gate
         run: |
@@ -216,12 +216,13 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
+          EVAL_AGENT: ${{ inputs.agent || 'all' }}
         run: |
           if [ -z "${OPENAI_API_KEY}" ]; then
-            echo "OPENAI_API_KEY not configured; skipping live stage pvs eval."
-            exit 0
+            echo "::error::Live evaluation mode was explicitly invoked without OPENAI_API_KEY."
+            exit 1
           fi
-          pvs eval "${{ inputs.agent || 'all' }}" \
+          pvs eval "${EVAL_AGENT}" \
             --fast \
             --subset-size 10 \
             --threshold 0.75 \
@@ -233,12 +234,13 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
+          EVAL_AGENT: ${{ inputs.agent || 'all' }}
         run: |
           if [ -z "${OPENAI_API_KEY}" ]; then
-            echo "OPENAI_API_KEY not configured; skipping live stage pvs eval."
-            exit 0
+            echo "::error::Live evaluation mode was explicitly invoked without OPENAI_API_KEY."
+            exit 1
           fi
-          pvs eval "${{ inputs.agent || 'all' }}" \
+          pvs eval "${EVAL_AGENT}" \
             --threshold 0.75 \
             --max-cost 20.0 \
             --baseline-dir .eval_baselines \

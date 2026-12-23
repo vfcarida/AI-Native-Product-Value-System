@@ -158,6 +158,41 @@ class BaselineCollector:
             },
         )
 
+    @staticmethod
+    def _parse_trace_file(path: Path) -> list[dict[str, Any]]:
+        """Parse JSON or JSONL OpenTelemetry span export into raw dict records."""
+        raw = path.read_text(encoding="utf-8").strip()
+        if path.suffix.lower() == ".jsonl":
+            objs = (json.loads(line) for line in raw.splitlines() if line.strip())
+            return [obj for obj in objs if isinstance(obj, dict)]
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict) and isinstance(parsed.get("spans"), list):
+            return [s for s in parsed["spans"] if isinstance(s, dict)]
+        if isinstance(parsed, list):
+            return [s for s in parsed if isinstance(s, dict)]
+        return []
+
+    @staticmethod
+    def _filter_records_by_window(
+        records: list[dict[str, Any]],
+        start_time: datetime | None,
+        end_time: datetime | None,
+    ) -> list[dict[str, Any]]:
+        """Restrict trace records to the optional ``[start_time, end_time]`` window."""
+        if start_time is None and end_time is None:
+            return records
+        start_dt = _parse_ts(start_time) if start_time is not None else None
+        end_dt = _parse_ts(end_time) if end_time is not None else None
+        filtered: list[dict[str, Any]] = []
+        for rec in records:
+            ts = _parse_ts(rec.get("timestamp"))
+            if start_dt is not None and ts < start_dt:
+                continue
+            if end_dt is not None and ts > end_dt:
+                continue
+            filtered.append(rec)
+        return filtered
+
     def collect_from_trace_file(
         self,
         trace_path: str | Path,
@@ -168,32 +203,9 @@ class BaselineCollector:
     ) -> BaselineData:
         """Collect baseline values from a local JSON/JSONL OpenTelemetry span export."""
         path = Path(trace_path)
-        raw = path.read_text(encoding="utf-8").strip()
-        records: list[dict[str, Any]] = []
-        if path.suffix.lower() == ".jsonl":
-            for line in raw.splitlines():
-                if line.strip():
-                    obj = json.loads(line)
-                    if isinstance(obj, dict):
-                        records.append(obj)
-        else:
-            parsed = json.loads(raw)
-            if isinstance(parsed, dict) and isinstance(parsed.get("spans"), list):
-                records = [s for s in parsed["spans"] if isinstance(s, dict)]
-            elif isinstance(parsed, list):
-                records = [s for s in parsed if isinstance(s, dict)]
-
-        if start_time is not None or end_time is not None:
-            filtered: list[dict[str, Any]] = []
-            for rec in records:
-                ts = _parse_ts(rec.get("timestamp"))
-                if start_time is not None and ts < _parse_ts(start_time):
-                    continue
-                if end_time is not None and ts > _parse_ts(end_time):
-                    continue
-                filtered.append(rec)
-            records = filtered
-
+        records = self._filter_records_by_window(
+            self._parse_trace_file(path), start_time, end_time
+        )
         return self._build_from_trace_records(
             traces=records,
             metric_name=metric_name,
@@ -244,7 +256,10 @@ class BaselineCollector:
                 "tokens": attrs.get("gen_ai.usage.total_tokens", trace.get("tokens")),
                 "success_rate": 1.0 if status in {"success", "ok"} else 0.0,
                 "conversion_rate": trace.get("conversion_rate", trace.get("converted")),
-                "cost_usd": attrs.get("gen_ai.cost_usd", trace.get("cost_usd")),
+                "cost_usd": attrs.get(
+                    "gen_ai.usage.cost_usd",
+                    attrs.get("gen_ai.cost_usd", trace.get("cost_usd")),
+                ),
             }
             raw_val = mapping.get(metric_name, trace.get(metric_name, attrs.get(metric_name)))
         else:
@@ -255,7 +270,7 @@ class BaselineCollector:
                 "tokens": attrs.get("gen_ai.usage.total_tokens"),
                 "success_rate": 1.0 if status in {"success", "ok"} else 0.0,
                 "conversion_rate": attrs.get("conversion_rate"),
-                "cost_usd": attrs.get("gen_ai.cost_usd"),
+                "cost_usd": attrs.get("gen_ai.usage.cost_usd", attrs.get("gen_ai.cost_usd")),
             }
             raw_val = obj_mapping.get(
                 metric_name,

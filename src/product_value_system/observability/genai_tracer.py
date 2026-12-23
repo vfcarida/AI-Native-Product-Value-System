@@ -38,13 +38,13 @@ _OPTIONAL_REQUEST_PARAMS = {
 
 
 def _resolve_capture_content(explicit: bool | None) -> bool:
-    """Honor explicit flag or official OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT."""
+    """Honor explicit flag or OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT (opt-in)."""
     if explicit is not None:
         return explicit
     env_val = os.environ.get("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT")
     if env_val is None:
-        return True
-    return env_val.strip().lower() not in {"false", "0", "no", "off"}
+        return False
+    return env_val.strip().lower() in {"true", "1", "yes", "on"}
 
 
 class _BaseGenAISpan:
@@ -59,7 +59,7 @@ class _BaseGenAISpan:
         model: str,
         system: str | None = None,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
         capture_message_content: bool | None = None,
     ) -> None:
         self.tracer = tracer
@@ -129,7 +129,7 @@ class ChatCompletionSpan(_BaseGenAISpan):
         *,
         system: str | None = None,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
         capture_message_content: bool | None = None,
         **kwargs: Any,
     ) -> None:
@@ -150,6 +150,7 @@ class ChatCompletionSpan(_BaseGenAISpan):
 
     def __enter__(self) -> ChatCompletionSpan:
         attrs: dict[str, Any] = {
+            GenAIAttributes.PROVIDER_NAME: self.system,
             GenAIAttributes.SYSTEM: self.system,
             GenAIAttributes.REQUEST_MODEL: self.model,
             GenAIAttributes.OPERATION_NAME: self.genai_operation.value,
@@ -261,7 +262,8 @@ class TextCompletionSpan(_BaseGenAISpan):
         *,
         system: str | None = None,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
+        capture_message_content: bool | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -272,6 +274,7 @@ class TextCompletionSpan(_BaseGenAISpan):
             system=system,
             metrics=metrics,
             sanitize_content=sanitize_content,
+            capture_message_content=capture_message_content,
         )
         self.prompt = prompt
         self.temperature = temperature
@@ -280,6 +283,7 @@ class TextCompletionSpan(_BaseGenAISpan):
 
     def __enter__(self) -> TextCompletionSpan:
         attrs: dict[str, Any] = {
+            GenAIAttributes.PROVIDER_NAME: self.system,
             GenAIAttributes.SYSTEM: self.system,
             GenAIAttributes.REQUEST_MODEL: self.model,
             GenAIAttributes.OPERATION_NAME: self.genai_operation.value,
@@ -288,10 +292,11 @@ class TextCompletionSpan(_BaseGenAISpan):
         if self.max_tokens is not None:
             attrs[GenAIAttributes.REQUEST_MAX_TOKENS] = int(self.max_tokens)
         span = self._start_span(attrs)
-        span.add_event(
-            name=GenAIEvents.CONTENT_PROMPT,
-            attributes={"gen_ai.prompt": self._clean(self.prompt)},
-        )
+        if self.capture_message_content:
+            span.add_event(
+                name=GenAIEvents.CONTENT_PROMPT,
+                attributes={"gen_ai.prompt": self._clean(self.prompt)},
+            )
         return self
 
     def record_completion(
@@ -319,10 +324,11 @@ class TextCompletionSpan(_BaseGenAISpan):
         )
         if cost_usd is not None:
             self.span.set_attribute(GenAIAttributes.COST_USD, float(cost_usd))
-        self.span.add_event(
-            name=GenAIEvents.CONTENT_COMPLETION,
-            attributes={"gen_ai.completion": self._clean(completion)},
-        )
+        if self.capture_message_content:
+            self.span.add_event(
+                name=GenAIEvents.CONTENT_COMPLETION,
+                attributes={"gen_ai.completion": self._clean(completion)},
+            )
         if self.metrics is not None:
             self.metrics.record_token_usage(self.system, actual_model, "prompt", int(prompt_tokens))
             self.metrics.record_token_usage(
@@ -344,7 +350,8 @@ class EmbeddingSpan(_BaseGenAISpan):
         *,
         system: str | None = None,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
+        capture_message_content: bool | None = None,
     ) -> None:
         super().__init__(
             tracer=tracer,
@@ -354,21 +361,24 @@ class EmbeddingSpan(_BaseGenAISpan):
             system=system,
             metrics=metrics,
             sanitize_content=sanitize_content,
+            capture_message_content=capture_message_content,
         )
         self.input_text = input_text
 
     def __enter__(self) -> EmbeddingSpan:
         span = self._start_span(
             {
+                GenAIAttributes.PROVIDER_NAME: self.system,
                 GenAIAttributes.SYSTEM: self.system,
                 GenAIAttributes.REQUEST_MODEL: self.model,
                 GenAIAttributes.OPERATION_NAME: self.genai_operation.value,
             }
         )
-        span.add_event(
-            name=GenAIEvents.CONTENT_PROMPT,
-            attributes={"gen_ai.prompt": self._clean(self.input_text)},
-        )
+        if self.capture_message_content:
+            span.add_event(
+                name=GenAIEvents.CONTENT_PROMPT,
+                attributes={"gen_ai.prompt": self._clean(self.input_text)},
+            )
         return self
 
     def record_embedding(
@@ -406,7 +416,8 @@ class RerankSpan(_BaseGenAISpan):
         top_n: int | None = None,
         system: str | None = None,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
+        capture_message_content: bool | None = None,
     ) -> None:
         super().__init__(
             tracer=tracer,
@@ -416,6 +427,7 @@ class RerankSpan(_BaseGenAISpan):
             system=system,
             metrics=metrics,
             sanitize_content=sanitize_content,
+            capture_message_content=capture_message_content,
         )
         self.query = query
         self.documents = documents
@@ -423,6 +435,7 @@ class RerankSpan(_BaseGenAISpan):
 
     def __enter__(self) -> RerankSpan:
         attrs: dict[str, Any] = {
+            GenAIAttributes.PROVIDER_NAME: self.system,
             GenAIAttributes.SYSTEM: self.system,
             GenAIAttributes.REQUEST_MODEL: self.model,
             GenAIAttributes.OPERATION_NAME: self.genai_operation.value,
@@ -431,10 +444,11 @@ class RerankSpan(_BaseGenAISpan):
         if self.top_n is not None:
             attrs[GenAIAttributes.RERANK_TOP_N] = int(self.top_n)
         span = self._start_span(attrs)
-        span.add_event(
-            name=GenAIEvents.CONTENT_PROMPT,
-            attributes={"gen_ai.prompt": self._clean(self.query)},
-        )
+        if self.capture_message_content:
+            span.add_event(
+                name=GenAIEvents.CONTENT_PROMPT,
+                attributes={"gen_ai.prompt": self._clean(self.query)},
+            )
         return self
 
     def record_rerank(
@@ -449,10 +463,11 @@ class RerankSpan(_BaseGenAISpan):
             return
         self.span.set_attribute(GenAIAttributes.RESPONSE_MODEL, self.model)
         self.span.set_attribute(GenAIAttributes.RESPONSE_FINISH_REASON, "stop")
-        self.span.add_event(
-            name=GenAIEvents.CONTENT_COMPLETION,
-            attributes={"gen_ai.completion": f"reranked_top_{returned_count}"},
-        )
+        if self.capture_message_content:
+            self.span.add_event(
+                name=GenAIEvents.CONTENT_COMPLETION,
+                attributes={"gen_ai.completion": f"reranked_top_{returned_count}"},
+            )
         if token_count is not None:
             self.span.set_attribute(GenAIAttributes.USAGE_PROMPT_TOKENS, int(token_count))
             if self.metrics is not None:
@@ -491,6 +506,7 @@ class AgentInvocationSpan(_BaseGenAISpan):
         self._start_span(
             {
                 GenAIAttributes.OPERATION_NAME: self.genai_operation.value,
+                GenAIAttributes.PROVIDER_NAME: self.system,
                 GenAIAttributes.SYSTEM: self.system,
                 GenAIAttributes.REQUEST_MODEL: self.model,
                 GenAIAttributes.GEN_AI_AGENT_NAME: self.agent_name,
@@ -541,7 +557,7 @@ class GenAITracer:
         tracer: trace.Tracer | None = None,
         *,
         metrics: GenAIMetrics | None = None,
-        sanitize_content: bool = False,
+        sanitize_content: bool = True,
         capture_message_content: bool | None = None,
     ) -> None:
         self.tracer = tracer or trace.get_tracer("product_value_system.observability.genai")
@@ -597,6 +613,7 @@ class GenAITracer:
             system=system,
             metrics=self.metrics,
             sanitize_content=self.sanitize_content,
+            capture_message_content=self.capture_message_content,
             **kwargs,
         )
 
@@ -617,6 +634,7 @@ class GenAITracer:
             system=system,
             metrics=self.metrics,
             sanitize_content=self.sanitize_content,
+            capture_message_content=self.capture_message_content,
         )
 
     def trace_rerank(
@@ -640,6 +658,7 @@ class GenAITracer:
             system=system,
             metrics=self.metrics,
             sanitize_content=self.sanitize_content,
+            capture_message_content=self.capture_message_content,
         )
 
     def trace_agent_invocation(

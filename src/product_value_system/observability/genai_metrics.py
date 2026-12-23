@@ -62,6 +62,7 @@ class GenAIMetrics:
         self.token_usage.record(
             int(count),
             attributes={
+                "gen_ai.provider.name": system,
                 "gen_ai.system": system,
                 "gen_ai.request.model": model,
                 "gen_ai.token.type": token_type,
@@ -84,6 +85,7 @@ class GenAIMetrics:
         self.operation_duration.record(
             float(duration_seconds),
             attributes={
+                "gen_ai.provider.name": system,
                 "gen_ai.system": system,
                 "gen_ai.operation.name": operation_name,
                 "gen_ai.response.finish_reason": finish_reason,
@@ -98,6 +100,7 @@ class GenAIMetrics:
         self.operation_error.add(
             1,
             attributes={
+                "gen_ai.provider.name": system,
                 "gen_ai.system": system,
                 "error.type": error_type,
             },
@@ -110,6 +113,7 @@ class GenAIMetrics:
         self.operation_cost.add(
             float(cost_usd),
             attributes={
+                "gen_ai.provider.name": system,
                 "gen_ai.system": system,
                 "gen_ai.request.model": model,
             },

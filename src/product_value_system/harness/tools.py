@@ -9,6 +9,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from opentelemetry import trace
 
+from product_value_system.observability.genai_conventions import GenAIAttributes, GenAIOperation
 from product_value_system.observability.tracing import traced
 from product_value_system.policy.engine import AuthorizationDecision, PolicyEngine
 from product_value_system.security.agentic_guardrails import ToolOutputSanitizer
@@ -149,6 +150,9 @@ class ToolRegistry:
             ValueError: If tool not found
         """
         span = trace.get_current_span()
+        span.set_attribute(GenAIAttributes.OPERATION_NAME, GenAIOperation.EXECUTE_TOOL.value)
+        span.set_attribute(GenAIAttributes.TOOL_NAME, tool_name)
+        span.set_attribute(GenAIAttributes.GEN_AI_AGENT_NAME, agent_name)
         span.set_attribute("tool.name", tool_name)
         span.set_attribute("agent.name", agent_name)
 

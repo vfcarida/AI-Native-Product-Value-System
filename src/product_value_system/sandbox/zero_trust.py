@@ -11,6 +11,7 @@ from typing import Any
 
 import yaml
 
+
 def _yaml_load(content: str) -> Any:
     return yaml.safe_load(content)
 
