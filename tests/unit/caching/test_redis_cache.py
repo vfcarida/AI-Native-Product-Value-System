@@ -113,9 +113,12 @@ class TestRedisCache:
         with pytest.raises(ValueError):
             RedisCache(**kwargs)  # type: ignore[arg-type]
 
-    def test_invalid_url_and_missing_package_disable_gracefully(self) -> None:
+    def test_invalid_url_and_missing_package_disable_gracefully(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         bad = RedisCache(url="http://not-redis")
         assert bad.enabled is False
+        monkeypatch.setattr("product_value_system.caching.redis_cache.REDIS_ASYNC_AVAILABLE", False)
         no_pkg = RedisCache(url="redis://localhost:6379/0")
         assert no_pkg.enabled is False
 

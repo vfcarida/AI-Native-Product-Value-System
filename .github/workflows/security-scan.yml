@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Build production Docker image
-        run: docker build -t product-value-system:${{ github.sha }} .
+        run: docker build --target runtime -t product-value-system:${{ github.sha }} .
 
       - name: Run Trivy vulnerability scan (SARIF)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
@@ -180,7 +180,7 @@ jobs:
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
 
       - name: Build production Docker image
-        run: docker build -t product-value-system:${{ github.sha }} .
+        run: docker build --target runtime -t product-value-system:${{ github.sha }} .
 
       - name: Generate CycloneDX SBOM with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0

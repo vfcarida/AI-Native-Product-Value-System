@@ -149,7 +149,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install dependencies (full non-live test extras)
-        run: pip install -e ".[dev,experiments,discovery,eval,caching,routing,monitoring,brownfield,postgres]"
+        run: pip install -e ".[dev,devx,docs,experiments,discovery,eval,caching,routing,monitoring,brownfield,postgres,vault,feature-flags]"
 
       - name: Run standard test suite with branch coverage (>= 75% repo-wide)
         run: make test-coverage

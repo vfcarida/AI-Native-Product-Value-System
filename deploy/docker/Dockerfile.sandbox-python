@@ -9,9 +9,12 @@ RUN apt-get update && \
         && \
     rm -rf /var/lib/apt/lists/*
 
-# Install minimal pinned HTTP clients for sandboxed agent code execution
+# Install minimal pinned HTTP clients for sandboxed agent code execution and strip pip/ensurepip
 RUN pip install --no-cache-dir --upgrade "setuptools>=78.1.1" && \
-    pip install --no-cache-dir requests==2.32.3 httpx==0.28.1
+    pip install --no-cache-dir requests==2.32.5 httpx==0.28.1 && \
+    rm -rf /usr/local/lib/python*/site-packages/pip* \
+           /usr/local/bin/pip* \
+           /usr/local/lib/python*/ensurepip
 
 # Non-root user (UID 1000) prevents user code from mutating iptables rules after startup
 RUN useradd -m -u 1000 -s /bin/bash sandbox && \

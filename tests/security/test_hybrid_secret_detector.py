@@ -57,7 +57,7 @@ class TestHybridSecretDetectorCore:
             assert detector.backend == "hybrid_presidio"
             assert detector.active_spacy_model is not None
         else:
-            assert detector.backend in {"regex_fallback", "regex_only"}
+            assert detector.backend in {"regex", "regex_fallback", "regex_only"}
 
     def test_invalid_threshold_raises(self) -> None:
         with pytest.raises(ValueError, match="between 0.0 and 1.0"):

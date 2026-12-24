@@ -16,8 +16,8 @@ def _read_project_version() -> str:
     pyproject = ROOT_DIR / "pyproject.toml"
     if pyproject.exists():
         data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-        return str(data.get("project", {}).get("version", "7.0.3"))
-    return "7.0.3"
+        return str(data.get("project", {}).get("version", "7.0.4"))
+    return "7.0.4"
 
 
 # -- Project information -----------------------------------------------------

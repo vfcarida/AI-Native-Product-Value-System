@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.4] - 2026-12-24
+
+### Fixed
+
+- **Zero-CVE Container Hardening Across All 5 Images (`Dockerfile`, `web/Dockerfile`, `deploy/docker/Dockerfile.sandbox-python`, `deploy/docker/Dockerfile.sandbox-typescript`, `docker/agent-sandbox/Dockerfile`, `.github/workflows/security-scan.yml`)**:
+  - Updated `security-scan.yml` Trivy and SBOM builds to target the production `--target runtime` stage instead of `ci-dev`.
+  - Stripped package managers (`pip`, `ensurepip`, `npm`, `yarn`, `corepack`) from final production/sandbox runtime layers (CIS Docker 4.3), eliminating `pip._vendor` `setuptools==70.3.0` (`CVE-2025-47273`) and `npm`-bundled `node-tar` / `cross-spawn` / `glob` CVEs while keeping `--target ci-dev` intact via `COPY --from=builder-prod /opt/venv /opt/venv`.
+  - Upgraded `deploy/docker/Dockerfile.sandbox-typescript` from EOL `node:20-slim` (Bookworm) to `node:24-slim` (Trixie) with `apt-get upgrade -y`, bumped `requests==2.32.5` in `Dockerfile.sandbox-python`, and added `apk upgrade --no-cache` to `web/Dockerfile` (`0` HIGH / `0` CRITICAL CVEs across all 5 images verified by Trivy).
+- **Alembic In-Process Logging Preservation (`alembic/env.py`)**:
+  - Passed `disable_existing_loggers=False` to `logging.config.fileConfig(...)`, preventing programmatic Alembic runs from permanently disabling already-imported `product_value_system.*` loggers in production and restoring `caplog` capture across all downstream security, policy, adapter, and budget tests.
+- **Full Non-Live CI Suite & ADR / Diagnostics / Cache Parity (`.github/workflows/ci.yml`, `docs/adr/`, `src/product_value_system/diagnostics/`, `tests/`)**:
+  - Added `devx,docs,vault,feature-flags` extras to `Full Non-Live Test Suite & Coverage` in `ci.yml` (`prompt_toolkit`, `sphinx`, `hvac`, `websockets`).
+  - Upgraded `ADR-0007`, `ADR-0008`, and `ADR-0009` in `docs/adr/` to the full canonical `ADRManager` template (numbered alternatives, structured consequences, implementation plan, validation checklist, and YAML metadata block).
+  - Updated `ZeroTrustNetworkPolicyCheck` in `diagnostics/health_checks/network_checks.py` to accept the hardened `169.254.0.0/16` link-local block (as well as `169.254.169.254/32`).
+  - Aligned `tests/security/test_hybrid_secret_detector.py` (`"regex"` backend name) and `tests/unit/caching/test_redis_cache.py` (explicit `monkeypatch` of `REDIS_ASYNC_AVAILABLE=False` when testing missing-package fallback with `[caching]` installed).
+
 ## [7.0.3] - 2026-12-24
 
 ### Fixed

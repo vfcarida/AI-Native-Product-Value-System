@@ -205,7 +205,8 @@ class ZeroTrustNetworkPolicyCheck(BaseHealthCheck):
                 documentation_link=_SANDBOX_DOC,
             )
         content = np_path.read_text(encoding="utf-8")
-        if "169.254.169.254/32" not in content or "mode: STRICT" not in content:
+        has_imds_block = "169.254.0.0/16" in content or "169.254.169.254/32" in content
+        if not has_imds_block or "mode: STRICT" not in content:
             return self._create_result(
                 status=HealthCheckStatus.FAILED,
                 message="Zero-trust NetworkPolicy missing IMDS block or Istio STRICT mTLS",

@@ -50,8 +50,15 @@ COPY --chown=pvs:pvs prompts/ ./prompts/
 COPY --chown=pvs:pvs migrations/ ./migrations/
 COPY --chown=pvs:pvs alembic/ ./alembic/
 
-# Allow read-only execution under either UID 10001 (pvs) or UID 65534 (zero-trust nobody)
-RUN chmod -R a+rX /app /opt/venv
+# Strip package managers (pip/ensurepip) from production runtime image (CIS Docker 4.3, eliminates pip/_vendor setuptools CVE-2025-47273)
+# and allow read-only execution under either UID 10001 (pvs) or UID 65534 (zero-trust nobody)
+RUN rm -rf \
+        /opt/venv/lib/python*/site-packages/pip* \
+        /opt/venv/bin/pip* \
+        /usr/local/lib/python*/site-packages/pip* \
+        /usr/local/bin/pip* \
+        /usr/local/lib/python*/ensurepip && \
+    chmod -R a+rX /app /opt/venv
 
 USER pvs
 
@@ -68,6 +75,7 @@ CMD ["uvicorn", "product_value_system.api.app_factory:app", "--host", "0.0.0.0",
 FROM runtime AS ci-dev
 
 USER root
+COPY --chown=pvs:pvs --from=builder-prod /opt/venv /opt/venv
 RUN apt-get update && \
     apt-get install -y --no-install-recommends make && \
     rm -rf /var/lib/apt/lists/* && \

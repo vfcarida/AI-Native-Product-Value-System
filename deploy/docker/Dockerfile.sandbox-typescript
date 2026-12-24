@@ -1,16 +1,26 @@
 # Hardened TypeScript Sandbox Container with iptables Egress Filtering (PROD-003)
-FROM node:20-slim
+FROM node:24-slim
 
-# Install iptables for default-deny egress allowlist enforcement
+# Install iptables for default-deny egress allowlist enforcement and patch OS packages
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         iptables \
         ca-certificates \
         && \
     rm -rf /var/lib/apt/lists/*
 
-# Install pinned TypeScript compiler and runtime
-RUN npm install -g typescript@5.8.3 ts-node@10.9.2 && npm cache clean --force
+# Install pinned TypeScript compiler and runtime, then strip npm/yarn/corepack from sandbox
+RUN npm install -g typescript@5.8.3 ts-node@10.9.2 && \
+    npm cache clean --force && \
+    rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /opt/yarn* \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/bin/yarn \
+           /usr/local/bin/yarnpkg \
+           /usr/local/bin/corepack
 
 # Non-root user (UID 1000; rename existing node user if UID 1000 is occupied)
 RUN if id -u 1000 >/dev/null 2>&1; then \
