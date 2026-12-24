@@ -146,6 +146,6 @@ spec:
       targetPort: metrics
       protocol: TCP
   selector:
-    {{- include "pvs.selectorLabels" . | nindent 6 }}
+    {{- include "pvs.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: otel-collector
 {{- end }}

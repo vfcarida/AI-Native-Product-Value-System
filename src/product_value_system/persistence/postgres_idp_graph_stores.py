@@ -895,11 +895,11 @@ class PostgresContextGraphStore(_PostgresTenantMixin):
                 """
                 INSERT INTO context_graph_nodes (
                     node_id, tenant_id, node_type, name, path, summary,
-                    content_hash, metadata_json, updated_at
+                    content_hash, metadata, updated_at
                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)
                 ON CONFLICT (node_id) DO UPDATE SET
                     name=EXCLUDED.name, path=EXCLUDED.path, summary=EXCLUDED.summary,
-                    content_hash=EXCLUDED.content_hash, metadata_json=EXCLUDED.metadata_json,
+                    content_hash=EXCLUDED.content_hash, metadata=EXCLUDED.metadata,
                     updated_at=EXCLUDED.updated_at
                 """,
                 n.node_id,
@@ -922,10 +922,10 @@ class PostgresContextGraphStore(_PostgresTenantMixin):
                 """
                 INSERT INTO context_graph_edges (
                     edge_id, tenant_id, source_id, target_id, edge_type,
-                    weight, metadata_json
+                    weight, metadata
                 ) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)
                 ON CONFLICT (edge_id) DO UPDATE SET
-                    weight=EXCLUDED.weight, metadata_json=EXCLUDED.metadata_json
+                    weight=EXCLUDED.weight, metadata=EXCLUDED.metadata
                 """,
                 e.edge_id,
                 e.tenant_id,

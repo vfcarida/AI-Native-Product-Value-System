@@ -1,10 +1,12 @@
 {{- $secEnabled := and .Values.global .Values.global.security .Values.global.security.enabled -}}
+{{- $rt := .Values.runtime | default dict -}}
+{{- $oh := $rt.overhead | default dict -}}
 {{- $sandboxGvisor := and .Values.sandboxPool (eq (.Values.sandboxPool.runtimeClassName | default "") "gvisor") -}}
-{{- if or (and $secEnabled (eq (.Values.runtime.class | default "gvisor") "gvisor")) $sandboxGvisor }}
+{{- if or (and $secEnabled (eq ($rt.class | default "gvisor") "gvisor")) $sandboxGvisor }}
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
-  name: {{ .Values.runtime.class | default "gvisor" }}
+  name: {{ $rt.class | default "gvisor" }}
   labels:
     {{- include "pvs.labels" . | nindent 4 }}
     security.pvs.io/tier: zero-trust
@@ -23,20 +25,20 @@ scheduling:
       effect: "NoSchedule"
 overhead:
   podFixed:
-    memory: {{ .Values.runtime.overhead.memory | default "150Mi" | quote }}
-    cpu: {{ .Values.runtime.overhead.cpu | default "150m" | quote }}
+    memory: {{ $oh.memory | default "150Mi" | quote }}
+    cpu: {{ $oh.cpu | default "150m" | quote }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: gvisor-config
-  namespace: {{ .Values.runtime.configNamespace | default .Release.Namespace }}
+  namespace: {{ $rt.configNamespace | default .Release.Namespace }}
   labels:
     {{- include "pvs.labels" . | nindent 4 }}
 data:
   runsc.toml: |
     [runsc_config]
-      platform = {{ .Values.runtime.platform | default "ptrace" | quote }}
+      platform = {{ $rt.platform | default "ptrace" | quote }}
       network = "sandbox"
       file-access = "exclusive"
       overlay = "true"

@@ -44,6 +44,7 @@ jobs:
     name: Security Gate (Trivy + Snyk + CodeQL SAST)
     if: github.event_name == 'workflow_dispatch' || vars.ENABLE_HARDENED_AUTO_DEPLOY == 'true'
     permissions:
+      actions: read
       contents: write
       security-events: write
     uses: ./.github/workflows/security-scan.yml

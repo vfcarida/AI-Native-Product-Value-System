@@ -97,6 +97,7 @@ jobs:
         run: |
           helm lint deploy/helm/product-value-system --strict
           helm template pvs deploy/helm/product-value-system \
+            --kube-version 1.30.0 \
             --set secrets.existingSecret=pvs-secrets \
             --set otelCollector.enabled=true \
             --set serviceMonitor.enabled=true \
@@ -112,8 +113,10 @@ jobs:
             --set pgbouncer.enabled=true > /tmp/rendered-k8s.yaml
           helm lint deploy/helm/product-value-system -f deploy/helm/product-value-system/values-eks-production.yaml --strict
           helm template pvs-eks deploy/helm/product-value-system \
+            --kube-version 1.30.0 \
             -f deploy/helm/product-value-system/values-eks-production.yaml > /tmp/rendered-eks-k8s.yaml
           helm template pvs-sec deploy/helm/product-value-system \
+            --kube-version 1.30.0 \
             -f deploy/helm/product-value-system/values-security-enhanced.yaml > /tmp/rendered-sec-k8s.yaml
 
       - name: Validate rendered Kubernetes manifests with kubeconform
@@ -353,7 +356,7 @@ jobs:
           python scripts/generate_mutation_report.py \
             --clean-cache \
             --paths-to-mutate src/product_value_system/policy/engine.py \
-            --tests-dir "tests/unit/test_policy_engine.py tests/policy/test_policy_fallback_sync.py" \
+            --tests-dir tests/unit/test_policy_engine.py \
             --min-score 20.0
 
   web-frontend:

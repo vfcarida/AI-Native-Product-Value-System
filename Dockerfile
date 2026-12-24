@@ -19,7 +19,7 @@ COPY pyproject.toml README.md ./
 COPY src/ ./src/
 
 RUN python -m venv /opt/venv && \
-    /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" && \
     /opt/venv/bin/pip install --no-cache-dir ".[monitoring,routing,caching,devx,postgres,vault,bedrock,temporal]"
 
 # ==========================================
@@ -34,6 +34,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && \
     apt-get install -y --no-install-recommends git && \
     rm -rf /var/lib/apt/lists/* && \
+    pip install --no-cache-dir --upgrade "setuptools>=78.1.1" && \
     groupadd --system --gid 10001 pvs && \
     useradd --system --uid 10001 --gid pvs --create-home --shell /bin/bash pvs
 

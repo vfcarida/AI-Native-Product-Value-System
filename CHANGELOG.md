@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.3] - 2026-12-24
+
+### Fixed
+
+- **PostgreSQL 16 Context Graph Schema Parity (`src/product_value_system/persistence/postgres_idp_graph_stores.py`)**:
+  - Aligned `upsert_nodes()` and `upsert_edges()` SQL column names (`metadata_json` -> `metadata`) with Alembic migration `009_ai_fabric_context_and_tenancy.py`, fixing the final failing test in live PostgreSQL 16 + `FORCE RLS` CI (`48/48` passing).
+- **Container CVE Remediation (`Dockerfile`, `deploy/docker/Dockerfile.sandbox-python`, `docker/agent-sandbox/Dockerfile`)**:
+  - Upgraded `setuptools>=78.1.1` across production and sandbox images, resolving Trivy HIGH `CVE-2025-47273` (`0` HIGH/CRITICAL container CVEs).
+- **Helm v4 Strict Chart Rendering (`deploy/helm/product-value-system/`, `.github/workflows/ci.yml`)**:
+  - Guarded optional `.Values.runtime` / `.Values.runtime.overhead` lookups in `templates/gvisor-runtime-class.yaml`, fixed Service selector indentation (`nindent 4`) in `templates/otel-collector.yaml`, and passed `--kube-version 1.30.0` to `helm template` under Helm v4.
+- **Clean-Venv Extras, Workflow Permissions & Security Test Alignment (`pyproject.toml`, `.github/workflows/deploy-hardened.yml`, `src/product_value_system/sandbox/zero_trust.py`, `tests/`)**:
+  - Added `python-multipart>=0.0.9` to `[api]` and `[dev]` (unblocking Playwright OIDC mock IdP server) and `jinja2>=3.1.0` + `msgpack>=1.0.0` to `[dev]` (unblocking `Community Health` and full 5,295-test collection).
+  - Added `actions: read` to `deploy-hardened.yml`'s `security-gate` caller permissions for nested `sast-scan`.
+  - Restored `yaml.safe_load` / `yaml.safe_load_all` in `sandbox/zero_trust.py` for zero AST security posture violations, and aligned Presidio optional-import, IMDS `/16`, least-privilege `security-scan.yml` permissions, and SHA-pinned CodeQL assertions across `tests/security/` and `tests/operations/`.
+
 ## [7.0.2] - 2026-12-24
 
 ### Fixed

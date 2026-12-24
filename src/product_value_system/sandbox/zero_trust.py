@@ -11,15 +11,13 @@ from typing import Any
 
 import yaml
 
-_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-
 
 def _yaml_load(content: str) -> Any:
-    return yaml.load(content, Loader=_YAML_SAFE_LOADER)  # noqa: S506
+    return yaml.safe_load(content)
 
 
 def _yaml_load_all(content: str) -> list[Any]:
-    return list(yaml.load_all(content, Loader=_YAML_SAFE_LOADER))  # noqa: S506
+    return list(yaml.safe_load_all(content))
 
 DANGEROUS_SYSCALLS: frozenset[str] = frozenset(
     {

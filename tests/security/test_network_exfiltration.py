@@ -24,8 +24,8 @@ class TestZeroTrustNetworkExfiltration:
         assert "port: 53" in np_raw
         assert "port: 443" in np_raw
         assert "port: 9090" in np_raw
+        assert "169.254.0.0/16" in np_raw or "169.254.169.254/32" in np_raw
         for blocked_cidr in (
-            "169.254.169.254/32",
             "10.0.0.0/8",
             "172.16.0.0/12",
             "192.168.0.0/16",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-value-system"
-version = "7.0.2"
+version = "7.0.3"
 description = "AI-native Product Value System reference implementation"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -45,6 +45,7 @@ Issues = "https://github.com/vfcarida/AI-Native-Product-Value-System/issues"
 api = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
     "PyJWT[crypto]>=2.8",
     "cryptography>=42.0",
 ]
@@ -155,8 +156,11 @@ temporal = [
 dev = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
     "PyJWT[crypto]>=2.8",
     "cryptography>=42.0",
+    "jinja2>=3.1.0",
+    "msgpack>=1.0.0",
     "prometheus-client>=0.20",
     "click>=8.1.0",
     "rich>=13.7.0",

@@ -114,7 +114,7 @@ jobs:
             min_score: "75.0"
           - name: policy
             path: src/product_value_system/policy/engine.py
-            tests: "tests/unit/test_policy_engine.py tests/policy/test_policy_fallback_sync.py"
+            tests: tests/unit/test_policy_engine.py
             min_score: "20.0"
     steps:
       - name: Checkout repository

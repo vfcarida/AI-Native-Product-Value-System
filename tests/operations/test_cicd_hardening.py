@@ -95,8 +95,8 @@ def test_security_scan_and_deploy_hardened_and_smoke_workflows_valid() -> None:
     sec_on = sec_doc.get("on") or sec_doc.get(True)
     assert "workflow_call" in sec_on
     assert "sast-scan" in sec_doc["jobs"]
-    assert "github/codeql-action/init@v3" in sec_raw
-    assert "github/codeql-action/analyze@v3" in sec_raw
+    assert "github/codeql-action/init@" in sec_raw
+    assert "github/codeql-action/analyze@" in sec_raw
 
     # 2. deploy-hardened.yml defines 7-stage gated pipeline with automatic rollback
     dep_raw = dep_path.read_text(encoding="utf-8")
