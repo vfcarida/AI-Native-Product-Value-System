@@ -581,8 +581,11 @@ class NetworkFilter:
     @staticmethod
     def _is_ip_or_cidr(destination: str) -> bool:
         """Return True when ``destination`` is a valid IPv4/IPv6 address or CIDR range."""
+        stripped = destination.strip()
+        if not stripped or not (stripped[0].isdigit() or ":" in stripped):
+            return False
         try:
-            ipaddress.ip_network(destination.strip(), strict=False)
+            ipaddress.ip_network(stripped, strict=False)
             return True
         except ValueError:
             return False
@@ -617,6 +620,9 @@ class NetworkFilter:
             logger.warning("Failed to resolve %s: %s", cleaned, exc)
             if cached is not None:
                 return set(cached[1])
+            # RFC 2308 negative DNS caching: avoid repeated thread-pool spawns
+            # and warning spam for unresolvable allowlist hosts during steady state.
+            self._dns_cache[cleaned] = (time.monotonic(), [])
         return set(ips)
 
     def reload_allowlist(self, config_path: Path | str) -> int:
@@ -715,7 +721,9 @@ class NetworkFilter:
             raise ValueError(f"Refusing non-iptables command: {cmd!r}")
         if any(meta in stripped for meta in _FORBIDDEN_IPTABLES_META):
             raise ValueError(f"Forbidden shell metacharacter in iptables command: {cmd!r}")
-        return shlex.split(stripped)
+        if '"' in stripped or "'" in stripped or "\\" in stripped:
+            return shlex.split(stripped)
+        return stripped.split()
 
     @staticmethod
     def apply_rules_in_container(
@@ -738,6 +746,7 @@ class NetworkFilter:
         )
         with span_cm as span:
             applied = True
+            debug_enabled = logger.isEnabledFor(logging.DEBUG)
             for raw_cmd, argv in zip(commands, parsed_cmds, strict=True):
                 try:
                     result = container.exec_run(argv, privileged=True, user="0")
@@ -757,7 +766,8 @@ class NetworkFilter:
                         applied = False
                         break
                     raise RuntimeError(msg)
-                logger.debug("Applied container rule: %s", raw_cmd)
+                if debug_enabled:
+                    logger.debug("Applied container rule: %s", raw_cmd)
 
             elapsed_ms = (time.perf_counter() - started) * 1000.0
             if span is not None:

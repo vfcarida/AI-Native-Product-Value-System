@@ -1,6 +1,6 @@
 {
   "name": "@pvs/web-portal",
-  "version": "7.0.6",
+  "version": "7.0.7",
   "private": true,
   "engines": {
     "node": ">=24.0.0"
