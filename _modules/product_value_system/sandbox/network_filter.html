@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.sandbox.network_filter &mdash; AI-Native Product Value System v7.0.6</title>
+  <title>product_value_system.sandbox.network_filter &mdash; AI-Native Product Value System v7.0.7</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=8014aabb"></script>
+      <script src="../../../_static/documentation_options.js?v=246c2ea2"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1103,8 +1103,11 @@
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_is_ip_or_cidr</span><span class="p">(</span><span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return True when ``destination`` is a valid IPv4/IPv6 address or CIDR range."""</span>
+        <span class="n">stripped</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">stripped</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">ipaddress</span><span class="o">.</span><span class="n">ip_network</span><span class="p">(</span><span class="n">destination</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">ipaddress</span><span class="o">.</span><span class="n">ip_network</span><span class="p">(</span><span class="n">stripped</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -1139,6 +1142,9 @@
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Failed to resolve </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">cleaned</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="c1"># RFC 2308 negative DNS caching: avoid repeated thread-pool spawns</span>
+            <span class="c1"># and warning spam for unresolvable allowlist hosts during steady state.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_dns_cache</span><span class="p">[</span><span class="n">cleaned</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span> <span class="p">[])</span>
         <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="n">ips</span><span class="p">)</span>
 
 <div class="viewcode-block" id="NetworkFilter.reload_allowlist">
@@ -1243,7 +1249,9 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Refusing non-iptables command: </span><span class="si">{</span><span class="n">cmd</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">meta</span> <span class="ow">in</span> <span class="n">stripped</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">_FORBIDDEN_IPTABLES_META</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Forbidden shell metacharacter in iptables command: </span><span class="si">{</span><span class="n">cmd</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">stripped</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">'"'</span> <span class="ow">in</span> <span class="n">stripped</span> <span class="ow">or</span> <span class="s2">"'"</span> <span class="ow">in</span> <span class="n">stripped</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">stripped</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
 
 <div class="viewcode-block" id="NetworkFilter.apply_rules_in_container">
 <a class="viewcode-back" href="../../../api/security.html#product_value_system.sandbox.network_filter.NetworkFilter.apply_rules_in_container">[docs]</a>
@@ -1268,6 +1276,7 @@
         <span class="p">)</span>
         <span class="k">with</span> <span class="n">span_cm</span> <span class="k">as</span> <span class="n">span</span><span class="p">:</span>
             <span class="n">applied</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">debug_enabled</span> <span class="o">=</span> <span class="n">logger</span><span class="o">.</span><span class="n">isEnabledFor</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">raw_cmd</span><span class="p">,</span> <span class="n">argv</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">commands</span><span class="p">,</span> <span class="n">parsed_cmds</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="n">result</span> <span class="o">=</span> <span class="n">container</span><span class="o">.</span><span class="n">exec_run</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">privileged</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">user</span><span class="o">=</span><span class="s2">"0"</span><span class="p">)</span>
@@ -1287,7 +1296,8 @@
                         <span class="n">applied</span> <span class="o">=</span> <span class="kc">False</span>
                         <span class="k">break</span>
                     <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Applied container rule: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">raw_cmd</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">debug_enabled</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Applied container rule: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">raw_cmd</span><span class="p">)</span>
 
             <span class="n">elapsed_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1000.0</span>
             <span class="k">if</span> <span class="n">span</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
