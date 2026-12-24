@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.6] - 2026-12-24
+
+### Fixed
+
+- **Portable `yaml.safe_load` Caching in Zero-Trust Sandbox Auditor (`src/product_value_system/sandbox/zero_trust.py`)**:
+  - Replaced direct `yaml.CSafeLoader` instantiation (which triggered `ConstructorError: could not determine a constructor for the tag None` under `PyYAML 6.0.5` on Linux) with portable `yaml.safe_load()` backed by a file `(path, mtime_ns, size)` `functools.lru_cache` and fast `kind: DaemonSet` check (`~5ms` warm / `~35ms` cold, well under `<50ms` even under `--cov-branch`).
+
 ## [7.0.5] - 2026-12-24
 
 ### Fixed

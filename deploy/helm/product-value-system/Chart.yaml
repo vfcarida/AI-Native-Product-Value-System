@@ -2,8 +2,8 @@ apiVersion: v2
 name: product-value-system
 description: Production-hardened Helm chart for the AI-Native Product Value System control plane
 type: application
-version: 7.0.5
-appVersion: "7.0.5"
+version: 7.0.6
+appVersion: "7.0.6"
 kubeVersion: ">=1.26.0-0"
 home: https://github.com/vfcarida/ai-native-product-value-system
 sources:

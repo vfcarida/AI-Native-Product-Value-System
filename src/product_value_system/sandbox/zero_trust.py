@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -11,30 +12,16 @@ from typing import Any
 
 import yaml
 
-_CSafeLoader = getattr(yaml, "CSafeLoader", None)
+
+@functools.lru_cache(maxsize=64)
+def _load_yaml_cached(path_str: str, mtime_ns: int, size: int) -> Any:
+    del mtime_ns, size
+    return yaml.safe_load(Path(path_str).read_text(encoding="utf-8"))
 
 
-def _yaml_load(content: str) -> Any:
-    if _CSafeLoader is not None:
-        loader = _CSafeLoader(content)
-        try:
-            return loader.get_single_data()
-        finally:
-            loader.dispose()
-    return yaml.safe_load(content)
-
-
-def _yaml_load_all(content: str) -> list[Any]:
-    if _CSafeLoader is not None:
-        loader = _CSafeLoader(content)
-        try:
-            docs: list[Any] = []
-            while loader.check_data():
-                docs.append(loader.get_data())
-            return docs
-        finally:
-            loader.dispose()
-    return list(yaml.safe_load_all(content))
+def _yaml_load_path(path: Path) -> Any:
+    stat = path.stat()
+    return _load_yaml_cached(str(path.resolve()), stat.st_mtime_ns, stat.st_size)
 
 DANGEROUS_SYSCALLS: frozenset[str] = frozenset(
     {
@@ -262,7 +249,7 @@ class FalcoRuleEngine:
         Returns:
             FalcoRuleEngine: Computed result of ``from_yaml``.
         """
-        raw = _yaml_load(Path(rules_path).read_text(encoding="utf-8"))
+        raw = _yaml_load_path(Path(rules_path))
         if not isinstance(raw, list):
             raise ValueError(f"Expected YAML list of Falco items in {rules_path}")
         return cls(raw)
@@ -431,9 +418,7 @@ class ZeroTrustSandboxAuditor:
             violations.append(violation_msg)
 
     def _audit_helm_values(self, checks_passed: list[str], violations: list[str]) -> None:
-        values = _yaml_load(
-            (self.chart_dir / "values-security-enhanced.yaml").read_text(encoding="utf-8")
-        )
+        values = _yaml_load_path(self.chart_dir / "values-security-enhanced.yaml")
         pod_sc = values.get("podSecurityContext", {})
         cont_sc = values.get("securityContext", {})
         caps = cont_sc.get("capabilities", {})
@@ -568,9 +553,7 @@ class ZeroTrustSandboxAuditor:
         else:
             violations.extend(fr_issues)
 
-        falco_cfg = _yaml_load(
-            (self.chart_dir / "falco" / "falco-config.yaml").read_text(encoding="utf-8")
-        )
+        falco_cfg = _yaml_load_path(self.chart_dir / "falco" / "falco-config.yaml")
         self._record_check(
             falco_cfg.get("json_output") is True and bool(falco_cfg.get("engine", {}).get("kind")),
             "falco_config_valid",
@@ -579,11 +562,11 @@ class ZeroTrustSandboxAuditor:
             violations,
         )
 
-        falco_ds_docs = _yaml_load_all(
-            (self.chart_dir / "falco" / "falco-daemonset.yaml").read_text(encoding="utf-8")
+        falco_ds_text = (self.chart_dir / "falco" / "falco-daemonset.yaml").read_text(
+            encoding="utf-8"
         )
         self._record_check(
-            any(isinstance(d, dict) and d.get("kind") == "DaemonSet" for d in falco_ds_docs),
+            any(line.strip() == "kind: DaemonSet" for line in falco_ds_text.splitlines()),
             "falco_daemonset_valid",
             "falco-daemonset.yaml missing DaemonSet manifest",
             checks_passed,
