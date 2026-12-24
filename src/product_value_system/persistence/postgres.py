@@ -204,6 +204,10 @@ class PostgresDatabase:
             "Connected PostgresDatabase pool (min=%d, max=%d)", self.min_size, self.max_size
         )
 
+    async def initialize(self) -> None:
+        """Backward-compatible alias for :meth:`connect`."""
+        await self.connect()
+
     async def close(self) -> None:
         """Close the connection pool and stop any Vault dynamic credential lease renewals."""
         if self._vault_client is not None:

@@ -138,7 +138,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Slack (optional)
-        if: always() && secrets.SLACK_WEBHOOK_URL != ''
+        if: always()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           TARGET_ENV: ${{ inputs.environment }}
@@ -146,5 +146,6 @@ jobs:
           TARGET_REV: ${{ steps.resolve.outputs.target }}
           REASON: ${{ inputs.reason }}
         run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
           PAYLOAD="$(jq -nc --arg text "ECS rollback [${TARGET_ENV}] ${JOB_STATUS} -> ${TARGET_REV} (reason: ${REASON})" '{text: $text}')"
           curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

@@ -149,17 +149,21 @@ jobs:
       - name: Post idempotent PR comment
         if: github.event_name == 'pull_request'
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        env:
+          TARGET_ENV: ${{ inputs.environment || 'prod' }}
+          HAS_CHANGES: ${{ steps.plan.outputs.has_changes }}
+          PLAN_SHA256: ${{ steps.plan.outputs.plan_sha256 }}
         with:
           script: |
             const fs = require('fs');
             const marker = '<!-- pvs-ecs-tf-plan -->';
-            const raw = fs.readFileSync('${{ env.TF_DIR }}/tfplan.txt', 'utf8');
+            const raw = fs.readFileSync(`${process.env.TF_DIR}/tfplan.txt`, 'utf8');
             const trimmed = raw.length > 55000 ? raw.slice(0, 55000) + '\n... (truncated)' : raw;
             const body = [
               marker,
-              '### Terraform ECS Plan (`${{ inputs.environment || "prod" }}`)',
-              `- **Has Changes:** \`${{ steps.plan.outputs.has_changes }}\``,
-              `- **Plan SHA-256:** \`${{ steps.plan.outputs.plan_sha256 }}\``,
+              `### Terraform ECS Plan (\`${process.env.TARGET_ENV}\`)`,
+              `- **Has Changes:** \`${process.env.HAS_CHANGES}\``,
+              `- **Plan SHA-256:** \`${process.env.PLAN_SHA256}\``,
               '',
               '<details><summary>Show Terraform plan output</summary>',
               '',

@@ -17,6 +17,7 @@ import json
 import logging
 import math
 import os
+import random
 import threading
 from collections import deque
 from collections.abc import Sequence
@@ -24,11 +25,28 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from product_value_system.routing.types import BanditContext, BanditState
 
 logger = logging.getLogger(__name__)
+
+
+class _StdlibRng:
+    """Pure-stdlib RNG adapter matching numpy's ``Generator`` methods used by the bandit."""
+
+    def __init__(self, seed: int | None = None) -> None:
+        self._rand = random.Random(seed)
+
+    def random(self) -> float:
+        """Return a uniform float in [0.0, 1.0)."""
+        return self._rand.random()
+
+    def integers(self, low: int, high: int) -> int:
+        """Return a random integer in [low, high)."""
+        return self._rand.randrange(low, high)
+
+    def beta(self, alpha: float, beta: float) -> float:
+        """Sample from Beta(alpha, beta)."""
+        return self._rand.betavariate(alpha, beta)
 
 
 @dataclass
@@ -158,6 +176,29 @@ class ContextualBanditRouter:
         raw = q - self.cost_penalty_weight * norm_cost - self.latency_penalty_weight * norm_latency
         return max(0.0, min(1.0, raw))
 
+    @staticmethod
+    def _select_cold_start(
+        context_key: str,
+        candidates: list[str],
+        unpulled: list[str],
+        ctx_arms: dict[str, ArmStats],
+    ) -> BanditSelection:
+        """Deterministically explore the first unpulled candidate arm."""
+        chosen = unpulled[0]
+        unpulled_set = set(unpulled)
+        ranked = [chosen] + [m for m in candidates if m != chosen]
+        ucb_scores = {
+            m: (1.0 if m in unpulled_set else round(ctx_arms[m].mean_reward, 4))
+            for m in candidates
+        }
+        return BanditSelection(
+            selected_model=chosen,
+            ranked_models=ranked,
+            ucb_scores=ucb_scores,
+            context_key=context_key,
+            was_exploration=True,
+        )
+
     def select_model(
         self,
         context_key: str,
@@ -170,35 +211,19 @@ class ContextualBanditRouter:
 
         with self._lock:
             ctx_arms = self._arms.setdefault(context_key, {})
-            total_pulls = sum(ctx_arms[m].pulls for m in candidates if m in ctx_arms)
-
-            # Cold-start deterministic exploration: try unpulled candidates first
             unpulled = [m for m in candidates if m not in ctx_arms or ctx_arms[m].pulls == 0]
             if unpulled:
-                chosen = unpulled[0]
-                scores = {
-                    m: (float("inf") if m in unpulled else ctx_arms[m].mean_reward)
-                    for m in candidates
-                }
-                ranked = [chosen] + [m for m in candidates if m != chosen]
-                return BanditSelection(
-                    selected_model=chosen,
-                    ranked_models=ranked,
-                    ucb_scores={
-                        m: (1.0 if math.isinf(val) else round(val, 4))
-                        for m, val in scores.items()
-                    },
-                    context_key=context_key,
-                    was_exploration=True,
-                )
+                return self._select_cold_start(context_key, candidates, unpulled, ctx_arms)
 
-            ucb_scores: dict[str, float] = {}
+            total_pulls = sum(ctx_arms[m].pulls for m in candidates)
             log_n = math.log(max(2, total_pulls))
-            for model_id in candidates:
-                arm = ctx_arms[model_id]
-                bonus = self.exploration_weight * math.sqrt((2.0 * log_n) / arm.pulls)
-                ucb_scores[model_id] = arm.mean_reward + bonus
-
+            ucb_scores = {
+                model_id: (
+                    ctx_arms[model_id].mean_reward
+                    + self.exploration_weight * math.sqrt((2.0 * log_n) / ctx_arms[model_id].pulls)
+                )
+                for model_id in candidates
+            }
             ranked = sorted(candidates, key=lambda m: ucb_scores[m], reverse=True)
             best_mean_model = max(candidates, key=lambda m: ctx_arms[m].mean_reward)
             return BanditSelection(
@@ -315,7 +340,12 @@ class ThompsonSamplingRouter:
         self.state_file: Path | None = Path(state_file) if state_file else None
         self.regret_window_requests = max(1, int(regret_window_requests))
 
-        self._rng = np.random.default_rng(seed)
+        try:
+            import numpy as np
+
+            self._rng: Any = np.random.default_rng(seed)
+        except ImportError:
+            self._rng = _StdlibRng(seed)
         self._lock = threading.RLock()
         self._posteriors: dict[str, dict[str, _BetaPosterior]] = {}
         self._regret_window: deque[float] = deque(maxlen=self.regret_window_requests)

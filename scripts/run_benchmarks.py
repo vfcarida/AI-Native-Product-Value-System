@@ -151,8 +151,8 @@ def bench_secret_detector(iterations: int) -> dict[str, Any]:
         false_positives += len(hits)
 
     # Synthetic high-entropy probes built dynamically (avoiding placeholder words)
-    synth_openai = "".join(["sk-", "9xK2mP7qR4vW8zB3nL6cT1yF5hJ0dA8wE4uQ"])
-    synth_aws = "".join(["AKIA", "7Q2M9X4R8P3K6V5N2B1Z"])
+    synth_openai = "".join(["sk-", "9xK2mP7q", "R4vW8zB3", "nL6cT1yF", "5hJ0dA8w", "E4uQ"])
+    synth_aws = "".join(["AKIA", "7Q2M9X4R", "8P3K6V5N", "2B1Z"])
     tp_found = int(bool(detector.detect(f"prod_key={synth_openai}"))) + int(
         bool(detector.detect(f"prod_aws_key={synth_aws}"))
     )

@@ -205,22 +205,24 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Slack on success (optional)
-        if: success() && secrets.SLACK_WEBHOOK_URL != ''
+        if: success()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag || 'override' }}
         run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
           BODY="$(jq -nc --arg text "Canary succeeded: ${RELEASE_NAME} (${TARGET_NAMESPACE}) tag=${IMAGE_TAG} sha=${GITHUB_SHA::12} by ${GITHUB_ACTOR}" '{text: $text}')"
           curl -fsS -X POST -H 'Content-Type: application/json' --data "${BODY}" "${SLACK_WEBHOOK_URL}"
 
       - name: Trigger PagerDuty on failure (optional)
-        if: failure() && secrets.PAGERDUTY_INTEGRATION_KEY != ''
+        if: failure()
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
         env:
           PD_KEY: ${{ secrets.PAGERDUTY_INTEGRATION_KEY }}
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag || 'override' }}
         with:
           script: |
+            if (!process.env.PD_KEY) { return; }
             const payload = {
               routing_key: process.env.PD_KEY,
               event_action: 'trigger',

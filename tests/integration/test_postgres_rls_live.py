@@ -235,7 +235,7 @@ async def _seed_wave17_to_19_tenant_a_rows(app_db: PostgresDatabase) -> None:
 async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -> None:
     """Prove kernel-level PostgreSQL 16 RLS isolation across all 30 tables (Migrations 001-016)."""
     admin_db = PostgresDatabase.from_env(dsn=PG_URL)
-    await admin_db.initialize()
+    await admin_db.connect()
     rls_role = "pvs_rls_non_super"
     rls_pass = "pvs-rls-test-local"
 
@@ -247,7 +247,7 @@ async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -
     # 3. Connect as non-superuser and prove Tenant B cannot read or mutate Tenant A rows
     app_dsn = _build_role_dsn(PG_URL, rls_role, rls_pass)
     app_db = PostgresDatabase.from_env(dsn=app_dsn)
-    await app_db.initialize()
+    await app_db.connect()
     try:
         prod = PostgresProductPlatformStore(app_db)
         deliv = PostgresDeliveryStore(app_db)

@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import boto3
 import pytest
 
 from tests.contracts.pact_dsl import assert_matches_pact_body
@@ -18,6 +17,8 @@ from tests.contracts.provider.conftest import (
     missing_env,
     publish_verification_result,
 )
+
+boto3 = pytest.importorskip("boto3")
 
 pytestmark = [
     pytest.mark.contract,

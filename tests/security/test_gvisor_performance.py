@@ -8,7 +8,6 @@ import subprocess
 import time
 from pathlib import Path
 
-import numpy as np
 import pytest
 import yaml
 
@@ -71,7 +70,8 @@ class TestGVisorPerformanceAndOverhead:
             t0 = time.perf_counter()
             falco.evaluate_event(event)
             lats.append((time.perf_counter() - t0) * 1000.0)
-        p95 = float(np.percentile(lats, 95))
+        sorted_lats = sorted(lats)
+        p95 = sorted_lats[int(0.95 * (len(sorted_lats) - 1))]
         assert p95 < 1.0, f"Falco rule evaluation p95={p95:.3f}ms exceeded 1ms"
 
     def test_zero_trust_chart_audit_completes_under_50ms(self) -> None:

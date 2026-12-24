@@ -42,6 +42,19 @@ def test_all_github_actions_are_sha_pinned_and_top_level_read_only() -> None:
     assert prt_files == [], f"Unsafe pull_request_target found: {prt_files}"
 
 
+def test_workflows_have_no_illegal_github_expressions() -> None:
+    """Reject illegal `secrets.*` inside `if:` and double-quoted literals inside `${{ ... }}`."""
+    bad_exprs: list[str] = []
+    for wf in sorted(WORKFLOWS_DIR.glob("*.yml")):
+        for lineno, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), start=1):
+            if re.search(r"\bif:\s*.*secrets\.", line):
+                bad_exprs.append(f"{wf.name}:{lineno}: secrets in if condition")
+            for expr in re.findall(r"\$\{\{(.*?)\}\}", line):
+                if '"' in expr:
+                    bad_exprs.append(f"{wf.name}:{lineno}: double-quoted literal in expression")
+    assert bad_exprs == [], f"Illegal GitHub Actions expressions found: {bad_exprs}"
+
+
 def test_workflows_have_no_curl_pipes_or_raw_input_shell_injections() -> None:
     """Zero unverified curl|sh/curl|tar pipes and zero raw input shell interpolations."""
     curl_pipe_re = re.compile(

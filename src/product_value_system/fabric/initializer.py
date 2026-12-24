@@ -341,8 +341,10 @@ def _render_validation_yaml(profile: RepoStackProfile) -> str:
     ]
     if profile.typecheck_command:
         checks.append({"name": "typecheck", "command": profile.typecheck_command, "required": True})
-    return yaml.safe_dump(
-        {"budget_tier": "$$", "max_auto_fixes": 3, "checks": checks}, sort_keys=False
+    return str(
+        yaml.safe_dump(
+            {"budget_tier": "$$", "max_auto_fixes": 3, "checks": checks}, sort_keys=False
+        )
     )
 
 
@@ -365,7 +367,7 @@ def _render_review_rules_yaml() -> str:
             },
         ]
     }
-    return yaml.safe_dump(payload, sort_keys=False)
+    return str(yaml.safe_dump(payload, sort_keys=False))
 
 
 class FactoryInitializer:

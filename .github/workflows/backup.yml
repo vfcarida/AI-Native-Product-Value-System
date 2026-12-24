@@ -95,9 +95,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify Slack on failure (optional)
-        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
+        if: failure()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
           PAYLOAD="$(jq -nc --arg text "ALERT: Nightly RDS snapshot failed for ${TARGET_ENV} (run ${GITHUB_RUN_ID})" '{text: $text}')"
           curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

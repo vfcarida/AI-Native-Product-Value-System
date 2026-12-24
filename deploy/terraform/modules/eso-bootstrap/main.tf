@@ -51,25 +51,14 @@ resource "helm_release" "external_secrets" {
   }
 }
 
-# gVisor RuntimeClass targeting the tainted EKS sandbox node group
+# gVisor RuntimeClass targeting the EKS sandbox node group
+# (Pod scheduling/tolerations are enforced via Helm values-security-enhanced.yaml)
 resource "kubernetes_runtime_class_v1" "gvisor" {
   count = var.create_gvisor_runtime_class ? 1 : 0
   metadata {
     name = "gvisor"
   }
   handler = "runsc"
-
-  scheduling {
-    node_selector = {
-      "pvs.io/node-role" = "sandbox"
-    }
-    toleration {
-      key      = "pvs.io/sandbox"
-      operator = "Equal"
-      value    = "true"
-      effect   = "NoSchedule"
-    }
-  }
 }
 
 locals {

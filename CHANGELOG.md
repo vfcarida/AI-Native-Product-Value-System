@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.1] - 2026-12-24
+
+### Fixed
+
+- **Clean-Venv Python Packaging & Slim Imports (`pyproject.toml`, `simulation/`, `routing/`, `security/`)**:
+  - Moved `scipy.stats` import lazily inside `SimulationValidator.compare_distributions()` and added stdlib RNG fallbacks for `numpy` in `AdvancedRouter` and `ThompsonSamplingRouter`, ensuring `pvs doctor`, `docs.yml`, and `community-health.yml` run cleanly without optional scientific extras while preserving Slim ASGI Boot.
+  - Added `prometheus-client>=0.20` to `[dev]` extras, guarded `boto3` via `pytest.importorskip("boto3")` in `tests/contracts/provider/test_verify_bedrock.py`, replaced `numpy.percentile` with pure Python in `tests/security/test_gvisor_performance.py`, and wrapped `yaml.safe_dump(...)` in `str(...)` in `fabric/initializer.py` for strict Linux `mypy` (`[no-any-return]`).
+  - Updated `ZeroTrustSandboxAuditor` (`sandbox/zero_trust.py`) to accept both full link-local IMDS exclusion (`169.254.0.0/16`) and host-specific (`169.254.169.254/32`) policies and accelerated chart YAML loading with `CSafeLoader`.
+- **PostgreSQL 16 Real-Infrastructure Test Parity (`persistence/postgres.py`, `tests/`)**:
+  - Added `PostgresDatabase.initialize()` async alias delegating to `connect()`, aligned `tests/integration/test_postgres_rls_live.py`, and isolated `tests/platform/test_sprint1_foundation.py` from host `DATABASE_URL` / `PVS_DATABASE_URL` env vars during temporary SQLite Alembic verification.
+- **Web Portal Lockfile Parity & Transitive Security Override (`web/package.json`, `web/package-lock.json`)**:
+  - Fixed `jsdom` devDependency range (`^26.2.0` -> `^26.1.0`) to match `web/package-lock.json` (`26.1.0`) and npm registry availability, unblocking `Web Portal`, `Playwright E2E`, and `web/Dockerfile` builds.
+  - Added npm `"overrides": { "postcss": "^8.5.35" }` to patch nested `next -> postcss <=8.5.22` advisories, bringing `npm audit --audit-level=high --omit=dev` to `0` vulnerabilities.
+- **Helm, Terraform & GitHub Actions Workflows (`deploy/`, `.github/workflows/`)**:
+  - Escaped Go template delimiters inside YAML comment in `deploy/helm/product-value-system/templates/slo/slo-canary-analysis.yaml`.
+  - Removed unsupported `scheduling {}` block from `kubernetes_runtime_class_v1.gvisor` in `deploy/terraform/modules/eso-bootstrap/main.tf`.
+  - Upgraded `ossf/scorecard-action` in `.github/workflows/scorecard.yml` from `v2.4.0` (`gcr.io`) to SHA-pinned `v2.6.0` (`ghcr.io`).
+  - Eliminated invalid `secrets.*` references in job/step `if:` expressions across `backup.yml`, `rollback.yml`, `deploy.yml`, `progressive-deploy.yml`, `security-scan.yml`, and `deploy-hardened.yml`, fixed double-quoted `"prod"` expression syntax in `infrastructure.yml`, and locked both invariants in `tests/security/test_supply_chain_hygiene.py`.
+  - Configured clean-venv extras in `ci.yml` (`test` & `security-and-governance`) and `docs.yml`, gated paid live `pvs eval` steps in `eval-gate.yml` behind explicit opt-in (`workflow_dispatch`, `mode == 'full'`, or `vars.ENABLE_LIVE_EVAL == 'true'`), and added `--clean-cache` isolation to `scripts/generate_mutation_report.py`.
+- **Code Quality, Branch Coverage & Secret Scan Hygiene (`routing/`, `config/`, `scripts/`, `tests/security/`)**:
+  - Refactored `AdvancedRouter._select_by_complexity`, `AdvancedRouter.route_with_fallback`, and `ContextualBanditRouter.select_model` to `CC <= 15` (reducing repo complex functions from `78` to `75` and SQALE debt from `136.96d` to `136.30d`).
+  - Added `tests/security/test_auth_policy_edge_cases.py`, lifting critical auth/policy/capability branch coverage from `76.6%` to `>93%` (`>=85%` gate).
+  - Updated `config/secret_detection_allowlist.yaml`, `config/quality_baseline.json`, and split synthetic benchmark probes in `scripts/run_benchmarks.py` for zero static secret-scan false positives.
+
 ## [7.0.0] - 2026-12-23
 
 ### Security

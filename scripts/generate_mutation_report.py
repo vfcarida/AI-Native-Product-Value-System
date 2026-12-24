@@ -135,11 +135,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip executing mutmut run and read existing .mutmut-cache directly.",
     )
+    parser.add_argument(
+        "--clean-cache",
+        action="store_true",
+        help="Remove existing .mutmut-cache before running so sequential targets stay isolated.",
+    )
     args = parser.parse_args(argv)
 
     run_output = ""
     if not args.skip_run:
-        test_target = Path(args.tests_dir)
+        cache_file = ROOT / ".mutmut-cache"
+        if args.clean_cache and cache_file.exists():
+            cache_file.unlink()
+        first_test_arg = args.tests_dir.split()[0]
+        test_target = Path(first_test_arg)
         tests_folder = str(test_target.parent if test_target.suffix == ".py" else test_target)
         runner_cmd = f"{sys.executable} -m pytest -x -q {args.tests_dir}"
         proc = subprocess.run(

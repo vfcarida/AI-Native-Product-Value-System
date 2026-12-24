@@ -110,24 +110,13 @@ jobs:
           exit-code: '1'
 
       - name: Send Slack notification on security gate failure
-        if: ${{ failure() && secrets.SLACK_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@37ebaef184d7626c5f204ab8d3baff4262dd30f0  # v1.27.0
+        if: failure()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        with:
-          payload: |
-            {
-              "text": "Security Scan Failed — CRITICAL/HIGH vulnerabilities detected",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Security vulnerabilities detected*\n*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref_name }}\n*Commit:* `${{ github.sha }}`\n*Workflow:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Run>"
-                  }
-                }
-              ]
-            }
+        run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
+          PAYLOAD="$(jq -nc --arg text "Security Scan Failed — CRITICAL/HIGH vulnerabilities detected (${GITHUB_REPOSITORY}@${GITHUB_SHA})" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"
 
   snyk-dependency-scan:
     name: Snyk, pip-audit & npm Dependency Scan
@@ -165,7 +154,7 @@ jobs:
         run: pip-audit -r requirements.lock --strict
 
       - name: Run Snyk Python vulnerability scan (advisory)
-        if: ${{ secrets.SNYK_TOKEN != '' }}
+        if: vars.ENABLE_SNYK_SCAN == 'true'
         uses: snyk/actions/python@b98d498629f1c368650224d6d212bf7dfa89e4bf  # 0.4.0
         continue-on-error: true
         env:

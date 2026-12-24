@@ -211,8 +211,11 @@ jobs:
         run: |
           pytest tests/eval/test_golden_dataset_regression.py -v
 
-      - name: Run fast eval (PR check, requires OPENAI_API_KEY)
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.fast)
+      - name: Run fast eval (live opt-in, requires OPENAI_API_KEY)
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.fast) ||
+          (inputs.mode == 'full' && github.event_name == 'pull_request') ||
+          (vars.ENABLE_LIVE_EVAL == 'true' && github.event_name == 'pull_request')
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
@@ -229,8 +232,11 @@ jobs:
             --max-cost 10.0 \
             --output-json eval_reports
 
-      - name: Run full eval (main merge, requires OPENAI_API_KEY)
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && !inputs.fast)
+      - name: Run full eval (live opt-in, requires OPENAI_API_KEY)
+        if: >-
+          (github.event_name == 'workflow_dispatch' && !inputs.fast) ||
+          (inputs.mode == 'full' && github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (vars.ENABLE_LIVE_EVAL == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini

@@ -262,24 +262,12 @@ jobs:
           HELM_RELEASE: ${{ env.HELM_RELEASE }}
 
       - name: Notify on-call Slack channel
-        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@37ebaef184d7626c5f204ab8d3baff4262dd30f0  # v1.27.0
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        with:
-          payload: |
-            {
-              "text": "Production deployment FAILED validation and was automatically rolled back",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Automatic Production Rollback Executed*\n*Commit:* `${{ github.sha }}`\n*Actor:* `${{ github.actor }}`\n*Workflow:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Run>"
-                  }
-                }
-              ]
-            }
+        run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
+          PAYLOAD="$(jq -nc --arg text "Production deployment FAILED validation and was automatically rolled back (${GITHUB_REPOSITORY}@${GITHUB_SHA})" '{text: $text}')"
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"
 
       - name: Open P1 incident tracking issue
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1

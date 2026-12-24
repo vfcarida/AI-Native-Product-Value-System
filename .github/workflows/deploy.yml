@@ -267,10 +267,11 @@ jobs:
           PREV_ARN: ${{ steps.prev.outputs.task_definition_arn }}
 
       - name: Notify Slack (optional)
-        if: always() && secrets.SLACK_WEBHOOK_URL != ''
+        if: always()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           JOB_STATUS: ${{ job.status }}
         run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then exit 0; fi
           PAYLOAD="$(jq -nc --arg text "ECS deploy [${TARGET_ENV}] ${JOB_STATUS} — image ${IMAGE_URI} (run ${GITHUB_RUN_ID})" '{text: $text}')"
           curl -fsS -X POST -H 'Content-Type: application/json' --data "${PAYLOAD}" "${SLACK_WEBHOOK_URL}"

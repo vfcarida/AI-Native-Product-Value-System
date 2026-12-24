@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from scipy import stats
 
 from product_value_system.simulation.tinytroupe_adapter import SimulationResult
 
@@ -142,6 +141,8 @@ class SimulationValidator:
         """
         if len(simulated_scores) < 2 or len(real_scores) < 2:
             raise ValueError("Both simulated_scores and real_scores require >= 2 samples")
+
+        from scipy import stats
 
         t_thresh = float(self.criteria["t_test_p_value"])
         ks_thresh = float(self.criteria["ks_test_p_value"])

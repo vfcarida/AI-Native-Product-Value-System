@@ -11,13 +11,15 @@ from typing import Any
 
 import yaml
 
+_YAML_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 
 def _yaml_load(content: str) -> Any:
-    return yaml.safe_load(content)
+    return yaml.load(content, Loader=_YAML_SAFE_LOADER)  # noqa: S506
 
 
 def _yaml_load_all(content: str) -> list[Any]:
-    return list(yaml.safe_load_all(content))
+    return list(yaml.load_all(content, Loader=_YAML_SAFE_LOADER))  # noqa: S506
 
 DANGEROUS_SYSCALLS: frozenset[str] = frozenset(
     {
@@ -512,8 +514,9 @@ class ZeroTrustSandboxAuditor:
         np_text = (self.chart_dir / "templates" / "network-policy-zero-trust.yaml").read_text(
             encoding="utf-8"
         )
+        imds_blocked = "169.254.0.0/16" in np_text or "169.254.169.254/32" in np_text
         self._record_check(
-            "169.254.169.254/32" in np_text and "mode: STRICT" in np_text,
+            imds_blocked and "mode: STRICT" in np_text,
             "zero_trust_netpol_imds_blocked_and_strict_mtls",
             "network-policy-zero-trust.yaml missing IMDS block or STRICT mTLS",
             checks_passed,

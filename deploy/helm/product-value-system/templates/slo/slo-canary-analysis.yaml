@@ -1,6 +1,6 @@
 {{- if .Values.canary.enabled }}
 # Flagger v1beta1 MetricTemplates integrated with W3-01 Prometheus metrics.
-# Go template placeholders ({{ namespace }}, {{ target }}, {{ interval }}) are escaped
+# Go template placeholders (namespace, target, interval) are escaped
 # so Helm emits them verbatim for runtime interpolation by the Flagger controller.
 apiVersion: flagger.app/v1beta1
 kind: MetricTemplate

@@ -6,15 +6,14 @@ import asyncio
 import inspect
 import logging
 import math
+import random
 import threading
 import time
 from collections import Counter, deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-import numpy as np
 
 from product_value_system.routing.bandit_router import ThompsonSamplingRouter
 from product_value_system.routing.complexity_analyzer import TaskComplexityAnalyzer
@@ -27,6 +26,7 @@ from product_value_system.routing.types import (
     BanditContext,
     ComplexityAnalysis,
     ComplexityTier,
+    ModelMetadata,
     NoEligibleModelError,
     QualityPrediction,
     RoutingConfigError,
@@ -141,7 +141,12 @@ class AdvancedRouter:
             seed=seed,
         )
 
-        self._rng = np.random.default_rng(seed)
+        try:
+            import numpy as np
+
+            self._rng: Any = np.random.default_rng(seed)
+        except ImportError:
+            self._rng = random.Random(seed)
         self._lock = threading.RLock()
         self._decision_log: deque[dict[str, Any]] = deque(maxlen=5000)
         self._model_counts: Counter[str] = Counter()
@@ -329,6 +334,25 @@ class AdvancedRouter:
                 return self.ab_experiment_strategy, "experiment"
         return self.strategy, "control"
 
+    def _filter_by_budget(
+        self,
+        models: Sequence[ModelMetadata],
+        prompt: str,
+        complexity: ComplexityAnalysis,
+        max_cost: float | None,
+        max_latency: float | None,
+    ) -> list[ModelMetadata]:
+        """Filter candidate models by optional cost and p95 latency constraints."""
+        filtered: list[ModelMetadata] = []
+        for meta in models:
+            est = self.cost_optimizer.estimate_cost(meta.name, prompt, complexity=complexity)
+            if max_cost is not None and est.estimated_cost > max_cost:
+                continue
+            if max_latency is not None and meta.latency_p95_ms > max_latency:
+                continue
+            filtered.append(meta)
+        return filtered
+
     def _select_by_complexity(
         self,
         complexity: ComplexityAnalysis,
@@ -337,30 +361,21 @@ class AdvancedRouter:
         max_latency: float | None,
         prompt: str,
     ) -> tuple[str, list[str], str]:
-        tier_models = self.model_registry.get_models_by_tier(complexity.tier)
-        if not tier_models:
-            tier_models = self.model_registry.get_all_enabled_models()
-
-        filtered = []
-        for meta in tier_models:
-            est = self.cost_optimizer.estimate_cost(meta.name, prompt, complexity=complexity)
-            if max_cost is not None and est.estimated_cost > max_cost:
-                continue
-            if max_latency is not None and meta.latency_p95_ms > max_latency:
-                continue
-            filtered.append(meta)
+        tier_models = (
+            self.model_registry.get_models_by_tier(complexity.tier)
+            or self.model_registry.get_all_enabled_models()
+        )
+        filtered = self._filter_by_budget(tier_models, prompt, complexity, max_cost, max_latency)
 
         if not filtered:
-            # Try all enabled models before failing constraints
-            for name in enabled_names:
-                meta_opt = self.model_registry.get_model(name)
-                if meta_opt is None:
-                    continue
-                est = self.cost_optimizer.estimate_cost(name, prompt, complexity=complexity)
-                if (max_cost is None or est.estimated_cost <= max_cost) and (
-                    max_latency is None or meta_opt.latency_p95_ms <= max_latency
-                ):
-                    filtered.append(meta_opt)
+            enabled_models = [
+                meta
+                for name in enabled_names
+                if (meta := self.model_registry.get_model(name)) is not None
+            ]
+            filtered = self._filter_by_budget(
+                enabled_models, prompt, complexity, max_cost, max_latency
+            )
 
         if not filtered:
             raise NoEligibleModelError(
@@ -749,6 +764,111 @@ class AdvancedRouter:
                 chain.append(stronger.name)
         return chain[: 1 + self.max_retries]
 
+    @staticmethod
+    def _classify_fallback_error(exc: Exception) -> tuple[str, bool]:
+        """Classify an executor failure into an error tag and rate-limit indicator."""
+        err_name = type(exc).__name__.lower()
+        is_rate_limit = "ratelimit" in err_name or "429" in str(exc)
+        if is_rate_limit:
+            return "rate_limit", True
+        is_timeout = isinstance(exc, TimeoutError) or "timeout" in err_name
+        return ("timeout" if is_timeout else "error"), False
+
+    async def _sleep_backoff(self, idx: int) -> None:
+        """Apply configured backoff delay before retry/escalation attempts."""
+        if idx <= 0 or not self.backoff_seconds:
+            return
+        delay = self.backoff_seconds[min(idx - 1, len(self.backoff_seconds) - 1)]
+        if delay > 0.0:
+            await asyncio.sleep(delay)
+
+    async def _execute_attempt(
+        self,
+        decision: AdvancedRoutingDecision,
+        model_name: str,
+        prompt: str,
+        executor: ModelExecutor,
+        *,
+        idx: int,
+        total_attempts: int,
+        eff_min_q: float,
+        quality_evaluator: Callable[[Any], float] | None,
+    ) -> bool:
+        """Execute a single attempt, recording its outcome; returns True if accepted."""
+        started = time.perf_counter()
+        raw = executor(model_name, prompt)
+        result = await raw if inspect.isawaitable(raw) else raw
+        latency_ms = (time.perf_counter() - started) * 1000.0
+
+        q_score: float | None = None
+        if quality_evaluator is not None:
+            q_score = max(0.0, min(1.0, float(quality_evaluator(result))))
+            if q_score < eff_min_q and idx < total_attempts - 1:
+                self.record_outcome(
+                    RoutingOutcome(
+                        decision=decision,
+                        actual_cost=self.cost_optimizer.estimate_cost(
+                            model_name, prompt, complexity=decision.complexity
+                        ).estimated_cost,
+                        actual_latency_ms=latency_ms,
+                        success=False,
+                        quality_score=q_score,
+                        fallback_used=idx > 0,
+                        error_type="quality_error",
+                    ),
+                    override_model=model_name,
+                )
+                return False
+
+        decision.selected_model = model_name
+        decision.fallback_used = idx > 0
+        decision.cost_estimate = self.cost_optimizer.estimate_cost(
+            model_name, prompt, complexity=decision.complexity
+        )
+        self.record_outcome(
+            RoutingOutcome(
+                decision=decision,
+                actual_cost=decision.cost_estimate.estimated_cost,
+                actual_latency_ms=latency_ms,
+                success=True,
+                quality_score=q_score,
+                fallback_used=idx > 0,
+            ),
+            override_model=model_name,
+        )
+        return True
+
+    async def _maybe_retry_rate_limit(
+        self,
+        decision: AdvancedRoutingDecision,
+        model_name: str,
+        prompt: str,
+        executor: ModelExecutor,
+        started: float,
+    ) -> tuple[bool, Exception | None]:
+        """Retry the primary model once after backoff on a rate-limit error (EH-2.1)."""
+        retry_delay = self.backoff_seconds[0] if self.backoff_seconds else 0.0
+        if retry_delay > 0.0:
+            await asyncio.sleep(retry_delay)
+        try:
+            raw_retry = executor(model_name, prompt)
+            _ = await raw_retry if inspect.isawaitable(raw_retry) else raw_retry
+            decision.selected_model = model_name
+            decision.fallback_used = False
+            self.record_outcome(
+                RoutingOutcome(
+                    decision=decision,
+                    actual_cost=decision.cost_estimate.estimated_cost,
+                    actual_latency_ms=(time.perf_counter() - started) * 1000.0,
+                    success=True,
+                    fallback_used=False,
+                ),
+                override_model=model_name,
+            )
+            return True, None
+        except Exception as retry_exc:
+            return False, retry_exc
+
     async def route_with_fallback(
         self,
         prompt: str,
@@ -774,7 +894,6 @@ class AdvancedRouter:
             max_latency=max_latency,
             context=context,
         )
-
         if executor is None:
             return decision, decision.selected_model
 
@@ -788,73 +907,28 @@ class AdvancedRouter:
 
         for idx, model_name in enumerate(attempts):
             started = time.perf_counter()
-            if idx > 0:
-                delay = (
-                    self.backoff_seconds[min(idx - 1, len(self.backoff_seconds) - 1)]
-                    if self.backoff_seconds
-                    else 0.0
-                )
-                if delay > 0.0:
-                    await asyncio.sleep(delay)
-
+            await self._sleep_backoff(idx)
             try:
-                raw = executor(model_name, prompt)
-                result = await raw if inspect.isawaitable(raw) else raw
-                latency_ms = (time.perf_counter() - started) * 1000.0
-
-                q_score: float | None = None
-                if quality_evaluator is not None:
-                    q_score = max(0.0, min(1.0, float(quality_evaluator(result))))
-                    if q_score < eff_min_q and idx < len(attempts) - 1:
-                        # EH-2.2: Quality error -> negative bandit update and escalate
-                        self.record_outcome(
-                            RoutingOutcome(
-                                decision=decision,
-                                actual_cost=self.cost_optimizer.estimate_cost(
-                                    model_name, prompt, complexity=decision.complexity
-                                ).estimated_cost,
-                                actual_latency_ms=latency_ms,
-                                success=False,
-                                quality_score=q_score,
-                                fallback_used=idx > 0,
-                                error_type="quality_error",
-                            ),
-                            override_model=model_name,
-                        )
-                        continue
-
-                decision.selected_model = model_name
-                decision.fallback_used = idx > 0
-                decision.cost_estimate = self.cost_optimizer.estimate_cost(
-                    model_name, prompt, complexity=decision.complexity
+                accepted = await self._execute_attempt(
+                    decision,
+                    model_name,
+                    prompt,
+                    executor,
+                    idx=idx,
+                    total_attempts=len(attempts),
+                    eff_min_q=eff_min_q,
+                    quality_evaluator=quality_evaluator,
                 )
-                self.record_outcome(
-                    RoutingOutcome(
-                        decision=decision,
-                        actual_cost=decision.cost_estimate.estimated_cost,
-                        actual_latency_ms=latency_ms,
-                        success=True,
-                        quality_score=q_score,
-                        fallback_used=idx > 0,
-                    ),
-                    override_model=model_name,
-                )
-                return decision, model_name
+                if accepted:
+                    return decision, model_name
             except Exception as exc:
                 last_exc = exc
-                latency_ms = (time.perf_counter() - started) * 1000.0
-                err_name = type(exc).__name__.lower()
-                is_rate_limit = "ratelimit" in err_name or "429" in str(exc)
-                is_timeout = isinstance(exc, TimeoutError) or "timeout" in err_name
-                err_tag = (
-                    "rate_limit" if is_rate_limit else ("timeout" if is_timeout else "error")
-                )
-
+                err_tag, is_rate_limit = self._classify_fallback_error(exc)
                 self.record_outcome(
                     RoutingOutcome(
                         decision=decision,
                         actual_cost=0.0,
-                        actual_latency_ms=latency_ms,
+                        actual_latency_ms=(time.perf_counter() - started) * 1000.0,
                         success=False,
                         quality_score=0.0,
                         fallback_used=idx > 0,
@@ -862,31 +936,14 @@ class AdvancedRouter:
                     ),
                     override_model=model_name,
                 )
-
-                # EH-2.1: Rate limit -> retry same model once after backoff before escalating
                 if is_rate_limit and idx == 0 and self.fallback_enabled:
-                    retry_delay = self.backoff_seconds[0] if self.backoff_seconds else 0.0
-                    if retry_delay > 0.0:
-                        await asyncio.sleep(retry_delay)
-                    try:
-                        raw_retry = executor(model_name, prompt)
-                        _ = await raw_retry if inspect.isawaitable(raw_retry) else raw_retry
-                        decision.selected_model = model_name
-                        decision.fallback_used = False
-                        self.record_outcome(
-                            RoutingOutcome(
-                                decision=decision,
-                                actual_cost=decision.cost_estimate.estimated_cost,
-                                actual_latency_ms=(time.perf_counter() - started) * 1000.0,
-                                success=True,
-                                fallback_used=False,
-                            ),
-                            override_model=model_name,
-                        )
+                    succeeded, retry_exc = await self._maybe_retry_rate_limit(
+                        decision, model_name, prompt, executor, started
+                    )
+                    if succeeded:
                         return decision, model_name
-                    except Exception as retry_exc:
+                    if retry_exc is not None:
                         last_exc = retry_exc
-
                 logger.warning(
                     "routing.fallback.attempt_failed model=%s attempt=%d/%d error=%s",
                     model_name,

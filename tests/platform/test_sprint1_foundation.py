@@ -66,7 +66,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.integration
-def test_sqlite_and_alembic_005_and_postgres_006_rls_migrations(tmp_path: Path) -> None:
+def test_sqlite_and_alembic_005_and_postgres_006_rls_migrations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """SQLite 005, Alembic 005, and PostgreSQL 006 migrations stay aligned with RLS policies."""
     db_file = tmp_path / "platform_mig.db"
     db = Database(db_file, migrations_dir=REPO_ROOT / "migrations")
@@ -119,6 +121,8 @@ def test_sqlite_and_alembic_005_and_postgres_006_rls_migrations(tmp_path: Path) 
         return
 
     alembic_db = tmp_path / "alembic_v31.db"
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("PVS_DATABASE_URL", raising=False)
     alembic_cfg = Config(str(REPO_ROOT / "alembic.ini"))
     alembic_cfg.set_main_option("sqlalchemy.url", f"sqlite:///{alembic_db}")
     command.upgrade(alembic_cfg, "head")
