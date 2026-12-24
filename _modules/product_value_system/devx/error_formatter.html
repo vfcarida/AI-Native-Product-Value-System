@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.devx.error_formatter &mdash; AI-Native Product Value System v7.0.3</title>
+  <title>product_value_system.devx.error_formatter &mdash; AI-Native Product Value System v7.0.5</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=d81d3405"></script>
+      <script src="../../../_static/documentation_options.js?v=b7ec20d1"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -108,22 +108,61 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html">ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#add-psycopg-pool-alongside-asyncpg">1. Add <code class="docutils literal notranslate"><span class="pre">psycopg-pool</span></code> Alongside <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#application-only-where-tenant-id-1-filtering">2. Application-Only <code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">tenant_id</span> <span class="pre">=</span> <span class="pre">$1</span></code> Filtering</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html">ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#add-external-jose-npm-dependency-for-jwt-jwe">1. Add External <code class="docutils literal notranslate"><span class="pre">jose</span></code> npm Dependency for JWT/JWE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#prompt-only-llm-instructions-against-tool-misuse">2. Prompt-Only LLM Instructions Against Tool Misuse</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html">ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#split-into-two-separate-git-repositories-immediately">1. Split into Two Separate Git Repositories Immediately</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#delete-legacy-presidiohybridsecretdetector-and-secretdetector-exports">2. Delete Legacy <code class="docutils literal notranslate"><span class="pre">PresidioHybridSecretDetector</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretDetector</span></code> Exports</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#metadata">Metadata</a></li>
 </ul>
 </li>
 </ul>

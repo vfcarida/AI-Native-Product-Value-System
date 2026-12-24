@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADR-0009: Open-Core Protocol Seams (core/ports.py) and Evolutionary Import-Boundary Fitness Gate &mdash; AI-Native Product Value System v7.0.3</title>
+  <title>ADR-0009: Open-Core Protocol Seams (core/ports.py) and Evolutionary Import-Boundary Fitness Gate &mdash; AI-Native Product Value System v7.0.5</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d81d3405"></script>
+      <script src="../_static/documentation_options.js?v=b7ec20d1"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -111,22 +111,61 @@
 <li class="toctree-l1"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html">ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#add-psycopg-pool-alongside-asyncpg">1. Add <code class="docutils literal notranslate"><span class="pre">psycopg-pool</span></code> Alongside <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#application-only-where-tenant-id-1-filtering">2. Application-Only <code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">tenant_id</span> <span class="pre">=</span> <span class="pre">$1</span></code> Filtering</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0007-unified-asyncpg-and-force-rls.html#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html">ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#add-external-jose-npm-dependency-for-jwt-jwe">1. Add External <code class="docutils literal notranslate"><span class="pre">jose</span></code> npm Dependency for JWT/JWE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#prompt-only-llm-instructions-against-tool-misuse">2. Prompt-Only LLM Instructions Against Tool Misuse</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#split-into-two-separate-git-repositories-immediately">1. Split into Two Separate Git Repositories Immediately</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#delete-legacy-presidiohybridsecretdetector-and-secretdetector-exports">2. Delete Legacy <code class="docutils literal notranslate"><span class="pre">PresidioHybridSecretDetector</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretDetector</span></code> Exports</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#metadata">Metadata</a></li>
 </ul>
 </li>
 </ul>
@@ -474,6 +513,11 @@
              
   <section id="adr-0009-open-core-protocol-seams-core-ports-py-and-evolutionary-import-boundary-fitness-gate">
 <h1>ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate<a class="headerlink" href="#adr-0009-open-core-protocol-seams-core-ports-py-and-evolutionary-import-boundary-fitness-gate" title="Link to this heading"></a></h1>
+<p><strong>Status</strong>: Accepted<br />
+<strong>Date</strong>: 2026-12-23<br />
+<strong>Authors</strong>: &#64;platform-architecture, &#64;open-source-maintainers<br />
+<strong>Related Requirements</strong>: REQ-ARCH-002, REQ-OSS-001<br />
+<strong>Related Code</strong>: <code class="docutils literal notranslate"><span class="pre">src/product_value_system/core/ports.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/product_value_system/api/app_factory.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/architecture/test_import_boundaries.py</span></code></p>
 <section id="context">
 <h2>Context<a class="headerlink" href="#context" title="Link to this heading"></a></h2>
 <p>Operating the AI-Native Product Value System under a <strong>Dual-Track</strong> strategy (clean Apache-2.0 Open Core + Enterprise deployment seams) requires strict dependency inversion around authentication, authorization, and compliance auditing. Previously:</p>
@@ -492,17 +536,101 @@
 </section>
 <section id="alternatives-considered">
 <h2>Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Link to this heading"></a></h2>
+<section id="split-into-two-separate-git-repositories-immediately">
+<h3>1. Split into Two Separate Git Repositories Immediately<a class="headerlink" href="#split-into-two-separate-git-repositories-immediately" title="Link to this heading"></a></h3>
+<p><strong>Pros</strong>:</p>
 <ul class="simple">
-<li><p><strong>Split into two separate Git repositories immediately</strong>: Rejected (YAGNI) — premature repo splitting doubles CI/release overhead; clean protocol ports inside a single repository enable drop-in enterprise plugins with zero fork divergence.</p></li>
-<li><p><strong>Delete legacy <code class="docutils literal notranslate"><span class="pre">PresidioHybridSecretDetector</span></code> / <code class="docutils literal notranslate"><span class="pre">SecretDetector</span></code> exports</strong>: Rejected — breaks backward-compatible public API contracts; instead, internal runtime modules use canonical <code class="docutils literal notranslate"><span class="pre">HybridSecretDetector</span></code> with zero <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> on boot while preserving legacy exports for callers.</p></li>
+<li><p>Physical repository boundary between Apache-2.0 Open Core and Enterprise modules</p></li>
 </ul>
+<p><strong>Cons</strong>:</p>
+<ul class="simple">
+<li><p>Prematurely doubles CI, release, and schema synchronization overhead (violates YAGNI)</p></li>
+<li><p>Creates merge friction across shared control-plane contracts</p></li>
+</ul>
+<p><strong>Verdict</strong>: Rejected — clean protocol ports inside a single repository enable drop-in enterprise plugins with zero fork divergence.</p>
+</section>
+<section id="delete-legacy-presidiohybridsecretdetector-and-secretdetector-exports">
+<h3>2. Delete Legacy <code class="docutils literal notranslate"><span class="pre">PresidioHybridSecretDetector</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretDetector</span></code> Exports<a class="headerlink" href="#delete-legacy-presidiohybridsecretdetector-and-secretdetector-exports" title="Link to this heading"></a></h3>
+<p><strong>Pros</strong>:</p>
+<ul class="simple">
+<li><p>Removes compatibility aliases immediately from the package surface</p></li>
+</ul>
+<p><strong>Cons</strong>:</p>
+<ul class="simple">
+<li><p>Breaks downstream callers importing historical class names from <code class="docutils literal notranslate"><span class="pre">product_value_system.security</span></code></p></li>
+</ul>
+<p><strong>Verdict</strong>: Rejected — internal runtime modules use canonical <code class="docutils literal notranslate"><span class="pre">HybridSecretDetector</span></code> with zero <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> on boot while preserving legacy aliases for backward compatibility.</p>
+</section>
 </section>
 <section id="consequences">
 <h2>Consequences<a class="headerlink" href="#consequences" title="Link to this heading"></a></h2>
+<section id="positive">
+<h3>Positive<a class="headerlink" href="#positive" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p><strong>Clean Open Core Boundary</strong>: Any open-source contributor or enterprise operator can plug custom auth/policy/audit providers into <code class="docutils literal notranslate"><span class="pre">create_production_app(...)</span></code> without patching core routes.</p></li>
-<li><p><strong>Architectural Decay Prevention</strong>: CI fails automatically if any PR introduces forbidden layer imports into <code class="docutils literal notranslate"><span class="pre">security/</span></code>/<code class="docutils literal notranslate"><span class="pre">policy/</span></code>, adds third-party dependencies to <code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>, or regresses bidirectional package cycles.</p></li>
+<li><p>Any open-source contributor or enterprise operator can inject custom auth, policy, or audit providers into <code class="docutils literal notranslate"><span class="pre">create_production_app(...)</span></code> without patching core routes</p></li>
+<li><p>Automated AST fitness gates prevent architectural decay and import cycle regressions on every pull request</p></li>
+<li><p>Slim ASGI boot stays fast with zero eager heavy ML imports</p></li>
 </ul>
+</section>
+<section id="negative">
+<h3>Negative<a class="headerlink" href="#negative" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Contributors adding cross-package dependencies must respect layer boundaries or introduce explicit protocol ports in <code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code></p></li>
+</ul>
+</section>
+<section id="neutral">
+<h3>Neutral<a class="headerlink" href="#neutral" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Bidirectional package cycle ratchet is tracked quantitatively (<code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">13</span></code>) and can be tightened incrementally in subsequent minor releases</p></li>
+</ul>
+</section>
+</section>
+<section id="implementation-plan">
+<h2>Implementation Plan<a class="headerlink" href="#implementation-plan" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Define <code class="docutils literal notranslate"><span class="pre">AuthPort</span></code>, <code class="docutils literal notranslate"><span class="pre">PolicyPort</span></code>, <code class="docutils literal notranslate"><span class="pre">AuditPort</span></code>, and <code class="docutils literal notranslate"><span class="pre">EditionConfig</span></code> in <code class="docutils literal notranslate"><span class="pre">src/product_value_system/core/ports.py</span></code>.</p></li>
+<li><p>Wire optional port injection into <code class="docutils literal notranslate"><span class="pre">create_production_app(...)</span></code> and extract <code class="docutils literal notranslate"><span class="pre">AgenticRedTeamRunner</span></code> into <code class="docutils literal notranslate"><span class="pre">evaluation/redteam_runner.py</span></code>.</p></li>
+<li><p>Add <code class="docutils literal notranslate"><span class="pre">tests/architecture/test_import_boundaries.py</span></code> to enforce import boundaries and cycle ratchets in CI.</p></li>
+</ol>
+</section>
+<section id="validation">
+<h2>Validation<a class="headerlink" href="#validation" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>[x] <code class="docutils literal notranslate"><span class="pre">tests/architecture/test_import_boundaries.py</span></code> passes with <code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code> 100% stdlib-only and bidirectional cycles <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">13</span></code></p></li>
+<li><p>[x] <code class="docutils literal notranslate"><span class="pre">create_production_app(...)</span></code> accepts custom <code class="docutils literal notranslate"><span class="pre">AuthPort</span></code>/<code class="docutils literal notranslate"><span class="pre">PolicyPort</span></code>/<code class="docutils literal notranslate"><span class="pre">AuditPort</span></code> implementations without breaking existing callers</p></li>
+<li><p>[x] Slim ASGI boot check confirms zero eager heavy ML imports on app startup</p></li>
+</ul>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference external" href="https://alistair.cockburn.us/hexagonal-architecture/">Hexagonal Architecture (Ports &amp; Adapters)</a></p></li>
+<li><p><a class="reference external" href="https://evolutionaryarchitecture.com/">Building Evolutionary Architectures (Fitness Functions)</a></p></li>
+</ul>
+</section>
+<section id="metadata">
+<h2>Metadata<a class="headerlink" href="#metadata" title="Link to this heading"></a></h2>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ADR-0009</span>
+<span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">accepted</span>
+<span class="nt">date</span><span class="p">:</span><span class="w"> </span><span class="s">'2026-12-23'</span>
+<span class="nt">authors</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-architecture</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">open-source-maintainers</span>
+<span class="nt">supersedes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="nt">related_requirements</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">REQ-ARCH-002</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">REQ-OSS-001</span>
+<span class="nt">related_code</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">src/product_value_system/core/ports.py</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">src/product_value_system/api/app_factory.py</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/architecture/test_import_boundaries.py</span>
+<span class="nt">tags</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">architecture</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">open-core</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ports</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dependency-inversion</span>
+</pre></div>
+</div>
 </section>
 </section>
 

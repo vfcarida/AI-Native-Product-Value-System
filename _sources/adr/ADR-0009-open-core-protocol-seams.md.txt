@@ -8,6 +8,12 @@ decision-makers:
 
 # ADR-0009: Open-Core Protocol Seams (`core/ports.py`) and Evolutionary Import-Boundary Fitness Gate
 
+**Status**: Accepted  
+**Date**: 2026-12-23  
+**Authors**: @platform-architecture, @open-source-maintainers  
+**Related Requirements**: REQ-ARCH-002, REQ-OSS-001  
+**Related Code**: `src/product_value_system/core/ports.py`, `src/product_value_system/api/app_factory.py`, `tests/architecture/test_import_boundaries.py`  
+
 ## Context
 
 Operating the AI-Native Product Value System under a **Dual-Track** strategy (clean Apache-2.0 Open Core + Enterprise deployment seams) requires strict dependency inversion around authentication, authorization, and compliance auditing. Previously:
@@ -22,10 +28,80 @@ Operating the AI-Native Product Value System under a **Dual-Track** strategy (cl
 
 ## Alternatives Considered
 
-- **Split into two separate Git repositories immediately**: Rejected (YAGNI) — premature repo splitting doubles CI/release overhead; clean protocol ports inside a single repository enable drop-in enterprise plugins with zero fork divergence.
-- **Delete legacy `PresidioHybridSecretDetector` / `SecretDetector` exports**: Rejected — breaks backward-compatible public API contracts; instead, internal runtime modules use canonical `HybridSecretDetector` with zero `DeprecationWarning` on boot while preserving legacy exports for callers.
+### 1. Split into Two Separate Git Repositories Immediately
+
+**Pros**:
+- Physical repository boundary between Apache-2.0 Open Core and Enterprise modules
+
+**Cons**:
+- Prematurely doubles CI, release, and schema synchronization overhead (violates YAGNI)
+- Creates merge friction across shared control-plane contracts
+
+**Verdict**: Rejected — clean protocol ports inside a single repository enable drop-in enterprise plugins with zero fork divergence.
+
+### 2. Delete Legacy `PresidioHybridSecretDetector` and `SecretDetector` Exports
+
+**Pros**:
+- Removes compatibility aliases immediately from the package surface
+
+**Cons**:
+- Breaks downstream callers importing historical class names from `product_value_system.security`
+
+**Verdict**: Rejected — internal runtime modules use canonical `HybridSecretDetector` with zero `DeprecationWarning` on boot while preserving legacy aliases for backward compatibility.
 
 ## Consequences
 
-- **Clean Open Core Boundary**: Any open-source contributor or enterprise operator can plug custom auth/policy/audit providers into `create_production_app(...)` without patching core routes.
-- **Architectural Decay Prevention**: CI fails automatically if any PR introduces forbidden layer imports into `security/`/`policy/`, adds third-party dependencies to `core/ports.py`, or regresses bidirectional package cycles.
+### Positive
+
+- Any open-source contributor or enterprise operator can inject custom auth, policy, or audit providers into `create_production_app(...)` without patching core routes
+- Automated AST fitness gates prevent architectural decay and import cycle regressions on every pull request
+- Slim ASGI boot stays fast with zero eager heavy ML imports
+
+### Negative
+
+- Contributors adding cross-package dependencies must respect layer boundaries or introduce explicit protocol ports in `core/ports.py`
+
+### Neutral
+
+- Bidirectional package cycle ratchet is tracked quantitatively (`<= 13`) and can be tightened incrementally in subsequent minor releases
+
+## Implementation Plan
+
+1. Define `AuthPort`, `PolicyPort`, `AuditPort`, and `EditionConfig` in `src/product_value_system/core/ports.py`.
+2. Wire optional port injection into `create_production_app(...)` and extract `AgenticRedTeamRunner` into `evaluation/redteam_runner.py`.
+3. Add `tests/architecture/test_import_boundaries.py` to enforce import boundaries and cycle ratchets in CI.
+
+## Validation
+
+- [x] `tests/architecture/test_import_boundaries.py` passes with `core/ports.py` 100% stdlib-only and bidirectional cycles `<= 13`
+- [x] `create_production_app(...)` accepts custom `AuthPort`/`PolicyPort`/`AuditPort` implementations without breaking existing callers
+- [x] Slim ASGI boot check confirms zero eager heavy ML imports on app startup
+
+## References
+
+- [Hexagonal Architecture (Ports & Adapters)](https://alistair.cockburn.us/hexagonal-architecture/)
+- [Building Evolutionary Architectures (Fitness Functions)](https://evolutionaryarchitecture.com/)
+
+## Metadata
+
+```yaml
+id: ADR-0009
+status: accepted
+date: '2026-12-23'
+authors:
+- platform-architecture
+- open-source-maintainers
+supersedes: []
+related_requirements:
+- REQ-ARCH-002
+- REQ-OSS-001
+related_code:
+- src/product_value_system/core/ports.py
+- src/product_value_system/api/app_factory.py
+- tests/architecture/test_import_boundaries.py
+tags:
+- architecture
+- open-core
+- ports
+- dependency-inversion
+```

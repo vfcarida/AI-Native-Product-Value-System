@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADR-0007: Unified asyncpg Pooling, 51-Table Fail-Closed FORCE ROW LEVEL SECURITY, and Redis Multi-Pod Coordination &mdash; AI-Native Product Value System v7.0.3</title>
+  <title>ADR-0007: Unified asyncpg Pooling, 51-Table Fail-Closed FORCE ROW LEVEL SECURITY, and Redis Multi-Pod Coordination &mdash; AI-Native Product Value System v7.0.5</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -15,7 +15,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=d81d3405"></script>
+      <script src="../_static/documentation_options.js?v=b7ec20d1"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -111,22 +111,61 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#add-psycopg-pool-alongside-asyncpg">1. Add <code class="docutils literal notranslate"><span class="pre">psycopg-pool</span></code> Alongside <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#application-only-where-tenant-id-1-filtering">2. Application-Only <code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">tenant_id</span> <span class="pre">=</span> <span class="pre">$1</span></code> Filtering</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html">ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#add-external-jose-npm-dependency-for-jwt-jwe">1. Add External <code class="docutils literal notranslate"><span class="pre">jose</span></code> npm Dependency for JWT/JWE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#prompt-only-llm-instructions-against-tool-misuse">2. Prompt-Only LLM Instructions Against Tool Misuse</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0008-zero-trust-bff-aead-and-least-agency.html#metadata">Metadata</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html">ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#context">Context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#decision">Decision</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a></li>
-<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#split-into-two-separate-git-repositories-immediately">1. Split into Two Separate Git Repositories Immediately</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#delete-legacy-presidiohybridsecretdetector-and-secretdetector-exports">2. Delete Legacy <code class="docutils literal notranslate"><span class="pre">PresidioHybridSecretDetector</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretDetector</span></code> Exports</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#positive">Positive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#negative">Negative</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#neutral">Neutral</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#implementation-plan">Implementation Plan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#references">References</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ADR-0009-open-core-protocol-seams.html#metadata">Metadata</a></li>
 </ul>
 </li>
 </ul>
@@ -474,6 +513,11 @@
              
   <section id="adr-0007-unified-asyncpg-pooling-51-table-fail-closed-force-row-level-security-and-redis-multi-pod-coordination">
 <h1>ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination<a class="headerlink" href="#adr-0007-unified-asyncpg-pooling-51-table-fail-closed-force-row-level-security-and-redis-multi-pod-coordination" title="Link to this heading"></a></h1>
+<p><strong>Status</strong>: Accepted<br />
+<strong>Date</strong>: 2026-12-23<br />
+<strong>Authors</strong>: &#64;platform-architecture, &#64;security-engineering<br />
+<strong>Related Requirements</strong>: REQ-SEC-004, REQ-PERSIST-001<br />
+<strong>Related Code</strong>: <code class="docutils literal notranslate"><span class="pre">src/product_value_system/persistence/postgres_db.py</span></code>, <code class="docutils literal notranslate"><span class="pre">alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py</span></code></p>
 <section id="context">
 <h2>Context<a class="headerlink" href="#context" title="Link to this heading"></a></h2>
 <p>Waves 17–19 introduced five PostgreSQL stores (<code class="docutils literal notranslate"><span class="pre">PostgresSkillRegistryStore</span></code>, <code class="docutils literal notranslate"><span class="pre">PostgresMissionStore</span></code>, <code class="docutils literal notranslate"><span class="pre">PostgresShadowParityStore</span></code>, <code class="docutils literal notranslate"><span class="pre">PostgresRetrospectiveStore</span></code>, and <code class="docutils literal notranslate"><span class="pre">PostgresSREIncidentStore</span></code>) importing an undeclared <code class="docutils literal notranslate"><span class="pre">psycopg_pool</span></code> dependency instead of reusing the shared <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> <code class="docutils literal notranslate"><span class="pre">PostgresDatabase</span></code> pool. Concurrently:</p>
@@ -492,17 +536,103 @@
 </section>
 <section id="alternatives-considered">
 <h2>Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Link to this heading"></a></h2>
+<section id="add-psycopg-pool-alongside-asyncpg">
+<h3>1. Add <code class="docutils literal notranslate"><span class="pre">psycopg-pool</span></code> Alongside <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code><a class="headerlink" href="#add-psycopg-pool-alongside-asyncpg" title="Link to this heading"></a></h3>
+<p><strong>Pros</strong>:</p>
 <ul class="simple">
-<li><p><strong>Add <code class="docutils literal notranslate"><span class="pre">psycopg-pool</span></code> alongside <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code></strong>: Rejected — doubles connection pools per worker, bloats container footprint, and diverges placeholder/JSONB semantics.</p></li>
-<li><p><strong>Application-only <code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">tenant_id</span> <span class="pre">=</span> <span class="pre">$1</span></code> filtering</strong>: Rejected — single query bug causes cross-tenant data leak; PostgreSQL kernel <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">RLS</span></code> enforces defense in depth even for table-owning app roles.</p></li>
+<li><p>Keeps Wave 17–19 store query syntax untouched in the short term</p></li>
 </ul>
+<p><strong>Cons</strong>:</p>
+<ul class="simple">
+<li><p>Doubles PostgreSQL connection pools per worker process</p></li>
+<li><p>Bloats production container footprint and diverges placeholder and JSONB semantics across stores</p></li>
+</ul>
+<p><strong>Verdict</strong>: Rejected due to connection pool fragmentation and operational overhead.</p>
+</section>
+<section id="application-only-where-tenant-id-1-filtering">
+<h3>2. Application-Only <code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">tenant_id</span> <span class="pre">=</span> <span class="pre">$1</span></code> Filtering<a class="headerlink" href="#application-only-where-tenant-id-1-filtering" title="Link to this heading"></a></h3>
+<p><strong>Pros</strong>:</p>
+<ul class="simple">
+<li><p>No database-level migration or <code class="docutils literal notranslate"><span class="pre">SET</span> <span class="pre">LOCAL</span> <span class="pre">app.current_tenant</span></code> session context required</p></li>
+</ul>
+<p><strong>Cons</strong>:</p>
+<ul class="simple">
+<li><p>A single omitted <code class="docutils literal notranslate"><span class="pre">WHERE</span></code> clause exposes cross-tenant data across enterprise customers</p></li>
+<li><p>Fails defense-in-depth multi-tenant isolation requirements for SOC 2 and ISO 27001</p></li>
+</ul>
+<p><strong>Verdict</strong>: Rejected — PostgreSQL kernel <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code> enforces fail-closed isolation even for table-owning roles.</p>
+</section>
 </section>
 <section id="consequences">
 <h2>Consequences<a class="headerlink" href="#consequences" title="Link to this heading"></a></h2>
+<section id="positive">
+<h3>Positive<a class="headerlink" href="#positive" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p><strong>Breaking Change (<code class="docutils literal notranslate"><span class="pre">v7.0.0</span></code>)</strong>: Any PostgreSQL query executed without <code class="docutils literal notranslate"><span class="pre">SET</span> <span class="pre">LOCAL</span> <span class="pre">app.current_tenant</span></code> now fails closed (<code class="docutils literal notranslate"><span class="pre">0</span></code> rows returned), even when executed by the table owner.</p></li>
-<li><p><strong>Operational Verification</strong>: <code class="docutils literal notranslate"><span class="pre">scripts/day2-ops-verify.py</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/integration/test_postgres_rls_live.py</span></code> enforce linear head <code class="docutils literal notranslate"><span class="pre">ab1234567890</span></code> and <code class="docutils literal notranslate"><span class="pre">51/51</span></code> <code class="docutils literal notranslate"><span class="pre">relrowsecurity=true</span></code> + <code class="docutils literal notranslate"><span class="pre">relforcerowsecurity=true</span></code> parity in CI.</p></li>
+<li><p>Single shared <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> pool across all 13+ PostgreSQL stores with deterministic lifecycle teardown</p></li>
+<li><p>Fail-closed tenant isolation enforced at the PostgreSQL kernel layer across all 51 multi-tenant tables</p></li>
+<li><p>Atomic Redis rate limiting and cross-pod event/collaboration fan-out for multi-replica Kubernetes deployments</p></li>
 </ul>
+</section>
+<section id="negative">
+<h3>Negative<a class="headerlink" href="#negative" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Breaking change (<code class="docutils literal notranslate"><span class="pre">v7.0.0</span></code>): any PostgreSQL query executed without <code class="docutils literal notranslate"><span class="pre">SET</span> <span class="pre">LOCAL</span> <span class="pre">app.current_tenant</span></code> now fails closed (<code class="docutils literal notranslate"><span class="pre">0</span></code> rows returned), even when executed by the table owner</p></li>
+<li><p>Requires applying Alembic revision <code class="docutils literal notranslate"><span class="pre">ab1234567890</span></code> before rolling out <code class="docutils literal notranslate"><span class="pre">v7.0.0+</span></code> pods</p></li>
+</ul>
+</section>
+<section id="neutral">
+<h3>Neutral<a class="headerlink" href="#neutral" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">scripts/day2-ops-verify.py</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/integration/test_postgres_rls_live.py</span></code> continuously verify 51/51 <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">RLS</span></code> parity in CI</p></li>
+</ul>
+</section>
+</section>
+<section id="implementation-plan">
+<h2>Implementation Plan<a class="headerlink" href="#implementation-plan" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Refactor the five Wave 17–19 stores onto <code class="docutils literal notranslate"><span class="pre">PostgresDatabase</span></code> (<code class="docutils literal notranslate"><span class="pre">asyncpg</span></code>).</p></li>
+<li><p>Author Alembic migration <code class="docutils literal notranslate"><span class="pre">ab1234567890</span></code> enabling and forcing fail-closed RLS on all 51 multi-tenant tables.</p></li>
+<li><p>Upgrade Redis rate limiting to Lua <code class="docutils literal notranslate"><span class="pre">EVAL</span></code> and wire pub/sub fan-out and leader election leases.</p></li>
+</ol>
+</section>
+<section id="validation">
+<h2>Validation<a class="headerlink" href="#validation" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>[x] <code class="docutils literal notranslate"><span class="pre">alembic</span> <span class="pre">upgrade</span> <span class="pre">head</span></code> reaches single linear head <code class="docutils literal notranslate"><span class="pre">ab1234567890</span></code></p></li>
+<li><p>[x] <code class="docutils literal notranslate"><span class="pre">tests/integration/test_postgres_rls_live.py</span></code> verifies <code class="docutils literal notranslate"><span class="pre">51/51</span></code> <code class="docutils literal notranslate"><span class="pre">relrowsecurity=true</span></code> and <code class="docutils literal notranslate"><span class="pre">relforcerowsecurity=true</span></code> on live PostgreSQL 16</p></li>
+<li><p>[x] <code class="docutils literal notranslate"><span class="pre">scripts/day2-ops-verify.py</span></code> passes against live PostgreSQL 16 and Redis</p></li>
+</ul>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference external" href="https://www.postgresql.org/docs/16/ddl-rowsecurity.html">PostgreSQL Row Security Policies</a></p></li>
+<li><p>Alembic Migration 017: <code class="docutils literal notranslate"><span class="pre">alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py</span></code></p></li>
+</ul>
+</section>
+<section id="metadata">
+<h2>Metadata<a class="headerlink" href="#metadata" title="Link to this heading"></a></h2>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ADR-0007</span>
+<span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">accepted</span>
+<span class="nt">date</span><span class="p">:</span><span class="w"> </span><span class="s">'2026-12-23'</span>
+<span class="nt">authors</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-architecture</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">security-engineering</span>
+<span class="nt">supersedes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="nt">related_requirements</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">REQ-SEC-004</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">REQ-PERSIST-001</span>
+<span class="nt">related_code</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">src/product_value_system/persistence/postgres_db.py</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py</span>
+<span class="nt">tags</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">persistence</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgres</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rls</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">redis</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multi-tenant</span>
+</pre></div>
+</div>
 </section>
 </section>
 

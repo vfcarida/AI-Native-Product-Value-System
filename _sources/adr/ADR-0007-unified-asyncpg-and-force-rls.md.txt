@@ -10,6 +10,12 @@ consulted:
 
 # ADR-0007: Unified `asyncpg` Pooling, 51-Table Fail-Closed `FORCE ROW LEVEL SECURITY`, and Redis Multi-Pod Coordination
 
+**Status**: Accepted  
+**Date**: 2026-12-23  
+**Authors**: @platform-architecture, @security-engineering  
+**Related Requirements**: REQ-SEC-004, REQ-PERSIST-001  
+**Related Code**: `src/product_value_system/persistence/postgres_db.py`, `alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py`  
+
 ## Context
 
 Waves 17–19 introduced five PostgreSQL stores (`PostgresSkillRegistryStore`, `PostgresMissionStore`, `PostgresShadowParityStore`, `PostgresRetrospectiveStore`, and `PostgresSREIncidentStore`) importing an undeclared `psycopg_pool` dependency instead of reusing the shared `asyncpg` `PostgresDatabase` pool. Concurrently:
@@ -24,10 +30,82 @@ Waves 17–19 introduced five PostgreSQL stores (`PostgresSkillRegistryStore`, `
 
 ## Alternatives Considered
 
-- **Add `psycopg-pool` alongside `asyncpg`**: Rejected — doubles connection pools per worker, bloats container footprint, and diverges placeholder/JSONB semantics.
-- **Application-only `WHERE tenant_id = $1` filtering**: Rejected — single query bug causes cross-tenant data leak; PostgreSQL kernel `FORCE RLS` enforces defense in depth even for table-owning app roles.
+### 1. Add `psycopg-pool` Alongside `asyncpg`
+
+**Pros**:
+- Keeps Wave 17–19 store query syntax untouched in the short term
+
+**Cons**:
+- Doubles PostgreSQL connection pools per worker process
+- Bloats production container footprint and diverges placeholder and JSONB semantics across stores
+
+**Verdict**: Rejected due to connection pool fragmentation and operational overhead.
+
+### 2. Application-Only `WHERE tenant_id = $1` Filtering
+
+**Pros**:
+- No database-level migration or `SET LOCAL app.current_tenant` session context required
+
+**Cons**:
+- A single omitted `WHERE` clause exposes cross-tenant data across enterprise customers
+- Fails defense-in-depth multi-tenant isolation requirements for SOC 2 and ISO 27001
+
+**Verdict**: Rejected — PostgreSQL kernel `FORCE ROW LEVEL SECURITY` enforces fail-closed isolation even for table-owning roles.
 
 ## Consequences
 
-- **Breaking Change (`v7.0.0`)**: Any PostgreSQL query executed without `SET LOCAL app.current_tenant` now fails closed (`0` rows returned), even when executed by the table owner.
-- **Operational Verification**: `scripts/day2-ops-verify.py` and `tests/integration/test_postgres_rls_live.py` enforce linear head `ab1234567890` and `51/51` `relrowsecurity=true` + `relforcerowsecurity=true` parity in CI.
+### Positive
+
+- Single shared `asyncpg` pool across all 13+ PostgreSQL stores with deterministic lifecycle teardown
+- Fail-closed tenant isolation enforced at the PostgreSQL kernel layer across all 51 multi-tenant tables
+- Atomic Redis rate limiting and cross-pod event/collaboration fan-out for multi-replica Kubernetes deployments
+
+### Negative
+
+- Breaking change (`v7.0.0`): any PostgreSQL query executed without `SET LOCAL app.current_tenant` now fails closed (`0` rows returned), even when executed by the table owner
+- Requires applying Alembic revision `ab1234567890` before rolling out `v7.0.0+` pods
+
+### Neutral
+
+- `scripts/day2-ops-verify.py` and `tests/integration/test_postgres_rls_live.py` continuously verify 51/51 `FORCE RLS` parity in CI
+
+## Implementation Plan
+
+1. Refactor the five Wave 17–19 stores onto `PostgresDatabase` (`asyncpg`).
+2. Author Alembic migration `ab1234567890` enabling and forcing fail-closed RLS on all 51 multi-tenant tables.
+3. Upgrade Redis rate limiting to Lua `EVAL` and wire pub/sub fan-out and leader election leases.
+
+## Validation
+
+- [x] `alembic upgrade head` reaches single linear head `ab1234567890`
+- [x] `tests/integration/test_postgres_rls_live.py` verifies `51/51` `relrowsecurity=true` and `relforcerowsecurity=true` on live PostgreSQL 16
+- [x] `scripts/day2-ops-verify.py` passes against live PostgreSQL 16 and Redis
+
+## References
+
+- [PostgreSQL Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+- Alembic Migration 017: `alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py`
+
+## Metadata
+
+```yaml
+id: ADR-0007
+status: accepted
+date: '2026-12-23'
+authors:
+- platform-architecture
+- security-engineering
+supersedes: []
+related_requirements:
+- REQ-SEC-004
+- REQ-PERSIST-001
+related_code:
+- src/product_value_system/persistence/postgres_db.py
+- alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py
+tags:
+- persistence
+- postgres
+- rls
+- redis
+- multi-tenant
+```
