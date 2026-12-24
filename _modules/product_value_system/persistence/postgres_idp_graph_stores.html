@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.persistence.postgres_idp_graph_stores &mdash; AI-Native Product Value System v7.0.2</title>
+  <title>product_value_system.persistence.postgres_idp_graph_stores &mdash; AI-Native Product Value System v7.0.3</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7c65b01c"></script>
+      <script src="../../../_static/documentation_options.js?v=d81d3405"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1476,11 +1476,11 @@
 <span class="w">                </span><span class="sd">"""</span>
 <span class="sd">                INSERT INTO context_graph_nodes (</span>
 <span class="sd">                    node_id, tenant_id, node_type, name, path, summary,</span>
-<span class="sd">                    content_hash, metadata_json, updated_at</span>
+<span class="sd">                    content_hash, metadata, updated_at</span>
 <span class="sd">                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)</span>
 <span class="sd">                ON CONFLICT (node_id) DO UPDATE SET</span>
 <span class="sd">                    name=EXCLUDED.name, path=EXCLUDED.path, summary=EXCLUDED.summary,</span>
-<span class="sd">                    content_hash=EXCLUDED.content_hash, metadata_json=EXCLUDED.metadata_json,</span>
+<span class="sd">                    content_hash=EXCLUDED.content_hash, metadata=EXCLUDED.metadata,</span>
 <span class="sd">                    updated_at=EXCLUDED.updated_at</span>
 <span class="sd">                """</span><span class="p">,</span>
                 <span class="n">n</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span>
@@ -1506,10 +1506,10 @@
 <span class="w">                </span><span class="sd">"""</span>
 <span class="sd">                INSERT INTO context_graph_edges (</span>
 <span class="sd">                    edge_id, tenant_id, source_id, target_id, edge_type,</span>
-<span class="sd">                    weight, metadata_json</span>
+<span class="sd">                    weight, metadata</span>
 <span class="sd">                ) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)</span>
 <span class="sd">                ON CONFLICT (edge_id) DO UPDATE SET</span>
-<span class="sd">                    weight=EXCLUDED.weight, metadata_json=EXCLUDED.metadata_json</span>
+<span class="sd">                    weight=EXCLUDED.weight, metadata=EXCLUDED.metadata</span>
 <span class="sd">                """</span><span class="p">,</span>
                 <span class="n">e</span><span class="o">.</span><span class="n">edge_id</span><span class="p">,</span>
                 <span class="n">e</span><span class="o">.</span><span class="n">tenant_id</span><span class="p">,</span>
