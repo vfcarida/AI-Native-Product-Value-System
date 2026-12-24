@@ -1,0 +1,976 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>product_value_system.orchestrator.dynamic_stage_manager &mdash; AI-Native Product Value System v7.0.2</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=7c65b01c"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=fd10adb8"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            AI-Native Product Value System
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../getting-started.html">Getting Started in 5 Minutes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#run-system-diagnostics">1. Run System Diagnostics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#route-a-request-enforce-multi-layer-security">2. Route a Request &amp; Enforce Multi-Layer Security</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#track-post-launch-outcomes-causal-lift">3. Track Post-Launch Outcomes &amp; Causal Lift</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#next-steps">4. Next Steps</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation Guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#standard-editable-install">Standard Editable Install</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#optional-feature-extras">Optional Feature Extras</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#building-documentation-locally">Building Documentation Locally</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/quickstart.html">Quickstart Tutorial: First Governed Run in Under 2 Minutes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#prerequisites">Prerequisites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#install-and-verify-health-0-offline">1. Install and Verify Health (<code class="docutils literal notranslate"><span class="pre">$0</span></code> Offline)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#run-your-first-governed-workflow-offline">2. Run Your First Governed Workflow Offline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#launch-the-control-plane-api-and-web-portal-locally">3. Launch the Control Plane API and Web Portal Locally</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Diátaxis Guides &amp; ADRs</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html">How-To: Deploy with Enterprise OIDC PKCE, PostgreSQL 16 FORCE RLS, and Redis</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#apply-cross-dialect-alembic-migrations-000-017">1. Apply Cross-Dialect Alembic Migrations (<code class="docutils literal notranslate"><span class="pre">000</span> <span class="pre">-&gt;</span> <span class="pre">017</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#configure-zero-token-aead-bff-and-oidc-pkce-web">2. Configure Zero-Token AEAD BFF and OIDC PKCE (<code class="docutils literal notranslate"><span class="pre">web/</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#enable-redis-multi-pod-coordination">3. Enable Redis Multi-Pod Coordination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#verify-day-2-operational-posture">4. Verify Day-2 Operational Posture</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../reference/cli/commands.html">CLI Reference (<code class="docutils literal notranslate"><span class="pre">pvs</span></code>)</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#global-options">Global Options</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#semantic-exit-codes">Semantic Exit Codes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#diagnostics-control-plane-governance-finops-brownfield-devx-subcommands">Diagnostics, Control Plane, Governance, FinOps, Brownfield &amp; DevX Subcommands</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-doctor"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">doctor</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-serve"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">serve</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-governance-export"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">governance</span> <span class="pre">export</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-ops"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">ops</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-route"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">route</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-brownfield"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">brownfield</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-devx"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">devx</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#core-value-stream-subcommands">Core Value Stream Subcommands</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-init"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">init</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-run"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">run</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-status-pvs-list-pvs-show"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">status</span></code> / <code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">list</span></code> / <code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">show</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-validate"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">validate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#extended-domain-subcommands-evo-009-evo-023">Extended Domain Subcommands (EVO-009..EVO-023)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html">Explanation: Architecture, Security Invariants, and the Open-Core Boundary</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#deterministic-control-plane-around-probabilistic-agents">Deterministic Control Plane Around Probabilistic Agents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#open-core-protocol-seams-core-ports-py">Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#enforced-import-boundaries">Enforced Import Boundaries</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html">ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html">ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html">ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API Reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/core.html">Core, Agents, Outcomes &amp; Product Intelligence</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#specification-management">Specification Management</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.spec_kit.manager.SpecManager"><code class="docutils literal notranslate"><span class="pre">SpecManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#core-agents">Core Agents</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.base_agent.BaseAgent"><code class="docutils literal notranslate"><span class="pre">BaseAgent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.discovery_agent.DiscoveryAgent"><code class="docutils literal notranslate"><span class="pre">DiscoveryAgent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.validation_agent.ValidationAgent"><code class="docutils literal notranslate"><span class="pre">ValidationAgent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#post-launch-outcome-measurement-causal-attribution">Post-Launch Outcome Measurement &amp; Causal Attribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_definitions.OutcomeDefinition"><code class="docutils literal notranslate"><span class="pre">OutcomeDefinition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_definitions.OutcomeTaxonomy"><code class="docutils literal notranslate"><span class="pre">OutcomeTaxonomy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_tracker.OutcomeTrackerService"><code class="docutils literal notranslate"><span class="pre">OutcomeTrackerService</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.attribution_model.CausalAttributionModel"><code class="docutils literal notranslate"><span class="pre">CausalAttributionModel</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.learning_loop.LearningLoopSystem"><code class="docutils literal notranslate"><span class="pre">LearningLoopSystem</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.unified.UnifiedOutcomeHub"><code class="docutils literal notranslate"><span class="pre">UnifiedOutcomeHub</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#experiment-design-customer-simulation">Experiment Design &amp; Customer Simulation</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.experiment.power_analysis.PowerAnalysis"><code class="docutils literal notranslate"><span class="pre">PowerAnalysis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.experiment.design_framework.ExperimentDesignFramework"><code class="docutils literal notranslate"><span class="pre">ExperimentDesignFramework</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.simulation.persona_manager.PersonaManager"><code class="docutils literal notranslate"><span class="pre">PersonaManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.simulation.realism_evaluator.RealismEvaluator"><code class="docutils literal notranslate"><span class="pre">RealismEvaluator</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/orchestrator.html">Orchestration, Workflows, Harness &amp; Cognitive Patterns</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#value-stream-workflow-engines">Value Stream &amp; Workflow Engines</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.controller.ValueStreamOrchestrator"><code class="docutils literal notranslate"><span class="pre">ValueStreamOrchestrator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.state_machine.ValueStreamStateMachine"><code class="docutils literal notranslate"><span class="pre">ValueStreamStateMachine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.conditional_state_machine.ConditionalStateMachine"><code class="docutils literal notranslate"><span class="pre">ConditionalStateMachine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.conditional_state_machine.StageConfig"><code class="docutils literal notranslate"><span class="pre">StageConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.workflow_dsl.WorkflowDSL"><code class="docutils literal notranslate"><span class="pre">WorkflowDSL</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.decision_gate.DecisionGate"><code class="docutils literal notranslate"><span class="pre">DecisionGate</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.decision_gate.SafeConditionEvaluator"><code class="docutils literal notranslate"><span class="pre">SafeConditionEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.retry_strategy.RetryStrategy"><code class="docutils literal notranslate"><span class="pre">RetryStrategy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.retry_strategy.RetryConfig"><code class="docutils literal notranslate"><span class="pre">RetryConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.workflow_engine.WorkflowEngine"><code class="docutils literal notranslate"><span class="pre">WorkflowEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager"><code class="docutils literal notranslate"><span class="pre">DynamicStageManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.parallel_executor.ParallelExecutor"><code class="docutils literal notranslate"><span class="pre">ParallelExecutor</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#distributed-saga-pattern">Distributed Saga Pattern</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.saga_coordinator.SagaCoordinator"><code class="docutils literal notranslate"><span class="pre">SagaCoordinator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.saga_state_machine.SagaStateMachine"><code class="docutils literal notranslate"><span class="pre">SagaStateMachine</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#agent-harness-stateful-memory">Agent Harness &amp; Stateful Memory</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.harness.Harness"><code class="docutils literal notranslate"><span class="pre">Harness</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.enhanced_harness.EnhancedAgentLoop"><code class="docutils literal notranslate"><span class="pre">EnhancedAgentLoop</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.checkpoint_manager.CheckpointManager"><code class="docutils literal notranslate"><span class="pre">CheckpointManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.memory_manager.MemoryManager"><code class="docutils literal notranslate"><span class="pre">MemoryManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#cognitive-reasoning-patterns">Cognitive Reasoning Patterns</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.pattern_selector.PatternSelector"><code class="docutils literal notranslate"><span class="pre">PatternSelector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.react_pattern.ReActPattern"><code class="docutils literal notranslate"><span class="pre">ReActPattern</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.reflexion_pattern.ReflexionPattern"><code class="docutils literal notranslate"><span class="pre">ReflexionPattern</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.tree_of_thoughts.TreeOfThoughtsPattern"><code class="docutils literal notranslate"><span class="pre">TreeOfThoughtsPattern</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/adapters.html">LLM Adapters, Multi-Tier Caching &amp; Intelligent Routing</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#unified-model-gateway">Unified Model Gateway</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.ModelGateway"><code class="docutils literal notranslate"><span class="pre">ModelGateway</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.GatewayConfig"><code class="docutils literal notranslate"><span class="pre">GatewayConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.BudgetTier"><code class="docutils literal notranslate"><span class="pre">BudgetTier</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#llm-provider-adapters">LLM Provider Adapters</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.model_adapter.ModelAdapter"><code class="docutils literal notranslate"><span class="pre">ModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.mock_adapter.MockModelAdapter"><code class="docutils literal notranslate"><span class="pre">MockModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.openai_adapter.OpenAIModelAdapter"><code class="docutils literal notranslate"><span class="pre">OpenAIModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.anthropic_adapter.AnthropicAdapter"><code class="docutils literal notranslate"><span class="pre">AnthropicAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.gemini_adapter.GeminiModelAdapter"><code class="docutils literal notranslate"><span class="pre">GeminiModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.azure_openai_adapter.AzureOpenAIModelAdapter"><code class="docutils literal notranslate"><span class="pre">AzureOpenAIModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.ollama_adapter.OllamaModelAdapter"><code class="docutils literal notranslate"><span class="pre">OllamaModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.llm_adapter.LLMAdapter"><code class="docutils literal notranslate"><span class="pre">LLMAdapter</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#multi-tier-prompt-caching">Multi-Tier Prompt Caching</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.optimized_cache.OptimizedCache"><code class="docutils literal notranslate"><span class="pre">OptimizedCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.l1_memory_cache.L1MemoryCache"><code class="docutils literal notranslate"><span class="pre">L1MemoryCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.l2_disk_cache.L2DiskCache"><code class="docutils literal notranslate"><span class="pre">L2DiskCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.semantic_cache.SemanticCache"><code class="docutils literal notranslate"><span class="pre">SemanticCache</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#intelligent-model-routing">Intelligent Model Routing</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.advanced_router.AdvancedRouter"><code class="docutils literal notranslate"><span class="pre">AdvancedRouter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.complexity_analyzer.TaskComplexityAnalyzer"><code class="docutils literal notranslate"><span class="pre">TaskComplexityAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.cost_optimizer.CostOptimizer"><code class="docutils literal notranslate"><span class="pre">CostOptimizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.bandit_router.ThompsonSamplingRouter"><code class="docutils literal notranslate"><span class="pre">ThompsonSamplingRouter</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/security.html">Security, OWASP LLM 10/10, Policy &amp; Zero-Trust Sandbox</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#input-validation-prompt-injection-secrets">Input Validation, Prompt Injection &amp; Secrets</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.input_validator.InputValidator"><code class="docutils literal notranslate"><span class="pre">InputValidator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector"><code class="docutils literal notranslate"><span class="pre">PromptInjectionDetector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.hybrid_detector.HybridSecretDetector"><code class="docutils literal notranslate"><span class="pre">HybridSecretDetector</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#complete-owasp-llm-top-10-controls">Complete OWASP LLM Top 10 Controls</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.owasp_complete.OWASPCompleteController"><code class="docutils literal notranslate"><span class="pre">OWASPCompleteController</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.data_poisoning.poison_detector.DataPoisonDetector"><code class="docutils literal notranslate"><span class="pre">DataPoisonDetector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.supply_chain.sbom_generator.SBOMGenerator"><code class="docutils literal notranslate"><span class="pre">SBOMGenerator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.misinformation.confidence_calibrator.ConfidenceCalibrator"><code class="docutils literal notranslate"><span class="pre">ConfidenceCalibrator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.model_theft.extraction_detector.ExtractionDetector"><code class="docutils literal notranslate"><span class="pre">ExtractionDetector</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#cedar-authorization-zero-trust-sandboxes">Cedar Authorization &amp; Zero-Trust Sandboxes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.policy.engine.PolicyEngine"><code class="docutils literal notranslate"><span class="pre">PolicyEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.policy.cedar_parser.CedarPolicyEvaluator"><code class="docutils literal notranslate"><span class="pre">CedarPolicyEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.zero_trust.ZeroTrustSandboxAuditor"><code class="docutils literal notranslate"><span class="pre">ZeroTrustSandboxAuditor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.zero_trust.FalcoRuleEngine"><code class="docutils literal notranslate"><span class="pre">FalcoRuleEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.network_filter.NetworkFilter"><code class="docutils literal notranslate"><span class="pre">NetworkFilter</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/evaluation.html">Evaluation, Golden Datasets, Trajectory &amp; Behavioral Analytics</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/evaluation.html#golden-dataset-regression-evaluation">Golden Dataset &amp; Regression Evaluation</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.eval_runner.EvalRunner"><code class="docutils literal notranslate"><span class="pre">EvalRunner</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.batch_runner.BatchEvalRunner"><code class="docutils literal notranslate"><span class="pre">BatchEvalRunner</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.golden_dataset.GoldenDatasetLoader"><code class="docutils literal notranslate"><span class="pre">GoldenDatasetLoader</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.regression_eval.RegressionEvaluator"><code class="docutils literal notranslate"><span class="pre">RegressionEvaluator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/evaluation.html#trajectory-behavioral-analytics">Trajectory &amp; Behavioral Analytics</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.trajectory.Trajectory"><code class="docutils literal notranslate"><span class="pre">Trajectory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.trajectory_evaluator.TrajectoryEvaluator"><code class="docutils literal notranslate"><span class="pre">TrajectoryEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.behavioral_evaluator.BehavioralEvaluator"><code class="docutils literal notranslate"><span class="pre">BehavioralEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.tool_usage_analyzer.ToolUsageAnalyzer"><code class="docutils literal notranslate"><span class="pre">ToolUsageAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.decision_consistency_checker.DecisionConsistencyChecker"><code class="docutils literal notranslate"><span class="pre">DecisionConsistencyChecker</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/observability.html">Observability, 15-SLO Engine, DevX &amp; FinOps</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#tracing-slo-reliability">Tracing &amp; SLO Reliability</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.observability.trace_config.TracingConfig"><code class="docutils literal notranslate"><span class="pre">TracingConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.slo_engine.SLOEngine"><code class="docutils literal notranslate"><span class="pre">SLOEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.error_budget.ErrorBudgetTracker"><code class="docutils literal notranslate"><span class="pre">ErrorBudgetTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.alert_manager.SLOAlertManager"><code class="docutils literal notranslate"><span class="pre">SLOAlertManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#devx-metrics-outcome-roi-finops">DevX Metrics, Outcome ROI &amp; FinOps</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.devx_tracker.DevXTracker"><code class="docutils literal notranslate"><span class="pre">DevXTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.space_calculator.SPACECalculator"><code class="docutils literal notranslate"><span class="pre">SPACECalculator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.analytics.outcome_dashboard.OutcomeImpactDashboard"><code class="docutils literal notranslate"><span class="pre">OutcomeImpactDashboard</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.finops.distributed_budget.DistributedFinOpsBudget"><code class="docutils literal notranslate"><span class="pre">DistributedFinOpsBudget</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#code-complexity-technical-debt-trends-w8-03">Code Complexity, Technical Debt &amp; Trends (W8-03)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.complexity_tracker.ComplexityTracker"><code class="docutils literal notranslate"><span class="pre">ComplexityTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.maintainability.MaintainabilityAnalyzer"><code class="docutils literal notranslate"><span class="pre">MaintainabilityAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.technical_debt.TechnicalDebtCalculator"><code class="docutils literal notranslate"><span class="pre">TechnicalDebtCalculator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.trends.TrendTracker"><code class="docutils literal notranslate"><span class="pre">TrendTracker</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/deployment.html">Deployment, Feature Flags, Persistence &amp; Integrations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#feature-flags-progressive-delivery">Feature Flags &amp; Progressive Delivery</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.client.FeatureFlagClient"><code class="docutils literal notranslate"><span class="pre">FeatureFlagClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.evaluator.FlagEvaluator"><code class="docutils literal notranslate"><span class="pre">FlagEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.analytics.FlagAnalyticsTracker"><code class="docutils literal notranslate"><span class="pre">FlagAnalyticsTracker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#persistence-durable-storage">Persistence &amp; Durable Storage</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.persistence.postgres.PostgresDatabase"><code class="docutils literal notranslate"><span class="pre">PostgresDatabase</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.persistence.run_store.DurableRunStore"><code class="docutils literal notranslate"><span class="pre">DurableRunStore</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#enterprise-integrations-compliance">Enterprise Integrations &amp; Compliance</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.jira_integration.JiraOutcomeClient"><code class="docutils literal notranslate"><span class="pre">JiraOutcomeClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.mixpanel_integration.MixpanelOutcomeClient"><code class="docutils literal notranslate"><span class="pre">MixpanelOutcomeClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.github_pr_triage.PreHumanPRTriageEngine"><code class="docutils literal notranslate"><span class="pre">PreHumanPRTriageEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.compliance.audit_logger.AuditLogger"><code class="docutils literal notranslate"><span class="pre">AuditLogger</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.compliance.gdpr_handler.GDPRHandler"><code class="docutils literal notranslate"><span class="pre">GDPRHandler</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/diagnostics.html">Diagnostics &amp; Troubleshooting Layer</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#health-check-framework">Health Check Framework</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.BaseHealthCheck"><code class="docutils literal notranslate"><span class="pre">BaseHealthCheck</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckResult"><code class="docutils literal notranslate"><span class="pre">HealthCheckResult</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckCategory"><code class="docutils literal notranslate"><span class="pre">HealthCheckCategory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckStatus"><code class="docutils literal notranslate"><span class="pre">HealthCheckStatus</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.build_health_checks"><code class="docutils literal notranslate"><span class="pre">build_health_checks()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.run_all_health_checks_async"><code class="docutils literal notranslate"><span class="pre">run_all_health_checks_async()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.run_all_health_checks"><code class="docutils literal notranslate"><span class="pre">run_all_health_checks()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#root-cause-analysis-rca">Root Cause Analysis (RCA)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.RootCauseAnalyzer"><code class="docutils literal notranslate"><span class="pre">RootCauseAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.RootCause"><code class="docutils literal notranslate"><span class="pre">RootCause</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.TelemetrySnapshot"><code class="docutils literal notranslate"><span class="pre">TelemetrySnapshot</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#remediation-engine">Remediation Engine</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationEngine"><code class="docutils literal notranslate"><span class="pre">RemediationEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationPlan"><code class="docutils literal notranslate"><span class="pre">RemediationPlan</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationStep"><code class="docutils literal notranslate"><span class="pre">RemediationStep</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#reporters-actionable-errors">Reporters &amp; Actionable Errors</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.reports.console_reporter.ConsoleReporter"><code class="docutils literal notranslate"><span class="pre">ConsoleReporter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.reports.json_reporter.JSONReporter"><code class="docutils literal notranslate"><span class="pre">JSONReporter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.ActionableError"><code class="docutils literal notranslate"><span class="pre">ActionableError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.build_actionable_error"><code class="docutils literal notranslate"><span class="pre">build_actionable_error()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.lookup_error_guidance"><code class="docutils literal notranslate"><span class="pre">lookup_error_guidance()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#developer-experience-devx-tooling-w8-04">Developer Experience (DevX) Tooling (W8-04)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.repl.ProductValueREPL"><code class="docutils literal notranslate"><span class="pre">ProductValueREPL</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.state_inspector.StateInspector"><code class="docutils literal notranslate"><span class="pre">StateInspector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.telemetry_viewer.TelemetryViewer"><code class="docutils literal notranslate"><span class="pre">TelemetryViewer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.workflow_replay.WorkflowReplayer"><code class="docutils literal notranslate"><span class="pre">WorkflowReplayer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.error_formatter.ActionableError"><code class="docutils literal notranslate"><span class="pre">ActionableError</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/fabric.html">AI Fabric &amp; Nested Factory Loops</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#factory-config-as-code">Factory Config as Code</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.FactoryConfigLoader"><code class="docutils literal notranslate"><span class="pre">FactoryConfigLoader</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.FactoryRepoConfig"><code class="docutils literal notranslate"><span class="pre">FactoryRepoConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.ResolvedFactoryContext"><code class="docutils literal notranslate"><span class="pre">ResolvedFactoryContext</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#engineering-context-graph">Engineering Context Graph</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.engine.EngineeringContextGraph"><code class="docutils literal notranslate"><span class="pre">EngineeringContextGraph</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.models.BlastRadiusReport"><code class="docutils literal notranslate"><span class="pre">BlastRadiusReport</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.models.ContextSubgraph"><code class="docutils literal notranslate"><span class="pre">ContextSubgraph</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#enterprise-mcp-gateway-a2a">Enterprise MCP Gateway &amp; A2A</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.mcp_gateway.MCPGateway"><code class="docutils literal notranslate"><span class="pre">MCPGateway</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.mcp_gateway.MCPAutoCrawler"><code class="docutils literal notranslate"><span class="pre">MCPAutoCrawler</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.a2a.A2AClient"><code class="docutils literal notranslate"><span class="pre">A2AClient</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#nested-factory-loops-loops-15">Nested Factory Loops (Loops 1–5)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.inner_loop.InnerLoopValidator"><code class="docutils literal notranslate"><span class="pre">InnerLoopValidator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.blueprint.AutonomousBuildBlueprint"><code class="docutils literal notranslate"><span class="pre">AutonomousBuildBlueprint</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.self_healing_ci.SelfHealingCIController"><code class="docutils literal notranslate"><span class="pre">SelfHealingCIController</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.self_healing_ci.SelfHealingInvariants"><code class="docutils literal notranslate"><span class="pre">SelfHealingInvariants</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness"><code class="docutils literal notranslate"><span class="pre">ReadOnlyReviewHarness</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyCodeToolBox"><code class="docutils literal notranslate"><span class="pre">ReadOnlyCodeToolBox</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.green_lane.GreenLaneEngine"><code class="docutils literal notranslate"><span class="pre">GreenLaneEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.merge_queue.MergeQueueTrafficController"><code class="docutils literal notranslate"><span class="pre">MergeQueueTrafficController</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#conversational-ag-ui-co-pilot-product-platform">Conversational AG-UI Co-Pilot &amp; Product Platform</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.copilot.engine.PlatformCopilotEngine"><code class="docutils literal notranslate"><span class="pre">PlatformCopilotEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.copilot.ag_ui.AGUIEvent"><code class="docutils literal notranslate"><span class="pre">AGUIEvent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.product_store.SQLiteProductPlatformStore"><code class="docutils literal notranslate"><span class="pre">SQLiteProductPlatformStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.delivery_store.SQLiteDeliveryStore"><code class="docutils literal notranslate"><span class="pre">SQLiteDeliveryStore</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#agentic-idp-context-lake-operations-v5-3-0">Agentic IDP Context Lake &amp; Operations (v5.3.0)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.idp_store.SQLiteIDPStore"><code class="docutils literal notranslate"><span class="pre">SQLiteIDPStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.apply_integration_mapping"><code class="docutils literal notranslate"><span class="pre">apply_integration_mapping()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.build_default_automation_dag"><code class="docutils literal notranslate"><span class="pre">build_default_automation_dag()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.enrich_entity"><code class="docutils literal notranslate"><span class="pre">enrich_entity()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.evaluate_campaign"><code class="docutils literal notranslate"><span class="pre">evaluate_campaign()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.evaluate_scorecard"><code class="docutils literal notranslate"><span class="pre">evaluate_scorecard()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.generate_ai_dashboard_widget"><code class="docutils literal notranslate"><span class="pre">generate_ai_dashboard_widget()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.matches_automation_condition"><code class="docutils literal notranslate"><span class="pre">matches_automation_condition()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.preview_scorecard_rules"><code class="docutils literal notranslate"><span class="pre">preview_scorecard_rules()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.simulate_blueprint_permissions"><code class="docutils literal notranslate"><span class="pre">simulate_blueprint_permissions()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#multi-pod-postgresql-rls-persistent-flags-live-llm-gateway-v5-4-0">Multi-Pod PostgreSQL RLS, Persistent Flags &amp; Live LLM Gateway (v5.4.0)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.gateway.live_assist.LiveModelAssist"><code class="docutils literal notranslate"><span class="pre">LiveModelAssist</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.feature_flags.sqlite_store.SQLiteFlagRepository"><code class="docutils literal notranslate"><span class="pre">SQLiteFlagRepository</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.feature_flags.sqlite_store.DeferredPostgresFlagRepository"><code class="docutils literal notranslate"><span class="pre">DeferredPostgresFlagRepository</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_product_delivery_stores.PostgresProductPlatformStore"><code class="docutils literal notranslate"><span class="pre">PostgresProductPlatformStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_product_delivery_stores.PostgresDeliveryStore"><code class="docutils literal notranslate"><span class="pre">PostgresDeliveryStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_idp_graph_stores.PostgresIDPStore"><code class="docutils literal notranslate"><span class="pre">PostgresIDPStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_idp_graph_stores.PostgresContextGraphStore"><code class="docutils literal notranslate"><span class="pre">PostgresContextGraphStore</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/index.html#layer-map">Layer Map</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Integration Guides &amp; Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/index.html">Integration Guides</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/adapter-integration.html">Adapter Integration Guide</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../guides/adapter-integration.html#using-mockmodeladapter-for-zero-cost-development">Using <code class="docutils literal notranslate"><span class="pre">MockModelAdapter</span></code> for Zero-Cost Development</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../guides/adapter-integration.html#wrapping-adapters-with-multi-tier-caching-intelligent-routing">Wrapping Adapters with Multi-Tier Caching &amp; Intelligent Routing</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/agent-orchestration.html">Agent Orchestration Guide</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/evaluation-setup.html">Evaluation &amp; Outcome Setup Guide</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/production-deployment.html">Production Deployment Guide</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../examples_index.html">Code Examples Catalog (52 Executable Scripts)</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../examples_index.html#running-all-examples">Running All Examples</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">AI-Native Product Value System</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">product_value_system.orchestrator.dynamic_stage_manager</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for product_value_system.orchestrator.dynamic_stage_manager</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Runtime dynamic stage manager with DAG validation, topo-sort, and DOT export (W5-02)."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">deque</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.orchestrator.stage</span><span class="w"> </span><span class="kn">import</span> <span class="n">Stage</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">_MUTABLE_STAGE_FIELDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"executor"</span><span class="p">,</span>
+        <span class="s2">"depends_on"</span><span class="p">,</span>
+        <span class="s2">"tags"</span><span class="p">,</span>
+        <span class="s2">"retry_policy"</span><span class="p">,</span>
+        <span class="s2">"skip_policy"</span><span class="p">,</span>
+        <span class="s2">"parallel_config"</span><span class="p">,</span>
+        <span class="s2">"timeout_seconds"</span><span class="p">,</span>
+        <span class="s2">"metadata"</span><span class="p">,</span>
+        <span class="s2">"priority"</span><span class="p">,</span>
+        <span class="s2">"estimated_duration"</span><span class="p">,</span>
+        <span class="s2">"description"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">WorkflowCycleError</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raised when a workflow DAG contains or would gain a dependency cycle."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">cycle</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">graph_state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cycle</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">cycle</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph_state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">graph_state</span> <span class="ow">or</span> <span class="p">{})</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RemovalRecord</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Audit note recorded whenever a stage is removed before execution."""</span>
+
+    <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">timestamp</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ValidationResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Structured outcome returned by :meth:`DynamicStageManager.validate_workflow`."""</span>
+
+    <span class="n">is_valid</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">warnings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">cycle</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">graph_state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error_message</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Joined error diagnostics suitable for alerts or exception messages."""</span>
+        <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">errors</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_escape_dot</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">"'</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="DynamicStageManager">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">DynamicStageManager</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Thread-safe mutable workflow DAG supporting runtime addition, removal, and tuning."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stages</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Stage</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stages</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_removed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">RemovalRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_graph_snapshot_unlocked</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">depends_on</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_find_index_unlocked</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">stage</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">stage_name</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">idx</span>
+        <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
+
+<div class="viewcode-block" id="DynamicStageManager.has_stage">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.has_stage">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_stage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return ``True`` if ``stage_name`` is currently registered in the graph."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">stage_name</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.get_stage">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.get_stage">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_stage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Stage</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the registered :class:`Stage` by name, or ``None`` when absent."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">stage_name</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="k">if</span> <span class="n">idx</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.list_stages">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.list_stages">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_stages</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return a shallow copy of current stages in registration order."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.get_removed_stages">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.get_removed_stages">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_removed_stages</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">RemovalRecord</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return an immutable snapshot of stage removal audit entries."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_removed</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.filter_by_tags">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.filter_by_tags">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">filter_by_tags</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tags</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">match_all</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Select stages carrying any (or all, when ``match_all=True``) specified tags."""</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">tags</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">match_all</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span> <span class="k">if</span> <span class="n">wanted</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tags</span><span class="p">)]</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tags</span><span class="p">)]</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.add_stage">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.add_stage">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_stage</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">stage</span><span class="p">:</span> <span class="n">Stage</span><span class="p">,</span>
+        <span class="n">after</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">before</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">validate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Insert ``stage`` dynamically with optional ``after`` / ``before`` ordering edges."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' already exists in workflow"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">after</span> <span class="o">==</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">WorkflowCycleError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot add self-referential dependency cycle on stage '</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">'"</span><span class="p">,</span>
+                    <span class="n">cycle</span><span class="o">=</span><span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+                    <span class="n">graph_state</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_graph_snapshot_unlocked</span><span class="p">(),</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">before</span> <span class="o">==</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">WorkflowCycleError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot add self-referential dependency cycle on stage '</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">'"</span><span class="p">,</span>
+                    <span class="n">cycle</span><span class="o">=</span><span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+                    <span class="n">graph_state</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_graph_snapshot_unlocked</span><span class="p">(),</span>
+                <span class="p">)</span>
+
+            <span class="n">after_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">before_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">after</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Reference stage after='</span><span class="si">{</span><span class="n">after</span><span class="si">}</span><span class="s2">' not found in workflow"</span><span class="p">)</span>
+                <span class="n">after_idx</span> <span class="o">=</span> <span class="n">idx</span>
+            <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Reference stage before='</span><span class="si">{</span><span class="n">before</span><span class="si">}</span><span class="s2">' not found in workflow"</span><span class="p">)</span>
+                <span class="n">before_idx</span> <span class="o">=</span> <span class="n">idx</span>
+
+            <span class="n">prev_stage_deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="p">)</span>
+            <span class="n">target_before</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">[</span><span class="n">before_idx</span><span class="p">]</span> <span class="k">if</span> <span class="n">before_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">prev_before_deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">target_before</span><span class="o">.</span><span class="n">depends_on</span><span class="p">)</span> <span class="k">if</span> <span class="n">target_before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+            <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">after</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="p">:</span>
+                <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">after</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">target_before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">target_before</span><span class="o">.</span><span class="n">depends_on</span><span class="p">:</span>
+                <span class="n">target_before</span><span class="o">.</span><span class="n">depends_on</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">after_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">insert_pos</span> <span class="o">=</span> <span class="n">after_idx</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">elif</span> <span class="n">before_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">insert_pos</span> <span class="o">=</span> <span class="n">before_idx</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">insert_pos</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">insert_pos</span><span class="p">,</span> <span class="n">stage</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">validate</span><span class="p">:</span>
+                <span class="n">report</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validate_workflow</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="o">.</span><span class="n">is_valid</span><span class="p">:</span>
+                    <span class="c1"># EH-4.1: roll back addition so graph state stays intact.</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">insert_pos</span><span class="p">)</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span> <span class="o">=</span> <span class="n">prev_stage_deps</span>
+                    <span class="k">if</span> <span class="n">target_before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">prev_before_deps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">target_before</span><span class="o">.</span><span class="n">depends_on</span> <span class="o">=</span> <span class="n">prev_before_deps</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                        <span class="s2">"workflow.dynamic.add_rejected stage=</span><span class="si">%s</span><span class="s2"> error=</span><span class="si">%s</span><span class="s2"> graph=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                        <span class="n">report</span><span class="o">.</span><span class="n">error_message</span><span class="p">,</span>
+                        <span class="n">report</span><span class="o">.</span><span class="n">graph_state</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">raise</span> <span class="n">WorkflowCycleError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Adding stage '</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' rejected: </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">error_message</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">cycle</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">cycle</span><span class="p">,</span>
+                        <span class="n">graph_state</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">graph_state</span><span class="p">,</span>
+                    <span class="p">)</span>
+
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="s2">"workflow.dynamic.stage_added stage=</span><span class="si">%s</span><span class="s2"> after=</span><span class="si">%s</span><span class="s2"> before=</span><span class="si">%s</span><span class="s2"> deps=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">after</span><span class="p">,</span>
+                <span class="n">before</span><span class="p">,</span>
+                <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="p">,</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.remove_stage">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.remove_stage">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_stage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"removed_dynamically"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Remove ``stage_name`` before execution, detaching downstream references with warning."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_index_unlocked</span><span class="p">(</span><span class="n">stage_name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
+            <span class="n">dependents</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">stage_name</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">depends_on</span><span class="p">:</span>
+                    <span class="n">other</span><span class="o">.</span><span class="n">depends_on</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">depends_on</span> <span class="k">if</span> <span class="n">d</span> <span class="o">!=</span> <span class="n">stage_name</span><span class="p">]</span>
+                    <span class="n">dependents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">dependents</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">"workflow.dynamic.stage_removed_with_dependents stage=</span><span class="si">%s</span><span class="s2"> dependents=</span><span class="si">%s</span><span class="s2"> "</span>
+                    <span class="s2">"reason=</span><span class="si">%s</span><span class="s2">; detached dependency edges so workflow can proceed"</span><span class="p">,</span>
+                    <span class="n">stage_name</span><span class="p">,</span>
+                    <span class="n">dependents</span><span class="p">,</span>
+                    <span class="n">reason</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"workflow.dynamic.stage_removed stage=</span><span class="si">%s</span><span class="s2"> reason=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">stage_name</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_removed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">RemovalRecord</span><span class="p">(</span>
+                    <span class="n">stage_name</span><span class="o">=</span><span class="n">stage_name</span><span class="p">,</span>
+                    <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
+                    <span class="n">timestamp</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">True</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.modify_stage_params">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.modify_stage_params">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">modify_stage_params</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">stage_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">merge_metadata</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">params</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Stage</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Mutate configuration fields of ``stage_name`` dynamically with rollback on cycle."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">stage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_stage</span><span class="p">(</span><span class="n">stage_name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">stage</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">' not found in workflow"</span><span class="p">)</span>
+            <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">params</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">-</span> <span class="n">_MUTABLE_STAGE_FIELDS</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Unsupported stage parameter(s) for '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+            <span class="n">previous_deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"metadata"</span> <span class="ow">and</span> <span class="n">merge_metadata</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"metadata"</span><span class="p">:</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"depends_on"</span><span class="p">:</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"tags"</span><span class="p">:</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">tags</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="nb">setattr</span><span class="p">(</span><span class="n">stage</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s2">"depends_on"</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
+                <span class="n">report</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validate_workflow</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="o">.</span><span class="n">is_valid</span><span class="p">:</span>
+                    <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span> <span class="o">=</span> <span class="n">previous_deps</span>
+                    <span class="k">raise</span> <span class="n">WorkflowCycleError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Modifying depends_on for '</span><span class="si">{</span><span class="n">stage_name</span><span class="si">}</span><span class="s2">' rejected: </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">error_message</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">cycle</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">cycle</span><span class="p">,</span>
+                        <span class="n">graph_state</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">graph_state</span><span class="p">,</span>
+                    <span class="p">)</span>
+            <span class="k">return</span> <span class="n">stage</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.validate_workflow">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.validate_workflow">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">validate_workflow</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Validate uniqueness, detect dependency cycles via 3-color DFS, and warn on unknowns."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">warnings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">graph_state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_snapshot_unlocked</span><span class="p">()</span>
+
+            <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+            <span class="n">duplicates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                    <span class="n">duplicates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Duplicate stage names detected: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"(graph=</span><span class="si">{</span><span class="n">graph_state</span><span class="si">}</span><span class="s2">)"</span>
+                <span class="p">)</span>
+
+            <span class="n">known</span> <span class="o">=</span> <span class="n">seen</span>
+            <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">dep</span> <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span> <span class="k">if</span> <span class="n">dep</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+                    <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Stage '</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' references external/unknown dependencies: </span><span class="si">{</span><span class="n">missing</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="p">)</span>
+
+            <span class="n">cycle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_detect_cycle_unlocked</span><span class="p">(</span><span class="n">known</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">cycle</span><span class="p">:</span>
+                <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Dependency cycle detected: </span><span class="si">{</span><span class="s1">' -&gt; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cycle</span><span class="p">)</span><span class="si">}</span><span class="s2"> (graph=</span><span class="si">{</span><span class="n">graph_state</span><span class="si">}</span><span class="s2">)"</span>
+                <span class="p">)</span>
+
+            <span class="k">return</span> <span class="n">ValidationResult</span><span class="p">(</span>
+                <span class="n">is_valid</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span>
+                <span class="n">errors</span><span class="o">=</span><span class="n">errors</span><span class="p">,</span>
+                <span class="n">warnings</span><span class="o">=</span><span class="n">warnings</span><span class="p">,</span>
+                <span class="n">cycle</span><span class="o">=</span><span class="n">cycle</span><span class="p">,</span>
+                <span class="n">graph_state</span><span class="o">=</span><span class="n">graph_state</span><span class="p">,</span>
+            <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_detect_cycle_unlocked</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">known</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="n">deps_map</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">depends_on</span> <span class="k">if</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">}</span>
+        <span class="n">color</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">deps_map</span><span class="p">}</span>  <span class="c1"># 0=white, 1=gray, 2=black</span>
+        <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_dfs</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+            <span class="n">color</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">deps_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">()):</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="n">color</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">start_at</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">dep</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">stack</span><span class="p">[</span><span class="n">start_at</span><span class="p">:],</span> <span class="n">dep</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">found</span> <span class="o">=</span> <span class="n">_dfs</span><span class="p">(</span><span class="n">dep</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="n">found</span>
+            <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="n">color</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
+            <span class="k">return</span> <span class="p">[]</span>
+
+        <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">color</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="n">_dfs</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">found</span>
+        <span class="k">return</span> <span class="p">[]</span>
+
+<div class="viewcode-block" id="DynamicStageManager.get_execution_layers">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.get_execution_layers">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_execution_layers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Partition the DAG into topological waves of mutually independent stages."""</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">report</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validate_workflow</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="o">.</span><span class="n">is_valid</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">WorkflowCycleError</span><span class="p">(</span>
+                    <span class="n">report</span><span class="o">.</span><span class="n">error_message</span><span class="p">,</span>
+                    <span class="n">cycle</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">cycle</span><span class="p">,</span>
+                    <span class="n">graph_state</span><span class="o">=</span><span class="n">report</span><span class="o">.</span><span class="n">graph_state</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="n">by_name</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">}</span>
+            <span class="n">order_index</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">idx</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">)}</span>
+            <span class="n">in_degree</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="n">dependents</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">}</span>
+
+            <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="n">unique_deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span> <span class="k">if</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">by_name</span><span class="p">))</span>
+                <span class="n">in_degree</span><span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique_deps</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">unique_deps</span><span class="p">:</span>
+                    <span class="n">dependents</span><span class="p">[</span><span class="n">dep</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+            <span class="n">ready</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+                <span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">deg</span> <span class="ow">in</span> <span class="n">in_degree</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">deg</span> <span class="o">==</span> <span class="mi">0</span><span class="p">),</span>
+                <span class="n">key</span><span class="o">=</span><span class="n">order_index</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">layers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">while</span> <span class="n">ready</span><span class="p">:</span>
+                <span class="n">layers</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">ready</span><span class="p">])</span>
+                <span class="n">next_ready</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">ready</span><span class="p">:</span>
+                    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">dependents</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
+                        <span class="n">in_degree</span><span class="p">[</span><span class="n">child</span><span class="p">]</span> <span class="o">-=</span> <span class="mi">1</span>
+                        <span class="k">if</span> <span class="n">in_degree</span><span class="p">[</span><span class="n">child</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                            <span class="n">next_ready</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+                <span class="n">ready</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">next_ready</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">order_index</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">layers</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.resolve_dependencies">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.resolve_dependencies">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve_dependencies</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Stage</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return all stages ordered by a deterministic Kahn topological sort."""</span>
+        <span class="n">layers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_execution_layers</span><span class="p">()</span>
+        <span class="n">queue</span><span class="p">:</span> <span class="n">deque</span><span class="p">[</span><span class="n">Stage</span><span class="p">]</span> <span class="o">=</span> <span class="n">deque</span><span class="p">(</span><span class="n">stage</span> <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="n">layers</span> <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">layer</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">queue</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DynamicStageManager.to_dot">
+<a class="viewcode-back" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.to_dot">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dot</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">workflow_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"workflow"</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">statuses</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">branches_taken</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Render the current DAG as a Graphviz DOT digraph string (NFR-5.4)."""</span>
+        <span class="n">colors</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"succeeded"</span><span class="p">:</span> <span class="s2">"#d4edda"</span><span class="p">,</span>
+            <span class="s2">"failed"</span><span class="p">:</span> <span class="s2">"#f8d7da"</span><span class="p">,</span>
+            <span class="s2">"skipped"</span><span class="p">:</span> <span class="s2">"#e2e3e5"</span><span class="p">,</span>
+            <span class="s2">"pending"</span><span class="p">:</span> <span class="s2">"#ffffff"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="n">status_map</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">statuses</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">branch_map</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">branches_taken</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'digraph "</span><span class="si">{</span><span class="n">_escape_dot</span><span class="p">(</span><span class="n">workflow_id</span><span class="p">)</span><span class="si">}</span><span class="s1">" </span><span class="se">{{</span><span class="s1">'</span><span class="p">,</span> <span class="s2">"  rankdir=LR;"</span><span class="p">]</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">}</span>
+            <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="n">st</span> <span class="o">=</span> <span class="n">status_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"pending"</span><span class="p">)</span>
+                <span class="n">fill</span> <span class="o">=</span> <span class="n">colors</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">st</span><span class="p">,</span> <span class="s2">"#ffffff"</span><span class="p">)</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span>
+                <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">branch_map</span><span class="p">:</span>
+                    <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="se">\\</span><span class="s2">n[</span><span class="si">{</span><span class="n">branch_map</span><span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2">]"</span>
+                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s1">'  "</span><span class="si">{</span><span class="n">_escape_dot</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s1">" '</span>
+                    <span class="sa">f</span><span class="s1">'[label="</span><span class="si">{</span><span class="n">_escape_dot</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="si">}</span><span class="s1">", style=filled, fillcolor="</span><span class="si">{</span><span class="n">fill</span><span class="si">}</span><span class="s1">"];'</span>
+                <span class="p">)</span>
+            <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">stage</span><span class="o">.</span><span class="n">depends_on</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+                        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'  "</span><span class="si">{</span><span class="n">_escape_dot</span><span class="p">(</span><span class="n">dep</span><span class="p">)</span><span class="si">}</span><span class="s1">" -&gt; "</span><span class="si">{</span><span class="n">_escape_dot</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s1">";'</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"}"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+</div>
+
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"DynamicStageManager"</span><span class="p">,</span>
+    <span class="s2">"RemovalRecord"</span><span class="p">,</span>
+    <span class="s2">"ValidationResult"</span><span class="p">,</span>
+    <span class="s2">"WorkflowCycleError"</span><span class="p">,</span>
+<span class="p">]</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, AI-Native Product Value System Contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

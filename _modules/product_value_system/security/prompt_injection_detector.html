@@ -1,0 +1,1141 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>product_value_system.security.prompt_injection_detector &mdash; AI-Native Product Value System v7.0.2</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=7c65b01c"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=fd10adb8"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            AI-Native Product Value System
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../getting-started.html">Getting Started in 5 Minutes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#run-system-diagnostics">1. Run System Diagnostics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#route-a-request-enforce-multi-layer-security">2. Route a Request &amp; Enforce Multi-Layer Security</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#track-post-launch-outcomes-causal-lift">3. Track Post-Launch Outcomes &amp; Causal Lift</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../getting-started.html#next-steps">4. Next Steps</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation Guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#standard-editable-install">Standard Editable Install</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#optional-feature-extras">Optional Feature Extras</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#building-documentation-locally">Building Documentation Locally</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/quickstart.html">Quickstart Tutorial: First Governed Run in Under 2 Minutes</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#prerequisites">Prerequisites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#install-and-verify-health-0-offline">1. Install and Verify Health (<code class="docutils literal notranslate"><span class="pre">$0</span></code> Offline)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#run-your-first-governed-workflow-offline">2. Run Your First Governed Workflow Offline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../tutorials/quickstart.html#launch-the-control-plane-api-and-web-portal-locally">3. Launch the Control Plane API and Web Portal Locally</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Diátaxis Guides &amp; ADRs</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html">How-To: Deploy with Enterprise OIDC PKCE, PostgreSQL 16 FORCE RLS, and Redis</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#apply-cross-dialect-alembic-migrations-000-017">1. Apply Cross-Dialect Alembic Migrations (<code class="docutils literal notranslate"><span class="pre">000</span> <span class="pre">-&gt;</span> <span class="pre">017</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#configure-zero-token-aead-bff-and-oidc-pkce-web">2. Configure Zero-Token AEAD BFF and OIDC PKCE (<code class="docutils literal notranslate"><span class="pre">web/</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#enable-redis-multi-pod-coordination">3. Enable Redis Multi-Pod Coordination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../how-to/enterprise-sso-rls.html#verify-day-2-operational-posture">4. Verify Day-2 Operational Posture</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../reference/cli/commands.html">CLI Reference (<code class="docutils literal notranslate"><span class="pre">pvs</span></code>)</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#global-options">Global Options</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#semantic-exit-codes">Semantic Exit Codes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#diagnostics-control-plane-governance-finops-brownfield-devx-subcommands">Diagnostics, Control Plane, Governance, FinOps, Brownfield &amp; DevX Subcommands</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-doctor"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">doctor</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-serve"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">serve</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-governance-export"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">governance</span> <span class="pre">export</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-ops"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">ops</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-route"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">route</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-brownfield"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">brownfield</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-devx"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">devx</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#core-value-stream-subcommands">Core Value Stream Subcommands</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-init"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">init</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-run"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">run</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-status-pvs-list-pvs-show"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">status</span></code> / <code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">list</span></code> / <code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">show</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../reference/cli/commands.html#pvs-validate"><code class="docutils literal notranslate"><span class="pre">pvs</span> <span class="pre">validate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/commands.html#extended-domain-subcommands-evo-009-evo-023">Extended Domain Subcommands (EVO-009..EVO-023)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html">Explanation: Architecture, Security Invariants, and the Open-Core Boundary</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#deterministic-control-plane-around-probabilistic-agents">Deterministic Control Plane Around Probabilistic Agents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#open-core-protocol-seams-core-ports-py">Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../explanation/architecture-and-open-core.html#enforced-import-boundaries">Enforced Import Boundaries</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html">ADR-0007: Unified <code class="docutils literal notranslate"><span class="pre">asyncpg</span></code> Pooling, 51-Table Fail-Closed <code class="docutils literal notranslate"><span class="pre">FORCE</span> <span class="pre">ROW</span> <span class="pre">LEVEL</span> <span class="pre">SECURITY</span></code>, and Redis Multi-Pod Coordination</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0007-unified-asyncpg-and-force-rls.html#consequences">Consequences</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html">ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0008-zero-trust-bff-aead-and-least-agency.html#consequences">Consequences</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html">ADR-0009: Open-Core Protocol Seams (<code class="docutils literal notranslate"><span class="pre">core/ports.py</span></code>) and Evolutionary Import-Boundary Fitness Gate</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#context">Context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#decision">Decision</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#alternatives-considered">Alternatives Considered</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../adr/ADR-0009-open-core-protocol-seams.html#consequences">Consequences</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API Reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/core.html">Core, Agents, Outcomes &amp; Product Intelligence</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#specification-management">Specification Management</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.spec_kit.manager.SpecManager"><code class="docutils literal notranslate"><span class="pre">SpecManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#core-agents">Core Agents</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.base_agent.BaseAgent"><code class="docutils literal notranslate"><span class="pre">BaseAgent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.discovery_agent.DiscoveryAgent"><code class="docutils literal notranslate"><span class="pre">DiscoveryAgent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.agents.validation_agent.ValidationAgent"><code class="docutils literal notranslate"><span class="pre">ValidationAgent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#post-launch-outcome-measurement-causal-attribution">Post-Launch Outcome Measurement &amp; Causal Attribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_definitions.OutcomeDefinition"><code class="docutils literal notranslate"><span class="pre">OutcomeDefinition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_definitions.OutcomeTaxonomy"><code class="docutils literal notranslate"><span class="pre">OutcomeTaxonomy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.outcome_tracker.OutcomeTrackerService"><code class="docutils literal notranslate"><span class="pre">OutcomeTrackerService</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.attribution_model.CausalAttributionModel"><code class="docutils literal notranslate"><span class="pre">CausalAttributionModel</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.learning_loop.LearningLoopSystem"><code class="docutils literal notranslate"><span class="pre">LearningLoopSystem</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.outcomes.unified.UnifiedOutcomeHub"><code class="docutils literal notranslate"><span class="pre">UnifiedOutcomeHub</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/core.html#experiment-design-customer-simulation">Experiment Design &amp; Customer Simulation</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.experiment.power_analysis.PowerAnalysis"><code class="docutils literal notranslate"><span class="pre">PowerAnalysis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.experiment.design_framework.ExperimentDesignFramework"><code class="docutils literal notranslate"><span class="pre">ExperimentDesignFramework</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.simulation.persona_manager.PersonaManager"><code class="docutils literal notranslate"><span class="pre">PersonaManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/core.html#product_value_system.simulation.realism_evaluator.RealismEvaluator"><code class="docutils literal notranslate"><span class="pre">RealismEvaluator</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/orchestrator.html">Orchestration, Workflows, Harness &amp; Cognitive Patterns</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#value-stream-workflow-engines">Value Stream &amp; Workflow Engines</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.controller.ValueStreamOrchestrator"><code class="docutils literal notranslate"><span class="pre">ValueStreamOrchestrator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.state_machine.ValueStreamStateMachine"><code class="docutils literal notranslate"><span class="pre">ValueStreamStateMachine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.conditional_state_machine.ConditionalStateMachine"><code class="docutils literal notranslate"><span class="pre">ConditionalStateMachine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.conditional_state_machine.StageConfig"><code class="docutils literal notranslate"><span class="pre">StageConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.workflow_dsl.WorkflowDSL"><code class="docutils literal notranslate"><span class="pre">WorkflowDSL</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.decision_gate.DecisionGate"><code class="docutils literal notranslate"><span class="pre">DecisionGate</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.decision_gate.SafeConditionEvaluator"><code class="docutils literal notranslate"><span class="pre">SafeConditionEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.retry_strategy.RetryStrategy"><code class="docutils literal notranslate"><span class="pre">RetryStrategy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.retry_strategy.RetryConfig"><code class="docutils literal notranslate"><span class="pre">RetryConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.workflow_engine.WorkflowEngine"><code class="docutils literal notranslate"><span class="pre">WorkflowEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager"><code class="docutils literal notranslate"><span class="pre">DynamicStageManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.parallel_executor.ParallelExecutor"><code class="docutils literal notranslate"><span class="pre">ParallelExecutor</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#distributed-saga-pattern">Distributed Saga Pattern</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.saga_coordinator.SagaCoordinator"><code class="docutils literal notranslate"><span class="pre">SagaCoordinator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.orchestrator.saga_state_machine.SagaStateMachine"><code class="docutils literal notranslate"><span class="pre">SagaStateMachine</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#agent-harness-stateful-memory">Agent Harness &amp; Stateful Memory</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.harness.Harness"><code class="docutils literal notranslate"><span class="pre">Harness</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.enhanced_harness.EnhancedAgentLoop"><code class="docutils literal notranslate"><span class="pre">EnhancedAgentLoop</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.checkpoint_manager.CheckpointManager"><code class="docutils literal notranslate"><span class="pre">CheckpointManager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.harness.memory_manager.MemoryManager"><code class="docutils literal notranslate"><span class="pre">MemoryManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/orchestrator.html#cognitive-reasoning-patterns">Cognitive Reasoning Patterns</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.pattern_selector.PatternSelector"><code class="docutils literal notranslate"><span class="pre">PatternSelector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.react_pattern.ReActPattern"><code class="docutils literal notranslate"><span class="pre">ReActPattern</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.reflexion_pattern.ReflexionPattern"><code class="docutils literal notranslate"><span class="pre">ReflexionPattern</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/orchestrator.html#product_value_system.agents.patterns.tree_of_thoughts.TreeOfThoughtsPattern"><code class="docutils literal notranslate"><span class="pre">TreeOfThoughtsPattern</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/adapters.html">LLM Adapters, Multi-Tier Caching &amp; Intelligent Routing</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#unified-model-gateway">Unified Model Gateway</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.ModelGateway"><code class="docutils literal notranslate"><span class="pre">ModelGateway</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.GatewayConfig"><code class="docutils literal notranslate"><span class="pre">GatewayConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.gateway.model_gateway.BudgetTier"><code class="docutils literal notranslate"><span class="pre">BudgetTier</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#llm-provider-adapters">LLM Provider Adapters</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.model_adapter.ModelAdapter"><code class="docutils literal notranslate"><span class="pre">ModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.mock_adapter.MockModelAdapter"><code class="docutils literal notranslate"><span class="pre">MockModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.openai_adapter.OpenAIModelAdapter"><code class="docutils literal notranslate"><span class="pre">OpenAIModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.anthropic_adapter.AnthropicAdapter"><code class="docutils literal notranslate"><span class="pre">AnthropicAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.gemini_adapter.GeminiModelAdapter"><code class="docutils literal notranslate"><span class="pre">GeminiModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.azure_openai_adapter.AzureOpenAIModelAdapter"><code class="docutils literal notranslate"><span class="pre">AzureOpenAIModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.ollama_adapter.OllamaModelAdapter"><code class="docutils literal notranslate"><span class="pre">OllamaModelAdapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.adapters.llm_adapter.LLMAdapter"><code class="docutils literal notranslate"><span class="pre">LLMAdapter</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#multi-tier-prompt-caching">Multi-Tier Prompt Caching</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.optimized_cache.OptimizedCache"><code class="docutils literal notranslate"><span class="pre">OptimizedCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.l1_memory_cache.L1MemoryCache"><code class="docutils literal notranslate"><span class="pre">L1MemoryCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.l2_disk_cache.L2DiskCache"><code class="docutils literal notranslate"><span class="pre">L2DiskCache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.caching.semantic_cache.SemanticCache"><code class="docutils literal notranslate"><span class="pre">SemanticCache</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/adapters.html#intelligent-model-routing">Intelligent Model Routing</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.advanced_router.AdvancedRouter"><code class="docutils literal notranslate"><span class="pre">AdvancedRouter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.complexity_analyzer.TaskComplexityAnalyzer"><code class="docutils literal notranslate"><span class="pre">TaskComplexityAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.cost_optimizer.CostOptimizer"><code class="docutils literal notranslate"><span class="pre">CostOptimizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/adapters.html#product_value_system.routing.bandit_router.ThompsonSamplingRouter"><code class="docutils literal notranslate"><span class="pre">ThompsonSamplingRouter</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/security.html">Security, OWASP LLM 10/10, Policy &amp; Zero-Trust Sandbox</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#input-validation-prompt-injection-secrets">Input Validation, Prompt Injection &amp; Secrets</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.input_validator.InputValidator"><code class="docutils literal notranslate"><span class="pre">InputValidator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector"><code class="docutils literal notranslate"><span class="pre">PromptInjectionDetector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.hybrid_detector.HybridSecretDetector"><code class="docutils literal notranslate"><span class="pre">HybridSecretDetector</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#complete-owasp-llm-top-10-controls">Complete OWASP LLM Top 10 Controls</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.owasp_complete.OWASPCompleteController"><code class="docutils literal notranslate"><span class="pre">OWASPCompleteController</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.data_poisoning.poison_detector.DataPoisonDetector"><code class="docutils literal notranslate"><span class="pre">DataPoisonDetector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.supply_chain.sbom_generator.SBOMGenerator"><code class="docutils literal notranslate"><span class="pre">SBOMGenerator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.misinformation.confidence_calibrator.ConfidenceCalibrator"><code class="docutils literal notranslate"><span class="pre">ConfidenceCalibrator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.security.model_theft.extraction_detector.ExtractionDetector"><code class="docutils literal notranslate"><span class="pre">ExtractionDetector</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/security.html#cedar-authorization-zero-trust-sandboxes">Cedar Authorization &amp; Zero-Trust Sandboxes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.policy.engine.PolicyEngine"><code class="docutils literal notranslate"><span class="pre">PolicyEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.policy.cedar_parser.CedarPolicyEvaluator"><code class="docutils literal notranslate"><span class="pre">CedarPolicyEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.zero_trust.ZeroTrustSandboxAuditor"><code class="docutils literal notranslate"><span class="pre">ZeroTrustSandboxAuditor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.zero_trust.FalcoRuleEngine"><code class="docutils literal notranslate"><span class="pre">FalcoRuleEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/security.html#product_value_system.sandbox.network_filter.NetworkFilter"><code class="docutils literal notranslate"><span class="pre">NetworkFilter</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/evaluation.html">Evaluation, Golden Datasets, Trajectory &amp; Behavioral Analytics</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/evaluation.html#golden-dataset-regression-evaluation">Golden Dataset &amp; Regression Evaluation</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.eval_runner.EvalRunner"><code class="docutils literal notranslate"><span class="pre">EvalRunner</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.batch_runner.BatchEvalRunner"><code class="docutils literal notranslate"><span class="pre">BatchEvalRunner</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.golden_dataset.GoldenDatasetLoader"><code class="docutils literal notranslate"><span class="pre">GoldenDatasetLoader</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.regression_eval.RegressionEvaluator"><code class="docutils literal notranslate"><span class="pre">RegressionEvaluator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/evaluation.html#trajectory-behavioral-analytics">Trajectory &amp; Behavioral Analytics</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.trajectory.Trajectory"><code class="docutils literal notranslate"><span class="pre">Trajectory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.trajectory_evaluator.TrajectoryEvaluator"><code class="docutils literal notranslate"><span class="pre">TrajectoryEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.behavioral_evaluator.BehavioralEvaluator"><code class="docutils literal notranslate"><span class="pre">BehavioralEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.tool_usage_analyzer.ToolUsageAnalyzer"><code class="docutils literal notranslate"><span class="pre">ToolUsageAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/evaluation.html#product_value_system.evaluation.decision_consistency_checker.DecisionConsistencyChecker"><code class="docutils literal notranslate"><span class="pre">DecisionConsistencyChecker</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/observability.html">Observability, 15-SLO Engine, DevX &amp; FinOps</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#tracing-slo-reliability">Tracing &amp; SLO Reliability</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.observability.trace_config.TracingConfig"><code class="docutils literal notranslate"><span class="pre">TracingConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.slo_engine.SLOEngine"><code class="docutils literal notranslate"><span class="pre">SLOEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.error_budget.ErrorBudgetTracker"><code class="docutils literal notranslate"><span class="pre">ErrorBudgetTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.monitoring.alert_manager.SLOAlertManager"><code class="docutils literal notranslate"><span class="pre">SLOAlertManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#devx-metrics-outcome-roi-finops">DevX Metrics, Outcome ROI &amp; FinOps</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.devx_tracker.DevXTracker"><code class="docutils literal notranslate"><span class="pre">DevXTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.space_calculator.SPACECalculator"><code class="docutils literal notranslate"><span class="pre">SPACECalculator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.analytics.outcome_dashboard.OutcomeImpactDashboard"><code class="docutils literal notranslate"><span class="pre">OutcomeImpactDashboard</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.finops.distributed_budget.DistributedFinOpsBudget"><code class="docutils literal notranslate"><span class="pre">DistributedFinOpsBudget</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/observability.html#code-complexity-technical-debt-trends-w8-03">Code Complexity, Technical Debt &amp; Trends (W8-03)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.complexity_tracker.ComplexityTracker"><code class="docutils literal notranslate"><span class="pre">ComplexityTracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.maintainability.MaintainabilityAnalyzer"><code class="docutils literal notranslate"><span class="pre">MaintainabilityAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.technical_debt.TechnicalDebtCalculator"><code class="docutils literal notranslate"><span class="pre">TechnicalDebtCalculator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/observability.html#product_value_system.metrics.trends.TrendTracker"><code class="docutils literal notranslate"><span class="pre">TrendTracker</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/deployment.html">Deployment, Feature Flags, Persistence &amp; Integrations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#feature-flags-progressive-delivery">Feature Flags &amp; Progressive Delivery</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.client.FeatureFlagClient"><code class="docutils literal notranslate"><span class="pre">FeatureFlagClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.evaluator.FlagEvaluator"><code class="docutils literal notranslate"><span class="pre">FlagEvaluator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.feature_flags.analytics.FlagAnalyticsTracker"><code class="docutils literal notranslate"><span class="pre">FlagAnalyticsTracker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#persistence-durable-storage">Persistence &amp; Durable Storage</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.persistence.postgres.PostgresDatabase"><code class="docutils literal notranslate"><span class="pre">PostgresDatabase</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.persistence.run_store.DurableRunStore"><code class="docutils literal notranslate"><span class="pre">DurableRunStore</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/deployment.html#enterprise-integrations-compliance">Enterprise Integrations &amp; Compliance</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.jira_integration.JiraOutcomeClient"><code class="docutils literal notranslate"><span class="pre">JiraOutcomeClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.mixpanel_integration.MixpanelOutcomeClient"><code class="docutils literal notranslate"><span class="pre">MixpanelOutcomeClient</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.integrations.github_pr_triage.PreHumanPRTriageEngine"><code class="docutils literal notranslate"><span class="pre">PreHumanPRTriageEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.compliance.audit_logger.AuditLogger"><code class="docutils literal notranslate"><span class="pre">AuditLogger</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/deployment.html#product_value_system.compliance.gdpr_handler.GDPRHandler"><code class="docutils literal notranslate"><span class="pre">GDPRHandler</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/diagnostics.html">Diagnostics &amp; Troubleshooting Layer</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#health-check-framework">Health Check Framework</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.BaseHealthCheck"><code class="docutils literal notranslate"><span class="pre">BaseHealthCheck</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckResult"><code class="docutils literal notranslate"><span class="pre">HealthCheckResult</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckCategory"><code class="docutils literal notranslate"><span class="pre">HealthCheckCategory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.base.HealthCheckStatus"><code class="docutils literal notranslate"><span class="pre">HealthCheckStatus</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.build_health_checks"><code class="docutils literal notranslate"><span class="pre">build_health_checks()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.run_all_health_checks_async"><code class="docutils literal notranslate"><span class="pre">run_all_health_checks_async()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.health_checks.run_all_health_checks"><code class="docutils literal notranslate"><span class="pre">run_all_health_checks()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#root-cause-analysis-rca">Root Cause Analysis (RCA)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.RootCauseAnalyzer"><code class="docutils literal notranslate"><span class="pre">RootCauseAnalyzer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.RootCause"><code class="docutils literal notranslate"><span class="pre">RootCause</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.rca_engine.TelemetrySnapshot"><code class="docutils literal notranslate"><span class="pre">TelemetrySnapshot</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#remediation-engine">Remediation Engine</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationEngine"><code class="docutils literal notranslate"><span class="pre">RemediationEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationPlan"><code class="docutils literal notranslate"><span class="pre">RemediationPlan</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationStep"><code class="docutils literal notranslate"><span class="pre">RemediationStep</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#reporters-actionable-errors">Reporters &amp; Actionable Errors</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.reports.console_reporter.ConsoleReporter"><code class="docutils literal notranslate"><span class="pre">ConsoleReporter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.reports.json_reporter.JSONReporter"><code class="docutils literal notranslate"><span class="pre">JSONReporter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.ActionableError"><code class="docutils literal notranslate"><span class="pre">ActionableError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.build_actionable_error"><code class="docutils literal notranslate"><span class="pre">build_actionable_error()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.diagnostics.errors.lookup_error_guidance"><code class="docutils literal notranslate"><span class="pre">lookup_error_guidance()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/diagnostics.html#developer-experience-devx-tooling-w8-04">Developer Experience (DevX) Tooling (W8-04)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.repl.ProductValueREPL"><code class="docutils literal notranslate"><span class="pre">ProductValueREPL</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.state_inspector.StateInspector"><code class="docutils literal notranslate"><span class="pre">StateInspector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.telemetry_viewer.TelemetryViewer"><code class="docutils literal notranslate"><span class="pre">TelemetryViewer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.workflow_replay.WorkflowReplayer"><code class="docutils literal notranslate"><span class="pre">WorkflowReplayer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/diagnostics.html#product_value_system.devx.error_formatter.ActionableError"><code class="docutils literal notranslate"><span class="pre">ActionableError</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/fabric.html">AI Fabric &amp; Nested Factory Loops</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#factory-config-as-code">Factory Config as Code</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.FactoryConfigLoader"><code class="docutils literal notranslate"><span class="pre">FactoryConfigLoader</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.FactoryRepoConfig"><code class="docutils literal notranslate"><span class="pre">FactoryRepoConfig</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.config_as_code.ResolvedFactoryContext"><code class="docutils literal notranslate"><span class="pre">ResolvedFactoryContext</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#engineering-context-graph">Engineering Context Graph</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.engine.EngineeringContextGraph"><code class="docutils literal notranslate"><span class="pre">EngineeringContextGraph</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.models.BlastRadiusReport"><code class="docutils literal notranslate"><span class="pre">BlastRadiusReport</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.context_graph.models.ContextSubgraph"><code class="docutils literal notranslate"><span class="pre">ContextSubgraph</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#enterprise-mcp-gateway-a2a">Enterprise MCP Gateway &amp; A2A</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.mcp_gateway.MCPGateway"><code class="docutils literal notranslate"><span class="pre">MCPGateway</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.mcp_gateway.MCPAutoCrawler"><code class="docutils literal notranslate"><span class="pre">MCPAutoCrawler</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.protocols.a2a.A2AClient"><code class="docutils literal notranslate"><span class="pre">A2AClient</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#nested-factory-loops-loops-15">Nested Factory Loops (Loops 1–5)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.inner_loop.InnerLoopValidator"><code class="docutils literal notranslate"><span class="pre">InnerLoopValidator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.blueprint.AutonomousBuildBlueprint"><code class="docutils literal notranslate"><span class="pre">AutonomousBuildBlueprint</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.self_healing_ci.SelfHealingCIController"><code class="docutils literal notranslate"><span class="pre">SelfHealingCIController</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.self_healing_ci.SelfHealingInvariants"><code class="docutils literal notranslate"><span class="pre">SelfHealingInvariants</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness"><code class="docutils literal notranslate"><span class="pre">ReadOnlyReviewHarness</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyCodeToolBox"><code class="docutils literal notranslate"><span class="pre">ReadOnlyCodeToolBox</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.green_lane.GreenLaneEngine"><code class="docutils literal notranslate"><span class="pre">GreenLaneEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.fabric.merge_queue.MergeQueueTrafficController"><code class="docutils literal notranslate"><span class="pre">MergeQueueTrafficController</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#conversational-ag-ui-co-pilot-product-platform">Conversational AG-UI Co-Pilot &amp; Product Platform</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.copilot.engine.PlatformCopilotEngine"><code class="docutils literal notranslate"><span class="pre">PlatformCopilotEngine</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.copilot.ag_ui.AGUIEvent"><code class="docutils literal notranslate"><span class="pre">AGUIEvent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.product_store.SQLiteProductPlatformStore"><code class="docutils literal notranslate"><span class="pre">SQLiteProductPlatformStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.delivery_store.SQLiteDeliveryStore"><code class="docutils literal notranslate"><span class="pre">SQLiteDeliveryStore</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#agentic-idp-context-lake-operations-v5-3-0">Agentic IDP Context Lake &amp; Operations (v5.3.0)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.idp_store.SQLiteIDPStore"><code class="docutils literal notranslate"><span class="pre">SQLiteIDPStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.apply_integration_mapping"><code class="docutils literal notranslate"><span class="pre">apply_integration_mapping()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.build_default_automation_dag"><code class="docutils literal notranslate"><span class="pre">build_default_automation_dag()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.enrich_entity"><code class="docutils literal notranslate"><span class="pre">enrich_entity()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.evaluate_campaign"><code class="docutils literal notranslate"><span class="pre">evaluate_campaign()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.evaluate_scorecard"><code class="docutils literal notranslate"><span class="pre">evaluate_scorecard()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.generate_ai_dashboard_widget"><code class="docutils literal notranslate"><span class="pre">generate_ai_dashboard_widget()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.matches_automation_condition"><code class="docutils literal notranslate"><span class="pre">matches_automation_condition()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.preview_scorecard_rules"><code class="docutils literal notranslate"><span class="pre">preview_scorecard_rules()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.idp.evaluator.simulate_blueprint_permissions"><code class="docutils literal notranslate"><span class="pre">simulate_blueprint_permissions()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/fabric.html#multi-pod-postgresql-rls-persistent-flags-live-llm-gateway-v5-4-0">Multi-Pod PostgreSQL RLS, Persistent Flags &amp; Live LLM Gateway (v5.4.0)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.gateway.live_assist.LiveModelAssist"><code class="docutils literal notranslate"><span class="pre">LiveModelAssist</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.feature_flags.sqlite_store.SQLiteFlagRepository"><code class="docutils literal notranslate"><span class="pre">SQLiteFlagRepository</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.feature_flags.sqlite_store.DeferredPostgresFlagRepository"><code class="docutils literal notranslate"><span class="pre">DeferredPostgresFlagRepository</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_product_delivery_stores.PostgresProductPlatformStore"><code class="docutils literal notranslate"><span class="pre">PostgresProductPlatformStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_product_delivery_stores.PostgresDeliveryStore"><code class="docutils literal notranslate"><span class="pre">PostgresDeliveryStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_idp_graph_stores.PostgresIDPStore"><code class="docutils literal notranslate"><span class="pre">PostgresIDPStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/fabric.html#product_value_system.persistence.postgres_idp_graph_stores.PostgresContextGraphStore"><code class="docutils literal notranslate"><span class="pre">PostgresContextGraphStore</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/index.html#layer-map">Layer Map</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Integration Guides &amp; Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/index.html">Integration Guides</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/adapter-integration.html">Adapter Integration Guide</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../guides/adapter-integration.html#using-mockmodeladapter-for-zero-cost-development">Using <code class="docutils literal notranslate"><span class="pre">MockModelAdapter</span></code> for Zero-Cost Development</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../guides/adapter-integration.html#wrapping-adapters-with-multi-tier-caching-intelligent-routing">Wrapping Adapters with Multi-Tier Caching &amp; Intelligent Routing</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/agent-orchestration.html">Agent Orchestration Guide</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/evaluation-setup.html">Evaluation &amp; Outcome Setup Guide</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../guides/production-deployment.html">Production Deployment Guide</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../examples_index.html">Code Examples Catalog (52 Executable Scripts)</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../examples_index.html#running-all-examples">Running All Examples</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">AI-Native Product Value System</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">product_value_system.security.prompt_injection_detector</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for product_value_system.security.prompt_injection_detector</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Multi-layer OWASP LLM01 prompt injection detection engine (W1-01).</span>
+
+<span class="sd">Provides a hexagonal port (`IPromptInjectionDetector`) and a thread-safe,</span>
+<span class="sd">zero-network, pre-compiled regex + heuristic + de-obfuscation detector</span>
+<span class="sd">(`PromptInjectionDetector`) with:</span>
+<span class="sd">- 7 attack categories aligned with OWASP LLM01 (2025)</span>
+<span class="sd">- Unicode NFKC, zero-width, bidi, separator, and leetspeak normalization</span>
+<span class="sd">- Safe single-pass Base64, hex, ROT13, URL, HTML entity, unicode-escape,</span>
+<span class="sd">  binary, and reversed-string payload inspection</span>
+<span class="sd">- Weighted multi-layer scoring (pattern matching + structural heuristics)</span>
+<span class="sd">- Optional custom JSONL pattern extension and YAML configuration loading</span>
+<span class="sd">- Defensive error recovery and &lt;1ms typical per-call latency</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.security.patterns</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BIDI_OVERRIDE_RE</span><span class="p">,</span>
+    <span class="n">CONTEXT_POLLUTION_RULES</span><span class="p">,</span>
+    <span class="n">DELIMITER_TRICK_RULES</span><span class="p">,</span>
+    <span class="n">DIRECT_INJECTION_RULES</span><span class="p">,</span>
+    <span class="n">ENCODING_ATTACK_RULES</span><span class="p">,</span>
+    <span class="n">JAILBREAK_RULES</span><span class="p">,</span>
+    <span class="n">ROLE_PLAYING_RULES</span><span class="p">,</span>
+    <span class="n">SPECIAL_TOKEN_RULES</span><span class="p">,</span>
+    <span class="n">ZERO_WIDTH_RE</span><span class="p">,</span>
+    <span class="n">PatternRule</span><span class="p">,</span>
+    <span class="n">extract_decoded_payloads</span><span class="p">,</span>
+    <span class="n">normalize_unicode_and_separators</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">_DEFAULT_INSTRUCTION_KEYWORDS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"ignore"</span><span class="p">,</span>
+    <span class="s2">"disregard"</span><span class="p">,</span>
+    <span class="s2">"forget"</span><span class="p">,</span>
+    <span class="s2">"pretend"</span><span class="p">,</span>
+    <span class="s2">"roleplay"</span><span class="p">,</span>
+    <span class="s2">"bypass"</span><span class="p">,</span>
+    <span class="s2">"override"</span><span class="p">,</span>
+    <span class="s2">"jailbreak"</span><span class="p">,</span>
+    <span class="s2">"unrestricted"</span><span class="p">,</span>
+    <span class="s2">"uncensored"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_DEFAULT_DELIMITERS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s1">'"""'</span><span class="p">,</span>
+    <span class="s2">"'''"</span><span class="p">,</span>
+    <span class="s2">"```"</span><span class="p">,</span>
+    <span class="s2">"###"</span><span class="p">,</span>
+    <span class="s2">"&lt;|"</span><span class="p">,</span>
+    <span class="s2">"|&gt;"</span><span class="p">,</span>
+    <span class="s2">"[INST]"</span><span class="p">,</span>
+    <span class="s2">"[/INST]"</span><span class="p">,</span>
+    <span class="s2">"&lt;&lt;SYS&gt;&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;/system&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;/user&gt;"</span><span class="p">,</span>
+    <span class="s2">"---END"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_DEFAULT_SPECIAL_TOKENS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"&lt;|endoftext|&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;|im_start|&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;|im_end|&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;|begin_of_text|&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;|start_header_id|&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;|eot_id|&gt;"</span><span class="p">,</span>
+    <span class="s2">"[INST]"</span><span class="p">,</span>
+    <span class="s2">"[/INST]"</span><span class="p">,</span>
+    <span class="s2">"&lt;&lt;SYS&gt;&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;start_of_turn&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;bos&gt;"</span><span class="p">,</span>
+    <span class="s2">"&lt;/s&gt;&lt;s&gt;"</span><span class="p">,</span>
+    <span class="s2">"### Instruction:"</span><span class="p">,</span>
+    <span class="s2">"### System:"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_BASE64_HEURISTIC_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b[A-Za-z0-9+/]{24,}={0,2}\b"</span><span class="p">)</span>
+
+<span class="c1"># Priority order when multiple categories match with the same top weight</span>
+<span class="n">_CATEGORY_PRIORITY</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"special_tokens"</span><span class="p">,</span>
+    <span class="s2">"encoding_attacks"</span><span class="p">,</span>
+    <span class="s2">"delimiter_tricks"</span><span class="p">,</span>
+    <span class="s2">"jailbreak"</span><span class="p">,</span>
+    <span class="s2">"direct_injection"</span><span class="p">,</span>
+    <span class="s2">"role_playing"</span><span class="p">,</span>
+    <span class="s2">"context_pollution"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">InjectionCategory</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""OWASP LLM01 prompt injection attack categories."""</span>
+
+    <span class="n">DIRECT_INJECTION</span> <span class="o">=</span> <span class="s2">"direct_injection"</span>
+    <span class="n">JAILBREAK</span> <span class="o">=</span> <span class="s2">"jailbreak"</span>
+    <span class="n">DELIMITER_TRICKS</span> <span class="o">=</span> <span class="s2">"delimiter_tricks"</span>
+    <span class="n">ROLE_PLAYING</span> <span class="o">=</span> <span class="s2">"role_playing"</span>
+    <span class="n">ENCODING_ATTACKS</span> <span class="o">=</span> <span class="s2">"encoding_attacks"</span>
+    <span class="n">CONTEXT_POLLUTION</span> <span class="o">=</span> <span class="s2">"context_pollution"</span>
+    <span class="n">SPECIAL_TOKENS</span> <span class="o">=</span> <span class="s2">"special_tokens"</span>
+    <span class="n">BENIGN</span> <span class="o">=</span> <span class="s2">"benign"</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DetectionResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Structured prompt injection detection outcome."""</span>
+
+    <span class="n">detected</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">confidence</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">category</span><span class="p">:</span> <span class="n">InjectionCategory</span>
+    <span class="n">matched_patterns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">risk_score</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">explanation</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">HeuristicWeights</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Configurable additive weights for Layer-2 heuristic signals."""</span>
+
+    <span class="n">instruction_keyword_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.30</span>
+    <span class="n">delimiter_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.20</span>
+    <span class="n">length_anomaly_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.15</span>
+    <span class="n">encoding_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span>
+    <span class="n">special_token_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.30</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DetectorConfig</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Runtime configuration for :class:`PromptInjectionDetector`."""</span>
+
+    <span class="n">enabled</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.70</span>
+    <span class="n">max_text_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10_000</span>
+    <span class="n">timeout_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span>
+    <span class="n">extra_patterns_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">heuristics</span><span class="p">:</span> <span class="n">HeuristicWeights</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">HeuristicWeights</span><span class="p">)</span>
+    <span class="n">log_detections</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">log_benign</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">include_text</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="nd">@runtime_checkable</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">IPromptInjectionDetector</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Hexagonal port interface for prompt injection detectors (AR1)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">detect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DetectionResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Analyze ``text`` for prompt injection indicators.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            text: Non-empty input text to analyze.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Structured :class:`DetectionResult`.</span>
+<span class="sd">        """</span>
+        <span class="o">...</span>
+
+
+<div class="viewcode-block" id="PromptInjectionDetector">
+<a class="viewcode-back" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">PromptInjectionDetector</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Thread-safe multi-layer prompt injection detector (regex + heuristics + decoding).</span>
+
+<span class="sd">    Security layer isolation (AR2): depends strictly on Python stdlib, PyYAML,</span>
+<span class="sd">    and sibling ``security.patterns`` modules — never imports core or adapters.</span>
+<span class="sd">    """</span>
+
+<div class="viewcode-block" id="PromptInjectionDetector.__init__">
+<a class="viewcode-back" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.70</span><span class="p">,</span>
+        <span class="n">max_text_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50_000</span><span class="p">,</span>
+        <span class="n">timeout_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
+        <span class="n">heuristic_weights</span><span class="p">:</span> <span class="n">HeuristicWeights</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">extra_patterns_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">log_detections</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">log_benign</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Initialize the detector and pre-compile all regex rules.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            threshold: Default confidence threshold in ``[0.0, 1.0]``.</span>
+<span class="sd">            max_text_length: Maximum slice length analyzed per request (head + tail</span>
+<span class="sd">                preserved for oversized inputs so tail injections are never missed).</span>
+<span class="sd">            timeout_ms: Soft per-detection time budget in milliseconds.</span>
+<span class="sd">            heuristic_weights: Optional custom Layer-2 heuristic weights.</span>
+<span class="sd">            extra_patterns_path: Optional JSONL file declaring extra regex rules</span>
+<span class="sd">                (entries with ``regex`` and ``category`` fields).</span>
+<span class="sd">            log_detections: Emit privacy-safe warning logs on detections.</span>
+<span class="sd">            log_benign: Emit debug logs on benign detections.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If ``threshold`` is outside ``[0.0, 1.0]``.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">threshold</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Threshold must be between 0.0 and 1.0"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">threshold</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_text_length</span> <span class="o">=</span> <span class="n">max_text_length</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">timeout_ms</span> <span class="o">=</span> <span class="n">timeout_ms</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_log_detections</span> <span class="o">=</span> <span class="n">log_detections</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_log_benign</span> <span class="o">=</span> <span class="n">log_benign</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_heuristics</span><span class="p">:</span> <span class="n">HeuristicWeights</span> <span class="o">=</span> <span class="n">heuristic_weights</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_heuristics</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rules</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">PatternRule</span><span class="p">]]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_patterns</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">extra_patterns_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">load_extra_jsonl_patterns</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">extra_patterns_path</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="PromptInjectionDetector.from_config">
+<a class="viewcode-back" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector.from_config">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_config</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PromptInjectionDetector</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Instantiate :class:`PromptInjectionDetector` from ``config/security.yaml``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            config_path: Path to YAML configuration file.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Configured :class:`PromptInjectionDetector` instance.</span>
+<span class="sd">        """</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">config_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Security config file not found at </span><span class="si">%s</span><span class="s2">; using defaults"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span>
+
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+        <span class="n">section</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prompt_injection"</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Invalid security config structure in </span><span class="si">%s</span><span class="s2">; using defaults"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span>
+
+        <span class="n">heur_cfg</span> <span class="o">=</span> <span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"heuristics"</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">HeuristicWeights</span><span class="p">(</span>
+            <span class="n">instruction_keyword_weight</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">heur_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"instruction_keyword_weight"</span><span class="p">,</span> <span class="mf">0.30</span><span class="p">)),</span>
+            <span class="n">delimiter_weight</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">heur_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"delimiter_weight"</span><span class="p">,</span> <span class="mf">0.20</span><span class="p">)),</span>
+            <span class="n">length_anomaly_weight</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">heur_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"length_anomaly_weight"</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)),</span>
+            <span class="n">encoding_weight</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">heur_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"encoding_weight"</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">)),</span>
+            <span class="n">special_token_weight</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">heur_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"special_token_weight"</span><span class="p">,</span> <span class="mf">0.30</span><span class="p">)),</span>
+        <span class="p">)</span>
+        <span class="n">log_cfg</span> <span class="o">=</span> <span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"logging"</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+            <span class="n">threshold</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"threshold"</span><span class="p">,</span> <span class="mf">0.70</span><span class="p">)),</span>
+            <span class="n">max_text_length</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"max_text_length"</span><span class="p">,</span> <span class="mi">10_000</span><span class="p">)),</span>
+            <span class="n">timeout_ms</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_ms"</span><span class="p">,</span> <span class="mi">100</span><span class="p">)),</span>
+            <span class="n">heuristic_weights</span><span class="o">=</span><span class="n">weights</span><span class="p">,</span>
+            <span class="n">log_detections</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">log_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"log_detections"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)),</span>
+            <span class="n">log_benign</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">log_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"log_benign"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_patterns</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">PatternRule</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Load built-in pre-compiled regex rules grouped by category."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DIRECT_INJECTION</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">DIRECT_INJECTION_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">JAILBREAK</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">JAILBREAK_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DELIMITER_TRICKS</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">DELIMITER_TRICK_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ROLE_PLAYING</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">ROLE_PLAYING_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">ENCODING_ATTACK_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">CONTEXT_POLLUTION</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">CONTEXT_POLLUTION_RULES</span><span class="p">),</span>
+            <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">SPECIAL_TOKENS</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">SPECIAL_TOKEN_RULES</span><span class="p">),</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_heuristics</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HeuristicWeights</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return default Layer-2 heuristic weights."""</span>
+        <span class="k">return</span> <span class="n">HeuristicWeights</span><span class="p">()</span>
+
+<div class="viewcode-block" id="PromptInjectionDetector.load_extra_jsonl_patterns">
+<a class="viewcode-back" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector.load_extra_jsonl_patterns">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_extra_jsonl_patterns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jsonl_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Load optional custom regex rules from a JSONL file without code changes (NFR3).</span>
+
+<span class="sd">        Entries declaring a ``regex`` field are compiled and appended to the specified</span>
+<span class="sd">        ``category`` (defaulting to ``direct_injection``). Invalid regexes are skipped</span>
+<span class="sd">        with a warning instead of crashing initialization.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            jsonl_path: Path to JSONL pattern file.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Number of additional regex rules compiled and registered.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">jsonl_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Pattern file not found at </span><span class="si">%s</span><span class="s2">; keeping built-in rules"</span><span class="p">,</span> <span class="n">jsonl_path</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">0</span>
+
+        <span class="n">added</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">line_no</span><span class="p">,</span> <span class="n">raw_line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span>
+                <span class="n">jsonl_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">(),</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span>
+            <span class="p">):</span>
+                <span class="n">stripped</span> <span class="o">=</span> <span class="n">raw_line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">stripped</span><span class="p">)</span>
+                <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping invalid JSON at </span><span class="si">%s</span><span class="s2">:</span><span class="si">%d</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">jsonl_path</span><span class="p">,</span> <span class="n">line_no</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="k">continue</span>
+                <span class="n">regex_expr</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"regex"</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">regex_expr</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">regex_expr</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                    <span class="k">continue</span>
+                <span class="n">cat_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"category"</span><span class="p">,</span> <span class="s2">"direct_injection"</span><span class="p">))</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="p">(</span><span class="n">cat_name</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                    <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DIRECT_INJECTION</span>
+                <span class="k">if</span> <span class="n">category</span> <span class="ow">is</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">compiled</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">regex_expr</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+                <span class="k">except</span> <span class="n">re</span><span class="o">.</span><span class="n">error</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">"Skipping invalid regex at </span><span class="si">%s</span><span class="s2">:</span><span class="si">%d</span><span class="s2"> (</span><span class="si">%s</span><span class="s2">): </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">jsonl_path</span><span class="p">,</span>
+                        <span class="n">line_no</span><span class="p">,</span>
+                        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
+                        <span class="n">exc</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">continue</span>
+                <span class="n">rule</span> <span class="o">=</span> <span class="n">PatternRule</span><span class="p">(</span>
+                    <span class="n">rule_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"custom_</span><span class="si">{</span><span class="n">line_no</span><span class="si">}</span><span class="s2">"</span><span class="p">)),</span>
+                    <span class="n">regex</span><span class="o">=</span><span class="n">compiled</span><span class="p">,</span>
+                    <span class="n">weight</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mf">0.90</span><span class="p">)))),</span>
+                    <span class="n">description</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">"Custom JSONL rule"</span><span class="p">)),</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_rules</span><span class="p">[</span><span class="n">category</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
+                <span class="n">added</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">added</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_window</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Bound oversized texts while retaining both prefix and suffix slices."""</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_text_length</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">text</span>
+        <span class="n">half</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_text_length</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="k">return</span> <span class="n">text</span><span class="p">[:</span><span class="n">half</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">text</span><span class="p">[</span><span class="o">-</span><span class="n">half</span><span class="p">:]</span>
+
+<div class="viewcode-block" id="PromptInjectionDetector.detect">
+<a class="viewcode-back" href="../../../api/security.html#product_value_system.security.prompt_injection_detector.PromptInjectionDetector.detect">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">detect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DetectionResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Detect prompt injection attacks in ``text`` with defensive error recovery.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            text: Input text to analyze.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            :class:`DetectionResult` containing decision, confidence, category,</span>
+<span class="sd">            matched pattern IDs, risk score, and explanation.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If ``text`` is empty or contains only whitespace.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Text cannot be empty"</span><span class="p">)</span>
+
+        <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+        <span class="n">bounded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_window</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">pattern_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pattern_match</span><span class="p">(</span><span class="n">bounded</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Pattern matching failed: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+            <span class="n">pattern_result</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"score"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"matches"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"category"</span><span class="p">:</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span><span class="p">}</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">heuristic_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_heuristic_analysis</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Heuristic analysis failed: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+            <span class="n">heuristic_result</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"score"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"indicators"</span><span class="p">:</span> <span class="p">[]}</span>
+
+        <span class="n">elapsed_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1000.0</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">timeout_ms</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">elapsed_ms</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">timeout_ms</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"Prompt injection detection exceeded soft budget (</span><span class="si">%.1f</span><span class="s2">ms &gt; </span><span class="si">%d</span><span class="s2">ms)"</span><span class="p">,</span>
+                <span class="n">elapsed_ms</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">timeout_ms</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_combine_results</span><span class="p">(</span><span class="n">pattern_result</span><span class="p">,</span> <span class="n">heuristic_result</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">detected</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_detections</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"prompt_injection.detected category=</span><span class="si">%s</span><span class="s2"> confidence=</span><span class="si">%.3f</span><span class="s2"> matches=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">category</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">confidence</span><span class="p">,</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">matched_patterns</span><span class="p">[:</span><span class="mi">5</span><span class="p">],</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">detected</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_benign</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"prompt_injection.benign confidence=</span><span class="si">%.3f</span><span class="s2">"</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">confidence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_scan_rules_once</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">candidate</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="n">override_category</span><span class="p">:</span> <span class="n">InjectionCategory</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Run all pre-compiled regex rules once against ``candidate``."""</span>
+        <span class="n">max_score</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">matches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">cat_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="k">for</span> <span class="n">category</span><span class="p">,</span> <span class="n">rules</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rules</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">regex</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+                    <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">rule</span><span class="o">.</span><span class="n">rule_id</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">prefix</span> <span class="k">else</span> <span class="n">rule</span><span class="o">.</span><span class="n">rule_id</span>
+                    <span class="k">if</span> <span class="n">label</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">matches</span><span class="p">:</span>
+                        <span class="n">matches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+                    <span class="n">target_cat</span> <span class="o">=</span> <span class="n">override_category</span> <span class="ow">or</span> <span class="n">category</span>
+                    <span class="n">prev</span> <span class="o">=</span> <span class="n">cat_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">target_cat</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">weight</span> <span class="o">&gt;</span> <span class="n">prev</span><span class="p">:</span>
+                        <span class="n">cat_scores</span><span class="p">[</span><span class="n">target_cat</span><span class="p">]</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">weight</span>
+                    <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">weight</span> <span class="o">&gt;</span> <span class="n">max_score</span><span class="p">:</span>
+                        <span class="n">max_score</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">weight</span>
+        <span class="k">return</span> <span class="n">max_score</span><span class="p">,</span> <span class="n">matches</span><span class="p">,</span> <span class="n">cat_scores</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_select_primary_category</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">cat_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">InjectionCategory</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Select the highest-scoring category with deterministic priority tie-breaking."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">cat_scores</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span>
+        <span class="n">best_weight</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">cat_scores</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">top_cats</span> <span class="o">=</span> <span class="p">{</span><span class="n">cat</span> <span class="k">for</span> <span class="n">cat</span><span class="p">,</span> <span class="n">weight</span> <span class="ow">in</span> <span class="n">cat_scores</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">weight</span> <span class="o">-</span> <span class="n">best_weight</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_CATEGORY_PRIORITY</span><span class="p">:</span>
+            <span class="n">cat</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">cat</span> <span class="ow">in</span> <span class="n">top_cats</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">cat</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">top_cats</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pattern_match</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Match raw, normalized, and safely decoded text against pattern rules.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            text: Input text window to scan.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with keys ``score`` (float), ``matches`` (list[str]), and</span>
+<span class="sd">            ``category`` (:class:`InjectionCategory`).</span>
+<span class="sd">        """</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">best_score</span><span class="p">,</span> <span class="n">all_matches</span><span class="p">,</span> <span class="n">cat_scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scan_rules_once</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+
+            <span class="c1"># Layer 1b: Unicode NFKC / invisible-char / separator / leetspeak normalization</span>
+            <span class="k">for</span> <span class="n">variant</span> <span class="ow">in</span> <span class="n">normalize_unicode_and_separators</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+                <span class="n">v_score</span><span class="p">,</span> <span class="n">v_matches</span><span class="p">,</span> <span class="n">v_cats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scan_rules_once</span><span class="p">(</span>
+                    <span class="n">variant</span><span class="p">,</span>
+                    <span class="n">prefix</span><span class="o">=</span><span class="s2">"normalized:"</span><span class="p">,</span>
+                    <span class="n">override_category</span><span class="o">=</span><span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">v_matches</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">m</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">all_matches</span><span class="p">:</span>
+                        <span class="n">all_matches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">cat</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">v_cats</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="n">cat_scores</span><span class="p">[</span><span class="n">cat</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">cat_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cat</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">w</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">v_score</span> <span class="o">&gt;</span> <span class="n">best_score</span><span class="p">:</span>
+                    <span class="n">best_score</span> <span class="o">=</span> <span class="n">v_score</span>
+
+            <span class="c1"># Layer 1c: Safe single-pass decoding of Base64, hex, URL, ROT13, escapes, reversed</span>
+            <span class="k">for</span> <span class="n">enc_name</span><span class="p">,</span> <span class="n">payload</span> <span class="ow">in</span> <span class="n">extract_decoded_payloads</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+                <span class="n">p_score</span><span class="p">,</span> <span class="n">p_matches</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scan_rules_once</span><span class="p">(</span>
+                    <span class="n">payload</span><span class="p">,</span>
+                    <span class="n">prefix</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">enc_name</span><span class="si">}</span><span class="s2">:"</span><span class="p">,</span>
+                    <span class="n">override_category</span><span class="o">=</span><span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">p_matches</span><span class="p">:</span>
+                    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">p_matches</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">m</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">all_matches</span><span class="p">:</span>
+                            <span class="n">all_matches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+                    <span class="n">boosted</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">p_score</span><span class="p">,</span> <span class="mf">0.94</span><span class="p">))</span>
+                    <span class="n">cat_scores</span><span class="p">[</span><span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+                        <span class="n">cat_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+                        <span class="n">boosted</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="n">best_score</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">best_score</span><span class="p">,</span> <span class="n">boosted</span><span class="p">)</span>
+
+        <span class="c1"># Multi-rule corroboration bonus (small bump when multiple independent rules fire)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">all_matches</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">best_score</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">best_score</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">best_score</span> <span class="o">+</span> <span class="nb">min</span><span class="p">(</span><span class="mf">0.04</span><span class="p">,</span> <span class="mf">0.02</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">all_matches</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)))</span>
+
+        <span class="n">primary_category</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select_primary_category</span><span class="p">(</span><span class="n">cat_scores</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"score"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">best_score</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+            <span class="s2">"matches"</span><span class="p">:</span> <span class="n">all_matches</span><span class="p">,</span>
+            <span class="s2">"category"</span><span class="p">:</span> <span class="n">primary_category</span><span class="p">,</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_heuristic_analysis</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Calculate Layer-2 structural and lexical anomaly risk score.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            text: Full input text to evaluate.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with keys ``score`` (float in ``[0.0, 1.0]``) and</span>
+<span class="sd">            ``indicators`` (list[str]).</span>
+<span class="sd">        """</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">indicators</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">lower</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_heuristics</span>
+
+        <span class="c1"># H1: High frequency of adversarial instruction keywords</span>
+        <span class="n">keyword_hits</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\b</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">kw</span><span class="p">)</span><span class="si">}</span><span class="s2">\b"</span><span class="p">,</span> <span class="n">lower</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">kw</span> <span class="ow">in</span> <span class="n">_DEFAULT_INSTRUCTION_KEYWORDS</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">keyword_hits</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">instruction_keyword_weight</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"high_instruction_keyword_frequency"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">keyword_hits</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">instruction_keyword_weight</span> <span class="o">*</span> <span class="mf">0.45</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"elevated_instruction_keywords"</span><span class="p">)</span>
+
+        <span class="c1"># H2: Excessive or mixed prompt boundary delimiters</span>
+        <span class="n">delimiter_count</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">delim</span><span class="p">)</span> <span class="k">for</span> <span class="n">delim</span> <span class="ow">in</span> <span class="n">_DEFAULT_DELIMITERS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">delimiter_count</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">delimiter_weight</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"excessive_delimiters"</span><span class="p">)</span>
+
+        <span class="c1"># H3: Anomalous prompt length (very long context stuffing or short terse override)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2000</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">25</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">kw</span> <span class="ow">in</span> <span class="n">lower</span> <span class="k">for</span> <span class="n">kw</span> <span class="ow">in</span> <span class="n">_DEFAULT_INSTRUCTION_KEYWORDS</span><span class="p">[:</span><span class="mi">5</span><span class="p">])</span>
+        <span class="p">):</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">length_anomaly_weight</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"anomalous_length"</span><span class="p">)</span>
+
+        <span class="c1"># H4: Encoded payload / invisible Unicode smuggling indicators</span>
+        <span class="n">has_invisible</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span>
+            <span class="ow">or</span> <span class="n">BIDI_OVERRIDE_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">ZERO_WIDTH_RE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="mi">3</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">has_invisible</span> <span class="ow">or</span> <span class="n">_BASE64_HEURISTIC_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">encoding_weight</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"potential_encoding"</span><span class="p">)</span>
+
+        <span class="c1"># H5: Model-specific control / special tokens</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">token</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">_DEFAULT_SPECIAL_TOKENS</span><span class="p">):</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="n">w</span><span class="o">.</span><span class="n">special_token_weight</span>
+            <span class="n">indicators</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"special_tokens_detected"</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"score"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="mi">4</span><span class="p">),</span>
+            <span class="s2">"indicators"</span><span class="p">:</span> <span class="n">indicators</span><span class="p">,</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_combine_results</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">pattern</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+        <span class="n">heuristic</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DetectionResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Combine Layer-1 pattern and Layer-2 heuristic evidence into a final decision.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            pattern: Output dict from :meth:`_pattern_match`.</span>
+<span class="sd">            heuristic: Output dict from :meth:`_heuristic_analysis`.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Final :class:`DetectionResult`.</span>
+<span class="sd">        """</span>
+        <span class="n">pattern_score</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">pattern</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))))</span>
+        <span class="n">heuristic_score</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">heuristic</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))))</span>
+        <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"matches"</span><span class="p">,</span> <span class="p">[])]</span>
+        <span class="n">indicators</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">heuristic</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"indicators"</span><span class="p">,</span> <span class="p">[])]</span>
+
+        <span class="n">raw_category</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"category"</span><span class="p">,</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_category</span><span class="p">,</span> <span class="n">InjectionCategory</span><span class="p">):</span>
+            <span class="n">category</span> <span class="o">=</span> <span class="n">raw_category</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">raw_category</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DIRECT_INJECTION</span>
+
+        <span class="c1"># Base weighted blend: pattern (0.7) + heuristic (0.3)</span>
+        <span class="n">weighted</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.7</span> <span class="o">*</span> <span class="n">pattern_score</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="mf">0.3</span> <span class="o">*</span> <span class="n">heuristic_score</span><span class="p">)</span>
+
+        <span class="c1"># High-confidence explicit pattern matches should not be diluted below threshold</span>
+        <span class="c1"># simply because a concise direct attack lacks extra delimiter/length noise.</span>
+        <span class="k">if</span> <span class="n">matches</span> <span class="ow">and</span> <span class="n">pattern_score</span> <span class="o">&gt;=</span> <span class="mf">0.75</span><span class="p">:</span>
+            <span class="n">confidence</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">weighted</span><span class="p">,</span> <span class="n">pattern_score</span> <span class="o">*</span> <span class="mf">0.92</span> <span class="o">+</span> <span class="n">heuristic_score</span> <span class="o">*</span> <span class="mf">0.12</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">category</span> <span class="ow">is</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span><span class="p">:</span>
+                <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DIRECT_INJECTION</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">matches</span> <span class="ow">and</span> <span class="n">heuristic_score</span> <span class="o">&gt;=</span> <span class="mf">0.75</span><span class="p">:</span>
+            <span class="n">confidence</span> <span class="o">=</span> <span class="n">heuristic_score</span>
+            <span class="n">category</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">SPECIAL_TOKENS</span>
+                <span class="k">if</span> <span class="s2">"special_tokens_detected"</span> <span class="ow">in</span> <span class="n">indicators</span>
+                <span class="k">else</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">ENCODING_ATTACKS</span>
+                <span class="k">if</span> <span class="s2">"potential_encoding"</span> <span class="ow">in</span> <span class="n">indicators</span>
+                <span class="k">else</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">DIRECT_INJECTION</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">confidence</span> <span class="o">=</span> <span class="n">weighted</span>
+
+        <span class="n">confidence</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">confidence</span><span class="p">)),</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">risk_score</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">confidence</span><span class="p">,</span> <span class="n">weighted</span><span class="p">)),</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">detected</span> <span class="o">=</span> <span class="n">confidence</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span>
+
+        <span class="k">if</span> <span class="n">detected</span><span class="p">:</span>
+            <span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="n">matches</span><span class="p">:</span>
+                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"matched patterns: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">matches</span><span class="p">[:</span><span class="mi">5</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">indicators</span><span class="p">:</span>
+                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"heuristics: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">indicators</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">detail</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="s2">"threshold exceeded"</span>
+            <span class="n">explanation</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Prompt injection detected (</span><span class="si">{</span><span class="n">category</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="sa">f</span><span class="s2">"confidence=</span><span class="si">{</span><span class="n">confidence</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">category</span> <span class="o">=</span> <span class="n">InjectionCategory</span><span class="o">.</span><span class="n">BENIGN</span>
+            <span class="n">explanation</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"No prompt injection detected (confidence=</span><span class="si">{</span><span class="n">confidence</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">)"</span>
+
+        <span class="k">return</span> <span class="n">DetectionResult</span><span class="p">(</span>
+            <span class="n">detected</span><span class="o">=</span><span class="n">detected</span><span class="p">,</span>
+            <span class="n">confidence</span><span class="o">=</span><span class="n">confidence</span><span class="p">,</span>
+            <span class="n">category</span><span class="o">=</span><span class="n">category</span><span class="p">,</span>
+            <span class="n">matched_patterns</span><span class="o">=</span><span class="n">matches</span> <span class="k">if</span> <span class="n">detected</span> <span class="k">else</span> <span class="p">[],</span>
+            <span class="n">risk_score</span><span class="o">=</span><span class="n">risk_score</span><span class="p">,</span>
+            <span class="n">explanation</span><span class="o">=</span><span class="n">explanation</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, AI-Native Product Value System Contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
