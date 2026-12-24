@@ -171,6 +171,7 @@ jobs:
     uses: ./.github/workflows/eval-gate.yml
     with:
       mode: deterministic
+    secrets: inherit
 
   contract-tests:
     name: Pact v3 Adapter Contracts & Cassette Hygiene (W2-02 / W2-03)

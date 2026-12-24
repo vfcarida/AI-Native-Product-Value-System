@@ -12,6 +12,21 @@ on:
         required: false
         type: string
         default: "deterministic"
+      agent:
+        description: "Agent dataset to evaluate (or 'all')"
+        required: false
+        type: string
+        default: "all"
+      fast:
+        description: "Run fast subset evaluation"
+        required: false
+        type: boolean
+        default: true
+      live_provider:
+        description: "Live provider for W2-01 E2E eval: deterministic, bedrock, anthropic, or openai"
+        required: false
+        type: string
+        default: "deterministic"
   workflow_dispatch:
     inputs:
       agent:
@@ -33,7 +48,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: eval-gate-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

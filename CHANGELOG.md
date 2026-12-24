@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.8] - 2026-12-24
+
+### Fixed
+
+- **Reusable Workflow `workflow_call` Inputs, Secrets & Concurrency Isolation (`.github/workflows/eval-gate.yml`, `.github/workflows/security-scan.yml`, `.github/workflows/ci.yml`)**:
+  - Declared `agent`, `fast`, and `live_provider` under `workflow_call.inputs` in `eval-gate.yml` (matching `workflow_dispatch.inputs` and all `${{ inputs.* }}` expressions) and passed `secrets: inherit` from `ci.yml`.
+  - Scoped reusable workflow `concurrency.group` keys (`eval-gate-${{ github.workflow }}-${{ github.ref }}` and `security-scan-${{ github.workflow }}-${{ github.ref }}`) so nested `workflow_call` invocations never collide with their parent caller workflow concurrency group (`CI-refs/heads/main`).
+
 ## [7.0.7] - 2026-12-24
 
 ### Fixed
