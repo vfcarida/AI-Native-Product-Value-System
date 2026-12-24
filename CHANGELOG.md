@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.5] - 2026-12-24
+
+### Fixed
+
+- **Dual MADR + `ADRManager` Parity & Sphinx `-W` Link Hygiene (`docs/adr/ADR-0007..0009.md`)**:
+  - Restored line-1 YAML frontmatter (`status`, `date`, `decision-makers`) on `ADR-0007`, `ADR-0008`, and `ADR-0009` while preserving full `ADRManager` sections (`Alternatives Considered`, `Consequences`, `Validation`, `Metadata`), and fixed the `ADR-0007` migration reference to `alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py` so `Community Health`, `Documentation` (`sphinx -W`), `test_adr_manager.py`, and `test_task07_open_core_ports_and_adrs.py` all pass with zero warnings.
+- **Diagnostics Minimal-Install Safety (`src/product_value_system/diagnostics/health_checks/integration_checks.py`, `.github/workflows/diagnostics.yml`)**:
+  - Made `OutcomeTrackerService` lazy-imported inside `OutcomeTrackerIntegrationCheck.check()` (emitting an actionable warning instead of `ModuleNotFoundError: No module named 'pandas'` on minimal installs) and added `docs,eval` extras to `.github/workflows/diagnostics.yml`.
+- **C-Accelerated Safe YAML Parsing (`src/product_value_system/sandbox/zero_trust.py`)**:
+  - Instantiated `yaml.CSafeLoader` directly (without calling `yaml.load`) inside `_yaml_load()` / `_yaml_load_all()`, keeping `ZeroTrustSandboxAuditor.audit()` well under the `<50ms` latency budget even under `--cov-branch` instrumentation while maintaining 100% AST security posture compliance.
+
 ## [7.0.4] - 2026-12-24
 
 ### Fixed

@@ -1,10 +1,20 @@
+---
+status: accepted
+date: 2026-12-23
+decision-makers:
+  - "@platform-architecture"
+  - "@security-engineering"
+consulted:
+  - "@sre-team"
+---
+
 # ADR-0007: Unified `asyncpg` Pooling, 51-Table Fail-Closed `FORCE ROW LEVEL SECURITY`, and Redis Multi-Pod Coordination
 
 **Status**: Accepted  
 **Date**: 2026-12-23  
 **Authors**: @platform-architecture, @security-engineering  
 **Related Requirements**: REQ-SEC-004, REQ-PERSIST-001  
-**Related Code**: `src/product_value_system/persistence/postgres_db.py`, `alembic/versions/ab1234567890_enforce_rls_all_tenant_tables.py`  
+**Related Code**: `src/product_value_system/persistence/postgres_db.py`, `alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py`  
 
 ## Context
 
@@ -74,7 +84,7 @@ Waves 17–19 introduced five PostgreSQL stores (`PostgresSkillRegistryStore`, `
 ## References
 
 - [PostgreSQL Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
-- [Alembic Migration 017](../../alembic/versions/ab1234567890_enforce_rls_all_tenant_tables.py)
+- Alembic Migration 017: `alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py`
 
 ## Metadata
 
@@ -91,7 +101,7 @@ related_requirements:
 - REQ-PERSIST-001
 related_code:
 - src/product_value_system/persistence/postgres_db.py
-- alembic/versions/ab1234567890_enforce_rls_all_tenant_tables.py
+- alembic/versions/017_wave24_force_rls_and_legacy_tenancy.py
 tags:
 - persistence
 - postgres

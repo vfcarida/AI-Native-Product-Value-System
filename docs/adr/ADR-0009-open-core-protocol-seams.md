@@ -1,3 +1,11 @@
+---
+status: accepted
+date: 2026-12-23
+decision-makers:
+  - "@platform-architecture"
+  - "@open-source-maintainers"
+---
+
 # ADR-0009: Open-Core Protocol Seams (`core/ports.py`) and Evolutionary Import-Boundary Fitness Gate
 
 **Status**: Accepted  

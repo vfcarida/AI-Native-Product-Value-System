@@ -11,12 +11,29 @@ from typing import Any
 
 import yaml
 
+_CSafeLoader = getattr(yaml, "CSafeLoader", None)
+
 
 def _yaml_load(content: str) -> Any:
+    if _CSafeLoader is not None:
+        loader = _CSafeLoader(content)
+        try:
+            return loader.get_single_data()
+        finally:
+            loader.dispose()
     return yaml.safe_load(content)
 
 
 def _yaml_load_all(content: str) -> list[Any]:
+    if _CSafeLoader is not None:
+        loader = _CSafeLoader(content)
+        try:
+            docs: list[Any] = []
+            while loader.check_data():
+                docs.append(loader.get_data())
+            return docs
+        finally:
+            loader.dispose()
     return list(yaml.safe_load_all(content))
 
 DANGEROUS_SYSCALLS: frozenset[str] = frozenset(

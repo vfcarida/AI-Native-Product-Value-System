@@ -1,3 +1,13 @@
+---
+status: accepted
+date: 2026-12-23
+decision-makers:
+  - "@security-engineering"
+  - "@platform-architecture"
+consulted:
+  - "@web-portal-team"
+---
+
 # ADR-0008: Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard
 
 **Status**: Accepted  

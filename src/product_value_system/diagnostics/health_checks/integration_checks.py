@@ -23,7 +23,7 @@ from product_value_system.orchestrator.workflow_engine import (
     WorkflowContext,
     WorkflowEngine,
 )
-from product_value_system.outcomes import OUTCOME_DEFINITIONS, OutcomeTrackerService
+from product_value_system.outcomes.outcome_definitions import OUTCOME_DEFINITIONS
 from product_value_system.sandbox.zero_trust import ZeroTrustSandboxAuditor
 from product_value_system.security.hybrid_detector import HybridSecretDetector
 from product_value_system.security.owasp_complete import OWASPCompleteController
@@ -247,6 +247,15 @@ class OutcomeTrackerIntegrationCheck(BaseHealthCheck):
 
     async def check(self) -> HealthCheckResult:
         """Register a transient recommendation and verify 100% checkpoint tracking."""
+        try:
+            from product_value_system.outcomes import OutcomeTrackerService
+        except ImportError as exc:
+            return self._create_result(
+                status=HealthCheckStatus.WARNING,
+                message=f"OutcomeTrackerService skipped (optional analytics dep missing: {exc})",
+                remediation_hint="Install analytics extra: pip install -e '.[eval]'",
+                documentation_link="docs/troubleshooting/runbooks/outcome_attribution_warnings.md",
+            )
         tracker = OutcomeTrackerService()
         tracker.register_recommendation("diag-rec-1", "value_chain_strategy", "diag-prod")
         cov = tracker.get_tracking_coverage()
