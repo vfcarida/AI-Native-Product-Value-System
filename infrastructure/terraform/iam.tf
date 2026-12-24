@@ -257,8 +257,8 @@ data "aws_iam_policy_document" "github_oidc_assume" {
 resource "aws_iam_role" "github_oidc_deploy" {
   count = var.github_repository != "" ? 1 : 0
 
-  name               = "${local.name_prefix}-gha-ecs-deploy"
-  assume_role_policy = data.aws_iam_policy_document.github_oidc_assume[0].json
+  name                 = "${local.name_prefix}-gha-ecs-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_oidc_assume[0].json
   max_session_duration = 3600
 
   tags = {

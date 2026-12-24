@@ -30,7 +30,7 @@ env:
 
 jobs:
   rds-snapshot:
-    name: Create & Prune RDS Snapshot (${{ env.TARGET_ENV }})
+    name: Create & Prune RDS Snapshot (${{ inputs.environment || 'prod' }})
     runs-on: ubuntu-latest
     permissions:
       contents: read

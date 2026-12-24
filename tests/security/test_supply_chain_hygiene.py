@@ -43,16 +43,49 @@ def test_all_github_actions_are_sha_pinned_and_top_level_read_only() -> None:
 
 
 def test_workflows_have_no_illegal_github_expressions() -> None:
-    """Reject illegal `secrets.*` inside `if:` and double-quoted literals inside `${{ ... }}`."""
+    """Reject illegal `secrets.*` in `if:`, double quotes in `${{ }}`, dup keys & job `env.*`."""
+
+    class _DupKeyLoader(yaml.SafeLoader):
+        pass
+
+    def _construct_no_dup(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict[object, object]:
+        mapping: dict[object, object] = {}
+        for k_node, v_node in node.value:
+            key = loader.construct_object(k_node, deep=False)
+            if key in mapping:
+                raise ValueError(f"duplicate YAML key {key!r} at line {k_node.start_mark.line + 1}")
+            mapping[key] = loader.construct_object(v_node, deep=False)
+        return mapping
+
+    _DupKeyLoader.add_constructor(
+        yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_no_dup
+    )
+
     bad_exprs: list[str] = []
     for wf in sorted(WORKFLOWS_DIR.glob("*.yml")):
-        for lineno, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), start=1):
+        raw = wf.read_text(encoding="utf-8")
+        try:
+            doc = yaml.load(raw, Loader=_DupKeyLoader) or {}  # noqa: S506
+        except ValueError as exc:
+            bad_exprs.append(f"{wf.name}: {exc}")
+            continue
+        for lineno, line in enumerate(raw.splitlines(), start=1):
             if re.search(r"\bif:\s*.*secrets\.", line):
                 bad_exprs.append(f"{wf.name}:{lineno}: secrets in if condition")
             for expr in re.findall(r"\$\{\{(.*?)\}\}", line):
                 if '"' in expr:
                     bad_exprs.append(f"{wf.name}:{lineno}: double-quoted literal in expression")
-    assert bad_exprs == [], f"Illegal GitHub Actions expressions found: {bad_exprs}"
+        for jname, job in (doc.get("jobs") or {}).items():
+            if not isinstance(job, dict):
+                continue
+            j_display = str(job.get("name") or "")
+            if "env." in j_display:
+                bad_exprs.append(f"{wf.name}:{jname}: env.* not valid in job name")
+            env_cfg = job.get("environment")
+            env_name = env_cfg.get("name", "") if isinstance(env_cfg, dict) else str(env_cfg or "")
+            if "env." in str(env_name):
+                bad_exprs.append(f"{wf.name}:{jname}: env.* not valid in job environment")
+    assert bad_exprs == [], f"Illegal GitHub Actions syntax/expressions found: {bad_exprs}"
 
 
 def test_workflows_have_no_curl_pipes_or_raw_input_shell_injections() -> None:

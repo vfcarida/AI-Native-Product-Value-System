@@ -58,6 +58,8 @@ jobs:
 
       - name: Install dependencies (security & governance extras)
         run: pip install -e ".[dev,experiments,discovery]"
+
+      - name: Run pvs doctor (16 YAML configs, Cedar policies, JSON schemas)
         run: python -W error -m product_value_system doctor --repo-root .
 
       - name: Verify Cedar / Python policy sync (100% parity)
@@ -127,7 +129,8 @@ jobs:
         run: |
           python scripts/generate-lockfile.py --check
           pip install --no-cache-dir pip-audit
-          pip-audit -r requirements.lock --strict
+          # CVE-2026-137940: unfixed upstream in pillow 13.0.0 (transitive via matplotlib); PVS never uses PIL.ImageMath
+          pip-audit -r requirements.lock --strict --ignore-vuln CVE-2026-137940
 
   test:
     name: Full Non-Live Test Suite & Coverage

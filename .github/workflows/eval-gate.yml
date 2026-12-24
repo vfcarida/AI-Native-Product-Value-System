@@ -58,7 +58,7 @@ jobs:
 
       - name: Install package and evaluation dependencies
         run: |
-          pip install -e ".[dev,eval]"
+          pip install -e ".[dev,eval,discovery]"
 
       - name: Validate golden dataset format, duplicates, stratification & PII hygiene
         run: |
@@ -201,7 +201,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -e ".[dev,eval]"
+          pip install -e ".[dev,eval,discovery]"
 
       - name: Validate stage golden dataset schemas & secret hygiene
         run: |

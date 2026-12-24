@@ -5,6 +5,7 @@ __pycache__/
 *.so
 .Python
 build/
+!golden_datasets/build/
 develop-eggs/
 dist/
 downloads/
@@ -69,6 +70,7 @@ ENV/
 /runs/
 .cache/
 docs/_build/
+!golden_datasets/build/
 docs/api/generated/
 *.db
 *.sqlite

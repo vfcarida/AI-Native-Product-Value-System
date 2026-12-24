@@ -11,7 +11,6 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 from scipy.stats import entropy, ks_2samp
-from sklearn.ensemble import IsolationForest
 
 logger = logging.getLogger(__name__)
 
@@ -283,16 +282,23 @@ class DataPoisonDetector:
         if float(np.max(features.std(axis=0))) < 1e-8:
             return []
 
-        clf = IsolationForest(
-            contamination=self.outlier_threshold,
-            random_state=self.random_state,
-        )
-        preds = clf.fit_predict(features)
         # Robust median/MAD scaling avoids outlier masking when clusters of spikes appear
         med = np.median(features, axis=0)
         mad = np.median(np.abs(features - med), axis=0)
         scale = np.where(mad > 1e-6, 1.4826 * mad, np.maximum(features.std(axis=0), 1.0))
         robust_z = np.abs((features - med) / scale)
+
+        try:
+            from sklearn.ensemble import IsolationForest
+
+            clf = IsolationForest(
+                contamination=self.outlier_threshold,
+                random_state=self.random_state,
+            )
+            preds = clf.fit_predict(features)
+        except ImportError:
+            return [int(i) for i in range(n) if float(robust_z[i].max()) > 3.5]
+
         return [
             int(i)
             for i, pred in enumerate(preds)

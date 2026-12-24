@@ -2,11 +2,10 @@
 Outcome Tracker linking deployed hypotheses to post-launch production measurements (EVO-010).
 """
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
-
-from scipy import stats
 
 from product_value_system.learning.analytics_adapter import (
     AnalyticsAdapter,
@@ -296,7 +295,12 @@ class OutcomeTracker:
             p_value = 0.0 if current != baseline else 1.0
         else:
             t_stat = (current - baseline) / se
-            p_value = float(2.0 * (1.0 - stats.t.cdf(abs(t_stat), df)))
+            try:
+                from scipy import stats as scipy_stats
+
+                p_value = float(2.0 * (1.0 - scipy_stats.t.cdf(abs(t_stat), df)))
+            except ImportError:
+                p_value = float(math.erfc(abs(t_stat) / math.sqrt(2.0)))
 
         if p_value > 0.05:
             return "NOT_ACHIEVED", p_value

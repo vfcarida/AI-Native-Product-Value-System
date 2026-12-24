@@ -98,7 +98,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy-canary:
-    name: Canary Rollout & Flagger Analysis (${{ env.TARGET_NAMESPACE }})
+    name: Canary Rollout & Flagger Analysis (${{ inputs.namespace || 'production' }})
     needs: [build-and-push]
     if: >-
       always() &&
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
-      name: ${{ env.TARGET_NAMESPACE }}
+      name: ${{ inputs.namespace || 'production' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1

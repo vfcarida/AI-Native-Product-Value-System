@@ -457,3 +457,93 @@ def test_camel_capability_guard_breaks_lethal_trifecta() -> None:
         hitl_approver="sec-carol",
     )
     assert approved.allowed is True
+    assert approved.sink == ExternalWriteSink.GITHUB_PR_DISPATCH
+    assert approved.provenance == ProvenanceLevel.UNTRUSTED_EXTERNAL
+    assert (
+        approved.reason
+        == "Tainted sink 'github_pr_dispatch' cleared by independent HITL approver"
+    )
+
+    # Exact enum contracts, trusted decision details, and source label formatting
+    assert ProvenanceLevel.TRUSTED_USER.value == "trusted_user"
+    assert ProvenanceLevel.TRUSTED_SYSTEM.value == "trusted_system"
+    assert ProvenanceLevel.UNTRUSTED_EXTERNAL.value == "untrusted_external"
+    assert ExternalWriteSink.WEBHOOK_DISPATCH.value == "webhook_dispatch"
+    assert ExternalWriteSink.GITHUB_PR_DISPATCH.value == "github_pr_dispatch"
+    assert ExternalWriteSink.FLAGGER_ROLLBACK.value == "flagger_rollback"
+    assert ExternalWriteSink.CHATOPS_NOTIFY.value == "chatops_notify"
+    assert ExternalWriteSink.WORKSPACE_WRITE.value == "workspace_write"
+
+    assert trusted_ctx.is_tainted is False
+    trusted_dec = guard.authorize_sink(trusted_ctx, ExternalWriteSink.WORKSPACE_WRITE)
+    assert trusted_dec.allowed is True
+    assert trusted_dec.sink == ExternalWriteSink.WORKSPACE_WRITE
+    assert trusted_dec.provenance == ProvenanceLevel.TRUSTED_USER
+    assert trusted_dec.reason == "Trusted provenance permitted for sink execution"
+
+    # mark_tainted without detail preserves bare source; preserves session/initiator; truncates >3
+    t1 = trusted_ctx.mark_tainted(source="src1")
+    assert t1.session_id == "s-1"
+    assert t1.initiator == "dev-alice"
+    assert t1.provenance == ProvenanceLevel.UNTRUSTED_EXTERNAL
+    assert t1.tainted_sources == ("src1",)
+    t4 = (
+        t1.mark_tainted(source="src2", detail="d2")
+        .mark_tainted(source="src3")
+        .mark_tainted(source="src4")
+    )
+    assert t4.tainted_sources == ("src1", "src2:d2", "src3", "src4")
+    blocked_many = guard.authorize_sink(t4, ExternalWriteSink.FLAGGER_ROLLBACK)
+    assert blocked_many.allowed is False
+    assert blocked_many.sink == ExternalWriteSink.FLAGGER_ROLLBACK
+    assert blocked_many.provenance == ProvenanceLevel.UNTRUSTED_EXTERNAL
+    assert blocked_many.reason == (
+        "Blocked tainted session (src1, src2:d2, src3) from invoking external write sink "
+        "'flagger_rollback' without explicit HITL approval"
+    )
+
+    # Tainted purely via provenance (empty tainted_sources) uses fallback label
+    empty_taint = TaintContext(
+        session_id="s-2",
+        initiator="  Dev-Alice  ",
+        provenance=ProvenanceLevel.UNTRUSTED_EXTERNAL,
+    )
+    assert empty_taint.is_tainted is True
+    blocked_empty = guard.authorize_sink(empty_taint, ExternalWriteSink.CHATOPS_NOTIFY)
+    assert blocked_empty.reason == (
+        "Blocked tainted session (untrusted_external) from invoking external write sink "
+        "'chatops_notify' without explicit HITL approval"
+    )
+
+    # Tainted purely via non-empty tainted_sources with TRUSTED_SYSTEM provenance
+    src_only_taint = TaintContext(
+        session_id="s-3",
+        initiator="sys-bot",
+        provenance=ProvenanceLevel.TRUSTED_SYSTEM,
+        tainted_sources=("ext",),
+    )
+    assert src_only_taint.is_tainted is True
+
+    # Whitespace/case-normalized self-approval and empty/whitespace anonymous approver -> DENIED
+    norm_self = guard.authorize_sink(
+        empty_taint,
+        ExternalWriteSink.WEBHOOK_DISPATCH,
+        hitl_approved=True,
+        hitl_approver=" dev-alice ",
+    )
+    assert norm_self.allowed is False
+    assert norm_self.sink == ExternalWriteSink.WEBHOOK_DISPATCH
+    assert norm_self.provenance == ProvenanceLevel.UNTRUSTED_EXTERNAL
+    assert norm_self.reason == (
+        "Blocked tainted sink 'webhook_dispatch': self-approval or anonymous HITL "
+        "cannot clear UNTRUSTED_EXTERNAL provenance"
+    )
+
+    anon_hitl = guard.authorize_sink(
+        tainted_ctx,
+        ExternalWriteSink.WEBHOOK_DISPATCH,
+        hitl_approved=True,
+        hitl_approver="   ",
+    )
+    assert anon_hitl.allowed is False
+    assert anon_hitl.reason == norm_self.reason

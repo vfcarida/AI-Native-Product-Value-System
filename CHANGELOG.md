@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.2] - 2026-12-24
+
+### Fixed
+
+- **GitHub Actions Workflow Startup & Action Resolution (`.github/workflows/`)**:
+  - Restored missing step name in `ci.yml` (`Run pvs doctor`), eliminating duplicate `run:` YAML key.
+  - Replaced invalid job-level `env.*` expressions inside `name:` / `environment:` / job `env:` across `backup.yml`, `deploy.yml`, and `progressive-deploy.yml` with `inputs.*` expressions, and added duplicate-key & job-level `env.*` invariants to `tests/security/test_supply_chain_hygiene.py`.
+  - Granted `contents: write` on `deploy-hardened.yml`'s `security-gate` caller job to satisfy `security-scan.yml`'s `sbom-generation` permission contract.
+  - Upgraded `aquasecurity/trivy-action` across `security-scan.yml` and `deploy.yml` from `v0.28.0` (broken upstream `setup-trivy@v0.2.1`) to SHA-pinned `v0.36.0`.
+  - Removed empty-cache `cache: pip` from `contract-tests.yml`'s `can-i-deploy` job (`--no-cache-dir`), added `discovery` extra to `docs.yml` & `eval-gate.yml`, and ignored unfixed upstream `CVE-2026-137940` (`pillow 13.0.0`, transitive via optional `matplotlib`, unused `PIL.ImageMath`) in `pip-audit`.
+- **Slim Imports, Golden Dataset Tracking, Terraform Formatting & Mutation Testing (`src/`, `tests/`, `.gitignore`, `.secretignore`, `infrastructure/terraform/`)**:
+  - Made `scipy.stats` lazy with stdlib `math.erfc` fallback in `learning/outcome_tracker.py` and `sklearn.ensemble.IsolationForest` lazy with robust-z fallback in `security/data_poisoning/poison_detector.py`.
+  - Added `!golden_datasets/build/` to `.gitignore` so `golden_datasets/build/dataset_v1.jsonl` is tracked alongside the other 4 stage datasets, and exempted Terraform provider hash lockfiles (`.terraform.lock.hcl`) in `.secretignore`.
+  - Formatted `infrastructure/terraform/cloudwatch.tf` and `infrastructure/terraform/iam.tf` with canonical `terraform 1.9.8 fmt`.
+  - Expanded `CapabilityGuard` assertions in `tests/security/test_task02_least_agency_and_taint.py` to kill surviving mutants (`>=75%` mutation gate).
+
 ## [7.0.1] - 2026-12-24
 
 ### Fixed

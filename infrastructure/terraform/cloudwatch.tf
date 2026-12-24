@@ -51,9 +51,9 @@ resource "aws_sns_topic" "alerts" {
 
 data "aws_iam_policy_document" "sns_alerts" {
   statement {
-    sid     = "AllowMonitoringServicesToPublish"
-    effect  = "Allow"
-    actions = ["SNS:Publish"]
+    sid       = "AllowMonitoringServicesToPublish"
+    effect    = "Allow"
+    actions   = ["SNS:Publish"]
     resources = [aws_sns_topic.alerts.arn]
 
     principals {
