@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from product_value_system.evaluation.skill_eval import SkillTaskEvaluator
+from product_value_system.fabric.skill_eval import SkillTaskEvaluator
 from product_value_system.fabric.skill_registry import SkillTileRecord, compute_tile_sha256
 
 VALID_PROPOSAL_KINDS: frozenset[str] = frozenset(

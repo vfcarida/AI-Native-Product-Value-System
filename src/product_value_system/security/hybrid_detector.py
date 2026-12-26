@@ -510,6 +510,48 @@ class HybridSecretDetector:
         "BEARER_TOKEN": ("bearer",),
     }
 
+    _PASSWORD_PLACEHOLDERS: frozenset[str] = frozenset(
+        {
+            "password",
+            "passwd",
+            "secret",
+            "changeme",
+            "placeholder",
+            "example",
+            "dummy",
+            "none",
+            "null",
+            "true",
+            "false",
+            "empty",
+            "your_password",
+            "your_password_here",
+            "test_password",
+        }
+    )
+
+    @classmethod
+    def _is_non_secret_password_match(cls, snippet: str) -> bool:
+        """Return True when a PASSWORD regex match is a code expression or placeholder."""
+        sep_match = re.search(r"[:=]\s*", snippet)
+        if not sep_match:
+            return False
+        raw_val = snippet[sep_match.end() :].strip()
+        is_quoted = (
+            len(raw_val) >= 2 and raw_val[0] in {"'", '"'} and raw_val[-1] == raw_val[0]
+        )
+        unquoted = raw_val[1:-1].strip() if is_quoted else raw_val.strip("`")
+        if unquoted.lower() in cls._PASSWORD_PLACEHOLDERS:
+            return True
+        if not is_quoted and (
+            "(" in raw_val
+            or ")" in raw_val
+            or ".get" in raw_val
+            or raw_val.startswith(("self.", "cfg.", "config.", "os.", "settings.", "args."))
+        ):
+            return True
+        return False
+
     def _detect_regex(self, text: str) -> list[SecretFinding]:
         """Fast regex scan catching well-known provider keys, tokens, passwords, and cards."""
         findings: list[SecretFinding] = []
@@ -526,13 +568,16 @@ class HybridSecretDetector:
                 if not has_digits:
                     continue
             for match in compiled.finditer(text):
+                snippet = match.group(0)
+                if entity_type == "PASSWORD" and self._is_non_secret_password_match(snippet):
+                    continue
                 findings.append(
                     SecretFinding(
                         type=entity_type,
                         start=match.start(),
                         end=match.end(),
                         confidence=0.82,
-                        snippet=match.group(0),
+                        snippet=snippet,
                         detection_method="regex",
                     )
                 )

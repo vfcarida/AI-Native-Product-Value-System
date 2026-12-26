@@ -144,6 +144,7 @@ class ProductionSettings:
     api_keys: dict[str, TenantContext] = field(default_factory=dict)
     audit_principals: dict[str, AuditPrincipal] = field(default_factory=dict)
     oidc_group_map: dict[str, dict[str, str]] = field(default_factory=dict)
+    oidc_default_squad: str = ""
     gdpr_export_dir: Path = field(
         default_factory=lambda: Path(tempfile.gettempdir()) / "pvs-gdpr-exports"
     )
@@ -276,6 +277,7 @@ class ProductionSettings:
             api_keys=api_keys,
             audit_principals=audit_principals,
             oidc_group_map=oidc_group_map,
+            oidc_default_squad=environ.get("PVS_OIDC_DEFAULT_SQUAD", "").strip(),
         )
 
 
@@ -1354,7 +1356,10 @@ def _resolve_ports_and_edition(
         jwks_url=cfg.jwks_url,
         jwks_resolver=jwks_resolver,
         jwks_cache_ttl_seconds=cfg.jwks_cache_ttl_seconds,
-        oidc_group_mapping=OIDCGroupMappingConfig(group_map=cfg.oidc_group_map),
+        oidc_group_mapping=OIDCGroupMappingConfig(
+            group_map=cfg.oidc_group_map,
+            default_squad=cfg.oidc_default_squad,
+        ),
         allow_anonymous_dev=cfg.allow_anonymous_dev,
     )
     return authenticator, active_policy, resolved_audit, active_edition

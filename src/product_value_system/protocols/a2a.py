@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 
 from product_value_system.__version__ import __version__
+from product_value_system.core.agent_catalog import DEFAULT_SPECIALIST_AGENTS
 from product_value_system.persistence.run_store import (
     ApprovalRecord,
     DurableRunRecord,
@@ -208,93 +209,21 @@ class A2ATask:
         }
 
 
-_DEFAULT_SPECIALIST_SPECS: tuple[dict[str, Any], ...] = (
+_DEFAULT_SPECIALIST_SPECS: tuple[dict[str, Any], ...] = tuple(
     {
-        "name": "discovery-agent",
-        "description": "Synthesizes product problems, customer evidence, and opportunity maps.",
-        "skills": (
+        "name": spec.name,
+        "description": spec.description,
+        "skills": tuple(
             AgentSkill(
-                id="problem-discovery",
-                name="Problem Discovery & Evidence Synthesis",
-                description=(
-                    "Analyze business problems and synthesize structured opportunity trees."
-                ),
-                tags=("pdlc", "discovery", "evidence"),
-            ),
+                id=sk.id,
+                name=sk.name,
+                description=sk.description,
+                tags=sk.tags,
+            )
+            for sk in spec.skills
         ),
-    },
-    {
-        "name": "specification-agent",
-        "description": "Authors executable YAML/JSON specifications with acceptance criteria.",
-        "skills": (
-            AgentSkill(
-                id="executable-spec",
-                name="Executable Specification Authoring",
-                description="Generate contract-validated specifications and acceptance tests.",
-                tags=("sdd", "specification", "contracts"),
-            ),
-        ),
-    },
-    {
-        "name": "architecture-review-agent",
-        "description": "Reviews system architecture, boundaries, and ADR compliance.",
-        "skills": (
-            AgentSkill(
-                id="architecture-review",
-                name="Architecture & ADR Review",
-                description="Evaluate technical designs against ADRs and coupling invariants.",
-                tags=("architecture", "review", "adr"),
-            ),
-        ),
-    },
-    {
-        "name": "security-review-agent",
-        "description": "Performs OWASP, Cedar policy, and secret-hygiene security reviews.",
-        "skills": (
-            AgentSkill(
-                id="security-review",
-                name="Security & Policy Review",
-                description="Inspect designs and artifacts for OWASP and policy violations.",
-                tags=("security", "owasp", "cedar"),
-            ),
-        ),
-    },
-    {
-        "name": "build-agent",
-        "description": "Iteratively builds, tests in sandbox, and repairs code with unified diffs.",
-        "skills": (
-            AgentSkill(
-                id="react-sandbox-build",
-                name="Iterative ReAct Sandbox Implementation",
-                description="Generate code, execute pytest in sandbox, and iterate until passing.",
-                tags=("sdlc", "build", "sandbox", "tdd"),
-            ),
-        ),
-    },
-    {
-        "name": "brownfield-agent",
-        "description": "Analyzes legacy Git hotspots and generates Strangler Fig plans.",
-        "skills": (
-            AgentSkill(
-                id="brownfield-modernization",
-                name="Brownfield Hotspot & Strangler Fig Analysis",
-                description="Identify churn hotspots and safe strangler modernization boundaries.",
-                tags=("brownfield", "git", "strangler-fig"),
-            ),
-        ),
-    },
-    {
-        "name": "measurement-agent",
-        "description": "Measures post-release business outcomes, experiments, and drift.",
-        "skills": (
-            AgentSkill(
-                id="outcome-measurement",
-                name="Outcome & Experiment Measurement",
-                description="Track product outcomes and close the PDLC learning loop.",
-                tags=("measurement", "experiments", "outcomes"),
-            ),
-        ),
-    },
+    }
+    for spec in DEFAULT_SPECIALIST_AGENTS
 )
 
 

@@ -10,8 +10,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_PKG = REPO_ROOT / "src" / "product_value_system"
 
-# Tightened ratchet after cutting >= 5 bidirectional package cycles from baseline 17 in Task 07
-MAX_BIDIRECTIONAL_PACKAGE_CYCLES = 13
+# Tightened ratchet after cutting bidirectional package cycles from 17 -> 11 -> 5 (v7.2.0)
+MAX_BIDIRECTIONAL_PACKAGE_CYCLES = 5
 
 
 def _collect_internal_package_edges() -> dict[str, set[str]]:

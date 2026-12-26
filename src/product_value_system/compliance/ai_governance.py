@@ -22,8 +22,8 @@ from typing import Any
 
 from product_value_system.__version__ import __version__
 from product_value_system.compliance.audit_logger import AuditLogger
+from product_value_system.core.agent_catalog import DEFAULT_SPECIALIST_AGENTS
 from product_value_system.evaluation.prompt_registry import PromptRegistry
-from product_value_system.protocols.a2a import A2ARegistry
 from product_value_system.security.agentic_guardrails import RedTeamReport
 
 
@@ -236,11 +236,10 @@ class EnterpriseGovernancePackGenerator:
         }
 
     def _build_agent_risk_cards(self) -> list[AgentRiskCard]:
-        registry = A2ARegistry(version=self.platform_version)
         high_risk_agents = {"build-agent", "security-review-agent"}
         cards: list[AgentRiskCard] = []
 
-        for card in registry.list_agent_cards("https://pvs.internal"):
+        for card in DEFAULT_SPECIALIST_AGENTS:
             is_high = card.name in high_risk_agents
             cards.append(
                 AgentRiskCard(

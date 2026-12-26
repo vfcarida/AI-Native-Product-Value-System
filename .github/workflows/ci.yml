@@ -151,16 +151,16 @@ jobs:
       - name: Install dependencies (full non-live test extras)
         run: pip install -e ".[dev,devx,docs,experiments,discovery,eval,caching,routing,monitoring,brownfield,postgres,vault,feature-flags]"
 
-      - name: Run standard test suite with branch coverage (>= 75% repo-wide)
+      - name: Run standard test suite with branch coverage (>= 80% repo-wide)
         run: make test-coverage
 
-      - name: Enforce >= 85% coverage on critical security, auth, and policy modules
+      - name: Enforce >= 90% coverage on critical security, auth, and policy modules
         run: |
           pytest tests/security/ tests/policy/ tests/api/test_oauth21_jwks.py tests/api/test_control_plane_api.py tests/api/test_v3_0_1_production_hardening.py tests/unit/test_policy_engine.py -m "not integration_real" \
             --cov=product_value_system.api.auth \
             --cov=product_value_system.policy.engine \
             --cov=product_value_system.security.capability_guard \
-            --cov-branch --cov-fail-under=85 --cov-report=term-missing
+            --cov-branch --cov-fail-under=90 --cov-report=term-missing
 
   eval-gate:
     name: Golden Dataset Evaluation Gate (W2-01)

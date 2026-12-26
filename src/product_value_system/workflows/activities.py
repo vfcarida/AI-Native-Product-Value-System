@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from product_value_system.api.worker import DurableRunWorker, RunEventBus, StageExecutor
 from product_value_system.finops.distributed_budget import (
     DistributedFinOpsBudget,
     SquadBudgetExceededError,
@@ -25,6 +24,7 @@ from product_value_system.persistence.run_store import (
     DurableRunStore,
     new_approval_id,
 )
+from product_value_system.workflows.worker import DurableRunWorker, RunEventBus, StageExecutor
 
 logger = logging.getLogger(__name__)
 

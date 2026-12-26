@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from product_value_system.adapters.model_adapter import (
+from product_value_system.core.model_types import (
     Message,
     ModelAdapter,
     ModelError,

@@ -13,16 +13,16 @@ from typing import Any
 import docker
 from docker.errors import DockerException, ImageNotFound
 
+from product_value_system.runtime.network_filter import (
+    NetworkFilter,
+    NetworkFilterStatus,
+)
 from product_value_system.runtime.sandbox import (
     ExecutionResult,
     Sandbox,
     SandboxConfig,
     SandboxError,
     SandboxStatus,
-)
-from product_value_system.sandbox.network_filter import (
-    NetworkFilter,
-    NetworkFilterStatus,
 )
 
 logger = logging.getLogger(__name__)

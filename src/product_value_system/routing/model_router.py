@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from product_value_system.adapters.model_adapter import Message
+from product_value_system.core.model_types import Message
 from product_value_system.routing.bandit_router import ContextualBanditRouter
 from product_value_system.routing.complexity_classifier import (
     ComplexityClassifier,

@@ -16,14 +16,6 @@ from typing import Any
 
 import yaml
 
-from product_value_system.adapters.model_adapter import (
-    Message,
-    ModelResponse,
-    Role,
-    Tool,
-    ToolCall,
-    Usage,
-)
 from product_value_system.caching.cache_backends import (
     CacheBackend,
     CachedResponse,
@@ -35,6 +27,14 @@ from product_value_system.caching.cache_backends import (
 from product_value_system.caching.similarity_matcher import (
     EmbeddingFunc,
     SimilarityMatcher,
+)
+from product_value_system.core.model_types import (
+    Message,
+    ModelResponse,
+    Role,
+    Tool,
+    ToolCall,
+    Usage,
 )
 
 

@@ -9,9 +9,9 @@ from __future__ import annotations
 import logging
 from typing import Any, Protocol, runtime_checkable
 
-from product_value_system.api.worker import DurableRunWorker, RunJobQueue
 from product_value_system.persistence.run_store import DurableRunRecord
 from product_value_system.workflows.value_stream_workflow import ValueStreamWorkflowInput
+from product_value_system.workflows.worker import DurableRunWorker, RunJobQueue
 
 logger = logging.getLogger(__name__)
 

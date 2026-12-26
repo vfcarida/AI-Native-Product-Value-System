@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-26
+
+### Added
+
+- **Live Staging Stack Verification Harness & Standalone Observability Configs**:
+  - Added standalone staging configs `deploy/otel-collector-staging.yaml` (OTLP gRPC `:4317`, HTTP `:4318`, Prometheus `:8889`, health check `:13133`) and `config/prometheus/prometheus-staging.yml` (scraping `pvs-api:8000`, `otel-collector:8889`, and `prometheus:9090`).
+  - Added end-to-end live staging verifier `scripts/verify-staging-stack.py` and contract suite `tests/operations/test_staging_stack.py` validating PostgreSQL 16 + Alembic `51/51 FORCE RLS`, Dex OIDC PKCE + Zero-Token AEAD BFF, live OTel/Prometheus/Grafana provisioning, ChatOps HMAC signature enforcement, AES-256-GCM DR backup/tamper/restore drill, and `ModelGateway` inference readiness.
+- **Reference Enterprise Open-Core Plugin (`src/product_value_system/plugins/`)**:
+  - Added `EnterpriseSignedHeaderAuthAdapter` (`AuthPort` with HMAC-SHA256 assertion verification and IdP group-to-tenant/role mapping), `EnterprisePolicyAdapter` (`PolicyPort` wrapping Cedar with tenant quarantine & action deny overrides), `EnterpriseHashChainedAuditAdapter` (`AuditPort` with tamper-evident SHA-256 hash chaining + SIEM sink), and `EnterprisePluginBundle` (`build_enterprise_reference_bundle`) with end-to-end `create_production_app` integration tests (`tests/architecture/test_enterprise_reference_plugin.py`).
+- **OpenAPI Generated Typed Web Contract & Spec Studio Modularization (`OPP-09`)**:
+  - Generated `web/src/lib/api/openapi.generated.ts` from `web/openapi.json` via `openapi-typescript` and added `web/src/lib/api/typed-contract.ts` (`ApiPaths`, `ApiJsonResponse`, `ApiJsonRequestBody`, `typedProxyGet`, `typedProxyPost`, `CORE_CONTRACT_PATHS`) with contract tests (`web/src/__tests__/openapi-contract-types.test.ts`).
+  - Modularized `web/src/app/specs/page.tsx` by extracting `SpecHelpers.ts`, `FourAgentReviewPanel.tsx`, and `SpecInterviewAndEvalPanels.tsx` into `web/src/components/specs/`.
+- **Google ML Test Score Invariant Suite (`OPP-10`)**:
+  - Added `tests/ml/test_ml_test_score.py` verifying fixed-seed determinism, Thompson Sampling optimal-arm convergence & low regret, atomic state persistence & corrupt-JSON fallback, UCB1 reward monotonicity & `<10ms` p95 serving latency SLA, DBSCAN `ThemeClusterer` permutation invariance, and `CausalAttributionModel` DiD/PSM synthetic effect recovery.
+
+### Changed
+
+- **Architectural Cycle Reduction (`11 -> 5` Bidirectional Package Cycles)**:
+  - Extracted pure model protocol & data types into `src/product_value_system/core/model_types.py` (breaking `adapters <-> caching` and `adapters <-> routing`) and canonical specialist agent descriptors into `src/product_value_system/core/agent_catalog.py` (breaking `compliance <-> protocols`).
+  - Relocated canonical implementations of `skill_eval.py` (`fabric/`), `worker.py` (`workflows/`), and `iptables_manager.py` + `network_filter.py` (`runtime/`) with 100% backwards-compatible `sys.modules` module-alias facades (breaking `evaluation <-> fabric`, `api <-> workflows`, and `runtime <-> sandbox`), tightening `MAX_BIDIRECTIONAL_PACKAGE_CYCLES = 5` in `tests/architecture/test_import_boundaries.py`.
+- **Hardened Staging Compose & Fail-Closed OIDC Default Squad (`docker-compose.yml`, `Dockerfile`, `app_factory.py`)**:
+  - Wired `PVS_OIDC_DEFAULT_SQUAD` (default empty / fail-closed) into `OIDCGroupMappingConfig`, switched `pvs-api` OTLP export to gRPC (`http://otel-collector:4317`, `OTEL_EXPORTER_OTLP_INSECURE=true`), mounted Grafana datasource/dashboard provisioning, added `pvs-worker` process healthcheck, and included `LICENSE` in `Dockerfile` for clean PEP 639 wheel builds.
+- **Raised CI Branch Coverage Floors (`.github/workflows/ci.yml`, `Makefile`)**:
+  - Raised repo-wide branch coverage gate from `75%` to `80%` (observed `87.4%`) and critical security/auth/policy branch coverage gate from `85%` to `90%` (observed `95.5%`).
+- **Web Portal Dependencies Zero-Vulnerability Upgrade (`web/package.json`, `web/package-lock.json`)**:
+  - Upgraded `vitest` (`^5.1.2`), `jsdom` (`^31.3.0`), `vite` (`^7.0.0`), `@vitejs/plugin-react` (`^5.1.0`), and scoped `minimatch` overrides (`3.1.5` / `5.1.9` / `11.0.27`), resolving all 6 open Dependabot alerts (`npm audit`: `0 vulnerabilities`).
+
+### Fixed
+
+- **Regex-Only Secret Scanner Password False Positives (`src/product_value_system/security/hybrid_detector.py`)**:
+  - Filtered non-secret code expressions (`password=password`, `self.password = password`, `cfg.get("password")`) and known placeholders in `_detect_regex`, eliminating all 5 pre-existing `--regex-only` false positives in `src/product_value_system/caching/` while preserving full detection of real credentials.
+
 ## [7.1.1] - 2026-12-26
 
 ### Fixed

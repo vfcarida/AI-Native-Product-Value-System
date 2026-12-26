@@ -42,6 +42,9 @@ services:
     profiles: ["oidc", "staging"]
     ports:
       - "5556:5556"
+    environment:
+      DEX_CLIENT_SECRET: ${DEX_CLIENT_SECRET:-}
+      DEX_USER_HASH: ${DEX_USER_HASH:-}
     volumes:
       - ./deploy/oidc/dex-config.yaml:/etc/dex/config.docker.yaml:ro
     command: ["dex", "serve", "/etc/dex/config.docker.yaml"]
@@ -94,12 +97,16 @@ services:
       PVS_JWT_ISSUER: ${PVS_JWT_ISSUER:-}
       PVS_JWT_AUDIENCE: ${PVS_JWT_AUDIENCE:-}
       PVS_OIDC_GROUP_MAP_JSON: ${PVS_OIDC_GROUP_MAP_JSON:-}
+      PVS_OIDC_DEFAULT_SQUAD: ${PVS_OIDC_DEFAULT_SQUAD:-}
+      PVS_WEBHOOK_ALLOWED_HOSTS: ${PVS_WEBHOOK_ALLOWED_HOSTS:-}
       PVS_ACTION_WEBHOOK_SECRET: ${PVS_ACTION_WEBHOOK_SECRET:-}
       PVS_OCEAN_WEBHOOK_SECRET: ${PVS_OCEAN_WEBHOOK_SECRET:-}
+      PVS_CHATOPS_SECRET: ${PVS_CHATOPS_SECRET:-}
       PVS_PUBLIC_API_URL: ${PVS_PUBLIC_API_URL:-http://localhost:8000}
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:?Set PVS_AUDIT_SIGNING_KEY (or use docker-compose.dev.yml)}
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_INSECURE: ${OTEL_EXPORTER_OTLP_INSECURE:-true}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
       interval: 10s
@@ -125,7 +132,14 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       PVS_AUDIT_SIGNING_KEY: ${PVS_AUDIT_SIGNING_KEY:?Set PVS_AUDIT_SIGNING_KEY}
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_INSECURE: ${OTEL_EXPORTER_OTLP_INSECURE:-true}
     command: ["python", "-m", "product_value_system", "worker", "--engine", "local", "--executor", "orchestrated"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib, sys; sys.exit(0 if any('worker' in (p / 'cmdline').read_text(errors='ignore') for p in pathlib.Path('/proc').iterdir() if p.name.isdigit()) else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   pvs-web:
     build:
@@ -151,17 +165,20 @@ services:
     image: otel/opentelemetry-collector-contrib:0.114.0
     profiles: ["staging"]
     volumes:
-      - ./deploy/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - ./deploy/otel-collector-staging.yaml:/etc/otelcol-contrib/config.yaml:ro
     ports:
       - "4317:4317"
       - "4318:4318"
       - "8889:8889"
+      - "13133:13133"
 
   prometheus:
     image: prom/prometheus:v2.55.1
     profiles: ["staging"]
     volumes:
-      - ./config/prometheus:/etc/prometheus:ro
+      - ./config/prometheus/prometheus-staging.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/prometheus/recording_rules.yml:/etc/prometheus/recording_rules.yml:ro
+      - ./config/prometheus/alerting_rules.yml:/etc/prometheus/alerting_rules.yml:ro
     ports:
       - "9090:9090"
 
@@ -170,6 +187,9 @@ services:
     profiles: ["staging"]
     ports:
       - "3001:3000"
+    volumes:
+      - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
     environment:
       - GF_AUTH_ANONYMOUS_ENABLED=${GF_AUTH_ANONYMOUS_ENABLED:-false}
       - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}

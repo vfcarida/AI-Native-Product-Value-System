@@ -14,7 +14,7 @@ from typing import Any
 
 import jsonschema
 
-from product_value_system.adapters.model_adapter import ModelResponse
+from product_value_system.core.model_types import ModelResponse
 
 JudgeCallable = Callable[[str, dict[str, Any]], Awaitable[Any] | Any]
 

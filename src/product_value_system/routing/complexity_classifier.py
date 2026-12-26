@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from product_value_system.adapters.model_adapter import Message
+from product_value_system.core.model_types import Message
 
 logger = logging.getLogger(__name__)
 

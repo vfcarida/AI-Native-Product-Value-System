@@ -1,6 +1,6 @@
 {
   "name": "@pvs/web-portal",
-  "version": "7.1.1",
+  "version": "7.2.0",
   "private": true,
   "engines": {
     "node": ">=24.0.0"
@@ -37,16 +37,22 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.4",
-    "@vitejs/plugin-react": "^4.4.1",
+    "@vitejs/plugin-react": "^5.1.0",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.5.31",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "openapi-typescript": "^7.8.0",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.4"
+    "vite": "^7.0.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
-    "postcss": "^8.5.35"
+    "postcss": "^8.5.35",
+    "minimatch@^3.0.0": "^3.1.5",
+    "minimatch@^3.1.0": "^3.1.5",
+    "minimatch@^5.0.0": "^5.1.9",
+    "minimatch@^9.0.0": "^11.0.27",
+    "minimatch@^10.0.0": "^11.0.27"
   }
 }
