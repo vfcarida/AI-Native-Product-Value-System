@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.protocols.a2a &mdash; AI-Native Product Value System v7.1.1</title>
+  <title>product_value_system.protocols.a2a &mdash; AI-Native Product Value System v7.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=3a48702f"></script>
+      <script src="../../../_static/documentation_options.js?v=0c4f2add"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -531,6 +531,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.__version__</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.core.agent_catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_SPECIALIST_AGENTS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.persistence.run_store</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ApprovalRecord</span><span class="p">,</span>
     <span class="n">DurableRunRecord</span><span class="p">,</span>
@@ -719,93 +720,21 @@
         <span class="p">}</span>
 
 
-<span class="n">_DEFAULT_SPECIALIST_SPECS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+<span class="n">_DEFAULT_SPECIALIST_SPECS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
     <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"discovery-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Synthesizes product problems, customer evidence, and opportunity maps."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="s2">"description"</span><span class="p">:</span> <span class="n">spec</span><span class="o">.</span><span class="n">description</span><span class="p">,</span>
+        <span class="s2">"skills"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"problem-discovery"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Problem Discovery &amp; Evidence Synthesis"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                    <span class="s2">"Analyze business problems and synthesize structured opportunity trees."</span>
-                <span class="p">),</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"pdlc"</span><span class="p">,</span> <span class="s2">"discovery"</span><span class="p">,</span> <span class="s2">"evidence"</span><span class="p">),</span>
-            <span class="p">),</span>
+                <span class="nb">id</span><span class="o">=</span><span class="n">sk</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">sk</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="n">sk</span><span class="o">.</span><span class="n">description</span><span class="p">,</span>
+                <span class="n">tags</span><span class="o">=</span><span class="n">sk</span><span class="o">.</span><span class="n">tags</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">sk</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">skills</span>
         <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"specification-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Authors executable YAML/JSON specifications with acceptance criteria."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"executable-spec"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Executable Specification Authoring"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Generate contract-validated specifications and acceptance tests."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"sdd"</span><span class="p">,</span> <span class="s2">"specification"</span><span class="p">,</span> <span class="s2">"contracts"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"architecture-review-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Reviews system architecture, boundaries, and ADR compliance."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"architecture-review"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Architecture &amp; ADR Review"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Evaluate technical designs against ADRs and coupling invariants."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">,</span> <span class="s2">"adr"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"security-review-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Performs OWASP, Cedar policy, and secret-hygiene security reviews."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"security-review"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Security &amp; Policy Review"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Inspect designs and artifacts for OWASP and policy violations."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"security"</span><span class="p">,</span> <span class="s2">"owasp"</span><span class="p">,</span> <span class="s2">"cedar"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"build-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Iteratively builds, tests in sandbox, and repairs code with unified diffs."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"react-sandbox-build"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Iterative ReAct Sandbox Implementation"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Generate code, execute pytest in sandbox, and iterate until passing."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"sdlc"</span><span class="p">,</span> <span class="s2">"build"</span><span class="p">,</span> <span class="s2">"sandbox"</span><span class="p">,</span> <span class="s2">"tdd"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"brownfield-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Analyzes legacy Git hotspots and generates Strangler Fig plans."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"brownfield-modernization"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Brownfield Hotspot &amp; Strangler Fig Analysis"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Identify churn hotspots and safe strangler modernization boundaries."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"brownfield"</span><span class="p">,</span> <span class="s2">"git"</span><span class="p">,</span> <span class="s2">"strangler-fig"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
-    <span class="p">{</span>
-        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"measurement-agent"</span><span class="p">,</span>
-        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Measures post-release business outcomes, experiments, and drift."</span><span class="p">,</span>
-        <span class="s2">"skills"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">AgentSkill</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="s2">"outcome-measurement"</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">"Outcome &amp; Experiment Measurement"</span><span class="p">,</span>
-                <span class="n">description</span><span class="o">=</span><span class="s2">"Track product outcomes and close the PDLC learning loop."</span><span class="p">,</span>
-                <span class="n">tags</span><span class="o">=</span><span class="p">(</span><span class="s2">"measurement"</span><span class="p">,</span> <span class="s2">"experiments"</span><span class="p">,</span> <span class="s2">"outcomes"</span><span class="p">),</span>
-            <span class="p">),</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">DEFAULT_SPECIALIST_AGENTS</span>
 <span class="p">)</span>
 
 

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.adapters.model_adapter &mdash; AI-Native Product Value System v7.1.1</title>
+  <title>product_value_system.core.model_types &mdash; AI-Native Product Value System v7.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=3a48702f"></script>
+      <script src="../../../_static/documentation_options.js?v=0c4f2add"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -499,7 +499,7 @@
   <ul class="wy-breadcrumbs">
       <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
           <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
-      <li class="breadcrumb-item active">product_value_system.adapters.model_adapter</li>
+      <li class="breadcrumb-item active">product_value_system.core.model_types</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -508,10 +508,10 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <h1>Source code for product_value_system.adapters.model_adapter</h1><div class="highlight"><pre>
+  <h1>Source code for product_value_system.core.model_types</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""</span>
 <span class="sd">Model adapter protocol, shared types, Structured Outputs helpers, and native</span>
-<span class="sd">Prompt Caching token accounting (EVO-P3-08).</span>
+<span class="sd">Prompt Caching token accounting (EVO-P3-08 / decoupled into ``core``).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -967,6 +967,29 @@
     <span class="n">payload</span> <span class="o">=</span> <span class="n">extract_json_payload</span><span class="p">(</span><span class="n">raw_text</span><span class="p">)</span>
     <span class="n">parsed_obj</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">schema</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">parsed_obj</span><span class="p">)</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"AuthenticationError"</span><span class="p">,</span>
+    <span class="s2">"LLMAdapterError"</span><span class="p">,</span>
+    <span class="s2">"Message"</span><span class="p">,</span>
+    <span class="s2">"ModelAdapter"</span><span class="p">,</span>
+    <span class="s2">"ModelChunk"</span><span class="p">,</span>
+    <span class="s2">"ModelError"</span><span class="p">,</span>
+    <span class="s2">"ModelResponse"</span><span class="p">,</span>
+    <span class="s2">"ModelUsage"</span><span class="p">,</span>
+    <span class="s2">"NetworkError"</span><span class="p">,</span>
+    <span class="s2">"RateLimitError"</span><span class="p">,</span>
+    <span class="s2">"Role"</span><span class="p">,</span>
+    <span class="s2">"StructuredOutputError"</span><span class="p">,</span>
+    <span class="s2">"TModel"</span><span class="p">,</span>
+    <span class="s2">"Tool"</span><span class="p">,</span>
+    <span class="s2">"ToolCall"</span><span class="p">,</span>
+    <span class="s2">"Usage"</span><span class="p">,</span>
+    <span class="s2">"extract_json_payload"</span><span class="p">,</span>
+    <span class="s2">"parse_structured_output"</span><span class="p">,</span>
+    <span class="s2">"schema_to_json_schema"</span><span class="p">,</span>
+<span class="p">]</span>
 </pre></div>
 
            </div>
