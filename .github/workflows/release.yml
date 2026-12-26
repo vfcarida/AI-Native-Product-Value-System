@@ -1,0 +1,375 @@
+name: Release Supply Chain (GHCR + Cosign + SLSA + PyPI)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, scan, and generate SBOMs without pushing to GHCR/PyPI or creating a release'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  python-package:
+    name: Build, Verify & Sign Python Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: pyproject.toml
+
+      - name: Verify tag matches canonical release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          python scripts/bump-version.py --check
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="$(python -c 'import tomllib, pathlib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"])')"
+          if [ "${TAG_VER}" != "${PKG_VER}" ]; then
+            echo "::error::Git tag version (${TAG_VER}) does not match pyproject.toml version (${PKG_VER})."
+            exit 1
+          fi
+          echo "Verified tag v${TAG_VER} matches canonical version ${PKG_VER}."
+
+      - name: Build sdist and wheel with PEP 639 verification
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build --outdir dist
+          twine check --strict dist/*
+
+      - name: Clean-venv wheel smoke test and Slim ASGI Boot check
+        run: |
+          python -m venv /tmp/pvs-wheel-smoke
+          /tmp/pvs-wheel-smoke/bin/pip install --no-cache-dir dist/*.whl
+          /tmp/pvs-wheel-smoke/bin/pvs --version
+          /tmp/pvs-wheel-smoke/bin/python -c "
+          import sys
+          import product_value_system
+          heavy = {'numpy', 'pandas', 'scipy', 'sklearn', 'spacy', 'presidio_analyzer'}
+          loaded = sorted(heavy.intersection(sys.modules))
+          assert not loaded, f'Slim ASGI Boot violated by wheel import: {loaded}'
+          print('Wheel smoke test & Slim Boot verified:', product_value_system.__version__)
+          "
+
+      - name: Install Cosign for keyless artifact signing
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Sign Python wheel and sdist with Cosign keyless OIDC
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p signatures
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            base="$(basename "${artifact}")"
+            cosign sign-blob --yes --bundle "signatures/${base}.sigstore.json" "${artifact}"
+          done
+
+      - name: Attest SLSA Build Provenance for Python distributions
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: 'dist/*'
+
+      - name: Upload Python distributions artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-python-dist
+          path: dist/*
+          retention-days: 14
+
+      - name: Upload Cosign Python signatures artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-python-signatures
+          path: signatures/*
+          retention-days: 14
+
+  container-release:
+    name: Build, Scan, Push & Sign (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: product-value-system
+            context: '.'
+            file: 'Dockerfile'
+            target: 'runtime'
+          - name: pvs-web
+            context: './web'
+            file: 'web/Dockerfile'
+            target: 'runner'
+          - name: pvs-sandbox-python
+            context: 'deploy/docker'
+            file: 'deploy/docker/Dockerfile.sandbox-python'
+            target: ''
+          - name: pvs-sandbox-typescript
+            context: 'deploy/docker'
+            file: 'deploy/docker/Dockerfile.sandbox-typescript'
+            target: ''
+          - name: pvs-agent-sandbox
+            context: 'docker/agent-sandbox'
+            file: 'docker/agent-sandbox/Dockerfile'
+            target: ''
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Compute lowercase GHCR repository reference
+        id: repo
+        env:
+          IMAGE_NAME: ${{ matrix.name }}
+        run: |
+          LOWER_OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_repo=ghcr.io/${LOWER_OWNER}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Extract OCI metadata and SemVer tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+        with:
+          images: ${{ steps.repo.outputs.image_repo }}
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.vendor=AI-Native Product Value System
+
+      - name: Build local image for pre-push Trivy gate and SBOM generation
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          load: true
+          push: false
+          provenance: false
+          tags: local-scan/${{ matrix.name }}:${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Blocking Trivy CVE gate (CRITICAL & HIGH must be 0)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: 'local-scan/${{ matrix.name }}:${{ github.sha }}'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          trivyignores: '.trivyignore'
+          exit-code: '1'
+
+      - name: Generate CycloneDX SBOM with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: 'local-scan/${{ matrix.name }}:${{ github.sha }}'
+          format: 'cyclonedx'
+          output: 'sbom-${{ matrix.name }}-cyclonedx.json'
+
+      - name: Generate SPDX SBOM with Syft
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          image: local-scan/${{ matrix.name }}:${{ github.sha }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.name }}-spdx.json
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Zero-CVE container image to GHCR
+        id: push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+
+      - name: Install Cosign for keyless container signing
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Sign pushed GHCR digest with Cosign keyless OIDC
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          IMAGE_REPO: ${{ steps.repo.outputs.image_repo }}
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.name }}
+        run: |
+          cosign sign --yes "${IMAGE_REPO}@${IMAGE_DIGEST}"
+          echo "${IMAGE_REPO}@${IMAGE_DIGEST}" > "digest-${IMAGE_NAME}.txt"
+
+      - name: Attest SLSA Build Provenance for pushed GHCR image
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ${{ steps.repo.outputs.image_repo }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Upload container SBOMs and digest artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-container-${{ matrix.name }}
+          path: |
+            sbom-${{ matrix.name }}-cyclonedx.json
+            sbom-${{ matrix.name }}-spdx.json
+            digest-${{ matrix.name }}.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-pypi:
+    name: Publish to PyPI via OIDC Trusted Publishing (Opt-In)
+    needs: [python-package]
+    if: startsWith(github.ref, 'refs/tags/v') && (vars.ENABLE_PYPI_PUBLISH == 'true' || vars.ENABLE_TESTPYPI_PUBLISH == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download verified Python distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-python-dist
+          path: dist
+
+      - name: Publish to PyPI (OIDC Trusted Publishing)
+        if: vars.ENABLE_PYPI_PUBLISH == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: dist
+          attestations: true
+          skip-existing: true
+
+      - name: Publish to TestPyPI (OIDC Trusted Publishing)
+        if: vars.ENABLE_PYPI_PUBLISH != 'true' && vars.ENABLE_TESTPYPI_PUBLISH == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: dist
+          repository-url: https://test.pypi.org/legacy/
+          attestations: true
+          skip-existing: true
+
+  github-release:
+    name: Assemble Signed Checksums & Publish GitHub Release
+    needs: [python-package, container-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Download all signed release artifacts and SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: 'release-*'
+          merge-multiple: true
+          path: release-assets
+
+      - name: Assemble container digest manifest and SHA256SUMS.txt
+        run: |
+          cd release-assets
+          cat digest-*.txt | sort -u > container-digests.txt
+          rm -f digest-*.txt
+          sha256sum *.whl *.tar.gz sbom-*.json container-digests.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Install Cosign for manifest signing
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Sign SHA256SUMS.txt with Cosign keyless OIDC
+        run: |
+          cosign sign-blob --yes \
+            --bundle release-assets/SHA256SUMS.txt.sigstore.json \
+            release-assets/SHA256SUMS.txt
+
+      - name: Attest SLSA Build Provenance for all release checksums
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-checksums: release-assets/SHA256SUMS.txt
+
+      - name: Render release notes with GHCR digests and verification commands
+        run: |
+          python scripts/build-release-notes.py \
+            --tag "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --changelog CHANGELOG.md \
+            --digests release-assets/container-digests.txt \
+            --out release-notes.md
+
+      - name: Publish immutable GitHub Release with signed artifacts and SBOMs
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
+        with:
+          body_path: release-notes.md
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/*.whl
+            release-assets/*.tar.gz
+            release-assets/*.sigstore.json
+            release-assets/sbom-*.json
+            release-assets/container-digests.txt
+            release-assets/SHA256SUMS.txt

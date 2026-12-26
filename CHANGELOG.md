@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-26
+
+### Added
+
+- **Immutable Signed Release Supply-Chain Pipeline (`.github/workflows/release.yml`, `scripts/build-release-notes.py`)**:
+  - Added automated tag-triggered (`v*`) release pipeline publishing all 5 Zero-CVE hardened container images (`product-value-system`, `pvs-web`, `pvs-sandbox-python`, `pvs-sandbox-typescript`, `pvs-agent-sandbox`) to **GitHub Container Registry (GHCR)** after a blocking Trivy `CRITICAL,HIGH` CVE gate.
+  - Added **Sigstore Cosign keyless OIDC signing** (`cosign sign --yes` on every GHCR `@sha256:` image digest; `cosign sign-blob --yes --bundle *.sigstore.json` on Python sdist/wheel and `SHA256SUMS.txt`) and **SLSA Build Provenance attestations** (`actions/attest-build-provenance@v4.2.2`, including `push-to-registry: true` for GHCR images and `subject-checksums` for release artifacts).
+  - Attached all Python distributions (`.whl`, `.tar.gz`), Cosign `.sigstore.json` bundles, 10 CycloneDX + SPDX SBOMs across all 5 images, `container-digests.txt`, and `SHA256SUMS.txt` to immutable GitHub Releases with copy-paste `cosign verify` and `gh attestation verify` instructions.
+  - Added opt-in **PyPI / TestPyPI OIDC Trusted Publishing** (`pypa/gh-action-pypi-publish@v1.14.3` gated behind `vars.ENABLE_PYPI_PUBLISH` / `vars.ENABLE_TESTPYPI_PUBLISH`) with isolated `dist/` vs `signatures/` artifact paths.
+  - Added contract test suite `tests/operations/test_release_supply_chain.py`.
+- **GitHub Repository Governance & Live Diátaxis Docs Portal**:
+  - Enabled **GitHub Pages** (`gh-pages` branch) serving the Sphinx+MyST documentation portal at `https://vfcarida.github.io/AI-Native-Product-Value-System/`.
+  - Enabled **Dependabot Vulnerability Alerts** and **Automated Security Updates**, plus active GitHub Repository Rulesets protecting `main` (blocking force-push/deletion, requiring 6 CI/CodeQL/Trivy checks and PR review for non-admins) and immutable `v*` release tags.
+
+### Changed
+
+- **PEP 639 Modern Packaging Metadata (`pyproject.toml`)**:
+  - Migrated `project.license` from the deprecated TOML table + license classifier to PEP 639 SPDX expression (`license = "Apache-2.0"`, `license-files = ["LICENSE"]`, `setuptools>=77.0`), achieving zero `SetuptoolsDeprecationWarning` and passing `twine check --strict`.
+  - Updated `[project.urls]` with live GitHub Pages `Documentation`, `Homepage`, and `Changelog` links.
+- **Least-Privilege SBOM Permissions (`.github/workflows/security-scan.yml`)**:
+  - Tightened `sbom-generation` job permissions from `contents: write` to `contents: read` after migrating tag release attachment to `.github/workflows/release.yml`.
+
 ## [7.0.10] - 2026-12-25
 
 ### Fixed

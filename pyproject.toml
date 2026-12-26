@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-value-system"
-version = "7.0.10"
+version = "7.1.0"
 description = "AI-native Product Value System reference implementation"
 readme = "README.md"
 requires-python = ">=3.12"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     {name = "AI-native Product Value System Contributors"}
 ]
@@ -16,7 +17,6 @@ keywords = ["ai", "agents", "product", "development", "llm"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -37,8 +37,10 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/vfcarida/AI-Native-Product-Value-System/tree/main/docs"
+Homepage = "https://github.com/vfcarida/AI-Native-Product-Value-System"
+Documentation = "https://vfcarida.github.io/AI-Native-Product-Value-System/"
 Repository = "https://github.com/vfcarida/AI-Native-Product-Value-System"
+Changelog = "https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/CHANGELOG.md"
 Issues = "https://github.com/vfcarida/AI-Native-Product-Value-System/issues"
 
 [project.optional-dependencies]

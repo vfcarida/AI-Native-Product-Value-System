@@ -174,7 +174,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -204,14 +204,6 @@ jobs:
             sbom-cyclonedx.json
             sbom-spdx.json
           retention-days: 90
-
-      - name: Attach SBOM artifacts to GitHub Release (on tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
-        with:
-          files: |
-            sbom-cyclonedx.json
-            sbom-spdx.json
 
   license-compliance:
     name: License Compliance Check (No GPL/AGPL)
