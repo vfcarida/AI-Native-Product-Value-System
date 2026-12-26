@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.10] - 2026-12-25
+
+### Fixed
+
+- **Terraform EKS CD OIDC Guard (`.github/workflows/terraform-eks-cd.yml`)**:
+  - Gated the Stage 2 `terraform-plan` job behind `(vars.AWS_TERRAFORM_PLAN_ROLE_ARN != '' && vars.TF_STATE_BUCKET != '') || github.event_name == 'workflow_dispatch'` (matching `.github/workflows/infrastructure.yml`), so pushes modifying workflow files without AWS OIDC bootstrap variables keep HCL/fmt/secret validation green while manual dispatches still fail fast with bootstrap instructions.
+- **Web Portal Dependabot Grouping & Major Hold (`.github/dependabot.yml`)**:
+  - Grouped `/web` npm `minor` and `patch` updates into a single `web-minor-and-patch` weekly PR and ignored routine `version-update:semver-major` jumps (Next.js 16, Vitest 4/5, TypeScript 7, ESLint 10, jsdom 27+, `@types/node` 26) until planned framework migrations, while keeping automated Dependabot security alerts active.
+
 ## [7.0.9] - 2026-12-25
 
 ### Fixed

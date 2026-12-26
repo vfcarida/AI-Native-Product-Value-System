@@ -105,6 +105,7 @@ jobs:
   terraform-plan:
     name: Terraform Plan (AWS OIDC Read-Only)
     needs: [terraform-validate]
+    if: (vars.AWS_TERRAFORM_PLAN_ROLE_ARN != '' && vars.TF_STATE_BUCKET != '') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:

@@ -97,9 +97,17 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(web-deps)"
+    groups:
+      web-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
-      # jsdom 27+ requires ESM / Vitest 4; keep aligned with Vitest 3.x
-      - dependency-name: "jsdom"
+      # Breaking major framework/tooling jumps (Next 16, Vitest 4/5, TS 7, ESLint 10, jsdom 27+, Node 26 types)
+      # are tracked as planned migrations; Dependabot security patches still open automatically.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   # Web Portal Dockerfile
