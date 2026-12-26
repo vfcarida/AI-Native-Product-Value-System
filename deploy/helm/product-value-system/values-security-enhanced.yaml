@@ -11,7 +11,7 @@ replicaCount: 3
 
 image:
   repository: ghcr.io/vfcarida/product-value-system
-  tag: "v7.0.8"
+  tag: "v7.0.9"
   pullPolicy: Always
 
 service:

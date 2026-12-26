@@ -55,10 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -75,7 +75,7 @@ jobs:
 
       - name: Upload generated Pact v3 contracts & compatibility matrix
         if: always()
-        uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pact-v3-contracts
           path: |
@@ -101,12 +101,12 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload breaking-change diff report
         if: always()
-        uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3  # v4.3.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: contract-breaking-change-report
           path: /tmp/contract-diff.txt
@@ -152,7 +152,7 @@ jobs:
 
       - name: Post idempotent PR comment with Pact diff summary
         if: always() && github.event_name == 'pull_request'
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -191,10 +191,10 @@ jobs:
     needs: [consumer-contracts, breaking-change-detection]
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
 
@@ -215,7 +215,7 @@ jobs:
     name: Live Provider Verification (${{ matrix.provider }})
     runs-on: ubuntu-latest
     if: >-
-      github.event_name == 'schedule' ||
+      (github.event_name == 'schedule' && vars.ENABLE_LIVE_CONTRACT_TESTS == 'true') ||
       (github.event_name == 'workflow_dispatch' && inputs.run_live == true)
     permissions:
       contents: read
@@ -225,10 +225,10 @@ jobs:
       matrix:
         provider: [openai, anthropic, gemini, bedrock, azure_openai, ollama]
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c  # v5.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -236,7 +236,7 @@ jobs:
 
       - name: Install dependencies
         if: github.event_name == 'schedule' || inputs.provider == 'all' || inputs.provider == matrix.provider
-        run: make install
+        run: pip install -e ".[dev,bedrock,anthropic]"
 
       - name: Verify live provider against Pact v3 contract
         if: github.event_name == 'schedule' || inputs.provider == 'all' || inputs.provider == matrix.provider
@@ -258,9 +258,9 @@ jobs:
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
         run: python scripts/verify_provider.py --provider "${{ matrix.provider }}" --live
 
-      - name: Open P0 alert issue on live provider contract drift
+      - name: Open or update deduplicated P0 alert issue on live provider contract drift
         if: failure()
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         with:
           script: |
             const provider = '${{ matrix.provider }}';
@@ -273,10 +273,27 @@ jobs:
               `- Contract file: \`tests/contracts/pacts/\``,
               `- Action: inspect provider API changes and update \`tests/contracts/compatibility_matrix.json\`.`,
             ].join('\n');
-            await github.rest.issues.create({
+            const existing = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title,
-              body,
-              labels: ['bug', 'priority:p0', 'contracts'],
+              state: 'open',
+              labels: 'contracts',
+              per_page: 100,
             });
+            const match = existing.data.find((issue) => !issue.pull_request && issue.title === title);
+            if (match) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: match.number,
+                body: `Recurrence detected on live verification run: ${runUrl}`,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['bug', 'priority:p0', 'contracts'],
+              });
+            }

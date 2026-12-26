@@ -15,17 +15,17 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/first-interaction@3c71ce730280171fd1cfb57c00c774f8998586f7  # v1
+      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d  # v3.1.0
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: |
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
             Welcome to the **AI-Native Product Value System** community, and thank you for opening your first issue!
 
             A maintainer will triage your report within **72 hours**. While you wait:
             - Run `pvs-diagnose --category=all --fix` or browse `docs/troubleshooting/index.md` for self-service hints
             - Check out [CONTRIBUTING.md](https://github.com/vfcarida/AI-Native-Product-Value-System/blob/main/CONTRIBUTING.md)
             - Explore [`good first issue`](https://github.com/vfcarida/AI-Native-Product-Value-System/labels/good%20first%20issue) tasks
-          pr-message: |
+          pr_message: |
             Thank you for opening your first Pull Request to the **AI-Native Product Value System**!
 
             Please double-check our quick checklist:

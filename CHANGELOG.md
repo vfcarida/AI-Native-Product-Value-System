@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.9] - 2026-12-25
+
+### Fixed
+
+- **Scheduled Pact Live Contract Gate & P0 Alert Deduplication (`.github/workflows/contract-tests.yml`)**:
+  - Gated scheduled live provider verification (`provider-verification`) behind explicit repository variable opt-in (`vars.ENABLE_LIVE_CONTRACT_TESTS == 'true'`) and `workflow_dispatch` (`inputs.run_live == true`), eliminating daily false-positive `[P0] Live Pact contract verification failed` spam when external LLM credentials are not configured in CI.
+  - Updated live verification installation to `pip install -e ".[dev,bedrock,anthropic]"` and deduplicated automated P0 issue reporting so repeat failures comment on the existing open provider issue instead of opening duplicates.
+- **Dependabot Noise Control (`.github/dependabot.yml`)**:
+  - Added targeted `ignore:` rules for intentional version holds (`mutmut >= 3.0.0` incompatible with v2 mutation CLI/cache, `jsdom` semver-major pending Vitest 4 migration, `node` semver-major standardized on Node.js 24 LTS across Dockerfiles, and `hashicorp/*` Terraform provider majors deferred to a dedicated EKS IaC migration).
+
+### Changed
+
+- **Repo-Wide GitHub Actions Migration to Node 24 (`node24`) SHA-Pinned Releases (`.github/workflows/*.yml`, `tests/deployment/test_canary_config.py`)**:
+  - Upgraded 165 external GitHub Action references across 24 workflows to verified `node24` 40-char commit SHAs (`actions/checkout@v7.0.1`, `actions/setup-python@v7.1.0`, `actions/setup-node@v7.2.0`, `actions/upload-artifact@v7.0.2`, `actions/download-artifact@v8.0.2`, `actions/cache@v6.1.0`, `actions/github-script@v9.0.0`, `actions/stale@v11.0.0`, `actions/first-interaction@v3.1.0` with updated snake_case inputs, `azure/setup-helm@v5.1.0`, `azure/setup-kubectl@v5.2.0`, `azure/k8s-set-context@v5.0.2`, `docker/setup-buildx-action@v4.4.1`, `docker/login-action@v4.8.0`, `docker/build-push-action@v7.4.0`, `softprops/action-gh-release@v3.1.1`, `github/codeql-action@v4` `codeql-bundle-v2.27.7`, `hashicorp/setup-terraform@v4.0.1`, `anchore/sbom-action@v0.24.4`, `aws-actions/configure-aws-credentials@v6.3.3`, and `helm/kind-action@v1.15.2`), eliminating all `Node.js 20 is deprecated` runner warnings across CI.
+  - Generalized the pinned `actions/checkout` SHA assertion in `tests/deployment/test_canary_config.py` to verify 40-char commit SHA pinning rather than a hardcoded historical commit hash.
+
 ## [7.0.8] - 2026-12-24
 
 ### Fixed

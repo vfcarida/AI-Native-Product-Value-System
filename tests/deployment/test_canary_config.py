@@ -282,5 +282,5 @@ def test_canary_dashboard_and_workflows_valid() -> None:
         doc = yaml.safe_load(raw)
         assert isinstance(doc, dict) and doc.get("jobs")
         assert "permissions" in doc
-        assert "actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11" in raw
+        assert re.search(r"actions/checkout@[0-9a-f]{40}", raw)
         assert "@master" not in raw

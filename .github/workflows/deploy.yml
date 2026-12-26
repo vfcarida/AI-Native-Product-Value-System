@@ -79,10 +79,10 @@ jobs:
           AWS_ECS_DEPLOY_ROLE_ARN: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
 
       - name: Checkout repository
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Authenticate to AWS via GitHub OIDC
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
           role-session-name: gha-pvs-ecs-build-${{ github.run_id }}
@@ -93,7 +93,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47  # v2
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226  # v3.0.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
       - name: Compute immutable image URI
         id: meta
@@ -123,7 +123,7 @@ jobs:
 
       - name: Upload Trivy SARIF to GitHub Security
         if: always()
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # v4 (codeql-bundle-v2.27.7)
         with:
           sarif_file: trivy-ecs-results.sarif
 
@@ -150,7 +150,7 @@ jobs:
       IMAGE_URI: ${{ needs.build-and-scan.outputs.image_uri }}
     steps:
       - name: Authenticate to AWS via GitHub OIDC
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ECS_DEPLOY_ROLE_ARN }}
           role-session-name: gha-pvs-ecs-deploy-${{ github.run_id }}

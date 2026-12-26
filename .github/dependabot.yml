@@ -25,6 +25,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # mutmut v3+ breaks v2 CLI/config contract used by scripts/generate_mutation_report.py
+      - dependency-name: "mutmut"
+        versions: [">=3.0.0"]
 
   # Main application Dockerfile
   - package-ecosystem: "docker"
@@ -39,6 +43,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # Standardize on Node.js 24 LTS across CI and Dockerfiles until planned LTS migration
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # Sandbox Dockerfiles (Python & TypeScript)
   - package-ecosystem: "docker"
@@ -53,6 +61,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # Standardize on Node.js 24 LTS across CI and Dockerfiles until planned LTS migration
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # Agent sandbox Dockerfile
   - package-ecosystem: "docker"
@@ -67,6 +79,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # Standardize on Node.js 24 LTS across CI and Dockerfiles until planned LTS migration
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # Web Portal npm dependencies (Next.js 15 / React 19 / TypeScript)
   - package-ecosystem: "npm"
@@ -81,6 +97,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(web-deps)"
+    ignore:
+      # jsdom 27+ requires ESM / Vitest 4; keep aligned with Vitest 3.x
+      - dependency-name: "jsdom"
+        update-types: ["version-update:semver-major"]
 
   # Web Portal Dockerfile
   - package-ecosystem: "docker"
@@ -95,6 +115,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # Standardize on Node.js 24 LTS across CI and Dockerfiles until planned LTS migration
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # Terraform AWS EKS production stack
   - package-ecosystem: "terraform"
@@ -109,6 +133,10 @@ updates:
       - "security"
     commit-message:
       prefix: "chore(terraform)"
+    ignore:
+      # Major Terraform provider upgrades (aws v6, helm v3, kubernetes v3) require dedicated state/HCL migration
+      - dependency-name: "hashicorp/*"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions workflows
   - package-ecosystem: "github-actions"
