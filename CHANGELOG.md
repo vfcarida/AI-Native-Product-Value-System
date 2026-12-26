@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.1.1] - 2026-12-26
+
+### Fixed
+
+- **Clean-Venv Wheel Packaging Completeness (`pyproject.toml`, `requirements.lock`)**:
+  - Declared `prometheus-client>=0.20` (imported by `metrics/devx_tracker.py` via `orchestrator/controller.py`) and `cryptography>=42.0` (imported by `persistence/disaster_recovery.py` via `persistence/__init__.py`) in `[project].dependencies` and pinned `cryptography` in `requirements.lock`, ensuring minimal `pip install product-value-system` installs execute `pvs --version` and core imports with zero missing dependencies while preserving Slim ASGI Boot.
+
 ## [7.1.0] - 2026-12-26
 
 ### Added
