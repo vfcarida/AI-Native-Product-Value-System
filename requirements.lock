@@ -2,7 +2,7 @@
 # Core and installed optional dependencies pinned with exact == versions.
 # Verify parity in CI with: python scripts/generate-lockfile.py --check
 boto3==1.43.40
-cryptography==51.0.1
+cryptography==50.0.2
 docker==7.2.0
 fastapi==0.141.1
 httpx==0.28.1
