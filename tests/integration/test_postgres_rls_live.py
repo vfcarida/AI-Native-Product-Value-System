@@ -108,10 +108,18 @@ LEGACY_001_TO_008_RLS_TABLES: tuple[str, ...] = (
     "learning_config_updates",
 )
 
+WAVE25_RLS_TABLES: tuple[str, ...] = (
+    "open_outcome_eval_runs",
+    "failure_mode_deductions",
+    "calibration_sessions",
+    "blind_human_annotations",
+)
+
 ALL_POSTGRES_RLS_TABLES: tuple[str, ...] = (
     *LEGACY_001_TO_008_RLS_TABLES,
     *WAVE10_TO_12_RLS_TABLES,
     *WAVE17_TO_19_RLS_TABLES,
+    *WAVE25_RLS_TABLES,
 )
 
 pytestmark = [
@@ -228,6 +236,41 @@ async def _seed_wave17_to_19_tenant_a_rows(app_db: PostgresDatabase) -> None:
         "VALUES ($1, 'tenant_a', 'cve', 'pending_hitl', '{}'::jsonb, NOW(), NOW()) "
         "ON CONFLICT (run_id) DO NOTHING",
         "rls_sre_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO open_outcome_eval_runs "
+        "(eval_id, tenant_id, task_id, task_category, passed, overall_score, "
+        "payload_json, created_at) "
+        "VALUES ($1, 'tenant_a', 'fin-spec', 'build', true, 0.92, '{}'::jsonb, NOW()) "
+        "ON CONFLICT (eval_id) DO NOTHING",
+        "rls_ooe_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO failure_mode_deductions "
+        "(deduction_id, tenant_id, eval_id, task_id, category, failure_type, "
+        "payload_json, created_at) "
+        "VALUES ($1, 'tenant_a', 'rls_ooe_a', 'fin-spec', 'research', 'claim_says_more_than_page', "
+        "'{}'::jsonb, NOW()) ON CONFLICT (deduction_id) DO NOTHING",
+        "rls_ded_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO calibration_sessions "
+        "(session_id, tenant_id, mode, status, payload_json, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'grounding', 'open', '{}'::jsonb, NOW(), NOW()) "
+        "ON CONFLICT (session_id) DO NOTHING",
+        "rls_cal_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO blind_human_annotations "
+        "(annotation_id, tenant_id, session_id, item_id, reviewer_id, human_rating, ai_rating, "
+        "payload_json, created_at) "
+        "VALUES ($1, 'tenant_a', 'rls_cal_a', 'item_1', 'rev_a', 2, 2, '{}'::jsonb, NOW()) "
+        "ON CONFLICT (annotation_id) DO NOTHING",
+        "rls_ann_a",
     )
 
 
@@ -352,6 +395,7 @@ async def test_postgres16_alembic013_rls_metadata_and_cross_tenant_isolation() -
             "context_graph_nodes",
             "context_graph_edges",
             *WAVE17_TO_19_RLS_TABLES,
+            *WAVE25_RLS_TABLES,
         )
         for tbl in checked_tables:
             leaked = await app_db.fetch_for_tenant(

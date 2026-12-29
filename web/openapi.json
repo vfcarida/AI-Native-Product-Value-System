@@ -176,6 +176,41 @@
         "title": "BlastRadiusRequest",
         "type": "object"
       },
+      "BlindAnnotationRequest": {
+        "description": "Human reviewer submission for one blind grounding or rubric calibration item.",
+        "properties": {
+          "confidence": {
+            "default": "high",
+            "pattern": "^(low|medium|high)$",
+            "title": "Confidence",
+            "type": "string"
+          },
+          "human_rating": {
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Human Rating",
+            "type": "integer"
+          },
+          "item_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Item Id",
+            "type": "string"
+          },
+          "rationale": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "human_rating"
+        ],
+        "title": "BlindAnnotationRequest",
+        "type": "object"
+      },
       "CVERemediationRequest": {
         "description": "SBOM/Trivy/OWASP vulnerability advisory input for Autonomous SRE Agent.",
         "properties": {
@@ -623,6 +658,41 @@
           "title"
         ],
         "title": "CreateActionRequest",
+        "type": "object"
+      },
+      "CreateCalibrationSessionRequest": {
+        "description": "Payload to create a new blind grounding or component-rubric calibration session.",
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "default": "grounding",
+            "enum": [
+              "grounding",
+              "rubric"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "title": "CreateCalibrationSessionRequest",
         "type": "object"
       },
       "CreateCampaignRequest": {
@@ -2234,6 +2304,84 @@
         "title": "MovingTargetCheckRequest",
         "type": "object"
       },
+      "OpenOutcomeRunRequest": {
+        "description": "Payload to execute a 3-route Open-Outcome evaluation + 11-class trace audit.",
+        "properties": {
+          "api_equivalent_cost_usd": {
+            "default": 0.18,
+            "minimum": 0.0,
+            "title": "Api Equivalent Cost Usd",
+            "type": "number"
+          },
+          "delivered_files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Delivered Files",
+            "type": "object"
+          },
+          "effort": {
+            "default": "high",
+            "maxLength": 32,
+            "title": "Effort",
+            "type": "string"
+          },
+          "harness": {
+            "default": "pvs-harness",
+            "maxLength": 64,
+            "title": "Harness",
+            "type": "string"
+          },
+          "model": {
+            "default": "claude-sonnet-4",
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "runtime_seconds": {
+            "default": 12.0,
+            "minimum": 0.0,
+            "title": "Runtime Seconds",
+            "type": "number"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceDocPayload"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "submission": {
+            "additionalProperties": true,
+            "title": "Submission",
+            "type": "object"
+          },
+          "task_id": {
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Task Id",
+            "type": "string"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace"
+          }
+        },
+        "required": [
+          "task_id",
+          "submission"
+        ],
+        "title": "OpenOutcomeRunRequest",
+        "type": "object"
+      },
       "PatchActionRequest": {
         "description": "Partial update payload for the visual Self-Service Action Form Builder.",
         "properties": {
@@ -3512,6 +3660,38 @@
         "title": "SimulateCedarPolicyRequest",
         "type": "object"
       },
+      "SourceDocPayload": {
+        "description": "Retrieved source document passed to Route 2 claim-grounding verification.",
+        "properties": {
+          "accessible": {
+            "default": true,
+            "title": "Accessible",
+            "type": "boolean"
+          },
+          "content": {
+            "default": "",
+            "title": "Content",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "SourceDocPayload",
+        "type": "object"
+      },
       "SpecEvalRequest": {
         "description": "Payload for Wave 17 ``spec-driven-eval`` criterion-by-criterion PR verification.",
         "properties": {
@@ -4712,7 +4892,7 @@
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "7.2.0"
+    "version": "7.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5953,6 +6133,196 @@
         ]
       }
     },
+    "/api/v1/calibration/metrics": {
+      "get": {
+        "description": "Return Weighted Kappa, Seeded-Fault, 11-Class breakdown, and Pareto frontier.",
+        "operationId": "get_measurement_science_metrics_api_v1_calibration_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Measurement Science Metrics Api V1 Calibration Metrics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Measurement Science Metrics",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
+    "/api/v1/calibration/sessions": {
+      "get": {
+        "description": "List blind human calibration sessions (AI verdicts locked until all items reviewed).",
+        "operationId": "list_calibration_sessions_api_v1_calibration_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Calibration Sessions Api V1 Calibration Sessions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Calibration Sessions",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      },
+      "post": {
+        "description": "Create a new tenant-scoped blind calibration session.",
+        "operationId": "create_calibration_session_api_v1_calibration_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCalibrationSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Calibration Session Api V1 Calibration Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Calibration Session",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
+    "/api/v1/calibration/sessions/{session_id}": {
+      "get": {
+        "description": "Fetch a single calibration session with blind AI-verdict locking enforced.",
+        "operationId": "get_calibration_session_api_v1_calibration_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Calibration Session Api V1 Calibration Sessions  Session Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Calibration Session",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
+    "/api/v1/calibration/sessions/{session_id}/annotate": {
+      "post": {
+        "description": "Submit a blind human annotation; unlocks AI judge verdicts when session completes.",
+        "operationId": "submit_calibration_annotation_api_v1_calibration_sessions__session_id__annotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlindAnnotationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Calibration Annotation Api V1 Calibration Sessions  Session Id  Annotate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Calibration Annotation",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
     "/api/v1/compliance/gdpr/delete": {
       "post": {
         "description": "Execute GDPR Article 17 erasure for caller's own data or by compliance admin.",
@@ -6340,6 +6710,120 @@
         "summary": "Synthesize Interview",
         "tags": [
           "discovery-lab"
+        ]
+      }
+    },
+    "/api/v1/evals/open-outcome/run": {
+      "post": {
+        "description": "Execute 3-route Open-Outcome evaluation and 11-class trace failure audit.",
+        "operationId": "run_open_outcome_evaluation_api_v1_evals_open_outcome_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenOutcomeRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Open Outcome Evaluation Api V1 Evals Open Outcome Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Open Outcome Evaluation",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
+    "/api/v1/evals/open-outcome/runs": {
+      "get": {
+        "description": "List recent tenant-scoped Open-Outcome evaluation runs.",
+        "operationId": "list_open_outcome_runs_api_v1_evals_open_outcome_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Open Outcome Runs Api V1 Evals Open Outcome Runs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Open Outcome Runs",
+        "tags": [
+          "EverydayBench Calibration & Evals"
+        ]
+      }
+    },
+    "/api/v1/evals/open-outcome/tasks": {
+      "get": {
+        "description": "List curated Regulated PDLC & Financial-Services Open-Outcome task specs.",
+        "operationId": "list_open_outcome_tasks_api_v1_evals_open_outcome_tasks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Open Outcome Tasks Api V1 Evals Open Outcome Tasks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Open Outcome Tasks",
+        "tags": [
+          "EverydayBench Calibration & Evals"
         ]
       }
     },

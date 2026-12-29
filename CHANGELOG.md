@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.3.0] - 2026-12-29
+
+### Added
+
+- **EverydayBench Measurement Science & Open-Outcome Eval Engine (Wave 25 — inspired by Stanford `arXiv:2611.25146`)**:
+  - **Anti-Overclaim Live Source Grounding (`src/product_value_system/security/misinformation/fact_checker.py`)**: Added `SourceGroundingVerifier`, `SourceDocument`, `ClaimWithCitation`, `GroundedClaimRecord`, `EvidenceDecayReport`, and `ORDINAL_GROUNDING_SCORE`, distinguishing `matched`, `partial_match` (`overclaim`), and `not_matched` (`contradicts`, `not_on_page`, `no_source`), handling `source_access_blocked` as explicitly non-veto, and measuring temporal evidence decay via `compare_grounding_freshness()`.
+  - **Three-Route Open-Outcome Evaluator & Regulated PDLC Pack (`src/product_value_system/evaluation/open_outcome_evaluator.py`)**: Added `OpenOutcomeSpec`, `SuccessCriterion` (`explicit` / `implicit` / `trap`), `RubricComponentSpec` (`1/3/5` anchor rubric), `CrossArtifactConsistencyChecker`, `OpenOutcomeEvaluator` (zero score on format violation, strict completion gate `overall_score >= 0.85` AND `min_component_score >= 3`, pure-stdlib Spearman rank sensitivity sweep `run_sensitivity_sweep()`), and `build_regulated_pdlc_benchmark_pack()` (4 curated financial-services / regulated PDLC tasks covering Bacen/LGPD, ZDR data residency, small-denominator stats, and gVisor/Draft-PR safety traps).
+  - **11-Class Failure-Mode Trace Auditor & Loop 5 HITL Proposals (`src/product_value_system/evaluation/failure_mode_auditor.py`)**: Added canonical 11-class `FailureModeType` taxonomy, `TraceRecord`, `TraceChannelSearchTool` (Step 3a + strict Step 3b re-reading rejecting generic disclaimers -> `IN_FILES` / `CONSIDERED` / `SEEN_ONLY` / `ABSENT`), `FailureModeTraceAuditor`, `summarize_deductions_per_100()`, and `compile_retrospective_rule_proposals()`.
+  - **Judge Measurement Science Suite (`src/product_value_system/evaluation/judge_calibration.py`)**: Added `compute_linearly_weighted_kappa()` (Cohen 1968 ordinal weighted kappa), `SeededFaultCase` / `run_seeded_fault_validation()` (4 fault classes + unmodified control), and `measure_repetition_stability()` (within-trace SD across reruns).
+  - **Cost-Completion Pareto Frontier & Two-Step Packaging (`src/product_value_system/routing/pareto_frontier.py`)**: Added `CostCompletionFrontierTracker` (Pareto-optimal harness/model/effort frontier, task-category recommendations, and `detect_non_monotonic_effort()` anomaly detection) and `package_outcome_two_step()` (`resume_trajectory`-style schema validation + targeted repair turns).
+  - **Multi-Tenant Calibration Persistence & PostgreSQL 16 `FORCE RLS` (`alembic/versions/018_wave25_everydaybench_calibration_rls.py`, `src/product_value_system/persistence/calibration_store.py`)**: Added Alembic linear migration `018` (`ab1234567890 -> bc2345678901`) creating 4 tenant-scoped tables (`open_outcome_eval_runs`, `failure_mode_deductions`, `calibration_sessions`, `blind_human_annotations`) with fail-closed `FORCE ROW LEVEL SECURITY` (`55/55` PG16 RLS tables covered), dual SQLite (`asyncio.to_thread` + `RLock`) / PostgreSQL `asyncpg` store parity, and server-side anti-anchoring redaction locking AI verdicts until human review completes.
+  - **FastAPI Calibration & Open-Outcome Routes (`src/product_value_system/api/routes/calibration.py`)**: Mounted 8 authenticated, rate-limited endpoints under `/api/v1/calibration/*` and `/api/v1/evals/open-outcome/*` in `app_factory.py`, allowlisted in `web/src/lib/auth/proxy-allowlist.ts`, and synced across `web/openapi.json` (`173` paths) and `web/src/lib/api/openapi.generated.ts`.
+  - **Blind Human Calibration Workbench (`/calibration`) in Web Portal**: Added `web/src/app/calibration/page.tsx`, `BlindReviewWorkbench.tsx` (keyboard shortcuts `1–3` / `1–5`, `1/3/5` rubric anchors, `TRAP` badges, anti-anchoring locked AI verdict panel, live Weighted kappa reveal), `MeasurementScienceDashboard.tsx` (Weighted kappa KPIs, seeded-fault validation table, non-monotonic effort banner, 11-class failure-mode bars, Loop 5 HITL proposals, Cost-Completion Pareto frontier), and full unit/component test suites (`tests/evaluation/test_wave25_everydaybench.py`, `web/src/__tests__/calibration-workbench.test.tsx`).
+
+### Changed
+
+- **PostgreSQL 16 RLS Parity & Code Complexity Governance**:
+  - Updated live RLS and Day-2 Ops verification parity registries from `51` to `55` tables (`scripts/day2-ops-verify.py`, `scripts/verify-staging-stack.py`, `.github/workflows/ci.yml`, `tests/integration/test_postgres_rls_live.py`, `tests/unit/test_wave23_zero_grade_e_and_day2_ops.py`, `tests/unit/test_wave9_p0_stabilization.py`).
+  - Refactored `compute_cohens_kappa` (`CC 17 -> 9`) and kept all new/modified Wave 25 functions at `CC <= 15`, reducing repository-wide `complex(>15)` functions from `75` to `74` with zero Grade-E functions across `6,101` analyzed functions (`config/quality_baseline.json`).
+
 ## [7.2.0] - 2026-12-26
 
 ### Added

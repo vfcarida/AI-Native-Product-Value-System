@@ -1912,3 +1912,183 @@ export interface FederatedExecResult {
   live_worktree_output?: Record<string, unknown> | null;
   executed_at: string;
 }
+
+export interface BlindHumanAnnotation {
+  annotation_id: string;
+  session_id: string;
+  item_id: string;
+  reviewer_id: string;
+  human_rating: number;
+  ai_rating: number;
+  confidence: "low" | "medium" | "high" | string;
+  rationale: string;
+  created_at: string;
+}
+
+export interface CalibrationItemRecord {
+  item_id: string;
+  task_id: string;
+  task_summary?: string;
+  claim?: string;
+  cited_url?: string;
+  source_excerpt?: string;
+  component_id?: string;
+  component_title?: string;
+  weight?: number;
+  is_trap?: boolean;
+  anchor_1?: string;
+  anchor_3?: string;
+  anchor_5?: string;
+  submitted_excerpt?: string;
+  direct_findings?: Array<{ criterion_id: string; passed: boolean; detail: string }>;
+  grounding_findings?: Array<{ claim_id: string; verdict: string; defect_kind: string }>;
+  ai_rating: number | null;
+  ai_label: string | null;
+  ai_rationale: string | null;
+  human_annotation: BlindHumanAnnotation | null;
+}
+
+export interface CalibrationSessionRecord {
+  session_id: string;
+  tenant_id: string;
+  title: string;
+  mode: "grounding" | "rubric";
+  status: "open" | "completed" | string;
+  total_items: number;
+  reviewed_items: number;
+  judge_unlocked: boolean;
+  agreement: {
+    n: number;
+    weighted_cohen_kappa: number;
+    exact_agreement: number;
+  } | null;
+  items: CalibrationItemRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ParetoFrontierPoint {
+  config_id: string;
+  harness: string;
+  model: string;
+  effort: string;
+  runs: number;
+  strict_pass_rate: number;
+  strict_pass_pct: number;
+  mean_score: number;
+  mean_cost_usd: number;
+  mean_runtime_seconds: number;
+  format_failure_rate: number;
+  is_pareto_optimal: boolean;
+  by_category_pass_rate: Record<string, number>;
+}
+
+export interface MeasurementScienceMetricsResponse {
+  tenant_id: string;
+  human_calibration: {
+    grounding_weighted_kappa: number | null;
+    grounding_samples: number;
+    rubric_weighted_kappa: number | null;
+    rubric_samples: number;
+  };
+  seeded_fault_validation: {
+    total_seeded_failures: number;
+    detected_seeded_failures: number;
+    overall_detection_rate: number;
+    control_total: number;
+    control_false_positives: number;
+    control_false_positive_rate: number;
+    per_class: Record<string, { total: number; flagged: number; rate: number }>;
+    passed: boolean;
+  };
+  failure_mode_breakdown: {
+    total_components: number;
+    total_deductions: number;
+    deductions_per_100_components: number;
+    share_that_are_score_4: number;
+    by_category_per_100: Record<string, number>;
+    by_failure_type_per_100: Record<string, number>;
+    raw_counts: Record<string, number>;
+  };
+  cost_completion_frontier: {
+    total_samples: number;
+    points: ParetoFrontierPoint[];
+    pareto_frontier: ParetoFrontierPoint[];
+    category_leaders: Record<string, ParetoFrontierPoint | null>;
+    effort_anomalies: Array<{
+      harness: string;
+      model: string;
+      lower_effort: string;
+      higher_effort: string;
+      lower_pass_rate: number;
+      higher_pass_rate: number;
+      cost_increase_pct: number;
+    }>;
+  };
+  loop5_rule_proposals: Array<{
+    title: string;
+    target_file: string;
+    source_category: string;
+    occurrences: number;
+    rationale: string;
+    rule_content: string;
+    status: string;
+  }>;
+}
+
+export interface OpenOutcomeTaskSpecRecord {
+  task_id: string;
+  title: string;
+  user_request: string;
+  task_category: "lookup" | "compare" | "plan" | "analysis" | "build";
+  domain: string;
+  required_fields: string[];
+  pass_threshold: number;
+  component_floor: number;
+  components: Array<{
+    component_id: string;
+    title: string;
+    weight: number;
+    anchor_1: string;
+    anchor_3: string;
+    anchor_5: string;
+    is_trap: boolean;
+  }>;
+}
+
+export interface OpenOutcomeRunResponse {
+  evaluation: {
+    eval_id: string;
+    task_id: string;
+    task_category: string;
+    format_valid: boolean;
+    overall_score: number;
+    overall_pct: number;
+    min_component_score: number;
+    passed: boolean;
+    deduction_count: number;
+    component_scores: Array<{
+      component_id: string;
+      title: string;
+      weight: number;
+      score: number;
+      is_trap: boolean;
+      rationale: string;
+    }>;
+  };
+  failure_audits: Array<{
+    deduction_id: string;
+    component_id: string;
+    score: number;
+    category: string;
+    failure_type: string;
+    missing_point: string;
+    trace_verdict: string | null;
+  }>;
+  loop5_proposals: Array<{
+    title: string;
+    source_category: string;
+    occurrences: number;
+    rationale: string;
+  }>;
+}

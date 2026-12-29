@@ -125,4 +125,7 @@ export const CORE_CONTRACT_PATHS = {
   fabricConfig: "/api/v1/fabric/config",
   fabricSkills: "/api/v1/fabric/skills",
   fabricRetrospectives: "/api/v1/fabric/retrospectives",
+  calibrationSessions: "/api/v1/calibration/sessions",
+  calibrationMetrics: "/api/v1/calibration/metrics",
+  openOutcomeTasks: "/api/v1/evals/open-outcome/tasks",
 } as const satisfies Record<string, ApiPath>;

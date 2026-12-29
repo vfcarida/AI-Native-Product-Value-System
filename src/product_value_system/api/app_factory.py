@@ -692,6 +692,47 @@ def _build_wave19_stores(
     return SQLiteRetrospectiveStore(path_str), SQLiteSREIncidentStore(path_str)
 
 
+def _build_wave25_calibration_store(
+    cfg: ProductionSettings, store: DurableRunStore
+) -> Any | None:
+    """Instantiate Wave 25 EverydayBench CalibrationStore with SQLite/PG RLS parity."""
+    if not cfg.enable_product_platform:
+        return None
+    from product_value_system.persistence.calibration_store import CalibrationStore
+
+    if isinstance(store, PostgresDurableRunStore):
+        return CalibrationStore(postgres_db=store._db)
+    path_str = ":memory:"
+    if isinstance(store, SQLiteDurableRunStore):
+        store_path = getattr(store, "db_path", None) or getattr(store, "_db_path", None)
+        if store_path is not None:
+            path_str = str(store_path)
+    elif cfg.database_url and cfg.database_url != ":memory:":
+        path_str = cfg.database_url.removeprefix("sqlite:///")
+    return CalibrationStore(db_path=path_str)
+
+
+def _mount_wave25_calibration_router(
+    app: FastAPI,
+    *,
+    calibration_store: Any | None,
+    authenticator: ControlPlaneAuthenticator,
+    rate_limiter: DistributedRateLimiter,
+) -> None:
+    """Mount Wave 25 EverydayBench Open-Outcome Eval & Blind Calibration routes."""
+    if calibration_store is None:
+        return
+    from product_value_system.api.routes.calibration import create_calibration_router
+
+    app.include_router(
+        create_calibration_router(
+            calibration_store=calibration_store,
+            authenticator=authenticator,
+            rate_limiter=rate_limiter,
+        )
+    )
+
+
 def _mount_wave19_evolution_router(
     app: FastAPI,
     *,
@@ -1482,6 +1523,7 @@ def create_production_app(
         else (None, None)
     )
     active_retrospective_store, active_sre_store = _build_wave19_stores(cfg, store)
+    active_calibration_store = _build_wave25_calibration_store(cfg, store)
     active_idp_event_bus: Any | None = None
     active_idp_scheduler: Any | None = None
     if active_idp_store is not None:
@@ -1577,6 +1619,12 @@ def create_production_app(
         rate_limiter=rate_limiter,
         audit=active_audit,
     )
+    _mount_wave25_calibration_router(
+        app,
+        calibration_store=active_calibration_store,
+        authenticator=authenticator,
+        rate_limiter=rate_limiter,
+    )
     app.router.lifespan_context = _build_lifespan(
         cfg=cfg,
         state=state,
@@ -1623,6 +1671,7 @@ def create_production_app(
     app.state.idp_store = active_idp_store
     app.state.skill_registry_store = active_skill_registry_store
     app.state.mission_store = active_mission_store
+    app.state.calibration_store = active_calibration_store
     app.state.shadow_store = active_shadow_store
     app.state.retrospective_store = active_retrospective_store
     app.state.sre_store = active_sre_store

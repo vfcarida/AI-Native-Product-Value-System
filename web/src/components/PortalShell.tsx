@@ -32,6 +32,7 @@ import {
   PlayCircle,
   Plug,
   Rocket,
+  Scale,
   Search,
   ShieldCheck,
   Sparkles,
@@ -87,6 +88,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/", labelKey: "nav.item.home", icon: LayoutDashboard, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/catalog", labelKey: "nav.item.catalog", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/finops", labelKey: "nav.item.finops", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
+  { href: "/calibration", labelKey: "nav.item.calibration", icon: Scale, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/governance", labelKey: "nav.item.governance", icon: ShieldCheck, group: "govern", focus: ["all", "governance"] },
 ];
 

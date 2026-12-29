@@ -8,6 +8,7 @@ import type {
   BlueprintPermSimResponse,
   BlueprintRecord,
   BoardColumnName,
+  CalibrationSessionRecord,
   CampaignProgressResponse,
   CatalogEntityRecord,
   CedarSimulationPayload,
@@ -49,6 +50,7 @@ import type {
   IntegrationMappingPreviewResponse,
   IntegrationRecord,
   MCPToolsCatalogResponse,
+  MeasurementScienceMetricsResponse,
   MemoryListResponse,
   MergeQueueStateResponse,
   MissionListResponse,
@@ -59,6 +61,8 @@ import type {
   HarnessDescriptor,
   FederatedExecResult,
   MyWorkInboxResponse,
+  OpenOutcomeRunResponse,
+  OpenOutcomeTaskSpecRecord,
   OutcomesListResponse,
   PowerAnalysisResponse,
   ProductADRRecord,
@@ -1923,6 +1927,64 @@ export const pvsApi = {
     record: Record<string, unknown>;
   }> {
     return requestJson("/api/proxy/api/v1/fabric/chatops/decision", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listCalibrationSessions(): Promise<{
+    tenant_id: string;
+    count: number;
+    sessions: CalibrationSessionRecord[];
+  }> {
+    return requestJson("/api/proxy/api/v1/calibration/sessions");
+  },
+
+  submitCalibrationAnnotation(
+    sessionId: string,
+    payload: {
+      item_id: string;
+      human_rating: number;
+      confidence?: "low" | "medium" | "high";
+      rationale?: string;
+    }
+  ): Promise<CalibrationSessionRecord> {
+    return requestJson<CalibrationSessionRecord>(
+      `/api/proxy/api/v1/calibration/sessions/${encodeURIComponent(sessionId)}/annotate`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getMeasurementScienceMetrics(): Promise<MeasurementScienceMetricsResponse> {
+    return requestJson<MeasurementScienceMetricsResponse>(
+      "/api/proxy/api/v1/calibration/metrics"
+    );
+  },
+
+  listOpenOutcomeTasks(): Promise<{
+    tenant_id: string;
+    count: number;
+    tasks: OpenOutcomeTaskSpecRecord[];
+  }> {
+    return requestJson("/api/proxy/api/v1/evals/open-outcome/tasks");
+  },
+
+  runOpenOutcomeEval(payload: {
+    task_id: string;
+    submission: Record<string, unknown>;
+    sources?: Array<{ url: string; content: string; title?: string; accessible?: boolean }>;
+    trace?: Record<string, unknown>;
+    delivered_files?: Record<string, string>;
+    harness?: string;
+    model?: string;
+    effort?: string;
+    api_equivalent_cost_usd?: number;
+    runtime_seconds?: number;
+  }): Promise<OpenOutcomeRunResponse> {
+    return requestJson<OpenOutcomeRunResponse>("/api/proxy/api/v1/evals/open-outcome/run", {
       method: "POST",
       body: JSON.stringify(payload),
     });

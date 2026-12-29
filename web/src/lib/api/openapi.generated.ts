@@ -381,6 +381,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calibration/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Measurement Science Metrics
+         * @description Return Weighted Kappa, Seeded-Fault, 11-Class breakdown, and Pareto frontier.
+         */
+        get: operations["get_measurement_science_metrics_api_v1_calibration_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Calibration Sessions
+         * @description List blind human calibration sessions (AI verdicts locked until all items reviewed).
+         */
+        get: operations["list_calibration_sessions_api_v1_calibration_sessions_get"];
+        put?: never;
+        /**
+         * Create Calibration Session
+         * @description Create a new tenant-scoped blind calibration session.
+         */
+        post: operations["create_calibration_session_api_v1_calibration_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calibration Session
+         * @description Fetch a single calibration session with blind AI-verdict locking enforced.
+         */
+        get: operations["get_calibration_session_api_v1_calibration_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/sessions/{session_id}/annotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Calibration Annotation
+         * @description Submit a blind human annotation; unlocks AI judge verdicts when session completes.
+         */
+        post: operations["submit_calibration_annotation_api_v1_calibration_sessions__session_id__annotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/gdpr/delete": {
         parameters: {
             query?: never;
@@ -539,6 +623,66 @@ export interface paths {
          * @description Run PII-redacted interview synthesis and optionally expand the Initiative OST.
          */
         post: operations["synthesize_interview_api_v1_discovery_interviews_synthesize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evals/open-outcome/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Open Outcome Evaluation
+         * @description Execute 3-route Open-Outcome evaluation and 11-class trace failure audit.
+         */
+        post: operations["run_open_outcome_evaluation_api_v1_evals_open_outcome_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evals/open-outcome/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Open Outcome Runs
+         * @description List recent tenant-scoped Open-Outcome evaluation runs.
+         */
+        get: operations["list_open_outcome_runs_api_v1_evals_open_outcome_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evals/open-outcome/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Open Outcome Tasks
+         * @description List curated Regulated PDLC & Financial-Services Open-Outcome task specs.
+         */
+        get: operations["list_open_outcome_tasks_api_v1_evals_open_outcome_tasks_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3507,6 +3651,26 @@ export interface components {
             max_hops: number;
         };
         /**
+         * BlindAnnotationRequest
+         * @description Human reviewer submission for one blind grounding or rubric calibration item.
+         */
+        BlindAnnotationRequest: {
+            /**
+             * Confidence
+             * @default high
+             */
+            confidence: string;
+            /** Human Rating */
+            human_rating: number;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
+        };
+        /**
          * CVERemediationRequest
          * @description SBOM/Trivy/OWASP vulnerability advisory input for Autonomous SRE Agent.
          */
@@ -3747,6 +3911,24 @@ export interface components {
             title: string;
             /** Ttl Hours */
             ttl_hours?: number | null;
+        };
+        /**
+         * CreateCalibrationSessionRequest
+         * @description Payload to create a new blind grounding or component-rubric calibration session.
+         */
+        CreateCalibrationSessionRequest: {
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Mode
+             * @default grounding
+             * @enum {string}
+             */
+            mode: "grounding" | "rubric";
+            /** Title */
+            title: string;
         };
         /**
          * CreateCampaignRequest
@@ -4530,6 +4712,53 @@ export interface components {
             create_board_item: boolean;
         };
         /**
+         * OpenOutcomeRunRequest
+         * @description Payload to execute a 3-route Open-Outcome evaluation + 11-class trace audit.
+         */
+        OpenOutcomeRunRequest: {
+            /**
+             * Api Equivalent Cost Usd
+             * @default 0.18
+             */
+            api_equivalent_cost_usd: number;
+            /** Delivered Files */
+            delivered_files?: {
+                [key: string]: string;
+            };
+            /**
+             * Effort
+             * @default high
+             */
+            effort: string;
+            /**
+             * Harness
+             * @default pvs-harness
+             */
+            harness: string;
+            /**
+             * Model
+             * @default claude-sonnet-4
+             */
+            model: string;
+            /**
+             * Runtime Seconds
+             * @default 12
+             */
+            runtime_seconds: number;
+            /** Sources */
+            sources?: components["schemas"]["SourceDocPayload"][];
+            /** Submission */
+            submission: {
+                [key: string]: unknown;
+            };
+            /** Task Id */
+            task_id: string;
+            /** Trace */
+            trace?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
          * PatchActionRequest
          * @description Partial update payload for the visual Self-Service Action Form Builder.
          */
@@ -5160,6 +5389,29 @@ export interface components {
              * @default high
              */
             trust_level: string;
+        };
+        /**
+         * SourceDocPayload
+         * @description Retrieved source document passed to Route 2 claim-grounding verification.
+         */
+        SourceDocPayload: {
+            /**
+             * Accessible
+             * @default true
+             */
+            accessible: boolean;
+            /**
+             * Content
+             * @default
+             */
+            content: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Url */
+            url: string;
         };
         /**
          * SpecEvalRequest
@@ -6450,6 +6702,155 @@ export interface operations {
             };
         };
     };
+    get_measurement_science_metrics_api_v1_calibration_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_calibration_sessions_api_v1_calibration_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    create_calibration_session_api_v1_calibration_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCalibrationSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_session_api_v1_calibration_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_calibration_annotation_api_v1_calibration_sessions__session_id__annotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlindAnnotationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_gdpr_delete_api_v1_compliance_gdpr_delete_post: {
         parameters: {
             query?: never;
@@ -6744,6 +7145,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_open_outcome_evaluation_api_v1_evals_open_outcome_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenOutcomeRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_open_outcome_runs_api_v1_evals_open_outcome_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_open_outcome_tasks_api_v1_evals_open_outcome_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
