@@ -128,4 +128,5 @@ export const CORE_CONTRACT_PATHS = {
   calibrationSessions: "/api/v1/calibration/sessions",
   calibrationMetrics: "/api/v1/calibration/metrics",
   openOutcomeTasks: "/api/v1/evals/open-outcome/tasks",
+  prGovernanceOverview: "/api/v1/pr-governance/overview",
 } as const satisfies Record<string, ApiPath>;

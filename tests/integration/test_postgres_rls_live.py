@@ -115,11 +115,20 @@ WAVE25_RLS_TABLES: tuple[str, ...] = (
     "blind_human_annotations",
 )
 
+WAVE26_RLS_TABLES: tuple[str, ...] = (
+    "pr_remediation_intake",
+    "pr_governance_decisions",
+    "repo_trust_maturity",
+    "pr_attestation_ledger",
+    "fleet_rollout_waves",
+)
+
 ALL_POSTGRES_RLS_TABLES: tuple[str, ...] = (
     *LEGACY_001_TO_008_RLS_TABLES,
     *WAVE10_TO_12_RLS_TABLES,
     *WAVE17_TO_19_RLS_TABLES,
     *WAVE25_RLS_TABLES,
+    *WAVE26_RLS_TABLES,
 )
 
 pytestmark = [
@@ -271,6 +280,49 @@ async def _seed_wave17_to_19_tenant_a_rows(app_db: PostgresDatabase) -> None:
         "VALUES ($1, 'tenant_a', 'rls_cal_a', 'item_1', 'rev_a', 2, 2, '{}'::jsonb, NOW()) "
         "ON CONFLICT (annotation_id) DO NOTHING",
         "rls_ann_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO pr_remediation_intake "
+        "(record_id, tenant_id, kind, repo, disposition_or_stage, payload_json, "
+        "created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'finding_triage', 'bank/pix', 'tier0_deferred', "
+        "'{}'::jsonb, NOW(), NOW()) ON CONFLICT (record_id) DO NOTHING",
+        "rls_int_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO pr_governance_decisions "
+        "(decision_id, tenant_id, repo, pr_number, commit_sha, final_tier, approval_status, "
+        "payload_json, created_at, updated_at) "
+        "VALUES ($1, 'tenant_a', 'bank/pix', 1, 'abc123', 3, 'pending', '{}'::jsonb, NOW(), NOW()) "
+        "ON CONFLICT (decision_id) DO NOTHING",
+        "rls_prdec_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO repo_trust_maturity "
+        "(repo_key, tenant_id, repo, trust_mode, payload_json, updated_at) "
+        "VALUES ($1, 'tenant_a', 'bank/pix', 0, '{}'::jsonb, NOW()) "
+        "ON CONFLICT (repo_key) DO NOTHING",
+        "rls_trust_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO pr_attestation_ledger "
+        "(attestation_id, tenant_id, repo, pr_number, commit_sha, retain_until, "
+        "payload_json, created_at) "
+        "VALUES ($1, 'tenant_a', 'bank/pix', 1, 'abc123', NOW(), '{}'::jsonb, NOW()) "
+        "ON CONFLICT (attestation_id) DO NOTHING",
+        "rls_att_a",
+    )
+    await app_db.execute_for_tenant(
+        "tenant_a",
+        "INSERT INTO fleet_rollout_waves "
+        "(wave_id, tenant_id, campaign_id, wave_index, status, payload_json, updated_at) "
+        "VALUES ($1, 'tenant_a', 'camp_1', 0, 'baking', '{}'::jsonb, NOW()) "
+        "ON CONFLICT (wave_id) DO NOTHING",
+        "rls_wave_a",
     )
 
 

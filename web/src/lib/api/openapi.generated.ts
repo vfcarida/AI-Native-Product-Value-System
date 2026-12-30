@@ -2696,6 +2696,206 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pr-governance/attestations/{attestation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Verified Attestation
+         * @description Retrieve and cryptographically verify a 5-link BACEN in-toto/SLSA attestation.
+         */
+        get: operations["get_verified_attestation_api_v1_pr_governance_attestations__attestation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/audit-sample/sync-calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Blind Audit Sample To Calibration
+         * @description Bridge merged PRs into Wave 25 blind calibration (/calibration) for silent failures.
+         */
+        post: operations["sync_blind_audit_sample_to_calibration_api_v1_pr_governance_audit_sample_sync_calibration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/intake/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Triage Intake Batch
+         * @description Execute Gate 1 pre-PR reachability filtering, Tier-0 deferral, and throttling.
+         */
+        post: operations["triage_intake_batch_api_v1_pr_governance_intake_triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pr Governance Overview
+         * @description Return consolidated 6-gate funnel, PR dossiers, trust ladder, waves, and 6 KPIs.
+         */
+        get: operations["get_pr_governance_overview_api_v1_pr_governance_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/prs/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate Pr Governance
+         * @description Run full Gate 2-5 verification, asymmetric tiering, and trust-ladder routing.
+         */
+        post: operations["evaluate_pr_governance_api_v1_pr_governance_prs_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/prs/{decision_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Pr With Sod
+         * @description Record an independent human approval enforcing 4-role SoD & issuing 5-link att.
+         */
+        post: operations["approve_pr_with_sod_api_v1_pr_governance_prs__decision_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/runtime-shields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Runtime Shield
+         * @description Create and cryptographically sign a compensating runtime shield.
+         */
+        post: operations["create_runtime_shield_api_v1_pr_governance_runtime_shields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/runtime-shields/{shield_id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transition Runtime Shield
+         * @description Promote (log_and_pass -> enforce) or retire a signed runtime shield.
+         */
+        post: operations["transition_runtime_shield_api_v1_pr_governance_runtime_shields__shield_id__transition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/trust-ladder/{repo}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate Repo Trust Transition
+         * @description Evaluate promotion or instant circuit-breaker demotion for ``repo``.
+         */
+        post: operations["evaluate_repo_trust_transition_api_v1_pr_governance_trust_ladder__repo__transition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/waves/{wave_id}/aca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Wave Canary Aca
+         * @description Run Mann-Whitney U + Welch's t + Cohen's d ACA on a rollout wave.
+         */
+        post: operations["run_wave_canary_aca_api_v1_pr_governance_waves__wave_id__aca_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registry/mcp-tools": {
         parameters: {
             query?: never;
@@ -3615,6 +3815,32 @@ export interface components {
             comment: string;
         };
         /**
+         * ApprovePRRequest
+         * @description Human approval submission checked against 4-role SoD.
+         */
+        ApprovePRRequest: {
+            /** Approver Id */
+            approver_id: string;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /** Commit Sha */
+            commit_sha: string;
+            /**
+             * Review Findings Acknowledged
+             * @default true
+             */
+            review_findings_acknowledged: boolean;
+            /**
+             * Role
+             * @default code_owner
+             * @enum {string}
+             */
+            role: "code_owner" | "appsec" | "domain_specialist" | "policy_engine";
+        };
+        /**
          * AssignAgentRequest
          * @description Payload to assign a Board card to an autonomous Build Agent.
          */
@@ -3781,6 +4007,29 @@ export interface components {
              * @default
              */
             webhook_url: string;
+        };
+        /**
+         * CheckSignalPayload
+         * @description Single reported CI check signal for fail-closed PR Readiness evaluation.
+         */
+        CheckSignalPayload: {
+            /**
+             * Command
+             * @default
+             */
+            command: string;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @default passed
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "skipped" | "pending" | "missing" | "error";
+            /** Tests Collected */
+            tests_collected?: number | null;
         };
         /**
          * ContextIndexRequest
@@ -4150,6 +4399,34 @@ export interface components {
             title: string;
         };
         /**
+         * CreateRuntimeShieldRequest
+         * @description Payload to stage and sign a compensating eBPF/WAF runtime shield.
+         */
+        CreateRuntimeShieldRequest: {
+            /** Finding Id */
+            finding_id: string;
+            /**
+             * Initial Stage
+             * @default log_and_pass
+             * @enum {string}
+             */
+            initial_stage: "draft" | "log_and_pass";
+            /** Repo */
+            repo: string;
+            /** Rule Spec */
+            rule_spec?: {
+                [key: string]: unknown;
+            };
+            /** Service Name */
+            service_name: string;
+            /**
+             * Technology
+             * @default ebpf_tetragon
+             * @enum {string}
+             */
+            technology: "ebpf_tetragon" | "ebpf_falco" | "waf_virtual_patch" | "api_gateway_rule" | "feature_flag_kill";
+        };
+        /**
          * CreateScorecardRequest
          * @description Payload to define a Maturity Scorecard attached to a Blueprint.
          */
@@ -4276,6 +4553,151 @@ export interface components {
             title: string;
         };
         /**
+         * EvaluatePRRequest
+         * @description Payload for end-to-end Gate 2-5 PR evaluation and asymmetric risk classification.
+         */
+        EvaluatePRRequest: {
+            /**
+             * Baseline Coverage Pct
+             * @default 80
+             */
+            baseline_coverage_pct: number;
+            /** Changed Files */
+            changed_files?: string[];
+            /**
+             * Changed Lines
+             * @default 10
+             */
+            changed_lines: number;
+            /**
+             * Characterization Tests Added
+             * @default 0
+             */
+            characterization_tests_added: number;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Cwe Ids */
+            cwe_ids?: string[];
+            /**
+             * Deployer Workload Id
+             * @default spiffe://ci/github-actions-deployer
+             */
+            deployer_workload_id: string;
+            /** File Patches */
+            file_patches?: {
+                [key: string]: string;
+            };
+            /**
+             * Finding Id
+             * @default
+             */
+            finding_id: string;
+            /**
+             * Human Test Exception Token
+             * @default
+             */
+            human_test_exception_token: string;
+            /**
+             * Implementer Agent Id
+             * @default spiffe://pvs/agent/remediator-01
+             */
+            implementer_agent_id: string;
+            /**
+             * Is Internal Tooling Only
+             * @default false
+             */
+            is_internal_tooling_only: boolean;
+            /**
+             * Is Mechanical Sca Patch
+             * @default false
+             */
+            is_mechanical_sca_patch: boolean;
+            /**
+             * Is Security Pr
+             * @default true
+             */
+            is_security_pr: boolean;
+            /**
+             * Llm Risk Score
+             * @default 0.1
+             */
+            llm_risk_score: number;
+            /**
+             * Multi Model Blocking Findings
+             * @default 0
+             */
+            multi_model_blocking_findings: number;
+            /**
+             * Multi Model High Findings
+             * @default 0
+             */
+            multi_model_high_findings: number;
+            /**
+             * Pact Can I Deploy
+             * @default true
+             */
+            pact_can_i_deploy: boolean;
+            /**
+             * Pbt Cases Executed
+             * @default 128
+             */
+            pbt_cases_executed: number;
+            /** Pbt Invariants Passed */
+            pbt_invariants_passed?: string[];
+            /**
+             * Pov Differential Fuzz Clean
+             * @default true
+             */
+            pov_differential_fuzz_clean: boolean;
+            /**
+             * Pov Existing Suite Green
+             * @default true
+             */
+            pov_existing_suite_green: boolean;
+            /**
+             * Pov Fails Pre Patch
+             * @default true
+             */
+            pov_fails_pre_patch: boolean;
+            /**
+             * Pov Passes Post Patch
+             * @default true
+             */
+            pov_passes_post_patch: boolean;
+            /**
+             * Pov Payload Sha256
+             * @default aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+             */
+            pov_payload_sha256: string;
+            /** Pr Number */
+            pr_number: number;
+            /**
+             * Public Contract Changed
+             * @default false
+             */
+            public_contract_changed: boolean;
+            /** Replay Payloads */
+            replay_payloads?: string[];
+            /** Repo */
+            repo: string;
+            /** Reported Checks */
+            reported_checks?: components["schemas"]["CheckSignalPayload"][];
+            /** Requester Id */
+            requester_id: string;
+            /**
+             * Service Tier
+             * @default tier-2
+             */
+            service_tier: string;
+            /**
+             * Shared Lib Fanout
+             * @default 0
+             */
+            shared_lib_fanout: number;
+            /** Title */
+            title: string;
+        };
+        /**
          * EvaluationBatchRequest
          * @description Validation schema for evaluation batch request configuration and payloads.
          */
@@ -4339,6 +4761,97 @@ export interface components {
              * @default false
              */
             force: boolean;
+        };
+        /**
+         * FindingIntakePayload
+         * @description Single vulnerability or security finding entering Gate 1 pre-PR triage.
+         */
+        FindingIntakePayload: {
+            /**
+             * Affected Path
+             * @default
+             */
+            affected_path: string;
+            /**
+             * Campaign Id
+             * @default camp-default
+             */
+            campaign_id: string;
+            /**
+             * Campaign Owner
+             * @default appsec-lead@bank.com
+             */
+            campaign_owner: string;
+            /**
+             * Cve Id
+             * @default
+             */
+            cve_id: string;
+            /**
+             * Cwe Id
+             * @default
+             */
+            cwe_id: string;
+            /**
+             * Epss Score
+             * @default 0
+             */
+            epss_score: number;
+            /** Finding Id */
+            finding_id: string;
+            /**
+             * In Cisa Kev
+             * @default false
+             */
+            in_cisa_kev: boolean;
+            /**
+             * Internet Exposed
+             * @default false
+             */
+            internet_exposed: boolean;
+            /**
+             * Language
+             * @default python
+             */
+            language: string;
+            /**
+             * Reachability State
+             * @default reachable
+             * @enum {string}
+             */
+            reachability_state: "reachable" | "unreachable" | "unanalyzed";
+            /** Repo */
+            repo: string;
+            /**
+             * Runtime Ebpf Loaded
+             * @default false
+             */
+            runtime_ebpf_loaded: boolean;
+            /**
+             * Scanner
+             * @default mythos-preview
+             */
+            scanner: string;
+            /**
+             * Severity
+             * @default high
+             */
+            severity: string;
+            /**
+             * Static Reachable
+             * @default false
+             */
+            static_reachable: boolean;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Team
+             * @default platform
+             */
+            team: string;
         };
         /**
          * FlagCreate
@@ -4572,6 +5085,29 @@ export interface components {
              * @default true
              */
             dry_run: boolean;
+        };
+        /**
+         * IntakeTriageBatchRequest
+         * @description Batch request for Gate 1 reachability filtering and campaign throttling.
+         */
+        IntakeTriageBatchRequest: {
+            /**
+             * Auto Stage Runtime Shields
+             * @default true
+             */
+            auto_stage_runtime_shields: boolean;
+            /** Findings */
+            findings: components["schemas"]["FindingIntakePayload"][];
+            /**
+             * Max Open Prs Per Team
+             * @default 5
+             */
+            max_open_prs_per_team: number;
+            /**
+             * Max Weekly Campaign Prs
+             * @default 20
+             */
+            max_weekly_campaign_prs: number;
         };
         /**
          * LiveShadowReplayRequest
@@ -5569,6 +6105,83 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * TransitionShieldRequest
+         * @description Payload to promote (log_and_pass -> enforce) or retire a runtime shield.
+         */
+        TransitionShieldRequest: {
+            /**
+             * Emergency Kev Override
+             * @default false
+             */
+            emergency_kev_override: boolean;
+            /**
+             * Retired By Commit Sha
+             * @default
+             */
+            retired_by_commit_sha: string;
+            /**
+             * Target Stage
+             * @enum {string}
+             */
+            target_stage: "draft" | "log_and_pass" | "enforce" | "retired_after_patch";
+        };
+        /**
+         * TrustTransitionRequest
+         * @description Calibration metrics submitted to evaluate Mode 0..3 promotion or circuit breaker.
+         */
+        TrustTransitionRequest: {
+            /**
+             * Aca Canary Validated
+             * @default true
+             */
+            aca_canary_validated: boolean;
+            /**
+             * Counterfactual Decisions Observed
+             * @default 30
+             */
+            counterfactual_decisions_observed: number;
+            /**
+             * Days In Current Mode
+             * @default 30
+             */
+            days_in_current_mode: number;
+            /**
+             * Flaky Test Rate
+             * @default 0.002
+             */
+            flaky_test_rate: number;
+            /**
+             * Human Agreement Rate
+             * @default 0.9
+             */
+            human_agreement_rate: number;
+            /**
+             * Revert Rate Per 1K
+             * @default 1.4
+             */
+            revert_rate_per_1k: number;
+            /**
+             * Sev1 Sev2 Escaped Incidents
+             * @default 0
+             */
+            sev1_sev2_escaped_incidents: number;
+            /**
+             * Silent Failure Audit Rate
+             * @default 0.01
+             */
+            silent_failure_audit_rate: number;
+            /**
+             * Tricorder Effective Fp Rate
+             * @default 0.05
+             */
+            tricorder_effective_fp_rate: number;
+            /**
+             * Weighted Kappa
+             * @default 0.78
+             */
+            weighted_kappa: number;
+        };
+        /**
          * UpdateADRRequest
          * @description Payload to update an ADR status or rationale.
          */
@@ -5964,6 +6577,20 @@ export interface components {
             original_files?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * WaveACARequest
+         * @description Live canary vs. baseline series for Mann-Whitney U + Welch's t + Cohen's d ACA.
+         */
+        WaveACARequest: {
+            /** Baseline Error Rates */
+            baseline_error_rates: number[];
+            /** Baseline Latency Ms */
+            baseline_latency_ms: number[];
+            /** Canary Error Rates */
+            canary_error_rates: number[];
+            /** Canary Latency Ms */
+            canary_latency_ms: number[];
         };
     };
     responses: never;
@@ -11193,6 +11820,336 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_verified_attestation_api_v1_pr_governance_attestations__attestation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attestation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_blind_audit_sample_to_calibration_api_v1_pr_governance_audit_sample_sync_calibration_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    triage_intake_batch_api_v1_pr_governance_intake_triage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeTriageBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pr_governance_overview_api_v1_pr_governance_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    evaluate_pr_governance_api_v1_pr_governance_prs_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatePRRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_pr_with_sod_api_v1_pr_governance_prs__decision_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePRRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_runtime_shield_api_v1_pr_governance_runtime_shields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRuntimeShieldRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transition_runtime_shield_api_v1_pr_governance_runtime_shields__shield_id__transition_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shield_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionShieldRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evaluate_repo_trust_transition_api_v1_pr_governance_trust_ladder__repo__transition_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_wave_canary_aca_api_v1_pr_governance_waves__wave_id__aca_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wave_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaveACARequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2092,3 +2092,180 @@ export interface OpenOutcomeRunResponse {
     rationale: string;
   }>;
 }
+
+export interface PRGovernanceOutcomeKPIs {
+  noise_reduction_pct: number;
+  active_runtime_shields: number;
+  median_time_to_contain_minutes: number | null;
+  pov_validated_rate_tier23_pct: number;
+  mean_revert_rate_per_1k_prs: number;
+  mean_flaky_test_rate: number;
+  tricorder_effective_fp_rate: number;
+  blind_audit_accuracy_pct: number;
+  total_prs_evaluated: number;
+  awaiting_human_review: number;
+}
+
+export interface PRGovernanceFindingRecord {
+  record_id?: string;
+  finding_id: string;
+  scanner: string;
+  repo: string;
+  team: string;
+  campaign_id: string;
+  campaign_owner: string;
+  severity: string;
+  cwe_id?: string;
+  cve_id?: string;
+  epss_score: number;
+  in_cisa_kev: boolean;
+  internet_exposed: boolean;
+  reachability_state: "reachable" | "unreachable" | "unanalyzed";
+  disposition: string;
+  opens_pr_candidate: boolean;
+  requires_runtime_shield: boolean;
+  sla_hours?: number | null;
+  reasons: string[];
+  re_evaluate_triggers?: string[];
+}
+
+export interface RuntimeShieldRecord {
+  record_id?: string;
+  shield_id: string;
+  finding_id: string;
+  repo: string;
+  service_name: string;
+  technology: string;
+  stage: "draft" | "log_and_pass" | "enforce" | "retired_after_patch";
+  rule_spec: Record<string, unknown>;
+  detected_at: string;
+  contained_at: string | null;
+  time_to_contain_minutes: number | null;
+  signature_hmac: string;
+  key_fingerprint: string;
+  retired_by_commit_sha?: string;
+}
+
+export interface PRGovernanceDecisionRecord {
+  decision_id: string;
+  repo: string;
+  pr_number: number;
+  commit_sha: string;
+  title: string;
+  finding_id?: string;
+  requester_id: string;
+  implementer_agent_id: string;
+  deployer_workload_id: string;
+  trust_mode: number;
+  trust_mode_label: string;
+  approval_action: string;
+  approval_status: string;
+  classification: {
+    deterministic_floor_tier: number;
+    deterministic_floor_label: string;
+    ai_escalation_delta: number;
+    final_tier: number;
+    final_tier_label: string;
+    incident_probability: number;
+    requires_four_eyes: boolean;
+    deterministic_reasons: string[];
+    probabilistic_escalations: string[];
+    top_risk_drivers: string[];
+  };
+  pov: {
+    passed: boolean;
+    gates_passed: Record<string, boolean>;
+    blocking_reasons?: string[];
+  };
+  readiness: {
+    ready: boolean;
+    passed_checks: string[];
+    missing_checks: string[];
+    blocking_reasons: string[];
+  };
+  non_shadow: {
+    passed: boolean;
+    blocking_layers: string[];
+  };
+  approvers: Array<{
+    approver_id: string;
+    role: string;
+    commit_sha: string;
+    is_human: boolean;
+    approved_at?: string;
+    comment?: string;
+  }>;
+  sod: {
+    compliant: boolean;
+    four_eyes_satisfied: boolean;
+    violations: string[];
+  };
+  attestation_id: string | null;
+}
+
+export interface RepoTrustRecord {
+  repo: string;
+  trust_mode: number;
+  trust_mode_label: string;
+  metrics: {
+    days_in_current_mode: number;
+    counterfactual_decisions_observed: number;
+    human_agreement_rate: number;
+    weighted_kappa: number;
+    tricorder_effective_fp_rate: number;
+    flaky_test_rate: number;
+    revert_rate_per_1k: number;
+    silent_failure_audit_rate: number;
+    sev1_sev2_escaped_incidents: number;
+    aca_canary_validated: boolean;
+  };
+  last_transition: string;
+}
+
+export interface RolloutWaveRecord {
+  wave_id: string;
+  campaign_id: string;
+  wave_index: number;
+  repos: string[];
+  bake_window_hours: number;
+  status: string;
+  fleet_halted: boolean;
+  aca_report: {
+    verdict: "promote" | "hold" | "rollback";
+    latency_p_value: number;
+    latency_cohens_d: number;
+    error_p_value: number;
+    error_cohens_d: number;
+    violated_metrics: string[];
+    summary: string;
+  } | null;
+}
+
+export interface PRAttestationRecord {
+  attestation_id: string;
+  tenant_id: string;
+  repo: string;
+  pr_number: number;
+  commit_sha: string;
+  created_at: string;
+  retain_until: string;
+  retention_years: number;
+  regulatory_frameworks: string[];
+  bundle_sha256: string;
+  signature_hmac: string;
+  key_fingerprint: string;
+  cryptographic_verified?: boolean;
+  verification_errors?: string[];
+  in_toto_statement: Record<string, unknown>;
+}
+
+export interface PRGovernanceOverviewResponse {
+  tenant_id: string;
+  kpis: PRGovernanceOutcomeKPIs;
+  findings: PRGovernanceFindingRecord[];
+  runtime_shields: RuntimeShieldRecord[];
+  decisions: PRGovernanceDecisionRecord[];
+  trust_ladder: RepoTrustRecord[];
+  attestations: PRAttestationRecord[];
+  waves: RolloutWaveRecord[];
+}

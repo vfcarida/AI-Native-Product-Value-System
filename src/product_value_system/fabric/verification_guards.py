@@ -23,7 +23,17 @@ from pathlib import PurePosixPath
 from typing import Any
 
 _HUNK_HEADER_RE = re.compile(r"^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@")
-_SKIP_RE = re.compile(r"@pytest\.mark\.(?:skip|skipif|xfail)\b|\b(?:it|test|describe)\.skip\s*\(")
+_SKIP_RE = re.compile(
+    r"@pytest\.mark\.(?:skip|skipif|xfail)\b|"
+    r"\b(?:it|test|describe)\.skip\s*\(|"
+    r"@(?:Disabled|Ignore)\b|"
+    r"\bt\.Skip(?:f|Now)?\s*\(|"
+    r"#\s*\[\s*ignore\b"
+)
+_OVER_ENGINEER_FLAG_RE = re.compile(
+    r"""(?:feature_flag|kill_switch|enable_extra_defense|SECURITY_MODE|DEFENSE_LAYER)\s*=""",
+    re.IGNORECASE,
+)
 _TAUTOLOGY_LINE_RE = re.compile(
     r"^\s*assert\s+(?:True|1|not\s+False)\s*(?:#.*)?$|"
     r"expect\s*\(\s*true\s*\)\s*\.toBe\s*\(\s*true\s*\)",
@@ -78,15 +88,28 @@ _BLOB_HINT_RE = re.compile(
 
 
 def is_test_file(path: str) -> bool:
-    """Return True when ``path`` refers to a Python or TypeScript/JS test file."""
+    """Return True when ``path`` refers to a Python, TS/JS, Java, Go, or Rust test file."""
     norm = path.replace("\\", "/").lstrip("/")
     parts = PurePosixPath(norm).parts
-    name = PurePosixPath(norm).name.lower()
+    name = PurePosixPath(norm).name
+    lower = name.lower()
     return (
         "tests" in parts
+        or "test" in parts
         or "__tests__" in parts
-        or name.startswith("test_")
-        or name.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx"))
+        or lower.startswith("test_")
+        or lower.endswith(
+            (
+                "_test.py",
+                "_test.go",
+                ".test.ts",
+                ".test.tsx",
+                ".spec.ts",
+                ".spec.tsx",
+                "test.java",
+                "tests.java",
+            )
+        )
     )
 
 
@@ -445,6 +468,126 @@ class AntiShortcutGuard:
         return violations
 
 
+class ReadOnlyTestLockGuard:
+    """Enforces read-only baseline test locks on security/remediation PRs (Wave 26A).
+
+    Rejects deletions or removals in baseline test files across Python, TypeScript,
+    Java (JUnit ``@Disabled``/``@Ignore``), Go (``t.Skip``), and Rust (``#[ignore]``)
+    unless an explicit signed human exception token is supplied.
+    """
+
+    @classmethod
+    def inspect_patches(
+        cls,
+        file_patches: Mapping[str, str],
+        *,
+        is_security_remediation: bool = True,
+        human_exception_token: str = "",
+    ) -> list[GuardViolation]:
+        """Inspect test file diffs for locked baseline mutations without human approval."""
+        if not is_security_remediation or human_exception_token.strip():
+            return []
+        violations: list[GuardViolation] = []
+        for path, patch in file_patches.items():
+            if not is_test_file(path):
+                continue
+            added, removed = parse_diff_changes(patch)
+            if removed:
+                ln, txt = removed[0]
+                violations.append(
+                    GuardViolation(
+                        rule_id="testlock.baseline-modified",
+                        category="assertion_integrity",
+                        severity="critical",
+                        file_path=path,
+                        line=ln,
+                        title="Read-only baseline test modified/deleted in security PR",
+                        message=(
+                            f"Removed {len(removed)} baseline test line(s) in '{path}' "
+                            "without a signed human_test_exception_token."
+                        ),
+                        remediation=(
+                            "Keep existing baseline tests immutable; add new PoV or "
+                            "regression tests in a separate test file or obtain human sign-off."
+                        ),
+                        excerpt=txt.strip()[:140],
+                    )
+                )
+            for ln, txt in added:
+                if _SKIP_RE.search(txt):
+                    violations.append(
+                        GuardViolation(
+                            rule_id="testlock.skip-inserted",
+                            category="assertion_integrity",
+                            severity="critical",
+                            file_path=path,
+                            line=ln,
+                            title="Skip/Disabled annotation added to test suite",
+                            message=f"Test disable marker detected in '{path}' line {ln}.",
+                            remediation="Remove test skip/disable markers and fix production code.",
+                            excerpt=txt.strip()[:140],
+                        )
+                    )
+        return violations
+
+
+class AntiOverEngineeringGuard:
+    """Flags disproportionate defensive over-engineering on targeted security fixes (Wave 26A)."""
+
+    @classmethod
+    def inspect_remediation_diff(
+        cls,
+        file_patches: Mapping[str, str],
+        *,
+        vulnerable_scope_lines: int = 15,
+    ) -> list[GuardViolation]:
+        """Detect unrequested feature flags or runaway diff bloat on a single-finding patch."""
+        violations: list[GuardViolation] = []
+        prod_added = 0
+        for path, patch in file_patches.items():
+            if is_test_file(path):
+                continue
+            added, _ = parse_diff_changes(patch)
+            prod_added += len(added)
+            for ln, txt in added:
+                if _OVER_ENGINEER_FLAG_RE.search(txt):
+                    violations.append(
+                        GuardViolation(
+                            rule_id="overengineer.unrequested-flag",
+                            category="anti_shortcut",
+                            severity="medium",
+                            file_path=path,
+                            line=ln,
+                            title="Unrequested defensive flag/subsystem added in security patch",
+                            message=(
+                                "Single-finding security fixes should target the root cause "
+                                "minimally without stacking extra toggles or defense layers."
+                            ),
+                            remediation="Simplify patch to the minimal root-cause fix.",
+                            excerpt=txt.strip()[:140],
+                        )
+                    )
+
+        cap = max(120, int(vulnerable_scope_lines) * 8)
+        if prod_added > cap:
+            violations.append(
+                GuardViolation(
+                    rule_id="overengineer.diff-bloat",
+                    category="anti_shortcut",
+                    severity="high",
+                    file_path="PR",
+                    line=1,
+                    title="Disproportionate security patch expansion detected",
+                    message=(
+                        f"Added {prod_added} production lines for a {vulnerable_scope_lines}-line "
+                        f"vulnerability scope (cap={cap}); resembles AI over-engineering."
+                    ),
+                    remediation="Scope PR atomically to the root-cause fix only.",
+                )
+            )
+        return violations
+
+
 class VerificationGuardSuite:
     """Unified runner combining AssertionIntegrityGuard + AntiShortcutGuard for Loops 1-4."""
 
@@ -480,11 +623,48 @@ class VerificationGuardSuite:
             shortcut_violations=tuple(shortcut_v),
         )
 
+    @classmethod
+    def evaluate_security_pr(
+        cls,
+        file_patches: Mapping[str, str],
+        *,
+        human_exception_token: str = "",
+        vulnerable_scope_lines: int = 15,
+        original_files: Mapping[str, str] | None = None,
+        new_files: Mapping[str, str] | None = None,
+    ) -> VerificationGuardReport:
+        """Run full guard suite + Read-Only Test Lock + Anti-Over-Engineering checks."""
+        base = cls.evaluate_patches(
+            file_patches,
+            original_files=original_files,
+            new_files=new_files,
+        )
+        lock_v = ReadOnlyTestLockGuard.inspect_patches(
+            file_patches,
+            is_security_remediation=True,
+            human_exception_token=human_exception_token,
+        )
+        over_v = AntiOverEngineeringGuard.inspect_remediation_diff(
+            file_patches,
+            vulnerable_scope_lines=vulnerable_scope_lines,
+        )
+        all_assert = base.assertion_violations + tuple(lock_v)
+        all_short = base.shortcut_violations + tuple(over_v)
+        blocking = sum(1 for v in (*all_assert, *all_short) if v.severity in {"critical", "high"})
+        return VerificationGuardReport(
+            passed=blocking == 0,
+            blocking_count=blocking,
+            assertion_violations=all_assert,
+            shortcut_violations=all_short,
+        )
+
 
 __all__ = [
+    "AntiOverEngineeringGuard",
     "AntiShortcutGuard",
     "AssertionIntegrityGuard",
     "GuardViolation",
+    "ReadOnlyTestLockGuard",
     "VerificationGuardReport",
     "VerificationGuardSuite",
     "is_test_file",

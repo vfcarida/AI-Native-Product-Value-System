@@ -28,6 +28,7 @@ from product_value_system.orchestrator.workflow_engine import WorkflowEngine
 from product_value_system.orchestrator.workflow_result import WorkflowContext
 
 PatchExecutorFn = Callable[[str, dict[str, Any]], Awaitable[dict[str, str]]]
+DeterministicLSTExecutorFn = Callable[[str, Sequence[str]], Awaitable[dict[str, str] | None]]
 
 
 class BlueprintNodeKind(str, Enum):
@@ -102,16 +103,20 @@ class AutonomousBuildBlueprint:
         config_loader: FactoryConfigLoader | None = None,
         inner_loop: InnerLoopValidator | None = None,
         patch_executor: PatchExecutorFn | None = None,
+        lst_transform_executor: DeterministicLSTExecutorFn | None = None,
         github_app_client: Any | None = None,
         workflow_engine: WorkflowEngine | None = None,
+        max_ci_rounds: int = 2,
     ) -> None:
         self.model_gateway = model_gateway
         self.context_graph = context_graph or EngineeringContextGraph()
         self.config_loader = config_loader or FactoryConfigLoader()
         self.inner_loop = inner_loop or InnerLoopValidator(config_loader=self.config_loader)
         self.patch_executor = patch_executor
+        self.lst_transform_executor = lst_transform_executor
         self.github_app_client = github_app_client
         self.workflow_engine = workflow_engine or WorkflowEngine()
+        self.max_ci_rounds = max(1, min(2, int(max_ci_rounds)))
 
     async def execute(
         self,
@@ -150,7 +155,7 @@ class AutonomousBuildBlueprint:
             )
 
         async def _apply_edits(_ctx: WorkflowContext) -> dict[str, Any]:
-            return await self._step_apply_edits(task_description, state, step_log)
+            return await self._step_apply_edits(task_description, target_paths, state, step_log)
 
         async def _validate(_ctx: WorkflowContext) -> dict[str, Any]:
             return await self._step_inner_loop(root, auto_fix, state, step_log)
@@ -269,11 +274,30 @@ class AutonomousBuildBlueprint:
     async def _step_apply_edits(
         self,
         task_description: str,
+        target_paths: Sequence[str],
         state: dict[str, Any],
         step_log: list[BlueprintStepResult],
     ) -> dict[str, Any]:
-        """Agentic node 3: produce validated code edits via injected ``patch_executor``."""
+        """Hybrid node 3: try deterministic LST recipe first (OpenRewrite/GritQL), else LLM."""
         t0 = time.perf_counter()
+        if self.lst_transform_executor is not None:
+            lst_files = await self.lst_transform_executor(task_description, target_paths)
+            if lst_files:
+                state["files_changed"] = dict(lst_files)
+                step_log.append(
+                    BlueprintStepResult(
+                        name="apply_edits",
+                        kind=BlueprintNodeKind.DETERMINISTIC,
+                        succeeded=True,
+                        duration_ms=(time.perf_counter() - t0) * 1000.0,
+                        summary=(
+                            f"Applied deterministic LST recipe to {len(lst_files)} file(s) "
+                            "(skipped LLM)"
+                        ),
+                    )
+                )
+                return {"files_changed": sorted(state["files_changed"].keys()), "mode": "lst"}
+
         if self.patch_executor is not None:
             files = await self.patch_executor(
                 str(state["plan_text"]),
@@ -289,7 +313,7 @@ class AutonomousBuildBlueprint:
                 summary=f"Produced {len(state['files_changed'])} file patch(es)",
             )
         )
-        return {"files_changed": sorted(state["files_changed"].keys())}
+        return {"files_changed": sorted(state["files_changed"].keys()), "mode": "agentic"}
 
     async def _step_inner_loop(
         self,
@@ -362,5 +386,6 @@ __all__ = [
     "BlueprintNodeKind",
     "BlueprintStepResult",
     "BuildBlueprintResult",
+    "DeterministicLSTExecutorFn",
     "PatchExecutorFn",
 ]

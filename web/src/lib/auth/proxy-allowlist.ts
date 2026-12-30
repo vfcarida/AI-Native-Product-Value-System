@@ -25,6 +25,7 @@ const ALLOWED_ROUTE_PREFIXES: readonly string[] = [
   "api/v1/a2a",
   "api/v1/calibration",
   "api/v1/evals",
+  "api/v1/pr-governance",
   "devx",
   "health",
   "slos",

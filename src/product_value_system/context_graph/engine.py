@@ -11,6 +11,7 @@ from product_value_system.context_graph.indexer import RepositoryGraphIndexer
 from product_value_system.context_graph.models import (
     BlastRadiusReport,
     ContextSubgraph,
+    CrossRepoBlastRadius,
     EdgeType,
     GraphEdge,
     GraphNode,
@@ -285,6 +286,110 @@ class EngineeringContextGraph:
         if score >= 20.0:
             return "medium"
         return "low"
+
+    async def record_cross_repo_link(
+        self,
+        *,
+        tenant_id: str = "default",
+        source_repo: str,
+        target_entity: str,
+        edge_type: EdgeType,
+        provenance_confidence: str = "proven",
+        codeowner: str = "",
+        metadata: dict[str, Any] | None = None,
+    ) -> GraphEdge:
+        """Record a typed cross-repo dependency edge tagged ``proven`` or ``inferred``."""
+        await self.initialize()
+        src_id = f"repo:{source_repo}"
+        dst_id = target_entity if ":" in target_entity else f"repo:{target_entity}"
+        src_node = GraphNode(
+            node_id=src_id,
+            tenant_id=tenant_id,
+            node_type=NodeType.REPOSITORY,
+            name=source_repo,
+            metadata={"codeowner": codeowner} if codeowner else {},
+        )
+        dst_node = GraphNode(
+            node_id=dst_id,
+            tenant_id=tenant_id,
+            node_type=NodeType.SERVICE if dst_id.startswith("service:") else NodeType.REPOSITORY,
+            name=target_entity.split(":", 1)[-1],
+            metadata={"codeowner": codeowner} if codeowner else {},
+        )
+        await self.store.upsert_nodes([src_node, dst_node])
+        edge_meta = dict(metadata or {})
+        edge_meta["provenance_confidence"] = provenance_confidence
+        if codeowner:
+            edge_meta["codeowner"] = codeowner
+        edge = GraphEdge(
+            edge_id=f"xrepo:{src_id}:{edge_type.value}:{dst_id}",
+            tenant_id=tenant_id,
+            source_id=src_id,
+            target_id=dst_id,
+            edge_type=edge_type,
+            metadata=edge_meta,
+            provenance_confidence=provenance_confidence,
+        )
+        await self.store.upsert_edges([edge])
+        return edge
+
+    async def compute_cross_repo_blast_radius(
+        self,
+        repo: str,
+        *,
+        tenant_id: str = "default",
+        high_fanout_threshold: int = 5,
+    ) -> CrossRepoBlastRadius:
+        """Compute cross-repository consumers, proven vs. inferred edges, and fan-out."""
+        await self.initialize()
+        repo_node_id = f"repo:{repo}"
+        dependents = await self.store.get_reverse_dependents(tenant_id, [repo_node_id])
+        edges = await self.store.get_edges_for_nodes(tenant_id, [repo_node_id])
+
+        proven: list[str] = []
+        inferred: list[str] = []
+        topics: list[str] = []
+        owners: list[str] = []
+        dep_by_id = {d.node_id: d for d in dependents}
+
+        for edge in edges:
+            conf = str(edge.metadata.get("provenance_confidence", edge.provenance_confidence))
+            if edge.target_id == repo_node_id:
+                dep_node = dep_by_id.get(edge.source_id)
+                dep_name = (
+                    dep_node.name
+                    if dep_node is not None
+                    else edge.source_id.removeprefix("repo:")
+                )
+                if conf == "inferred":
+                    inferred.append(dep_name)
+                else:
+                    proven.append(dep_name)
+            if edge.edge_type in {EdgeType.PRODUCES_TOPIC, EdgeType.SUBSCRIBES_TOPIC}:
+                topics.append(edge.target_id)
+            if edge.edge_type == EdgeType.OWNED_BY_CODEOWNER:
+                owners.append(edge.target_id.split(":", 1)[-1])
+            edge_owner = str(edge.metadata.get("codeowner") or "").strip()
+            if edge_owner:
+                owners.append(edge_owner)
+
+        for dep in dependents:
+            owner = str(dep.metadata.get("codeowner") or "").strip()
+            if owner:
+                owners.append(owner)
+
+        affected = sorted(set(proven) | set(inferred))
+        fanout = len(set(proven))
+        return CrossRepoBlastRadius(
+            source_repo=repo,
+            affected_repos=tuple(affected),
+            proven_dependents=tuple(sorted(set(proven))),
+            inferred_dependents=tuple(sorted(set(inferred))),
+            shared_lib_fanout=fanout,
+            is_high_fanout_shared_lib=fanout >= high_fanout_threshold,
+            impacted_topics=tuple(sorted(set(topics))),
+            required_codeowners=tuple(sorted(set(owners))),
+        )
 
     async def stats(self, tenant_id: str = "default") -> dict[str, Any]:
         """Return aggregate Context Graph node and edge counts."""

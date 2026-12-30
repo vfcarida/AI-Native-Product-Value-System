@@ -35,6 +35,12 @@ class EdgeType(str, Enum):
     GOVERNED_BY = "governed_by"
     AFFECTS = "affects"
     DEPENDS_ON = "depends_on"
+    CONSUMES_API = "consumes_api"
+    PRODUCES_TOPIC = "produces_topic"
+    SUBSCRIBES_TOPIC = "subscribes_topic"
+    OWNS_TABLE = "owns_table"
+    SHARED_LIB_DEPENDENCY = "shared_lib_dependency"
+    OWNED_BY_CODEOWNER = "owned_by_codeowner"
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,7 @@ class GraphEdge:
     edge_type: EdgeType
     weight: float = 1.0
     metadata: dict[str, Any] = field(default_factory=dict)
+    provenance_confidence: str = "proven"  # "proven" | "inferred"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize this edge to a JSON-safe dictionary."""
@@ -87,6 +94,7 @@ class GraphEdge:
             "target_id": self.target_id,
             "edge_type": self.edge_type.value,
             "weight": round(self.weight, 4),
+            "provenance_confidence": self.provenance_confidence,
             "metadata": dict(self.metadata),
         }
 
@@ -161,9 +169,37 @@ class BlastRadiusReport:
         }
 
 
+@dataclass(frozen=True)
+class CrossRepoBlastRadius:
+    """Cross-repository coordination graph blast radius (Wave 26C)."""
+
+    source_repo: str
+    affected_repos: tuple[str, ...]
+    proven_dependents: tuple[str, ...]
+    inferred_dependents: tuple[str, ...]
+    shared_lib_fanout: int
+    is_high_fanout_shared_lib: bool
+    impacted_topics: tuple[str, ...]
+    required_codeowners: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize cross-repo blast radius to a JSON-safe dictionary."""
+        return {
+            "source_repo": self.source_repo,
+            "affected_repos": list(self.affected_repos),
+            "proven_dependents": list(self.proven_dependents),
+            "inferred_dependents": list(self.inferred_dependents),
+            "shared_lib_fanout": self.shared_lib_fanout,
+            "is_high_fanout_shared_lib": self.is_high_fanout_shared_lib,
+            "impacted_topics": list(self.impacted_topics),
+            "required_codeowners": list(self.required_codeowners),
+        }
+
+
 __all__ = [
     "BlastRadiusReport",
     "ContextSubgraph",
+    "CrossRepoBlastRadius",
     "EdgeType",
     "GraphEdge",
     "GraphNode",

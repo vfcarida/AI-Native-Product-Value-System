@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.4.0] - 2026-12-30
+
+### Added
+
+- **Banking-Scale Agentic PR Remediation & Governance Control Plane (Wave 26A–26E)**:
+  - **Pre-PR Reachability Funnel & Campaign Throttler (`src/product_value_system/fabric/remediation_funnel.py`)**: Added `PrePRReachabilityFunnel` and `CampaignThrottler` filtering 70–95% of scanner noise into auditable `Tier 0` deferrals (zero PRs opened) with re-evaluation triggers, segregating `unanalyzed` legacy findings (COBOL/reflection) into a dedicated inspection queue, and throttling PR creation to real engineering review capacity.
+  - **Parallel Runtime Containment Shields (`src/product_value_system/fabric/runtime_shield.py`)**: Added `RuntimeShieldController` and HMAC-SHA256-signed `RuntimeShieldPolicy` (`ebpf_tetragon`, `ebpf_falco`, `waf_virtual_patch`, `api_gateway_rule`, `feature_flag_kill`) operating through `draft -> log_and_pass -> enforce -> retired_after_patch` with MTTD and Time-to-Contain tracking.
+  - **PoV 3-Gate Contract, Fail-Closed PR Readiness & Multi-Language Read-Only Test Lock (`src/product_value_system/fabric/pov_and_readiness.py`, `src/product_value_system/fabric/verification_guards.py`)**: Added `PoVVerificationContract` (fail pre-patch -> pass post-patch -> suite green + differential fuzz in secretless isolated sandbox), `PRReadinessGate` (rejecting missing/skipped checks, `collected == 0`, `|| true` maskers, empty diffs, and stale SHAs), `ReadOnlyTestLockGuard` across Python, TypeScript, Java (`@Disabled`/`@Ignore`), Go (`t.Skip`), and Rust (`#[ignore]`), and `AntiOverEngineeringGuard`.
+  - **Asymmetric 4-Tier Risk Classifier, Incremental Trust Ladder & 4-Role Cryptographic SoD (`src/product_value_system/fabric/risk_tier_engine.py`, `trust_ladder.py`, `sod_enforcer.py`)**: Added `AsymmetricRiskClassifier` (`Tiers 0–3`) enforcing upward-only AI escalation with immutable Tier-3 regulatory floors (auth, crypto, Pix/STR/RSFN/payments, LGPD, migrations, high-fanout shared libs, CI/CD, `AGENTS.md`, input-validation CWEs), pure-stdlib logistic `IncidentCalibratedRiskModel`, `TrustLadderController` (`Mode 0 Observe-Only` safe default -> `Mode 1 Advisory` -> `Mode 2 Guarded Tier-1 Auto-Merge` -> `Mode 3 Fleet Autonomy`) with instant Circuit Breaker demotion, and `SegregationOfDutiesEnforcer` across `Requester`, `Implementer`, `Independent Approver(s)` (mandatory Four-Eyes on Tier 3), and `Deployer`.
+  - **Non-Shadow Behavioral Verification Stack & Cross-Repo Coordination Graph (`src/product_value_system/fabric/non_shadow_verifier.py`, `context_graph/models.py`, `context_graph/engine.py`)**: Added 7-layer `NonShadowVerificationStack` (Offline Differential Oracle, Legacy Characterization Gate, Mutation-Guided JiTTest + precision assessor, 4-Invariant Security PBT, Pact `can-i-deploy`, DLP-verified Record-and-Replay rejecting unmasked CPF/cards/secrets, and `FlakyTestQuarantineTracker`) plus cross-repo `proven` vs. `inferred` dependency edges and `shared_lib_fanout` analysis.
+  - **Fleet Canary Wave Rollout, Pure-Stdlib Statistical ACA & 5-Link BACEN Attestations (`src/product_value_system/fabric/canary_wave_controller.py`, `src/product_value_system/compliance/pr_attestation.py`)**: Added pure-stdlib Mann-Whitney U, Welch's t-test, and Cohen's d `StatisticalCanaryAnalyzer`, `FleetWaveRolloutOrchestrator` halting downstream waves on correlated degradation with Loop 5 rule seeds, and `PRAttestationIssuer` generating signed 5-link `in-toto` Statement v1 / SLSA bundles with 5-year WORM retention metadata (`CMN-4893-2021`, `CMN-5274-2025`, `BCB-538-2025`, `SOX-ITGC`, `PCI-DSS-6.4`, `ISO-27001-A5.3-A8.32`, `EU-DORA`).
+  - **Multi-Tenant Persistence & Alembic `019` FORCE RLS (`alembic/versions/019_wave26_pr_governance_rls.py`, `src/product_value_system/persistence/pr_governance_store.py`)**: Added 5 tenant-scoped tables (`pr_remediation_intake`, `pr_governance_decisions`, `repo_trust_maturity`, `pr_attestation_ledger`, `fleet_rollout_waves`) with fail-closed PostgreSQL 16 `FORCE ROW LEVEL SECURITY` (`60/60` RLS tables covered) and dual SQLite/PostgreSQL `asyncpg` parity.
+  - **FastAPI PR Governance Router, Web Portal Console (`/pr-governance`) & Wave 25 Blind Audit Bridge (`src/product_value_system/api/routes/pr_governance.py`, `web/src/app/pr-governance/page.tsx`)**: Mounted 10 authenticated endpoints under `/api/v1/pr-governance/*` (`183` OpenAPI paths synced), added 4-tab `/pr-governance` console + `/approvals` summary link + automated weekly stratified PR audit sampling bridged directly into Wave 25 `/calibration` blind human review.
+
+### Changed
+
+- **Cross-Family Review Harness & Hybrid LST Blueprint (`review_harness.py`, `blueprint.py`, `green_lane.py`)**:
+  - Upgraded `ReadOnlyReviewHarness` with cross-family model independence verification, adversarial pre-comment self-check, and Google Tricorder `<10%` effective false-positive (`down + ignored`) rule auto-disabling.
+  - Upgraded `AutonomousBuildBlueprint` to execute deterministic LST transforms (OpenRewrite/GritQL/Piranha) before invoking LLM edits under a strict `max_ci_rounds <= 2` cap.
+  - Updated live PostgreSQL 16 RLS parity registries from `55` to `60` tables (`scripts/day2-ops-verify.py`, `scripts/verify-staging-stack.py`, `.github/workflows/ci.yml`, `tests/integration/test_postgres_rls_live.py`, `tests/unit/test_wave23_zero_grade_e_and_day2_ops.py`, `tests/unit/test_wave9_p0_stabilization.py`).
+
+### Fixed
+
+- **In-Memory SQLite Connection Lifecycle in `CalibrationStore` (`src/product_value_system/persistence/calibration_store.py`)**:
+  - Replaced 8 raw `conn.close()` calls in `finally:` blocks with `self._close_if_file(conn)` so `:memory:` SQLite calibration stores never close their shared in-memory database across sequential requests.
+
 ## [7.3.0] - 2026-12-29
 
 ### Added

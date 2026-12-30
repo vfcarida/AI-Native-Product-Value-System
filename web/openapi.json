@@ -120,6 +120,51 @@
         "title": "ApprovalDecisionRequest",
         "type": "object"
       },
+      "ApprovePRRequest": {
+        "description": "Human approval submission checked against 4-role SoD.",
+        "properties": {
+          "approver_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Approver Id",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Comment",
+            "type": "string"
+          },
+          "commit_sha": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "review_findings_acknowledged": {
+            "default": true,
+            "title": "Review Findings Acknowledged",
+            "type": "boolean"
+          },
+          "role": {
+            "default": "code_owner",
+            "enum": [
+              "code_owner",
+              "appsec",
+              "domain_specialist",
+              "policy_engine"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approver_id",
+          "commit_sha"
+        ],
+        "title": "ApprovePRRequest",
+        "type": "object"
+      },
       "AssignAgentRequest": {
         "description": "Payload to assign a Board card to an autonomous Build Agent.",
         "properties": {
@@ -415,6 +460,59 @@
           "target_id"
         ],
         "title": "ChatOpsNotifyRequest",
+        "type": "object"
+      },
+      "CheckSignalPayload": {
+        "description": "Single reported CI check signal for fail-closed PR Readiness evaluation.",
+        "properties": {
+          "command": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Command",
+            "type": "string"
+          },
+          "commit_sha": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "passed",
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "pending",
+              "missing",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tests_collected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tests Collected"
+          }
+        },
+        "required": [
+          "name",
+          "commit_sha"
+        ],
+        "title": "CheckSignalPayload",
         "type": "object"
       },
       "ContextIndexRequest": {
@@ -1105,6 +1203,62 @@
         "title": "CreateRunRequest",
         "type": "object"
       },
+      "CreateRuntimeShieldRequest": {
+        "description": "Payload to stage and sign a compensating eBPF/WAF runtime shield.",
+        "properties": {
+          "finding_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "initial_stage": {
+            "default": "log_and_pass",
+            "enum": [
+              "draft",
+              "log_and_pass"
+            ],
+            "title": "Initial Stage",
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Repo",
+            "type": "string"
+          },
+          "rule_spec": {
+            "additionalProperties": true,
+            "title": "Rule Spec",
+            "type": "object"
+          },
+          "service_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Service Name",
+            "type": "string"
+          },
+          "technology": {
+            "default": "ebpf_tetragon",
+            "enum": [
+              "ebpf_tetragon",
+              "ebpf_falco",
+              "waf_virtual_patch",
+              "api_gateway_rule",
+              "feature_flag_kill"
+            ],
+            "title": "Technology",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "repo",
+          "service_name"
+        ],
+        "title": "CreateRuntimeShieldRequest",
+        "type": "object"
+      },
       "CreateScorecardRequest": {
         "description": "Payload to define a Maturity Scorecard attached to a Blueprint.",
         "properties": {
@@ -1358,6 +1512,222 @@
         "title": "CreateWorkItemRequest",
         "type": "object"
       },
+      "EvaluatePRRequest": {
+        "description": "Payload for end-to-end Gate 2-5 PR evaluation and asymmetric risk classification.",
+        "properties": {
+          "baseline_coverage_pct": {
+            "default": 80.0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Baseline Coverage Pct",
+            "type": "number"
+          },
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "changed_lines": {
+            "default": 10,
+            "minimum": 0.0,
+            "title": "Changed Lines",
+            "type": "integer"
+          },
+          "characterization_tests_added": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Characterization Tests Added",
+            "type": "integer"
+          },
+          "commit_sha": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "cwe_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cwe Ids",
+            "type": "array"
+          },
+          "deployer_workload_id": {
+            "default": "spiffe://ci/github-actions-deployer",
+            "maxLength": 160,
+            "title": "Deployer Workload Id",
+            "type": "string"
+          },
+          "file_patches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "File Patches",
+            "type": "object"
+          },
+          "finding_id": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "human_test_exception_token": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Human Test Exception Token",
+            "type": "string"
+          },
+          "implementer_agent_id": {
+            "default": "spiffe://pvs/agent/remediator-01",
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Implementer Agent Id",
+            "type": "string"
+          },
+          "is_internal_tooling_only": {
+            "default": false,
+            "title": "Is Internal Tooling Only",
+            "type": "boolean"
+          },
+          "is_mechanical_sca_patch": {
+            "default": false,
+            "title": "Is Mechanical Sca Patch",
+            "type": "boolean"
+          },
+          "is_security_pr": {
+            "default": true,
+            "title": "Is Security Pr",
+            "type": "boolean"
+          },
+          "llm_risk_score": {
+            "default": 0.1,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Llm Risk Score",
+            "type": "number"
+          },
+          "multi_model_blocking_findings": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Multi Model Blocking Findings",
+            "type": "integer"
+          },
+          "multi_model_high_findings": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Multi Model High Findings",
+            "type": "integer"
+          },
+          "pact_can_i_deploy": {
+            "default": true,
+            "title": "Pact Can I Deploy",
+            "type": "boolean"
+          },
+          "pbt_cases_executed": {
+            "default": 128,
+            "minimum": 0.0,
+            "title": "Pbt Cases Executed",
+            "type": "integer"
+          },
+          "pbt_invariants_passed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pbt Invariants Passed",
+            "type": "array"
+          },
+          "pov_differential_fuzz_clean": {
+            "default": true,
+            "title": "Pov Differential Fuzz Clean",
+            "type": "boolean"
+          },
+          "pov_existing_suite_green": {
+            "default": true,
+            "title": "Pov Existing Suite Green",
+            "type": "boolean"
+          },
+          "pov_fails_pre_patch": {
+            "default": true,
+            "title": "Pov Fails Pre Patch",
+            "type": "boolean"
+          },
+          "pov_passes_post_patch": {
+            "default": true,
+            "title": "Pov Passes Post Patch",
+            "type": "boolean"
+          },
+          "pov_payload_sha256": {
+            "default": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "title": "Pov Payload Sha256",
+            "type": "string"
+          },
+          "pr_number": {
+            "minimum": 1.0,
+            "title": "Pr Number",
+            "type": "integer"
+          },
+          "public_contract_changed": {
+            "default": false,
+            "title": "Public Contract Changed",
+            "type": "boolean"
+          },
+          "replay_payloads": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Replay Payloads",
+            "type": "array"
+          },
+          "repo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Repo",
+            "type": "string"
+          },
+          "reported_checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckSignalPayload"
+            },
+            "title": "Reported Checks",
+            "type": "array"
+          },
+          "requester_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Requester Id",
+            "type": "string"
+          },
+          "service_tier": {
+            "default": "tier-2",
+            "maxLength": 32,
+            "title": "Service Tier",
+            "type": "string"
+          },
+          "shared_lib_fanout": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Shared Lib Fanout",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 240,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "pr_number",
+          "commit_sha",
+          "title",
+          "requester_id"
+        ],
+        "title": "EvaluatePRRequest",
+        "type": "object"
+      },
       "EvaluationBatchRequest": {
         "additionalProperties": false,
         "description": "Validation schema for evaluation batch request configuration and payloads.",
@@ -1484,6 +1854,126 @@
           }
         },
         "title": "FactoryInitRequest",
+        "type": "object"
+      },
+      "FindingIntakePayload": {
+        "description": "Single vulnerability or security finding entering Gate 1 pre-PR triage.",
+        "properties": {
+          "affected_path": {
+            "default": "",
+            "maxLength": 256,
+            "title": "Affected Path",
+            "type": "string"
+          },
+          "campaign_id": {
+            "default": "camp-default",
+            "maxLength": 64,
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_owner": {
+            "default": "appsec-lead@bank.com",
+            "maxLength": 128,
+            "title": "Campaign Owner",
+            "type": "string"
+          },
+          "cve_id": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Cve Id",
+            "type": "string"
+          },
+          "cwe_id": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Cwe Id",
+            "type": "string"
+          },
+          "epss_score": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Epss Score",
+            "type": "number"
+          },
+          "finding_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "in_cisa_kev": {
+            "default": false,
+            "title": "In Cisa Kev",
+            "type": "boolean"
+          },
+          "internet_exposed": {
+            "default": false,
+            "title": "Internet Exposed",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "python",
+            "maxLength": 32,
+            "title": "Language",
+            "type": "string"
+          },
+          "reachability_state": {
+            "default": "reachable",
+            "enum": [
+              "reachable",
+              "unreachable",
+              "unanalyzed"
+            ],
+            "title": "Reachability State",
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Repo",
+            "type": "string"
+          },
+          "runtime_ebpf_loaded": {
+            "default": false,
+            "title": "Runtime Ebpf Loaded",
+            "type": "boolean"
+          },
+          "scanner": {
+            "default": "mythos-preview",
+            "maxLength": 64,
+            "title": "Scanner",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "maxLength": 16,
+            "title": "Severity",
+            "type": "string"
+          },
+          "static_reachable": {
+            "default": false,
+            "title": "Static Reachable",
+            "type": "boolean"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Summary",
+            "type": "string"
+          },
+          "team": {
+            "default": "platform",
+            "maxLength": 64,
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "repo"
+        ],
+        "title": "FindingIntakePayload",
         "type": "object"
       },
       "FlagCreate": {
@@ -2043,6 +2533,43 @@
           }
         },
         "title": "InstallTileRequest",
+        "type": "object"
+      },
+      "IntakeTriageBatchRequest": {
+        "description": "Batch request for Gate 1 reachability filtering and campaign throttling.",
+        "properties": {
+          "auto_stage_runtime_shields": {
+            "default": true,
+            "title": "Auto Stage Runtime Shields",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingIntakePayload"
+            },
+            "minItems": 1,
+            "title": "Findings",
+            "type": "array"
+          },
+          "max_open_prs_per_team": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Open Prs Per Team",
+            "type": "integer"
+          },
+          "max_weekly_campaign_prs": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Weekly Campaign Prs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "findings"
+        ],
+        "title": "IntakeTriageBatchRequest",
         "type": "object"
       },
       "LiveShadowReplayRequest": {
@@ -3971,6 +4498,108 @@
         "title": "ToggleRequest",
         "type": "object"
       },
+      "TransitionShieldRequest": {
+        "description": "Payload to promote (log_and_pass -> enforce) or retire a runtime shield.",
+        "properties": {
+          "emergency_kev_override": {
+            "default": false,
+            "title": "Emergency Kev Override",
+            "type": "boolean"
+          },
+          "retired_by_commit_sha": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Retired By Commit Sha",
+            "type": "string"
+          },
+          "target_stage": {
+            "enum": [
+              "draft",
+              "log_and_pass",
+              "enforce",
+              "retired_after_patch"
+            ],
+            "title": "Target Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_stage"
+        ],
+        "title": "TransitionShieldRequest",
+        "type": "object"
+      },
+      "TrustTransitionRequest": {
+        "description": "Calibration metrics submitted to evaluate Mode 0..3 promotion or circuit breaker.",
+        "properties": {
+          "aca_canary_validated": {
+            "default": true,
+            "title": "Aca Canary Validated",
+            "type": "boolean"
+          },
+          "counterfactual_decisions_observed": {
+            "default": 30,
+            "minimum": 0.0,
+            "title": "Counterfactual Decisions Observed",
+            "type": "integer"
+          },
+          "days_in_current_mode": {
+            "default": 30,
+            "minimum": 0.0,
+            "title": "Days In Current Mode",
+            "type": "integer"
+          },
+          "flaky_test_rate": {
+            "default": 0.002,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Flaky Test Rate",
+            "type": "number"
+          },
+          "human_agreement_rate": {
+            "default": 0.9,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Human Agreement Rate",
+            "type": "number"
+          },
+          "revert_rate_per_1k": {
+            "default": 1.4,
+            "minimum": 0.0,
+            "title": "Revert Rate Per 1K",
+            "type": "number"
+          },
+          "sev1_sev2_escaped_incidents": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Sev1 Sev2 Escaped Incidents",
+            "type": "integer"
+          },
+          "silent_failure_audit_rate": {
+            "default": 0.01,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Silent Failure Audit Rate",
+            "type": "number"
+          },
+          "tricorder_effective_fp_rate": {
+            "default": 0.05,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tricorder Effective Fp Rate",
+            "type": "number"
+          },
+          "weighted_kappa": {
+            "default": 0.78,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Weighted Kappa",
+            "type": "number"
+          }
+        },
+        "title": "TrustTransitionRequest",
+        "type": "object"
+      },
       "UpdateADRRequest": {
         "description": "Payload to update an ADR status or rationale.",
         "properties": {
@@ -4887,12 +5516,57 @@
         },
         "title": "VerifyGuardsRequest",
         "type": "object"
+      },
+      "WaveACARequest": {
+        "description": "Live canary vs. baseline series for Mann-Whitney U + Welch's t + Cohen's d ACA.",
+        "properties": {
+          "baseline_error_rates": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "title": "Baseline Error Rates",
+            "type": "array"
+          },
+          "baseline_latency_ms": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "title": "Baseline Latency Ms",
+            "type": "array"
+          },
+          "canary_error_rates": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "title": "Canary Error Rates",
+            "type": "array"
+          },
+          "canary_latency_ms": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "title": "Canary Latency Ms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "baseline_latency_ms",
+          "canary_latency_ms",
+          "baseline_error_rates",
+          "canary_error_rates"
+        ],
+        "title": "WaveACARequest",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "AI-Native Product Value System \u2014 Monitoring & Health API",
-    "version": "7.3.0"
+    "version": "7.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12507,6 +13181,451 @@
         "summary": "Record Outcome",
         "tags": [
           "outcomes-and-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/attestations/{attestation_id}": {
+      "get": {
+        "description": "Retrieve and cryptographically verify a 5-link BACEN in-toto/SLSA attestation.",
+        "operationId": "get_verified_attestation_api_v1_pr_governance_attestations__attestation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attestation_id",
+            "required": true,
+            "schema": {
+              "title": "Attestation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Verified Attestation Api V1 Pr Governance Attestations  Attestation Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Verified Attestation",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/audit-sample/sync-calibration": {
+      "post": {
+        "description": "Bridge merged PRs into Wave 25 blind calibration (/calibration) for silent failures.",
+        "operationId": "sync_blind_audit_sample_to_calibration_api_v1_pr_governance_audit_sample_sync_calibration_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Blind Audit Sample To Calibration Api V1 Pr Governance Audit Sample Sync Calibration Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Blind Audit Sample To Calibration",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/intake/triage": {
+      "post": {
+        "description": "Execute Gate 1 pre-PR reachability filtering, Tier-0 deferral, and throttling.",
+        "operationId": "triage_intake_batch_api_v1_pr_governance_intake_triage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeTriageBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Triage Intake Batch Api V1 Pr Governance Intake Triage Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Triage Intake Batch",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/overview": {
+      "get": {
+        "description": "Return consolidated 6-gate funnel, PR dossiers, trust ladder, waves, and 6 KPIs.",
+        "operationId": "get_pr_governance_overview_api_v1_pr_governance_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Pr Governance Overview Api V1 Pr Governance Overview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pr Governance Overview",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/prs/evaluate": {
+      "post": {
+        "description": "Run full Gate 2-5 verification, asymmetric tiering, and trust-ladder routing.",
+        "operationId": "evaluate_pr_governance_api_v1_pr_governance_prs_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluatePRRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Pr Governance Api V1 Pr Governance Prs Evaluate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Pr Governance",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/prs/{decision_id}/approve": {
+      "post": {
+        "description": "Record an independent human approval enforcing 4-role SoD & issuing 5-link att.",
+        "operationId": "approve_pr_with_sod_api_v1_pr_governance_prs__decision_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePRRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Pr With Sod Api V1 Pr Governance Prs  Decision Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Pr With Sod",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/runtime-shields": {
+      "post": {
+        "description": "Create and cryptographically sign a compensating runtime shield.",
+        "operationId": "create_runtime_shield_api_v1_pr_governance_runtime_shields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRuntimeShieldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Runtime Shield Api V1 Pr Governance Runtime Shields Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Runtime Shield",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/runtime-shields/{shield_id}/transition": {
+      "post": {
+        "description": "Promote (log_and_pass -> enforce) or retire a signed runtime shield.",
+        "operationId": "transition_runtime_shield_api_v1_pr_governance_runtime_shields__shield_id__transition_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shield_id",
+            "required": true,
+            "schema": {
+              "title": "Shield Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionShieldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Transition Runtime Shield Api V1 Pr Governance Runtime Shields  Shield Id  Transition Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transition Runtime Shield",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/trust-ladder/{repo}/transition": {
+      "post": {
+        "description": "Evaluate promotion or instant circuit-breaker demotion for ``repo``.",
+        "operationId": "evaluate_repo_trust_transition_api_v1_pr_governance_trust_ladder__repo__transition_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustTransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Repo Trust Transition Api V1 Pr Governance Trust Ladder  Repo  Transition Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Repo Trust Transition",
+        "tags": [
+          "pr-governance"
+        ]
+      }
+    },
+    "/api/v1/pr-governance/waves/{wave_id}/aca": {
+      "post": {
+        "description": "Run Mann-Whitney U + Welch's t + Cohen's d ACA on a rollout wave.",
+        "operationId": "run_wave_canary_aca_api_v1_pr_governance_waves__wave_id__aca_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wave_id",
+            "required": true,
+            "schema": {
+              "title": "Wave Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaveACARequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Wave Canary Aca Api V1 Pr Governance Waves  Wave Id  Aca Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Wave Canary Aca",
+        "tags": [
+          "pr-governance"
         ]
       }
     },

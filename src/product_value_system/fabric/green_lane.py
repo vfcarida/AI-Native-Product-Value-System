@@ -167,6 +167,31 @@ class GreenLaneEngine:
             evaluated_at=datetime.now(UTC).isoformat(),
         )
 
+    def evaluate_with_trust_ladder(
+        self,
+        facts: Any,
+        *,
+        ai_signals: Any | None = None,
+        trust_mode: Any | None = None,
+    ) -> dict[str, Any]:
+        """Delegate asymmetric Tier 0-3 + Trust Maturity evaluation (Wave 26B)."""
+        from product_value_system.fabric.risk_tier_engine import AsymmetricRiskClassifier
+        from product_value_system.fabric.trust_ladder import (
+            TrustLadderController,
+            TrustMaturityMode,
+        )
+
+        mode = trust_mode if trust_mode is not None else TrustMaturityMode.MODE_0_OBSERVE_ONLY
+        classification = AsymmetricRiskClassifier().classify(facts, ai_signals=ai_signals)
+        action = TrustLadderController.resolve_approval_action(mode, classification)
+        return {
+            "classification": classification.to_dict(),
+            "trust_mode": int(mode),
+            "trust_mode_label": mode.name,
+            "approval_action": action,
+            "auto_merge_eligible": action == "auto_merge_tier1_policy",
+        }
+
     def _check_review_signal(
         self,
         req: GreenLaneInput,

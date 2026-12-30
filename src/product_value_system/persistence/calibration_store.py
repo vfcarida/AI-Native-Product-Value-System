@@ -380,7 +380,7 @@ class CalibrationStore:
                     )
                     conn.commit()
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         await asyncio.to_thread(_write)
         return record
@@ -413,7 +413,7 @@ class CalibrationStore:
                     )
                     return [json.loads(r["payload_json"]) for r in cur.fetchall()]
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         return await asyncio.to_thread(_read)
 
@@ -482,7 +482,7 @@ class CalibrationStore:
                         )
                     conn.commit()
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         await asyncio.to_thread(_write)
         return saved
@@ -515,7 +515,7 @@ class CalibrationStore:
                     )
                     return [json.loads(r["payload_json"]) for r in cur.fetchall()]
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         return await asyncio.to_thread(_read)
 
@@ -581,7 +581,7 @@ class CalibrationStore:
                     )
                     conn.commit()
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         await asyncio.to_thread(_write)
         return rec
@@ -612,7 +612,7 @@ class CalibrationStore:
                     )
                     return [json.loads(r["payload_json"]) for r in cur.fetchall()]
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         return await asyncio.to_thread(_read)
 
@@ -663,7 +663,7 @@ class CalibrationStore:
                         )
                     return [json.loads(r["payload_json"]) for r in cur.fetchall()]
                 finally:
-                    conn.close()
+                    self._close_if_file(conn)
 
         return await asyncio.to_thread(_read)
 
@@ -788,7 +788,7 @@ class CalibrationStore:
                         )
                         conn.commit()
                     finally:
-                        conn.close()
+                        self._close_if_file(conn)
 
             await asyncio.to_thread(_write)
 

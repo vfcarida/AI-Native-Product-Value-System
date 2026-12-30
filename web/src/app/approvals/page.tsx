@@ -2,7 +2,8 @@
 
 import { useLocale } from "@/components/LocaleProvider";
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckSquare, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, CheckSquare, GitPullRequest, RefreshCw } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
 import { usePortalSession } from "@/components/PortalShell";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -72,6 +73,28 @@ export default function ApprovalInboxPage() {
           Refresh Queue
         </button>
       </header>
+
+      <section className="pvs-card border-emerald-500/30 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <GitPullRequest className="h-5 w-5 text-emerald-400 mt-0.5" aria-hidden="true" />
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              Agentic PR Governance &amp; 4-Role SoD Dossiers (Tiers 0–3)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Review Tier-2/Tier-3 PRs with PoV 3-Gate proofs, Fail-Closed Readiness, Non-Shadow
+              checks, Four-Eyes SoD sign-off, and BACEN 5-link attestations.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/pr-governance"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-500"
+        >
+          Open PR Governance Console
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </section>
 
       {error && (
         <div

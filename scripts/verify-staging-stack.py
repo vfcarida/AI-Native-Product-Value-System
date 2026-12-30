@@ -1,7 +1,7 @@
 """Live Staging Environment End-to-End Verification Harness (Passo 3 / v7.2.0).
 
 Validates a running ``docker compose --profile staging`` stack end-to-end:
-1. PostgreSQL 16 + Alembic head ``bc2345678901`` + ``55/55`` tables ``FORCE ROW LEVEL SECURITY``.
+1. PostgreSQL 16 + Alembic head ``cd3456789012`` + ``60/60`` tables ``FORCE ROW LEVEL SECURITY``.
 2. Enterprise Dex OIDC PKCE + RS256 JWKS login through the Next.js Zero-Token AEAD BFF
    (proving fail-closed 401 before login, encrypted ``v2.`` HttpOnly cookie, and live API access).
 3. OpenTelemetry OTLP/HTTP trace ingestion + Prometheus live target scraping (``pvs-api`` &
@@ -83,7 +83,7 @@ def check_postgres_rls() -> CheckResult:
             capture_output=True, text=True, check=True,
         ).stdout.strip()
     )
-    ok = head == "bc2345678901" and rls_count >= 55
+    ok = head == "cd3456789012" and rls_count >= 60
     return CheckResult(
         name="PostgreSQL 16 + Alembic 018 FORCE RLS",
         passed=ok,

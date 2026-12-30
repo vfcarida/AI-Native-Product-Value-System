@@ -29,10 +29,10 @@ describe("Wave 22 Global i18n Coverage & Parity", () => {
     }
   });
 
-  it("wires useLocale() across all 28 portal pages", () => {
+  it("wires useLocale() across all 29 portal pages", () => {
     const appDir = path.resolve(__dirname, "..", "app");
     const pages = collectPageFiles(appDir);
-    expect(pages.length).toBe(28);
+    expect(pages.length).toBe(29);
 
     const missing: string[] = [];
     for (const pagePath of pages) {

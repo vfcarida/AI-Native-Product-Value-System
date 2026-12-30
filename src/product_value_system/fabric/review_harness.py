@@ -33,6 +33,12 @@ SEVERITY_ORDER: dict[str, int] = {
     "low": 3,
 }
 
+SPECIALIZED_REVIEW_ROLES: tuple[str, ...] = (
+    "root_cause",
+    "simplicity_anti_overengineering",
+    "blast_radius",
+)
+
 _HUNK_HEADER_RE = re.compile(r"^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@")
 
 _BUILTIN_GENERAL_CHECKS: tuple[tuple[str, str, re.Pattern[str], str, str], ...] = (
@@ -350,12 +356,62 @@ class ReadOnlyReviewHarness:
         config_loader: FactoryConfigLoader | None = None,
         budget: ReviewHarnessBudget | None = None,
         external_reviewer: ExternalReviewerFn | None = None,
+        tricorder_fp_threshold: float = 0.10,
+        tricorder_min_samples: int = 10,
     ) -> None:
         self.config_loader = config_loader or FactoryConfigLoader()
         self.budget = budget or ReviewHarnessBudget()
         self.external_reviewer = external_reviewer
+        self.tricorder_fp_threshold = float(tricorder_fp_threshold)
+        self.tricorder_min_samples = max(2, int(tricorder_min_samples))
         self._secret_detector = HybridSecretDetector(use_ml=False)
         self._feedback: list[ReviewFeedbackRecord] = []
+
+    @staticmethod
+    def verify_cross_family_independence(
+        generator_model_family: str,
+        reviewer_model_family: str,
+        *,
+        isolated_reviewer_identity: str = "",
+    ) -> tuple[bool, str]:
+        """Verify reviewer uses a distinct model family (or isolated agent identity)."""
+        gen = generator_model_family.strip().lower()
+        rev = reviewer_model_family.strip().lower()
+        if gen and rev and gen != rev:
+            return True, f"Cross-family independent review verified ({gen} vs {rev})"
+        if isolated_reviewer_identity.strip():
+            return (
+                True,
+                f"Isolated reviewer identity '{isolated_reviewer_identity}' verified",
+            )
+        return (
+            False,
+            f"Same-family reviewer ({gen or 'unknown'}) shares blind spots with generator; "
+            "use a distinct model family or isolated reviewer identity",
+        )
+
+    @staticmethod
+    def adversarial_self_check(
+        findings: Sequence[ReviewHarnessFinding],
+        added_by_file: dict[str, list[tuple[int, str]]],
+    ) -> list[ReviewHarnessFinding]:
+        """Filter candidate findings lacking grounded line/content support pre-comment."""
+        verified: list[ReviewHarnessFinding] = []
+        line_map: dict[tuple[str, int], str] = {
+            (path, ln): txt for path, lines in added_by_file.items() for ln, txt in lines
+        }
+        for item in findings:
+            src_line = line_map.get((item.file_path, item.line))
+            if src_line is None or not src_line.strip():
+                continue
+            if item.title.strip() and item.message.strip():
+                verified.append(item)
+        return verified
+
+    def tricorder_disabled_rules(self) -> set[str]:
+        """Return rule IDs auto-disabled for exceeding Tricorder effective FP threshold."""
+        summary = self.feedback_summary()
+        return set(summary.get("tricorder_auto_disabled_rules", []))
 
     async def review_pr(
         self,
@@ -411,9 +467,12 @@ class ReadOnlyReviewHarness:
         elif not wrapped_up:
             wrapped_up = True
 
+        disabled_rules = self.tricorder_disabled_rules()
+        active_raw = [f for f in raw_findings if f.rule_id not in disabled_rules]
         filtered, dropped = self._filter_changed_lines_and_dedupe(
-            raw_findings, changed_line_index
+            active_raw, changed_line_index
         )
+        filtered = self.adversarial_self_check(filtered, added_by_file)
         ordered = tuple(
             sorted(
                 filtered,
@@ -609,10 +668,10 @@ class ReadOnlyReviewHarness:
         reviewer_id: str,
         comment: str = "",
     ) -> ReviewFeedbackRecord:
-        """Record developer ``up`` or ``down`` feedback on a review finding."""
+        """Record developer ``up``, ``down``, or ``ignored`` feedback on a review finding."""
         normalized = vote.strip().lower()
-        if normalized not in {"up", "down"}:
-            raise ValueError("Feedback vote must be 'up' or 'down'")
+        if normalized not in {"up", "down", "ignored"}:
+            raise ValueError("Feedback vote must be 'up', 'down', or 'ignored'")
         rec = ReviewFeedbackRecord(
             finding_id=finding_id,
             rule_id=rule_id,
@@ -624,31 +683,50 @@ class ReadOnlyReviewHarness:
         return rec
 
     def feedback_summary(self) -> dict[str, Any]:
-        """Aggregate thumbs-up/thumbs-down ratios per rule and flag noisy rules."""
+        """Aggregate feedback per rule and flag Tricorder (<10% effective FP) auto-disables."""
         by_rule: dict[str, dict[str, int]] = {}
         for rec in self._feedback:
-            bucket = by_rule.setdefault(rec.rule_id, {"up": 0, "down": 0})
+            bucket = by_rule.setdefault(rec.rule_id, {"up": 0, "down": 0, "ignored": 0})
             bucket[rec.vote] += 1
 
         rules_report: dict[str, dict[str, Any]] = {}
         prune_candidates: list[str] = []
+        tricorder_disabled: list[str] = []
+        total_votes = len(self._feedback)
+        total_fp = 0
         for rule_id, counts in sorted(by_rule.items()):
-            total = counts["up"] + counts["down"]
+            total = counts["up"] + counts["down"] + counts["ignored"]
             down_ratio = counts["down"] / total if total else 0.0
+            fp_count = counts["down"] + counts["ignored"]
+            total_fp += fp_count
+            effective_fp = fp_count / total if total else 0.0
             should_prune = total >= 2 and down_ratio > 0.5
+            auto_disabled = (
+                total >= self.tricorder_min_samples
+                and effective_fp > self.tricorder_fp_threshold
+            )
             if should_prune:
                 prune_candidates.append(rule_id)
+            if auto_disabled:
+                tricorder_disabled.append(rule_id)
             rules_report[rule_id] = {
                 "up": counts["up"],
                 "down": counts["down"],
+                "ignored": counts["ignored"],
                 "total": total,
                 "down_ratio": round(down_ratio, 3),
+                "effective_fp_rate": round(effective_fp, 3),
                 "prune_candidate": should_prune,
+                "tricorder_auto_disabled": auto_disabled,
             }
+        overall_fp = (total_fp / total_votes) if total_votes else 0.0
         return {
-            "total_votes": len(self._feedback),
+            "total_votes": total_votes,
+            "overall_effective_fp_rate": round(overall_fp, 4),
+            "tricorder_fp_threshold": self.tricorder_fp_threshold,
             "rules": rules_report,
             "prune_candidates": prune_candidates,
+            "tricorder_auto_disabled_rules": tricorder_disabled,
         }
 
 
@@ -661,5 +739,6 @@ __all__ = [
     "ReviewHarnessFinding",
     "ReviewHarnessReport",
     "SEVERITY_ORDER",
+    "SPECIALIZED_REVIEW_ROLES",
     "parse_unified_diff_added_lines",
 ]

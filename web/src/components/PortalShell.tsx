@@ -20,6 +20,7 @@ import {
   FlaskConical,
   FolderGit2,
   GitFork,
+  GitPullRequest,
   Globe,
   Kanban,
   KeyRound,
@@ -89,6 +90,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/catalog", labelKey: "nav.item.catalog", icon: FolderGit2, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/finops", labelKey: "nav.item.finops", icon: DollarSign, group: "govern", focus: ["all", "governance"] },
   { href: "/calibration", labelKey: "nav.item.calibration", icon: Scale, group: "govern", focus: ["all", "engineering", "governance"] },
+  { href: "/pr-governance", labelKey: "nav.item.pr_governance", icon: GitPullRequest, group: "govern", focus: ["all", "engineering", "governance"] },
   { href: "/governance", labelKey: "nav.item.governance", icon: ShieldCheck, group: "govern", focus: ["all", "governance"] },
 ];
 

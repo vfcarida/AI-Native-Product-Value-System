@@ -77,32 +77,34 @@ def test_day2_ops_verify_script_passes_end_to_end() -> None:
     assert len(checks) == 6
     for name, check in checks.items():
         assert check["passed"] is True, f"Day-2 check failed: {name} -> {check}"
-    assert checks["postgres16_alembic_rls_parity"]["details"]["rls_table_count"] == 55
+    assert checks["postgres16_alembic_rls_parity"]["details"]["rls_table_count"] == 60
     assert checks["zero_grade_e_complexity_gate"]["details"]["max_cc"] <= 25
 
 
 def test_postgres_rls_live_suite_covers_all_51_tables_and_ci_gates() -> None:
-    """Confirm live PG16 RLS suite covers all 55 FORCE RLS tables (001->018) & CI gates."""
+    """Confirm live PG16 RLS suite covers all 60 FORCE RLS tables (001->019) & CI gates."""
     from tests.integration.test_postgres_rls_live import (
         ALL_POSTGRES_RLS_TABLES,
         LEGACY_001_TO_008_RLS_TABLES,
         WAVE10_TO_12_RLS_TABLES,
         WAVE17_TO_19_RLS_TABLES,
         WAVE25_RLS_TABLES,
+        WAVE26_RLS_TABLES,
     )
 
     assert len(LEGACY_001_TO_008_RLS_TABLES) == 21
     assert len(WAVE10_TO_12_RLS_TABLES) == 24
     assert len(WAVE17_TO_19_RLS_TABLES) == 6
     assert len(WAVE25_RLS_TABLES) == 4
-    assert len(ALL_POSTGRES_RLS_TABLES) == 55
-    assert len(set(ALL_POSTGRES_RLS_TABLES)) == 55
+    assert len(WAVE26_RLS_TABLES) == 5
+    assert len(ALL_POSTGRES_RLS_TABLES) == 60
+    assert len(set(ALL_POSTGRES_RLS_TABLES)) == 60
 
     ci_src = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for required in (
         "pgvector/pgvector:pg16",
         "alembic upgrade head",
-        "bc2345678901",
+        "cd3456789012",
         "test_postgres_rls_live.py",
         "scripts/day2-ops-verify.py",
         "test:e2e",

@@ -63,6 +63,11 @@ import type {
   MyWorkInboxResponse,
   OpenOutcomeRunResponse,
   OpenOutcomeTaskSpecRecord,
+  PRAttestationRecord,
+  PRGovernanceDecisionRecord,
+  PRGovernanceOverviewResponse,
+  RolloutWaveRecord,
+  RuntimeShieldRecord,
   OutcomesListResponse,
   PowerAnalysisResponse,
   ProductADRRecord,
@@ -1987,6 +1992,113 @@ export const pvsApi = {
     return requestJson<OpenOutcomeRunResponse>("/api/proxy/api/v1/evals/open-outcome/run", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  getPRGovernanceOverview(): Promise<PRGovernanceOverviewResponse> {
+    return requestJson<PRGovernanceOverviewResponse>(
+      "/api/proxy/api/v1/pr-governance/overview"
+    );
+  },
+
+  triagePRIntake(payload: {
+    findings: Array<Record<string, unknown>>;
+    max_open_prs_per_team?: number;
+    max_weekly_campaign_prs?: number;
+    auto_stage_runtime_shields?: boolean;
+  }): Promise<Record<string, unknown>> {
+    return requestJson("/api/proxy/api/v1/pr-governance/intake/triage", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  transitionRuntimeShield(
+    shieldId: string,
+    payload: {
+      target_stage: "log_and_pass" | "enforce" | "retired_after_patch";
+      emergency_kev_override?: boolean;
+      retired_by_commit_sha?: string;
+    }
+  ): Promise<RuntimeShieldRecord> {
+    return requestJson<RuntimeShieldRecord>(
+      `/api/proxy/api/v1/pr-governance/runtime-shields/${encodeURIComponent(
+        shieldId
+      )}/transition`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  approvePRGovernance(
+    decisionId: string,
+    payload: {
+      approver_id: string;
+      role: "code_owner" | "appsec" | "domain_specialist";
+      commit_sha: string;
+      review_findings_acknowledged?: boolean;
+      comment?: string;
+    }
+  ): Promise<PRGovernanceDecisionRecord> {
+    return requestJson<PRGovernanceDecisionRecord>(
+      `/api/proxy/api/v1/pr-governance/prs/${encodeURIComponent(decisionId)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getPRAttestation(attestationId: string): Promise<PRAttestationRecord> {
+    return requestJson<PRAttestationRecord>(
+      `/api/proxy/api/v1/pr-governance/attestations/${encodeURIComponent(attestationId)}`
+    );
+  },
+
+  transitionRepoTrust(
+    repo: string,
+    payload: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return requestJson(
+      `/api/proxy/api/v1/pr-governance/trust-ladder/${repo
+        .split("/")
+        .map((seg) => encodeURIComponent(seg))
+        .join("/")}/transition`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  runWaveCanaryACA(
+    waveId: string,
+    payload: {
+      baseline_latency_ms: number[];
+      canary_latency_ms: number[];
+      baseline_error_rates: number[];
+      canary_error_rates: number[];
+    }
+  ): Promise<RolloutWaveRecord> {
+    return requestJson<RolloutWaveRecord>(
+      `/api/proxy/api/v1/pr-governance/waves/${encodeURIComponent(waveId)}/aca`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  syncPRBlindAuditToCalibration(): Promise<{
+    synced_to_calibration: boolean;
+    session_id: string;
+    sampled_pr_count: number;
+    calibration_url: string;
+  }> {
+    return requestJson("/api/proxy/api/v1/pr-governance/audit-sample/sync-calibration", {
+      method: "POST",
     });
   },
 };

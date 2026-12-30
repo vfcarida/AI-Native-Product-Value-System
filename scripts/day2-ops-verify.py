@@ -25,8 +25,8 @@ from typing import Any
 
 import yaml
 
-EXPECTED_ALEMBIC_HEAD = "bc2345678901"
-EXPECTED_RLS_TABLE_COUNT = 55
+EXPECTED_ALEMBIC_HEAD = "cd3456789012"
+EXPECTED_RLS_TABLE_COUNT = 60
 REQUIRED_K6_SCRIPTS: tuple[str, ...] = (
     "k6-common.js",
     "k6-greenfield.js",
