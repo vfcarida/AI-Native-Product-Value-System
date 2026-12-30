@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.fabric.review_harness &mdash; AI-Native Product Value System v7.3.0</title>
+  <title>product_value_system.fabric.review_harness &mdash; AI-Native Product Value System v7.4.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7d9a6084"></script>
+      <script src="../../../_static/documentation_options.js?v=f3c1914a"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -544,6 +544,12 @@
     <span class="s2">"low"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">}</span>
 
+<span class="n">SPECIALIZED_REVIEW_ROLES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"root_cause"</span><span class="p">,</span>
+    <span class="s2">"simplicity_anti_overengineering"</span><span class="p">,</span>
+    <span class="s2">"blast_radius"</span><span class="p">,</span>
+<span class="p">)</span>
+
 <span class="n">_HUNK_HEADER_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@"</span><span class="p">)</span>
 
 <span class="n">_BUILTIN_GENERAL_CHECKS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
@@ -869,12 +875,71 @@
         <span class="n">config_loader</span><span class="p">:</span> <span class="n">FactoryConfigLoader</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">budget</span><span class="p">:</span> <span class="n">ReviewHarnessBudget</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">external_reviewer</span><span class="p">:</span> <span class="n">ExternalReviewerFn</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tricorder_fp_threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span><span class="p">,</span>
+        <span class="n">tricorder_min_samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config_loader</span> <span class="o">=</span> <span class="n">config_loader</span> <span class="ow">or</span> <span class="n">FactoryConfigLoader</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">budget</span> <span class="o">=</span> <span class="n">budget</span> <span class="ow">or</span> <span class="n">ReviewHarnessBudget</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">external_reviewer</span> <span class="o">=</span> <span class="n">external_reviewer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_fp_threshold</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">tricorder_fp_threshold</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_min_samples</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">tricorder_min_samples</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_secret_detector</span> <span class="o">=</span> <span class="n">HybridSecretDetector</span><span class="p">(</span><span class="n">use_ml</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_feedback</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReviewFeedbackRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+<div class="viewcode-block" id="ReadOnlyReviewHarness.verify_cross_family_independence">
+<a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.verify_cross_family_independence">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">verify_cross_family_independence</span><span class="p">(</span>
+        <span class="n">generator_model_family</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">reviewer_model_family</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">isolated_reviewer_identity</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Verify reviewer uses a distinct model family (or isolated agent identity)."""</span>
+        <span class="n">gen</span> <span class="o">=</span> <span class="n">generator_model_family</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="n">rev</span> <span class="o">=</span> <span class="n">reviewer_model_family</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">gen</span> <span class="ow">and</span> <span class="n">rev</span> <span class="ow">and</span> <span class="n">gen</span> <span class="o">!=</span> <span class="n">rev</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Cross-family independent review verified (</span><span class="si">{</span><span class="n">gen</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">rev</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="k">if</span> <span class="n">isolated_reviewer_identity</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="kc">True</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Isolated reviewer identity '</span><span class="si">{</span><span class="n">isolated_reviewer_identity</span><span class="si">}</span><span class="s2">' verified"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="kc">False</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"Same-family reviewer (</span><span class="si">{</span><span class="n">gen</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unknown'</span><span class="si">}</span><span class="s2">) shares blind spots with generator; "</span>
+            <span class="s2">"use a distinct model family or isolated reviewer identity"</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ReadOnlyReviewHarness.adversarial_self_check">
+<a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.adversarial_self_check">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">adversarial_self_check</span><span class="p">(</span>
+        <span class="n">findings</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ReviewHarnessFinding</span><span class="p">],</span>
+        <span class="n">added_by_file</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReviewHarnessFinding</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Filter candidate findings lacking grounded line/content support pre-comment."""</span>
+        <span class="n">verified</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReviewHarnessFinding</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">line_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ln</span><span class="p">):</span> <span class="n">txt</span> <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">lines</span> <span class="ow">in</span> <span class="n">added_by_file</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span><span class="p">,</span> <span class="n">txt</span> <span class="ow">in</span> <span class="n">lines</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">findings</span><span class="p">:</span>
+            <span class="n">src_line</span> <span class="o">=</span> <span class="n">line_map</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">item</span><span class="o">.</span><span class="n">file_path</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">line</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">src_line</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">src_line</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">message</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="n">verified</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">verified</span></div>
+
+
+<div class="viewcode-block" id="ReadOnlyReviewHarness.tricorder_disabled_rules">
+<a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.tricorder_disabled_rules">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">tricorder_disabled_rules</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return rule IDs auto-disabled for exceeding Tricorder effective FP threshold."""</span>
+        <span class="n">summary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback_summary</span><span class="p">()</span>
+        <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="n">summary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tricorder_auto_disabled_rules"</span><span class="p">,</span> <span class="p">[]))</span></div>
+
 
 <div class="viewcode-block" id="ReadOnlyReviewHarness.review_pr">
 <a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.review_pr">[docs]</a>
@@ -932,9 +997,12 @@
         <span class="k">elif</span> <span class="ow">not</span> <span class="n">wrapped_up</span><span class="p">:</span>
             <span class="n">wrapped_up</span> <span class="o">=</span> <span class="kc">True</span>
 
+        <span class="n">disabled_rules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_disabled_rules</span><span class="p">()</span>
+        <span class="n">active_raw</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">raw_findings</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">rule_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">disabled_rules</span><span class="p">]</span>
         <span class="n">filtered</span><span class="p">,</span> <span class="n">dropped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_changed_lines_and_dedupe</span><span class="p">(</span>
-            <span class="n">raw_findings</span><span class="p">,</span> <span class="n">changed_line_index</span>
+            <span class="n">active_raw</span><span class="p">,</span> <span class="n">changed_line_index</span>
         <span class="p">)</span>
+        <span class="n">filtered</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">adversarial_self_check</span><span class="p">(</span><span class="n">filtered</span><span class="p">,</span> <span class="n">added_by_file</span><span class="p">)</span>
         <span class="n">ordered</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="nb">sorted</span><span class="p">(</span>
                 <span class="n">filtered</span><span class="p">,</span>
@@ -1133,10 +1201,10 @@
         <span class="n">reviewer_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">comment</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ReviewFeedbackRecord</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Record developer ``up`` or ``down`` feedback on a review finding."""</span>
+<span class="w">        </span><span class="sd">"""Record developer ``up``, ``down``, or ``ignored`` feedback on a review finding."""</span>
         <span class="n">normalized</span> <span class="o">=</span> <span class="n">vote</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">normalized</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"up"</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">}:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Feedback vote must be 'up' or 'down'"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">normalized</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"up"</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">,</span> <span class="s2">"ignored"</span><span class="p">}:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Feedback vote must be 'up', 'down', or 'ignored'"</span><span class="p">)</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="n">ReviewFeedbackRecord</span><span class="p">(</span>
             <span class="n">finding_id</span><span class="o">=</span><span class="n">finding_id</span><span class="p">,</span>
             <span class="n">rule_id</span><span class="o">=</span><span class="n">rule_id</span><span class="p">,</span>
@@ -1151,31 +1219,50 @@
 <div class="viewcode-block" id="ReadOnlyReviewHarness.feedback_summary">
 <a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.feedback_summary">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">feedback_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Aggregate thumbs-up/thumbs-down ratios per rule and flag noisy rules."""</span>
+<span class="w">        </span><span class="sd">"""Aggregate feedback per rule and flag Tricorder (&lt;10% effective FP) auto-disables."""</span>
         <span class="n">by_rule</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_feedback</span><span class="p">:</span>
-            <span class="n">bucket</span> <span class="o">=</span> <span class="n">by_rule</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">rule_id</span><span class="p">,</span> <span class="p">{</span><span class="s2">"up"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+            <span class="n">bucket</span> <span class="o">=</span> <span class="n">by_rule</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">rule_id</span><span class="p">,</span> <span class="p">{</span><span class="s2">"up"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"down"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"ignored"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
             <span class="n">bucket</span><span class="p">[</span><span class="n">rec</span><span class="o">.</span><span class="n">vote</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
 
         <span class="n">rules_report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">prune_candidates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">tricorder_disabled</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">total_votes</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_feedback</span><span class="p">)</span>
+        <span class="n">total_fp</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">rule_id</span><span class="p">,</span> <span class="n">counts</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_rule</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
-            <span class="n">total</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"up"</span><span class="p">]</span> <span class="o">+</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"down"</span><span class="p">]</span>
+            <span class="n">total</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"up"</span><span class="p">]</span> <span class="o">+</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"down"</span><span class="p">]</span> <span class="o">+</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"ignored"</span><span class="p">]</span>
             <span class="n">down_ratio</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"down"</span><span class="p">]</span> <span class="o">/</span> <span class="n">total</span> <span class="k">if</span> <span class="n">total</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">fp_count</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"down"</span><span class="p">]</span> <span class="o">+</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"ignored"</span><span class="p">]</span>
+            <span class="n">total_fp</span> <span class="o">+=</span> <span class="n">fp_count</span>
+            <span class="n">effective_fp</span> <span class="o">=</span> <span class="n">fp_count</span> <span class="o">/</span> <span class="n">total</span> <span class="k">if</span> <span class="n">total</span> <span class="k">else</span> <span class="mf">0.0</span>
             <span class="n">should_prune</span> <span class="o">=</span> <span class="n">total</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">down_ratio</span> <span class="o">&gt;</span> <span class="mf">0.5</span>
+            <span class="n">auto_disabled</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">total</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_min_samples</span>
+                <span class="ow">and</span> <span class="n">effective_fp</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_fp_threshold</span>
+            <span class="p">)</span>
             <span class="k">if</span> <span class="n">should_prune</span><span class="p">:</span>
                 <span class="n">prune_candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rule_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">auto_disabled</span><span class="p">:</span>
+                <span class="n">tricorder_disabled</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rule_id</span><span class="p">)</span>
             <span class="n">rules_report</span><span class="p">[</span><span class="n">rule_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="s2">"up"</span><span class="p">:</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"up"</span><span class="p">],</span>
                 <span class="s2">"down"</span><span class="p">:</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"down"</span><span class="p">],</span>
+                <span class="s2">"ignored"</span><span class="p">:</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"ignored"</span><span class="p">],</span>
                 <span class="s2">"total"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
                 <span class="s2">"down_ratio"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">down_ratio</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
+                <span class="s2">"effective_fp_rate"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">effective_fp</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
                 <span class="s2">"prune_candidate"</span><span class="p">:</span> <span class="n">should_prune</span><span class="p">,</span>
+                <span class="s2">"tricorder_auto_disabled"</span><span class="p">:</span> <span class="n">auto_disabled</span><span class="p">,</span>
             <span class="p">}</span>
+        <span class="n">overall_fp</span> <span class="o">=</span> <span class="p">(</span><span class="n">total_fp</span> <span class="o">/</span> <span class="n">total_votes</span><span class="p">)</span> <span class="k">if</span> <span class="n">total_votes</span> <span class="k">else</span> <span class="mf">0.0</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">"total_votes"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_feedback</span><span class="p">),</span>
+            <span class="s2">"total_votes"</span><span class="p">:</span> <span class="n">total_votes</span><span class="p">,</span>
+            <span class="s2">"overall_effective_fp_rate"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">overall_fp</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+            <span class="s2">"tricorder_fp_threshold"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">tricorder_fp_threshold</span><span class="p">,</span>
             <span class="s2">"rules"</span><span class="p">:</span> <span class="n">rules_report</span><span class="p">,</span>
             <span class="s2">"prune_candidates"</span><span class="p">:</span> <span class="n">prune_candidates</span><span class="p">,</span>
+            <span class="s2">"tricorder_auto_disabled_rules"</span><span class="p">:</span> <span class="n">tricorder_disabled</span><span class="p">,</span>
         <span class="p">}</span></div>
 </div>
 
@@ -1190,6 +1277,7 @@
     <span class="s2">"ReviewHarnessFinding"</span><span class="p">,</span>
     <span class="s2">"ReviewHarnessReport"</span><span class="p">,</span>
     <span class="s2">"SEVERITY_ORDER"</span><span class="p">,</span>
+    <span class="s2">"SPECIALIZED_REVIEW_ROLES"</span><span class="p">,</span>
     <span class="s2">"parse_unified_diff_added_lines"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>

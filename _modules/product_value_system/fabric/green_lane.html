@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.fabric.green_lane &mdash; AI-Native Product Value System v7.3.0</title>
+  <title>product_value_system.fabric.green_lane &mdash; AI-Native Product Value System v7.4.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7d9a6084"></script>
+      <script src="../../../_static/documentation_options.js?v=f3c1914a"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -681,6 +681,34 @@
             <span class="n">checks_evaluated</span><span class="o">=</span><span class="n">checks</span><span class="p">,</span>
             <span class="n">evaluated_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="GreenLaneEngine.evaluate_with_trust_ladder">
+<a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.green_lane.GreenLaneEngine.evaluate_with_trust_ladder">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_with_trust_ladder</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">facts</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">ai_signals</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">trust_mode</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Delegate asymmetric Tier 0-3 + Trust Maturity evaluation (Wave 26B)."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.fabric.risk_tier_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsymmetricRiskClassifier</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.fabric.trust_ladder</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">TrustLadderController</span><span class="p">,</span>
+            <span class="n">TrustMaturityMode</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">mode</span> <span class="o">=</span> <span class="n">trust_mode</span> <span class="k">if</span> <span class="n">trust_mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">TrustMaturityMode</span><span class="o">.</span><span class="n">MODE_0_OBSERVE_ONLY</span>
+        <span class="n">classification</span> <span class="o">=</span> <span class="n">AsymmetricRiskClassifier</span><span class="p">()</span><span class="o">.</span><span class="n">classify</span><span class="p">(</span><span class="n">facts</span><span class="p">,</span> <span class="n">ai_signals</span><span class="o">=</span><span class="n">ai_signals</span><span class="p">)</span>
+        <span class="n">action</span> <span class="o">=</span> <span class="n">TrustLadderController</span><span class="o">.</span><span class="n">resolve_approval_action</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="n">classification</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"classification"</span><span class="p">:</span> <span class="n">classification</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+            <span class="s2">"trust_mode"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">mode</span><span class="p">),</span>
+            <span class="s2">"trust_mode_label"</span><span class="p">:</span> <span class="n">mode</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="s2">"approval_action"</span><span class="p">:</span> <span class="n">action</span><span class="p">,</span>
+            <span class="s2">"auto_merge_eligible"</span><span class="p">:</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"auto_merge_tier1_policy"</span><span class="p">,</span>
+        <span class="p">}</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_review_signal</span><span class="p">(</span>

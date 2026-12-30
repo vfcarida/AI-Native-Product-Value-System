@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.context_graph.models &mdash; AI-Native Product Value System v7.3.0</title>
+  <title>product_value_system.context_graph.models &mdash; AI-Native Product Value System v7.4.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7d9a6084"></script>
+      <script src="../../../_static/documentation_options.js?v=f3c1914a"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -546,6 +546,12 @@
     <span class="n">GOVERNED_BY</span> <span class="o">=</span> <span class="s2">"governed_by"</span>
     <span class="n">AFFECTS</span> <span class="o">=</span> <span class="s2">"affects"</span>
     <span class="n">DEPENDS_ON</span> <span class="o">=</span> <span class="s2">"depends_on"</span>
+    <span class="n">CONSUMES_API</span> <span class="o">=</span> <span class="s2">"consumes_api"</span>
+    <span class="n">PRODUCES_TOPIC</span> <span class="o">=</span> <span class="s2">"produces_topic"</span>
+    <span class="n">SUBSCRIBES_TOPIC</span> <span class="o">=</span> <span class="s2">"subscribes_topic"</span>
+    <span class="n">OWNS_TABLE</span> <span class="o">=</span> <span class="s2">"owns_table"</span>
+    <span class="n">SHARED_LIB_DEPENDENCY</span> <span class="o">=</span> <span class="s2">"shared_lib_dependency"</span>
+    <span class="n">OWNED_BY_CODEOWNER</span> <span class="o">=</span> <span class="s2">"owned_by_codeowner"</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -588,6 +594,7 @@
     <span class="n">edge_type</span><span class="p">:</span> <span class="n">EdgeType</span>
     <span class="n">weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
     <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">provenance_confidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"proven"</span>  <span class="c1"># "proven" | "inferred"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Serialize this edge to a JSON-safe dictionary."""</span>
@@ -598,6 +605,7 @@
             <span class="s2">"target_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_id</span><span class="p">,</span>
             <span class="s2">"edge_type"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">edge_type</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
             <span class="s2">"weight"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+            <span class="s2">"provenance_confidence"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">provenance_confidence</span><span class="p">,</span>
             <span class="s2">"metadata"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">),</span>
         <span class="p">}</span>
 
@@ -687,9 +695,37 @@
 
 
 
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossRepoBlastRadius</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Cross-repository coordination graph blast radius (Wave 26C)."""</span>
+
+    <span class="n">source_repo</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">affected_repos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">proven_dependents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">inferred_dependents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">shared_lib_fanout</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">is_high_fanout_shared_lib</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">impacted_topics</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">required_codeowners</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Serialize cross-repo blast radius to a JSON-safe dictionary."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"source_repo"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_repo</span><span class="p">,</span>
+            <span class="s2">"affected_repos"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">affected_repos</span><span class="p">),</span>
+            <span class="s2">"proven_dependents"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proven_dependents</span><span class="p">),</span>
+            <span class="s2">"inferred_dependents"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inferred_dependents</span><span class="p">),</span>
+            <span class="s2">"shared_lib_fanout"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">shared_lib_fanout</span><span class="p">,</span>
+            <span class="s2">"is_high_fanout_shared_lib"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_high_fanout_shared_lib</span><span class="p">,</span>
+            <span class="s2">"impacted_topics"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">impacted_topics</span><span class="p">),</span>
+            <span class="s2">"required_codeowners"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">required_codeowners</span><span class="p">),</span>
+        <span class="p">}</span>
+
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"BlastRadiusReport"</span><span class="p">,</span>
     <span class="s2">"ContextSubgraph"</span><span class="p">,</span>
+    <span class="s2">"CrossRepoBlastRadius"</span><span class="p">,</span>
     <span class="s2">"EdgeType"</span><span class="p">,</span>
     <span class="s2">"GraphEdge"</span><span class="p">,</span>
     <span class="s2">"GraphNode"</span><span class="p">,</span>

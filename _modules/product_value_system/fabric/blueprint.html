@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>product_value_system.fabric.blueprint &mdash; AI-Native Product Value System v7.3.0</title>
+  <title>product_value_system.fabric.blueprint &mdash; AI-Native Product Value System v7.4.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7d9a6084"></script>
+      <script src="../../../_static/documentation_options.js?v=f3c1914a"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -539,6 +539,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">product_value_system.orchestrator.workflow_result</span><span class="w"> </span><span class="kn">import</span> <span class="n">WorkflowContext</span>
 
 <span class="n">PatchExecutorFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span>
+<span class="n">DeterministicLSTExecutorFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">BlueprintNodeKind</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
@@ -615,16 +616,20 @@
         <span class="n">config_loader</span><span class="p">:</span> <span class="n">FactoryConfigLoader</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">inner_loop</span><span class="p">:</span> <span class="n">InnerLoopValidator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">patch_executor</span><span class="p">:</span> <span class="n">PatchExecutorFn</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">lst_transform_executor</span><span class="p">:</span> <span class="n">DeterministicLSTExecutorFn</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">github_app_client</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">workflow_engine</span><span class="p">:</span> <span class="n">WorkflowEngine</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_ci_rounds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">model_gateway</span> <span class="o">=</span> <span class="n">model_gateway</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">context_graph</span> <span class="o">=</span> <span class="n">context_graph</span> <span class="ow">or</span> <span class="n">EngineeringContextGraph</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config_loader</span> <span class="o">=</span> <span class="n">config_loader</span> <span class="ow">or</span> <span class="n">FactoryConfigLoader</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">inner_loop</span> <span class="o">=</span> <span class="n">inner_loop</span> <span class="ow">or</span> <span class="n">InnerLoopValidator</span><span class="p">(</span><span class="n">config_loader</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">config_loader</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">patch_executor</span> <span class="o">=</span> <span class="n">patch_executor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lst_transform_executor</span> <span class="o">=</span> <span class="n">lst_transform_executor</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">github_app_client</span> <span class="o">=</span> <span class="n">github_app_client</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">workflow_engine</span> <span class="o">=</span> <span class="n">workflow_engine</span> <span class="ow">or</span> <span class="n">WorkflowEngine</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_ci_rounds</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_ci_rounds</span><span class="p">)))</span>
 
 <div class="viewcode-block" id="AutonomousBuildBlueprint.execute">
 <a class="viewcode-back" href="../../../api/fabric.html#product_value_system.fabric.blueprint.AutonomousBuildBlueprint.execute">[docs]</a>
@@ -665,7 +670,7 @@
             <span class="p">)</span>
 
         <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_apply_edits</span><span class="p">(</span><span class="n">_ctx</span><span class="p">:</span> <span class="n">WorkflowContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step_apply_edits</span><span class="p">(</span><span class="n">task_description</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">step_log</span><span class="p">)</span>
+            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step_apply_edits</span><span class="p">(</span><span class="n">task_description</span><span class="p">,</span> <span class="n">target_paths</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">step_log</span><span class="p">)</span>
 
         <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_validate</span><span class="p">(</span><span class="n">_ctx</span><span class="p">:</span> <span class="n">WorkflowContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
             <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step_inner_loop</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">auto_fix</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">step_log</span><span class="p">)</span>
@@ -785,11 +790,30 @@
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_step_apply_edits</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">task_description</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">target_paths</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
         <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
         <span class="n">step_log</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BlueprintStepResult</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Agentic node 3: produce validated code edits via injected ``patch_executor``."""</span>
+<span class="w">        </span><span class="sd">"""Hybrid node 3: try deterministic LST recipe first (OpenRewrite/GritQL), else LLM."""</span>
         <span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">lst_transform_executor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lst_files</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">lst_transform_executor</span><span class="p">(</span><span class="n">task_description</span><span class="p">,</span> <span class="n">target_paths</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">lst_files</span><span class="p">:</span>
+                <span class="n">state</span><span class="p">[</span><span class="s2">"files_changed"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">lst_files</span><span class="p">)</span>
+                <span class="n">step_log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">BlueprintStepResult</span><span class="p">(</span>
+                        <span class="n">name</span><span class="o">=</span><span class="s2">"apply_edits"</span><span class="p">,</span>
+                        <span class="n">kind</span><span class="o">=</span><span class="n">BlueprintNodeKind</span><span class="o">.</span><span class="n">DETERMINISTIC</span><span class="p">,</span>
+                        <span class="n">succeeded</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="n">duration_ms</span><span class="o">=</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span>
+                        <span class="n">summary</span><span class="o">=</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">"Applied deterministic LST recipe to </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">lst_files</span><span class="p">)</span><span class="si">}</span><span class="s2"> file(s) "</span>
+                            <span class="s2">"(skipped LLM)"</span>
+                        <span class="p">),</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+                <span class="k">return</span> <span class="p">{</span><span class="s2">"files_changed"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">"files_changed"</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span> <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"lst"</span><span class="p">}</span>
+
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">patch_executor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">files</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">patch_executor</span><span class="p">(</span>
                 <span class="nb">str</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">"plan_text"</span><span class="p">]),</span>
@@ -805,7 +829,7 @@
                 <span class="n">summary</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Produced </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s1">'files_changed'</span><span class="p">])</span><span class="si">}</span><span class="s2"> file patch(es)"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"files_changed"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">"files_changed"</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">())}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"files_changed"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">"files_changed"</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span> <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"agentic"</span><span class="p">}</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_step_inner_loop</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -879,6 +903,7 @@
     <span class="s2">"BlueprintNodeKind"</span><span class="p">,</span>
     <span class="s2">"BlueprintStepResult"</span><span class="p">,</span>
     <span class="s2">"BuildBlueprintResult"</span><span class="p">,</span>
+    <span class="s2">"DeterministicLSTExecutorFn"</span><span class="p">,</span>
     <span class="s2">"PatchExecutorFn"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>

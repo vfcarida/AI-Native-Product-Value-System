@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Index &mdash; AI-Native Product Value System v7.3.0</title>
+  <title>Index &mdash; AI-Native Product Value System v7.4.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=7d9a6084"></script>
+      <script src="_static/documentation_options.js?v=f3c1914a"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -615,6 +615,8 @@
 </li>
       <li><a href="api/adapters.html#product_value_system.routing.advanced_router.AdvancedRouter">AdvancedRouter (class in product_value_system.routing.advanced_router)</a>
 </li>
+      <li><a href="api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.adversarial_self_check">adversarial_self_check() (product_value_system.fabric.review_harness.ReadOnlyReviewHarness static method)</a>
+</li>
       <li><a href="api/deployment.html#product_value_system.feature_flags.client.FeatureFlagClient.aevaluate">aevaluate() (product_value_system.feature_flags.client.FeatureFlagClient method)</a>
 </li>
       <li><a href="api/diagnostics.html#product_value_system.diagnostics.rca_engine.RootCause.affected_checks">affected_checks (product_value_system.diagnostics.rca_engine.RootCause attribute)</a>
@@ -995,6 +997,8 @@
 </li>
       <li><a href="api/orchestrator.html#product_value_system.harness.memory_manager.MemoryManager.compute_budget_utilization">compute_budget_utilization() (product_value_system.harness.memory_manager.MemoryManager method)</a>
 </li>
+      <li><a href="api/fabric.html#product_value_system.context_graph.engine.EngineeringContextGraph.compute_cross_repo_blast_radius">compute_cross_repo_blast_radius() (product_value_system.context_graph.engine.EngineeringContextGraph method)</a>
+</li>
       <li><a href="api/core.html#product_value_system.simulation.persona_manager.PersonaManager.compute_diversity_metrics">compute_diversity_metrics() (product_value_system.simulation.persona_manager.PersonaManager method)</a>
 </li>
       <li><a href="api/adapters.html#product_value_system.routing.cost_optimizer.CostOptimizer.compute_pareto_frontier">compute_pareto_frontier() (product_value_system.routing.cost_optimizer.CostOptimizer method)</a>
@@ -1310,6 +1314,8 @@
       <li><a href="api/observability.html#product_value_system.monitoring.slo_engine.SLOEngine.evaluate_slo">evaluate_slo() (product_value_system.monitoring.slo_engine.SLOEngine method)</a>
 </li>
       <li><a href="api/fabric.html#product_value_system.fabric.merge_queue.MergeQueueTrafficController.evaluate_submission">evaluate_submission() (product_value_system.fabric.merge_queue.MergeQueueTrafficController method)</a>
+</li>
+      <li><a href="api/fabric.html#product_value_system.fabric.green_lane.GreenLaneEngine.evaluate_with_trust_ladder">evaluate_with_trust_ladder() (product_value_system.fabric.green_lane.GreenLaneEngine method)</a>
 </li>
       <li><a href="api/fabric.html#product_value_system.copilot.ag_ui.AGUIEvent.event_type">event_type (product_value_system.copilot.ag_ui.AGUIEvent attribute)</a>
 </li>
@@ -2479,6 +2485,8 @@
 </li>
       <li><a href="api/observability.html#product_value_system.metrics.devx_tracker.DevXTracker.record_code_churn">record_code_churn() (product_value_system.metrics.devx_tracker.DevXTracker method)</a>
 </li>
+      <li><a href="api/fabric.html#product_value_system.context_graph.engine.EngineeringContextGraph.record_cross_repo_link">record_cross_repo_link() (product_value_system.context_graph.engine.EngineeringContextGraph method)</a>
+</li>
       <li><a href="api/observability.html#product_value_system.metrics.devx_tracker.DevXTracker.record_deployment">record_deployment() (product_value_system.metrics.devx_tracker.DevXTracker method)</a>
 </li>
       <li><a href="api/fabric.html#product_value_system.context_graph.engine.EngineeringContextGraph.record_entity">record_entity() (product_value_system.context_graph.engine.EngineeringContextGraph method)</a>
@@ -3087,6 +3095,8 @@
 </li>
       <li><a href="api/deployment.html#product_value_system.integrations.github_pr_triage.PreHumanPRTriageEngine.triage_pr">triage_pr() (product_value_system.integrations.github_pr_triage.PreHumanPRTriageEngine method)</a>
 </li>
+      <li><a href="api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.tricorder_disabled_rules">tricorder_disabled_rules() (product_value_system.fabric.review_harness.ReadOnlyReviewHarness method)</a>
+</li>
       <li><a href="api/orchestrator.html#product_value_system.harness.memory_manager.MemoryManager.truncate_fallback">truncate_fallback() (product_value_system.harness.memory_manager.MemoryManager method)</a>
 </li>
   </ul></td>
@@ -3235,14 +3245,14 @@
 </li>
       <li><a href="api/orchestrator.html#product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager.validate_workflow">validate_workflow() (product_value_system.orchestrator.dynamic_stage_manager.DynamicStageManager method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/fabric.html#product_value_system.fabric.config_as_code.FactoryRepoConfig.validation_checks">validation_checks (product_value_system.fabric.config_as_code.FactoryRepoConfig attribute)</a>
 
       <ul>
         <li><a href="api/fabric.html#product_value_system.fabric.config_as_code.ResolvedFactoryContext.validation_checks">(product_value_system.fabric.config_as_code.ResolvedFactoryContext attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/core.html#product_value_system.agents.validation_agent.ValidationAgent">ValidationAgent (class in product_value_system.agents.validation_agent)</a>
 </li>
       <li><a href="api/orchestrator.html#product_value_system.orchestrator.controller.ValueStreamOrchestrator">ValueStreamOrchestrator (class in product_value_system.orchestrator.controller)</a>
@@ -3252,6 +3262,8 @@
       <li><a href="api/diagnostics.html#product_value_system.diagnostics.remediation.RemediationPlan.verification_command">verification_command (product_value_system.diagnostics.remediation.RemediationPlan attribute)</a>
 </li>
       <li><a href="api/fabric.html#product_value_system.fabric.merge_queue.MergeQueueTrafficController.verify_and_promote_batch">verify_and_promote_batch() (product_value_system.fabric.merge_queue.MergeQueueTrafficController method)</a>
+</li>
+      <li><a href="api/fabric.html#product_value_system.fabric.review_harness.ReadOnlyReviewHarness.verify_cross_family_independence">verify_cross_family_independence() (product_value_system.fabric.review_harness.ReadOnlyReviewHarness static method)</a>
 </li>
       <li><a href="api/deployment.html#product_value_system.compliance.audit_logger.AuditLogger.verify_events">verify_events() (product_value_system.compliance.audit_logger.AuditLogger method)</a>
 </li>
