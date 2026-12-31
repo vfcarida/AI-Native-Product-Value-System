@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-30T20:19:33.108215+00:00",
-  "commit_sha": "v7.4.0",
-  "total_modules": 466,
-  "total_functions": 6263,
-  "average_complexity": 4.033,
+  "timestamp": "2026-12-31T03:50:57.061455+00:00",
+  "commit_sha": "v7.5.0",
+  "total_modules": 472,
+  "total_functions": 6331,
+  "average_complexity": 4.056,
   "max_complexity": 25,
   "complex_functions": 74,
-  "average_mi": 43.2,
-  "debt_person_days": 143.13,
+  "average_mi": 43.07,
+  "debt_person_days": 145.25,
   "mutation_score": 79.28
 }

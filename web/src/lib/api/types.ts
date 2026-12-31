@@ -2146,6 +2146,17 @@ export interface RuntimeShieldRecord {
   retired_by_commit_sha?: string;
 }
 
+export interface RenderedShieldManifestRecord {
+  shield_id: string;
+  format: "tetragon" | "falco" | "envoy" | "wafv2";
+  content_type: string;
+  filename: string;
+  stage: string;
+  enforce_active: boolean;
+  content: string;
+  sha256: string;
+}
+
 export interface PRGovernanceDecisionRecord {
   decision_id: string;
   repo: string;

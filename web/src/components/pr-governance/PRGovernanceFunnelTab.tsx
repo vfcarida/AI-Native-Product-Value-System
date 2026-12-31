@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Shield, ShieldAlert, Filter, CheckCircle2, Clock } from "lucide-react";
+import { Shield, ShieldAlert, Filter, CheckCircle2, Clock, FileCode2 } from "lucide-react";
 import type {
   PRGovernanceFindingRecord,
+  RenderedShieldManifestRecord,
   RuntimeShieldRecord,
 } from "@/lib/api/types";
 
@@ -13,6 +14,10 @@ interface Props {
   noiseReductionPct: number;
   onRunSampleTriage: () => Promise<void>;
   onPromoteShield: (shieldId: string) => Promise<void>;
+  onExportShieldManifest?: (
+    shieldId: string,
+    format: "tetragon" | "falco" | "envoy" | "wafv2"
+  ) => Promise<RenderedShieldManifestRecord>;
 }
 
 const DISPOSITION_STYLE: Record<string, string> = {
@@ -28,8 +33,20 @@ export function PRGovernanceFunnelTab({
   noiseReductionPct,
   onRunSampleTriage,
   onPromoteShield,
+  onExportShieldManifest,
 }: Props) {
   const [busy, setBusy] = useState(false);
+  const [manifestFmt, setManifestFmt] = useState<"tetragon" | "falco" | "envoy" | "wafv2">(
+    "tetragon"
+  );
+  const [manifestPreview, setManifestPreview] =
+    useState<RenderedShieldManifestRecord | null>(null);
+
+  async function handleExportManifest(shieldId: string) {
+    if (!onExportShieldManifest) return;
+    const rendered = await onExportShieldManifest(shieldId, manifestFmt);
+    setManifestPreview(rendered);
+  }
 
   const tier0Count = findings.filter((f) => f.disposition === "tier0_deferred").length;
   const unanalyzedCount = findings.filter(
@@ -130,19 +147,67 @@ export function PRGovernanceFunnelTab({
                   sig:{sh.key_fingerprint}
                 </span>
               </div>
-              {sh.stage === "log_and_pass" && (
-                <button
-                  type="button"
-                  onClick={() => void onPromoteShield(sh.shield_id)}
-                  className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Promote to Enforce
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {sh.stage === "log_and_pass" && (
+                  <button
+                    type="button"
+                    onClick={() => void onPromoteShield(sh.shield_id)}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Promote to Enforce
+                  </button>
+                )}
+                {onExportShieldManifest && (
+                  <>
+                    <select
+                      aria-label={`Manifest format for ${sh.service_name}`}
+                      value={manifestFmt}
+                      onChange={(e) =>
+                        setManifestFmt(
+                          e.target.value as "tetragon" | "falco" | "envoy" | "wafv2"
+                        )
+                      }
+                      className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                    >
+                      <option value="tetragon">Tetragon CRD</option>
+                      <option value="falco">Falco YAML</option>
+                      <option value="envoy">Envoy/Istio</option>
+                      <option value="wafv2">AWS WAFv2</option>
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="export-shield-manifest-btn"
+                      onClick={() => void handleExportManifest(sh.shield_id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Export GitOps Manifest
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>
+        {manifestPreview && (
+          <div
+            data-testid="shield-manifest-preview"
+            className="rounded-lg border border-sky-500/40 bg-slate-950 p-4 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-mono font-semibold text-sky-300">
+                {manifestPreview.filename} ({manifestPreview.format})
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                sha256:{manifestPreview.sha256.slice(0, 16)} · stage:{manifestPreview.stage}
+              </span>
+            </div>
+            <pre className="max-h-60 overflow-auto rounded bg-slate-900 p-3 text-[11px] text-emerald-200">
+              {manifestPreview.content}
+            </pre>
+          </div>
+        )}
       </section>
 
       <section className="pvs-card p-5 space-y-4">

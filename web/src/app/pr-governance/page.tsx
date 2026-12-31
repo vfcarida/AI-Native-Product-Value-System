@@ -203,6 +203,9 @@ export default function PRGovernancePage() {
               noiseReductionPct={data.kpis.noise_reduction_pct}
               onRunSampleTriage={handleSampleTriage}
               onPromoteShield={handlePromoteShield}
+              onExportShieldManifest={(shieldId, fmt) =>
+                pvsApi.getRuntimeShieldManifest(shieldId, fmt)
+              }
             />
           )}
           {tab === "dossiers" && (

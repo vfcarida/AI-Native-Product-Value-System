@@ -167,6 +167,7 @@ def create_integrations_router(
     ci_autofix_controller: SelfHealingCIController | None = None,
     idp_store: Any | None = None,
     idp_event_bus: Any | None = None,
+    pr_governance_store: Any | None = None,
 ) -> APIRouter:
     """Create cryptographically verified webhook router for GitHub, Slack HITL & Jira."""
     router = APIRouter(prefix="/api/v1/webhooks", tags=["integrations"])
@@ -254,6 +255,65 @@ def create_integrations_router(
             "markdown_review": markdown_review,
             "comment_posted": comment_posted,
         }
+
+    @router.post("/github/pr-governance")
+    async def github_pr_governance_webhook(request: Request) -> dict[str, Any]:
+        """Signed GitHub ``pull_request`` / ``pull_request_review`` Wave 26 governance gate."""
+        from product_value_system.integrations.github_pr_governance import (
+            process_pull_request_event,
+            process_pull_request_review_event,
+        )
+
+        if pr_governance_store is None:
+            raise HTTPException(
+                status_code=503, detail="PR Governance store is not initialized"
+            )
+        raw_body = await _read_bounded_webhook_body(request)
+        body = _parse_signed_github_json(
+            raw_body, request.headers.get("x-hub-signature-256"), github_webhook_secret
+        )
+        tenant_id = (request.headers.get("x-tenant-id") or "default").strip() or "default"
+        event_type = (request.headers.get("x-github-event") or "pull_request").strip().lower()
+        action = str(body.get("action") or "").strip().lower()
+
+        if event_type == "pull_request_review" or ("review" in body and action == "submitted"):
+            result = await process_pull_request_review_event(
+                payload=body,
+                pr_governance_store=pr_governance_store,
+                tenant_id=tenant_id,
+                github_app_client=github_app_client,
+            )
+        elif action in {"", "opened", "synchronize", "reopened", "ready_for_review"}:
+            result = await process_pull_request_event(
+                payload=body,
+                pr_governance_store=pr_governance_store,
+                tenant_id=tenant_id,
+                github_app_client=github_app_client,
+            )
+        else:
+            return {"accepted": False, "reason": f"Ignored pull_request action '{action}'"}
+
+        if audit_logger is not None and result.get("accepted"):
+            dec = result.get("decision") or {}
+            await audit_logger.log(
+                AuditEvent(
+                    event_type=AuditEventType.AGENT_COMPLETED,
+                    timestamp=datetime.now(UTC),
+                    user_id="github-pr-governance-webhook",
+                    subject_id=None,
+                    action=f"Wave 26 PR governance ({event_type}:{action or 'evaluate'})",
+                    resource_type="github_pr",
+                    resource_id=f"{dec.get('repo', 'unknown')}#{dec.get('pr_number', 0)}",
+                    result="success",
+                    metadata={
+                        "decision_id": dec.get("decision_id"),
+                        "final_tier": (dec.get("classification") or {}).get("final_tier"),
+                        "approval_status": dec.get("approval_status"),
+                        "check_run_published": result.get("check_run_published", False),
+                    },
+                )
+            )
+        return result
 
     @router.post("/github/ci-autofix")
     async def github_ci_autofix_webhook(request: Request) -> dict[str, Any]:

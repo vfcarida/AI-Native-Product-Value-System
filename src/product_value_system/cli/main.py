@@ -41,6 +41,10 @@ from product_value_system.cli.commands_p2 import (
     skill_command,
     worker_command,
 )
+from product_value_system.cli.pr_gov_commands import (
+    pr_gov_command,
+    register_pr_gov_subparser,
+)
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -1281,6 +1285,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     # Register modular Phase-2 & diagnostics subcommands (doctor, route, brownfield, devx)
     register_p2_subparsers(subparsers)
+    register_pr_gov_subparser(subparsers)
 
     return parser
 
@@ -1324,6 +1329,7 @@ def main(argv: list[str] | None = None) -> int:
         "readiness": readiness_command,
         "skill": skill_command,
         "exec": exec_command,
+        "pr-gov": pr_gov_command,
     }
 
     try:

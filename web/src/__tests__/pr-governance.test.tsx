@@ -2,6 +2,7 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { PRDecisionDossierTab } from "@/components/pr-governance/PRDecisionDossierTab";
+import { PRGovernanceFunnelTab } from "@/components/pr-governance/PRGovernanceFunnelTab";
 import { OutcomeKPIsTab } from "@/components/pr-governance/OutcomeKPIsTab";
 import type { PRGovernanceDecisionRecord } from "@/lib/api/types";
 
@@ -83,5 +84,49 @@ describe("Wave 26E PR Governance Console Components", () => {
     expect(screen.getByText("82.5% cut")).toBeInTheDocument();
     expect(screen.getByText("1.40 / 1k")).toBeInTheDocument();
     expect(screen.getByText("99.1%")).toBeInTheDocument();
+  });
+
+  it("exports GitOps runtime shield manifest in PRGovernanceFunnelTab (Wave 27B)", async () => {
+    const onExport = vi.fn(async () => ({
+      shield_id: "shld_pix01",
+      format: "tetragon" as const,
+      content_type: "application/yaml",
+      filename: "pvs-pix-gateway-shld-pix01.tetragon.yaml",
+      stage: "enforce",
+      enforce_active: true,
+      content: "apiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\n",
+      sha256: "a".repeat(64),
+    }));
+    render(
+      <PRGovernanceFunnelTab
+        findings={[]}
+        shields={[
+          {
+            shield_id: "shld_pix01",
+            finding_id: "mythos-pix-01",
+            repo: "bank/pix-gateway",
+            service_name: "pix-gateway",
+            technology: "ebpf_tetragon",
+            stage: "enforce",
+            rule_spec: { block_syscall: "execve" },
+            detected_at: "2026-12-30T10:00:00Z",
+            contained_at: "2026-12-30T10:09:00Z",
+            time_to_contain_minutes: 9,
+            signature_hmac: "sig",
+            key_fingerprint: "fp01",
+          },
+        ]}
+        noiseReductionPct={85.0}
+        onRunSampleTriage={vi.fn(async () => {})}
+        onPromoteShield={vi.fn(async () => {})}
+        onExportShieldManifest={onExport}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("export-shield-manifest-btn"));
+    await waitFor(() => {
+      expect(onExport).toHaveBeenCalledWith("shld_pix01", "tetragon");
+    });
+    expect(screen.getByTestId("shield-manifest-preview")).toHaveTextContent("TracingPolicy");
   });
 });

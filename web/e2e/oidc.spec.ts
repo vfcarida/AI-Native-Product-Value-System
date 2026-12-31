@@ -85,5 +85,39 @@ test.describe("Enterprise OIDC PKCE (RS256 JWKS) Real Browser E2E", () => {
       return resp.status;
     });
     expect(sweepStatus).toBe(403);
+
+    // Wave 25 & 26 read-only views succeed while mutating POSTs fail-closed with HTTP 403
+    await page.goto("/pr-governance");
+    await expect(page.getByTestId("page-heading")).toBeVisible();
+    const prGovMutateStatus = await page.evaluate(async () => {
+      const resp = await fetch("/api/proxy/api/v1/pr-governance/runtime-shields", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          finding_id: "f-viewer-attempt",
+          repo: "bank/pix-gateway",
+          service_name: "pix-gateway",
+          technology: "ebpf_tetragon",
+        }),
+      });
+      return resp.status;
+    });
+    expect(prGovMutateStatus).toBe(403);
+
+    await page.goto("/calibration");
+    await expect(page.getByTestId("blind-review-workbench")).toBeVisible();
+    const calMutateStatus = await page.evaluate(async () => {
+      const resp = await fetch("/api/proxy/api/v1/calibration/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Unauthorized viewer session",
+          mode: "grounding",
+          items: [{ item_id: "v1", claim_text: "Unauthorized mutation attempt" }],
+        }),
+      });
+      return resp.status;
+    });
+    expect(calMutateStatus).toBe(403);
   });
 });

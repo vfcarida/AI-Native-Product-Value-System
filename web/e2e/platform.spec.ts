@@ -617,4 +617,68 @@ test.describe("AI-Native Product Value Platform — Real Browser E2E", () => {
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test("18 — Wave 25: EverydayBench Blind Human Calibration Workbench (Anti-Anchoring Unlock & Measurement Science)", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/calibration");
+
+    const workbench = page.getByTestId("blind-review-workbench");
+    await expect(workbench).toBeVisible();
+
+    // Anti-anchoring safeguard: AI Judge verdict MUST stay locked before all items are reviewed
+    await expect(page.getByTestId("ai-verdict-unlocked")).toHaveCount(0);
+
+    // Complete all blind grounding items in the queue
+    const saveBtn = page.getByTestId("save-blind-annotation-btn");
+    for (let step = 0; step < 8; step += 1) {
+      if (await page.getByTestId("ai-verdict-unlocked").isVisible().catch(() => false)) {
+        break;
+      }
+      await page.getByTestId("grounding-opt-2").click();
+      await expect(saveBtn).toBeEnabled();
+      await saveBtn.click();
+      await page.waitForTimeout(250);
+    }
+
+    await expect(page.getByTestId("ai-verdict-unlocked")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("ai-verdict-reveal-card")).toBeVisible();
+
+    // Verify Measurement Science & Pareto Dashboard renders cleanly
+    await page.getByRole("button", { name: /3\. Measurement Science/i }).click();
+    await expect(page.getByText(/Weighted/i).first()).toBeVisible();
+  });
+
+  test("19 — Wave 26/27: Banking PR Governance Console (SoD Four-Eyes, GitOps Shield Manifest, Wave ACA & Blind Audit Bridge)", async ({
+    page,
+  }) => {
+    await signInLocalDev(page, "/pr-governance");
+
+    await expect(page.getByTestId("page-heading")).toBeVisible();
+    await expect(page.getByText(/TIER 3/i).first()).toBeVisible();
+
+    // 1. Switch to Gates 0-1 Funnel & Runtime Shields and export Tetragon GitOps manifest
+    await page.getByRole("button", { name: /Gates 0–1/i }).click();
+    await expect(page.getByText(/Parallel Runtime Containment Shields/i)).toBeVisible();
+    await page.getByTestId("export-shield-manifest-btn").first().click();
+    const preview = page.getByTestId("shield-manifest-preview");
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(/kind:\s*TracingPolicy/i);
+    await expect(preview).toContainText(/sha256:/i);
+
+    // 2. Switch to Gate 6 Trust Ladder & Canary Waves -> run Healthy ACA & sync blind audit to /calibration
+    await page.getByRole("button", { name: /Gate 6/i }).click();
+    await expect(page.getByText(/Incremental Trust Maturity Ladder/i)).toBeVisible();
+    await page.getByRole("button", { name: "Run Healthy ACA" }).first().click();
+    await expect(page.getByText(/PROMOTE/i).first()).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /Send Weekly Blind Sample to \/calibration/i })
+      .click();
+    await expect(page.getByText(/Created blind silent-failure audit session/i)).toBeVisible();
+
+    // 3. Switch to Executive 6 Outcome KPIs tab
+    await page.getByRole("button", { name: /Executive 6 Outcome KPIs/i }).click();
+    await expect(page.getByText(/Tricorder/i).first()).toBeVisible();
+  });
 });

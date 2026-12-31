@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.0] - 2026-12-31
+
+### Added
+
+- **Live Production Connectors for Banking PR Governance & Measurement Science (Wave 27A–27D)**:
+  - **SARIF 2.1.0 & CycloneDX VEX/SBOM Ingestor (`src/product_value_system/integrations/sarif_ingestor.py`, `POST /api/v1/pr-governance/intake/sarif`)**: Added pure-stdlib SARIF 2.1.0 parser (CodeQL, Semgrep, Trivy, Snyk, Mythos) with CycloneDX VEX exploitability correlation, accepted-suppression filtering, CISA KEV / EPSS enrichment, automatic COBOL/legacy `unanalyzed` safeguard, and Gate 1 Pre-PR Reachability Funnel + runtime shield staging.
+  - **Live GitHub PR Governance Webhook (`src/product_value_system/integrations/github_pr_governance.py`, `POST /api/v1/webhooks/github/pr-governance`)**: Wired HMAC-SHA256-verified GitHub `pull_request` (`opened`, `synchronize`, `reopened`) and `pull_request_review` (`submitted`) events directly into the Wave 26 6-gate control plane (Read-Only Test Lock, PoV 3-Gate, Fail-Closed PR Readiness, Non-Shadow Stack, Asymmetric Risk Classifier, Incremental Trust Ladder, 4-Role SoD Four-Eyes, and 5-link BACEN `in-toto`/SLSA attestations), publishing fail-closed `pvs/pr-governance` GitHub Check Runs and Markdown evidence-dossier PR comments via `GitHubAppClient`.
+  - **GitOps Runtime Shield Manifest Compiler (`src/product_value_system/fabric/runtime_shield_manifests.py`, `GET /api/v1/pr-governance/runtime-shields/{shield_id}/manifest`)**: Compiles signed `RuntimeShieldPolicy` records into injection-safe deployable manifests for **Cilium Tetragon (`TracingPolicy` CRD)**, **Falco Rules YAML**, **Istio/Envoy (`AuthorizationPolicy`)**, and **AWS WAFv2 JSON**, enforcing audit/count-only actions in `draft`/`log_and_pass`, blocking only in `enforce`, and no-op retirement in `retired_after_patch`, paired with one-click export in `/pr-governance`.
+  - **Live Prometheus / OTel PromQL Statistical ACA Collector (`src/product_value_system/fabric/prometheus_aca.py`, `POST /api/v1/pr-governance/waves/{wave_id}/aca/live`)**: Added SSRF-hardened (`validate_outbound_url`) PromQL range-query collector feeding live baseline vs. canary `p99` latency and `5xx` error series into `StatisticalCanaryAnalyzer` (Mann-Whitney U + Welch's t + Cohen's d) with HMAC-SHA256-signed Flagger / Argo Rollouts rollback webhook notifications.
+  - **4 Curated Read-Only MCP Governance Tools (`src/product_value_system/api/mcp_governance_tools.py`)**: Registered `pvs.context.cross_repo_blast_radius`, `pvs.pr_governance.evaluate_readiness`, `pvs.pr_governance.trust_mode`, and `pvs.eval.open_outcome_verify` on `MCPGateway` under Progressive Discovery, Cedar authorization, and secret/PII redaction for external coding agents (Claude Code, Cursor, Codex, Warp, Copilot).
+  - **CLI `pvs pr-gov` & Reusable GitHub Actions Gate (`src/product_value_system/cli/pr_gov_commands.py`, `.github/workflows/pvs-pr-governance-reusable.yml`)**: Added 4 CI/auditor subcommands (`triage-sarif`, `check-readiness`, offline `verify-attestation`, and `export-shield`) plus a SHA-pinned Node 24 `workflow_call` reusable workflow defaulting safely to `mode: observe_only`.
+  - **Real Browser Playwright E2E Coverage for Waves 25–27 (`web/e2e/platform.spec.ts`, `web/e2e/oidc.spec.ts`)**: Added Chromium E2E Tests `18` (`/calibration` anti-anchoring blind review unlock & Measurement Science) and `19` (`/pr-governance` 4-tab console, GitOps Tetragon manifest export, Healthy ACA, and blind audit sync to `/calibration`), and extended `OIDC-02` to verify least-privilege `viewer` RBAC (`HTTP 403`) on `/pr-governance` and `/calibration` under live RS256 JWKS verification.
+
+### Security
+
+- **Least-Privilege RBAC Enforcement on Mutating PR Governance Routes (`src/product_value_system/api/routes/pr_governance.py`)**: Enforced explicit `runs:read` / `runs:write` permission checks across all PR governance endpoints so read-only OIDC `viewer` personas receive fail-closed `HTTP 403` on mutations.
+- **Zero-Vulnerability Web Dependency Patch (`web/package-lock.json`)**: Resolved `GHSA-2xrw-5p2q-h55j` (`js-yaml` uncontrolled resource consumption via `@redocly/openapi-core`), restoring `npm audit` to `0 vulnerabilities`.
+
+### Changed
+
+- **OpenAPI 3.x & Staging Verifier Parity (`web/openapi.json`, `web/src/lib/api/openapi.generated.ts`, `scripts/verify-staging-stack.py`)**: Expanded OpenAPI schema from `183` to `187` paths, regenerated typed frontend contracts, and updated `verify-staging-stack.py` to report Alembic `019` (`60/60 FORCE RLS`) and verify live `/api/v1/calibration/metrics` and `/api/v1/pr-governance/overview` through the Dex OIDC AEAD BFF.
+
 ## [7.4.0] - 2026-12-30
 
 ### Added

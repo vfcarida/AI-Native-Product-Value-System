@@ -62,7 +62,7 @@ def _wait_http(url: str, *, timeout_s: float = 90.0, expected: tuple[int, ...] =
 
 
 def check_postgres_rls() -> CheckResult:
-    """Verify Alembic head and >=51 FORCE ROW LEVEL SECURITY tables in live PostgreSQL 16."""
+    """Verify Alembic head and >=60 FORCE ROW LEVEL SECURITY tables in live PostgreSQL 16."""
     t0 = time.perf_counter()
     head_sql = "SELECT version_num FROM alembic_version;"
     rls_sql = (
@@ -85,7 +85,7 @@ def check_postgres_rls() -> CheckResult:
     )
     ok = head == "cd3456789012" and rls_count >= 60
     return CheckResult(
-        name="PostgreSQL 16 + Alembic 018 FORCE RLS",
+        name="PostgreSQL 16 + Alembic 019 FORCE RLS",
         passed=ok,
         detail=f"alembic_head={head}, force_rls_tables={rls_count}",
         duration_ms=(time.perf_counter() - t0) * 1000,
@@ -157,6 +157,8 @@ def check_dex_oidc_bff(*, web_url: str, dex_url: str, email: str, password: str)
         )
         proxy_resp = client.get(f"{web_url}/api/proxy/api/v1/runs")
         edition_resp = client.get(f"{web_url}/api/proxy/health/ready")
+        cal_resp = client.get(f"{web_url}/api/proxy/api/v1/calibration/metrics")
+        prgov_resp = client.get(f"{web_url}/api/proxy/api/v1/pr-governance/overview")
 
     is_aead = cookie_val.startswith("v2.")
     authed = bool(session.get("authenticated"))
@@ -166,6 +168,8 @@ def check_dex_oidc_bff(*, web_url: str, dex_url: str, email: str, password: str)
         and authed
         and proxy_resp.status_code == 200
         and edition_resp.status_code == 200
+        and cal_resp.status_code == 200
+        and prgov_resp.status_code == 200
     )
     return CheckResult(
         name="Enterprise Dex OIDC PKCE + Zero-Token AEAD BFF",
@@ -173,7 +177,8 @@ def check_dex_oidc_bff(*, web_url: str, dex_url: str, email: str, password: str)
         detail=(
             f"jwks_keys={key_count}, unauth_status=401, aead_v2={is_aead}, "
             f"authenticated={authed}, user={session.get('user', {}).get('email')}, "
-            f"proxy_runs={proxy_resp.status_code}"
+            f"proxy_runs={proxy_resp.status_code}, "
+            f"cal={cal_resp.status_code}, prgov={prgov_resp.status_code}"
         ),
         duration_ms=(time.perf_counter() - t0) * 1000,
     )

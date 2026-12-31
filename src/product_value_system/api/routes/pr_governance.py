@@ -105,6 +105,26 @@ class IntakeTriageBatchRequest(BaseModel):
     auto_stage_runtime_shields: bool = True
 
 
+class SARIFIntakeRequest(BaseModel):
+    """SARIF 2.1.0 + optional CycloneDX VEX & KEV/EPSS batch for Gate 1 triage."""
+
+    sarif: dict[str, Any]
+    repo: str = Field(min_length=1, max_length=200)
+    team: str = Field(default="platform", max_length=64)
+    campaign_id: str = Field(default="camp-sarif", max_length=64)
+    campaign_owner: str = Field(default="appsec-lead@bank.com", max_length=128)
+    service_tier: str = Field(default="tier-2", max_length=32)
+    internet_exposed: bool = False
+    default_reachability: ReachabilityState = "reachable"
+    vex: dict[str, Any] | None = None
+    kev_cves: list[str] = Field(default_factory=list)
+    epss_scores: dict[str, float] = Field(default_factory=dict)
+    runtime_loaded_paths: list[str] = Field(default_factory=list)
+    max_open_prs_per_team: int = Field(default=5, ge=1, le=50)
+    max_weekly_campaign_prs: int = Field(default=20, ge=1, le=200)
+    auto_stage_runtime_shields: bool = True
+
+
 class CreateRuntimeShieldRequest(BaseModel):
     """Payload to stage and sign a compensating eBPF/WAF runtime shield."""
 
@@ -211,6 +231,22 @@ class WaveACARequest(BaseModel):
     canary_latency_ms: list[float] = Field(min_length=3)
     baseline_error_rates: list[float] = Field(min_length=3)
     canary_error_rates: list[float] = Field(min_length=3)
+
+
+class LiveWaveACARequest(BaseModel):
+    """Live Prometheus / OTel PromQL request for automated canary analysis."""
+
+    prometheus_url: str = Field(min_length=8, max_length=512)
+    baseline_latency_promql: str = Field(min_length=3, max_length=512)
+    canary_latency_promql: str = Field(min_length=3, max_length=512)
+    baseline_error_promql: str = Field(min_length=3, max_length=512)
+    canary_error_promql: str = Field(min_length=3, max_length=512)
+    window_minutes: int = Field(default=15, ge=1, le=240)
+    step_seconds: int = Field(default=60, ge=5, le=600)
+    allowed_hosts: list[str] = Field(default_factory=list)
+    allow_http: bool = False
+    rollback_webhook_url: str = Field(default="", max_length=512)
+    rollback_webhook_secret: str = Field(default="", max_length=256)
 
 
 def _mean_trust_metric(
@@ -351,6 +387,7 @@ def create_pr_governance_router(
     authenticator: ControlPlaneAuthenticator,
     rate_limiter: DistributedRateLimiter,
     calibration_store: Any | None = None,
+    prometheus_collector: Any | None = None,
 ) -> APIRouter:
     """Create the authenticated Wave 26 PR Governance & Remediation FastAPI router."""
     router = APIRouter(prefix="/api/v1/pr-governance", tags=["pr-governance"])
@@ -358,8 +395,10 @@ def create_pr_governance_router(
     shield_ctrl = RuntimeShieldController(signer=pr_governance_store.issuer._signer)
     aca_analyzer = StatisticalCanaryAnalyzer()
 
-    async def _auth(request: Request) -> TenantContext:
+    async def _auth(request: Request, permission: str = "runs:read") -> TenantContext:
         ctx = authenticator.authenticate(request)
+        if not ctx.has_permission(permission):
+            raise HTTPException(status_code=403, detail=f"Missing permission: {permission}")
         allowed, _remaining = await rate_limiter.check_and_record(
             f"{ctx.tenant_id}:{ctx.user_id}"
         )
@@ -392,7 +431,7 @@ def create_pr_governance_router(
         payload: IntakeTriageBatchRequest, request: Request
     ) -> dict[str, Any]:
         """Execute Gate 1 pre-PR reachability filtering, Tier-0 deferral, and throttling."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         throttler = CampaignThrottler(
             max_open_prs_per_team=payload.max_open_prs_per_team,
             max_weekly_campaign_prs=payload.max_weekly_campaign_prs,
@@ -433,12 +472,76 @@ def create_pr_governance_router(
 
         return {**summary.to_dict(), "staged_runtime_shields": staged_shields}
 
+    @router.post("/intake/sarif")
+    async def triage_sarif_intake(
+        payload: SARIFIntakeRequest, request: Request
+    ) -> dict[str, Any]:
+        """Ingest SARIF 2.1.0 + CycloneDX VEX + KEV/EPSS into Gate 1 reachability funnel."""
+        from product_value_system.integrations.sarif_ingestor import triage_sarif_document
+
+        ctx = await _auth(request, "runs:write")
+        try:
+            parse_report, summary = triage_sarif_document(
+                payload.sarif,
+                repo=payload.repo,
+                team=payload.team,
+                campaign_id=payload.campaign_id,
+                campaign_owner=payload.campaign_owner,
+                service_tier=payload.service_tier,
+                internet_exposed=payload.internet_exposed,
+                default_reachability=payload.default_reachability,
+                vex_doc=payload.vex,
+                kev_cves=payload.kev_cves,
+                epss_scores=payload.epss_scores,
+                runtime_loaded_paths=payload.runtime_loaded_paths,
+                max_open_prs_per_team=payload.max_open_prs_per_team,
+                max_weekly_campaign_prs=payload.max_weekly_campaign_prs,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        staged_shields: list[dict[str, Any]] = []
+        for dec in summary.decisions:
+            await pr_governance_store.upsert_intake_record(
+                ctx.tenant_id,
+                record_id=f"{ctx.tenant_id}:intake:{dec.finding_id}",
+                kind="finding_triage",
+                repo=dec.repo,
+                disposition_or_stage=dec.disposition,
+                payload=dec.to_dict(),
+            )
+            if payload.auto_stage_runtime_shields and dec.requires_runtime_shield:
+                sh = shield_ctrl.create_shield(
+                    tenant_id=ctx.tenant_id,
+                    finding_id=dec.finding_id,
+                    repo=dec.repo,
+                    service_name=dec.repo.split("/")[-1],
+                    technology="ebpf_tetragon",
+                    rule_spec={"finding_id": dec.finding_id, "mode": "log_and_pass"},
+                    created_by=ctx.user_id,
+                )
+                await pr_governance_store.upsert_intake_record(
+                    ctx.tenant_id,
+                    record_id=f"{ctx.tenant_id}:{sh.shield_id}",
+                    kind="runtime_shield",
+                    repo=sh.repo,
+                    disposition_or_stage=sh.stage,
+                    payload=sh.to_dict(),
+                )
+                staged_shields.append(sh.to_dict())
+
+        return {
+            "sarif_report": parse_report.to_dict(),
+            **summary.to_dict(),
+            "staged_runtime_shields": staged_shields,
+        }
+
     @router.post("/runtime-shields")
     async def create_runtime_shield(
         payload: CreateRuntimeShieldRequest, request: Request
     ) -> dict[str, Any]:
         """Create and cryptographically sign a compensating runtime shield."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         sh = shield_ctrl.create_shield(
             tenant_id=ctx.tenant_id,
             finding_id=payload.finding_id,
@@ -464,7 +567,7 @@ def create_pr_governance_router(
         shield_id: str, payload: TransitionShieldRequest, request: Request
     ) -> dict[str, Any]:
         """Promote (log_and_pass -> enforce) or retire a signed runtime shield."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         existing_rows = await pr_governance_store.list_intake_records(
             ctx.tenant_id, kind="runtime_shield"
         )
@@ -510,12 +613,36 @@ def create_pr_governance_router(
         )
         return updated.to_dict()
 
+    @router.get("/runtime-shields/{shield_id}/manifest")
+    async def export_runtime_shield_manifest(
+        shield_id: str,
+        request: Request,
+        format: Literal["tetragon", "falco", "envoy", "wafv2"] = "tetragon",
+    ) -> dict[str, Any]:
+        """Compile a signed runtime shield into a GitOps manifest (Tetragon/Falco/Envoy/WAFv2)."""
+        from product_value_system.fabric.runtime_shield_manifests import (
+            render_runtime_shield_manifest,
+        )
+
+        ctx = await _auth(request)
+        existing_rows = await pr_governance_store.list_intake_records(
+            ctx.tenant_id, kind="runtime_shield"
+        )
+        match = next((r for r in existing_rows if r.get("shield_id") == shield_id), None)
+        if match is None:
+            raise HTTPException(status_code=404, detail=f"Runtime shield not found: {shield_id}")
+        try:
+            rendered = render_runtime_shield_manifest(match, format)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return rendered.to_dict()
+
     @router.post("/prs/evaluate")
     async def evaluate_pr_governance(
         payload: EvaluatePRRequest, request: Request
     ) -> dict[str, Any]:
         """Run full Gate 2-5 verification, asymmetric tiering, and trust-ladder routing."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         guard_rep = VerificationGuardSuite.evaluate_security_pr(
             payload.file_patches,
             human_exception_token=payload.human_test_exception_token,
@@ -679,7 +806,7 @@ def create_pr_governance_router(
         decision_id: str, payload: ApprovePRRequest, request: Request
     ) -> dict[str, Any]:
         """Record an independent human approval enforcing 4-role SoD & issuing 5-link att."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         dec = await pr_governance_store.get_decision(ctx.tenant_id, decision_id)
         if dec is None:
             raise HTTPException(status_code=404, detail=f"PR decision not found: {decision_id}")
@@ -763,7 +890,7 @@ def create_pr_governance_router(
         repo: str, payload: TrustTransitionRequest, request: Request
     ) -> dict[str, Any]:
         """Evaluate promotion or instant circuit-breaker demotion for ``repo``."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         current_rec = await pr_governance_store.get_repo_trust(ctx.tenant_id, repo)
         current_mode = TrustMaturityMode(int((current_rec or {}).get("trust_mode", 0)))
         metrics = TrustCalibrationMetrics(**payload.model_dump())
@@ -787,7 +914,7 @@ def create_pr_governance_router(
         wave_id: str, payload: WaveACARequest, request: Request
     ) -> dict[str, Any]:
         """Run Mann-Whitney U + Welch's t + Cohen's d ACA on a rollout wave."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         waves = await pr_governance_store.list_waves(ctx.tenant_id)
         target = next((w for w in waves if w.get("wave_id") == wave_id), None)
         if target is None:
@@ -823,10 +950,72 @@ def create_pr_governance_router(
         await pr_governance_store.upsert_wave(ctx.tenant_id, target)
         return dict(target)
 
+    @router.post("/waves/{wave_id}/aca/live")
+    async def run_wave_live_prometheus_aca(
+        wave_id: str, payload: LiveWaveACARequest, request: Request
+    ) -> dict[str, Any]:
+        """Query live Prometheus/OTel PromQL series and run Statistical ACA on a rollout wave."""
+        from product_value_system.fabric.prometheus_aca import (
+            PrometheusACAConfig,
+            PrometheusCanaryCollector,
+        )
+
+        ctx = await _auth(request, "runs:write")
+        waves = await pr_governance_store.list_waves(ctx.tenant_id)
+        target = next((w for w in waves if w.get("wave_id") == wave_id), None)
+        if target is None:
+            raise HTTPException(status_code=404, detail=f"Rollout wave not found: {wave_id}")
+
+        collector = prometheus_collector or PrometheusCanaryCollector(analyzer=aca_analyzer)
+        cfg = PrometheusACAConfig(
+            prometheus_url=payload.prometheus_url,
+            baseline_latency_promql=payload.baseline_latency_promql,
+            canary_latency_promql=payload.canary_latency_promql,
+            baseline_error_promql=payload.baseline_error_promql,
+            canary_error_promql=payload.canary_error_promql,
+            window_minutes=payload.window_minutes,
+            step_seconds=payload.step_seconds,
+            allowed_hosts=tuple(payload.allowed_hosts),
+            allow_http=payload.allow_http,
+            rollback_webhook_url=payload.rollback_webhook_url,
+            rollback_webhook_secret=payload.rollback_webhook_secret,
+        )
+        try:
+            live_result = await collector.collect_and_analyze(wave_id=wave_id, config=cfg)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Prometheus ACA failed: {exc}") from exc
+
+        report = live_result.report
+        target["aca_report"] = report.to_dict()
+        if report.verdict == "rollback":
+            target["status"] = "halted_rollback"
+            target["fleet_halted"] = True
+            for peer in waves:
+                if (
+                    peer.get("campaign_id") == target.get("campaign_id")
+                    and int(peer.get("wave_index", 0)) > int(target.get("wave_index", 0))
+                ):
+                    peer["status"] = "halted_rollback"
+                    peer["fleet_halted"] = True
+                    await pr_governance_store.upsert_wave(ctx.tenant_id, peer)
+        elif report.verdict == "promote":
+            target["status"] = "promoted"
+            for peer in waves:
+                if (
+                    peer.get("campaign_id") == target.get("campaign_id")
+                    and int(peer.get("wave_index", 0)) == int(target.get("wave_index", 0)) + 1
+                ):
+                    peer["status"] = "baking"
+                    await pr_governance_store.upsert_wave(ctx.tenant_id, peer)
+        await pr_governance_store.upsert_wave(ctx.tenant_id, target)
+        return {**dict(target), "live_aca": live_result.to_dict()}
+
     @router.post("/audit-sample/sync-calibration")
     async def sync_blind_audit_sample_to_calibration(request: Request) -> dict[str, Any]:
         """Bridge merged PRs into Wave 25 blind calibration (/calibration) for silent failures."""
-        ctx = await _auth(request)
+        ctx = await _auth(request, "runs:write")
         decisions = await pr_governance_store.list_decisions(ctx.tenant_id)
         items = [
             {

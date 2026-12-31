@@ -1094,6 +1094,7 @@ def _mount_control_plane_routers(
     idp_event_bus: Any | None = None,
     shadow_store: Any | None = None,
     policy_port: Any | None = None,
+    pr_governance_store: Any | None = None,
 ) -> tuple[MCPServer | None, A2ARegistry, Any | None]:
     """Mount enabled Control Plane, FinOps, Feature Flags, Protocols, and Integrations routers."""
     if cfg.enable_control_plane:
@@ -1162,6 +1163,15 @@ def _mount_control_plane_routers(
             gateway.register_platform_tool(
                 _FactoryConfigResolveTool(repo_root), tags=("config", "fabric")
             )
+            from product_value_system.api.mcp_governance_tools import (
+                register_governance_mcp_tools,
+            )
+
+            register_governance_mcp_tools(
+                gateway,
+                context_graph=context_graph,
+                pr_governance_store=pr_governance_store,
+            )
             active_mcp = gateway
         a2a_dispatcher = A2ATaskDispatcher(
             run_store=store,
@@ -1222,6 +1232,7 @@ def _mount_control_plane_routers(
                 github_app_client=github_app,
                 idp_store=idp_store,
                 idp_event_bus=idp_event_bus,
+                pr_governance_store=pr_governance_store,
             )
         )
     return active_mcp, a2a_registry, active_flag_repo
@@ -1624,6 +1635,7 @@ def create_production_app(
         idp_event_bus=active_idp_event_bus,
         shadow_store=active_shadow_store,
         policy_port=active_policy_port,
+        pr_governance_store=active_pr_governance_store,
     )
     from product_value_system.gateway.live_assist import LiveModelAssist
 

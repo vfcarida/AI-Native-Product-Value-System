@@ -2736,6 +2736,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pr-governance/intake/sarif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Triage Sarif Intake
+         * @description Ingest SARIF 2.1.0 + CycloneDX VEX + KEV/EPSS into Gate 1 reachability funnel.
+         */
+        post: operations["triage_sarif_intake_api_v1_pr_governance_intake_sarif_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pr-governance/intake/triage": {
         parameters: {
             query?: never;
@@ -2836,6 +2856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pr-governance/runtime-shields/{shield_id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Runtime Shield Manifest
+         * @description Compile a signed runtime shield into a GitOps manifest (Tetragon/Falco/Envoy/WAFv2).
+         */
+        get: operations["export_runtime_shield_manifest_api_v1_pr_governance_runtime_shields__shield_id__manifest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pr-governance/runtime-shields/{shield_id}/transition": {
         parameters: {
             query?: never;
@@ -2890,6 +2930,26 @@ export interface paths {
          * @description Run Mann-Whitney U + Welch's t + Cohen's d ACA on a rollout wave.
          */
         post: operations["run_wave_canary_aca_api_v1_pr_governance_waves__wave_id__aca_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pr-governance/waves/{wave_id}/aca/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Wave Live Prometheus Aca
+         * @description Query live Prometheus/OTel PromQL series and run Statistical ACA on a rollout wave.
+         */
+        post: operations["run_wave_live_prometheus_aca_api_v1_pr_governance_waves__wave_id__aca_live_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3483,6 +3543,26 @@ export interface paths {
          * @description Signed GitHub ``check_run``/``workflow_run`` failure webhook for Loop 2.
          */
         post: operations["github_ci_autofix_webhook_api_v1_webhooks_github_ci_autofix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/github/pr-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Pr Governance Webhook
+         * @description Signed GitHub ``pull_request`` / ``pull_request_review`` Wave 26 governance gate.
+         */
+        post: operations["github_pr_governance_webhook_api_v1_webhooks_github_pr_governance_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5159,6 +5239,49 @@ export interface components {
             side_effects_isolated: boolean;
         };
         /**
+         * LiveWaveACARequest
+         * @description Live Prometheus / OTel PromQL request for automated canary analysis.
+         */
+        LiveWaveACARequest: {
+            /**
+             * Allow Http
+             * @default false
+             */
+            allow_http: boolean;
+            /** Allowed Hosts */
+            allowed_hosts?: string[];
+            /** Baseline Error Promql */
+            baseline_error_promql: string;
+            /** Baseline Latency Promql */
+            baseline_latency_promql: string;
+            /** Canary Error Promql */
+            canary_error_promql: string;
+            /** Canary Latency Promql */
+            canary_latency_promql: string;
+            /** Prometheus Url */
+            prometheus_url: string;
+            /**
+             * Rollback Webhook Secret
+             * @default
+             */
+            rollback_webhook_secret: string;
+            /**
+             * Rollback Webhook Url
+             * @default
+             */
+            rollback_webhook_url: string;
+            /**
+             * Step Seconds
+             * @default 60
+             */
+            step_seconds: number;
+            /**
+             * Window Minutes
+             * @default 15
+             */
+            window_minutes: number;
+        };
+        /**
          * MergeQueueSubmitRequest
          * @description Payload for Live Loop 5 Merge Queue admission & verified-main promotion.
          */
@@ -5678,6 +5801,76 @@ export interface components {
             propose_memories: boolean;
             /** Scenario Id */
             scenario_id?: string | null;
+        };
+        /**
+         * SARIFIntakeRequest
+         * @description SARIF 2.1.0 + optional CycloneDX VEX & KEV/EPSS batch for Gate 1 triage.
+         */
+        SARIFIntakeRequest: {
+            /**
+             * Auto Stage Runtime Shields
+             * @default true
+             */
+            auto_stage_runtime_shields: boolean;
+            /**
+             * Campaign Id
+             * @default camp-sarif
+             */
+            campaign_id: string;
+            /**
+             * Campaign Owner
+             * @default appsec-lead@bank.com
+             */
+            campaign_owner: string;
+            /**
+             * Default Reachability
+             * @default reachable
+             * @enum {string}
+             */
+            default_reachability: "reachable" | "unreachable" | "unanalyzed";
+            /** Epss Scores */
+            epss_scores?: {
+                [key: string]: number;
+            };
+            /**
+             * Internet Exposed
+             * @default false
+             */
+            internet_exposed: boolean;
+            /** Kev Cves */
+            kev_cves?: string[];
+            /**
+             * Max Open Prs Per Team
+             * @default 5
+             */
+            max_open_prs_per_team: number;
+            /**
+             * Max Weekly Campaign Prs
+             * @default 20
+             */
+            max_weekly_campaign_prs: number;
+            /** Repo */
+            repo: string;
+            /** Runtime Loaded Paths */
+            runtime_loaded_paths?: string[];
+            /** Sarif */
+            sarif: {
+                [key: string]: unknown;
+            };
+            /**
+             * Service Tier
+             * @default tier-2
+             */
+            service_tier: string;
+            /**
+             * Team
+             * @default platform
+             */
+            team: string;
+            /** Vex */
+            vex?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * SLOIncidentRequest
@@ -11895,6 +12088,41 @@ export interface operations {
             };
         };
     };
+    triage_sarif_intake_api_v1_pr_governance_intake_sarif_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SARIFIntakeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     triage_intake_batch_api_v1_pr_governance_intake_triage_post: {
         parameters: {
             query?: never;
@@ -12059,6 +12287,41 @@ export interface operations {
             };
         };
     };
+    export_runtime_shield_manifest_api_v1_pr_governance_runtime_shields__shield_id__manifest_get: {
+        parameters: {
+            query?: {
+                format?: "tetragon" | "falco" | "envoy" | "wafv2";
+            };
+            header?: never;
+            path: {
+                shield_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     transition_runtime_shield_api_v1_pr_governance_runtime_shields__shield_id__transition_post: {
         parameters: {
             query?: never;
@@ -12145,6 +12408,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WaveACARequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_wave_live_prometheus_aca_api_v1_pr_governance_waves__wave_id__aca_live_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wave_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveWaveACARequest"];
             };
         };
         responses: {
@@ -13312,6 +13612,28 @@ export interface operations {
         };
     };
     github_ci_autofix_webhook_api_v1_webhooks_github_ci_autofix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    github_pr_governance_webhook_api_v1_webhooks_github_pr_governance_post: {
         parameters: {
             query?: never;
             header?: never;

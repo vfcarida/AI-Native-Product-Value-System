@@ -101,6 +101,7 @@ import type {
   MissionPresenceParticipant,
   MissionWorkerLogEntry,
   RuleApplyResult,
+  RenderedShieldManifestRecord,
   SquadRecord,
   StreamConnectionState,
   TileLintReport,
@@ -2029,6 +2030,17 @@ export const pvsApi = {
         method: "POST",
         body: JSON.stringify(payload),
       }
+    );
+  },
+
+  getRuntimeShieldManifest(
+    shieldId: string,
+    format: "tetragon" | "falco" | "envoy" | "wafv2" = "tetragon"
+  ): Promise<RenderedShieldManifestRecord> {
+    return requestJson<RenderedShieldManifestRecord>(
+      `/api/proxy/api/v1/pr-governance/runtime-shields/${encodeURIComponent(
+        shieldId
+      )}/manifest?format=${encodeURIComponent(format)}`
     );
   },
 
