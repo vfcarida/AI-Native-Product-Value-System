@@ -33,5 +33,7 @@ standard-library `typing.Protocol` interfaces:
 Architectural decay is prevented in CI via `tests/architecture/test_import_boundaries.py`:
 
 - `security/` and `policy/` packages may never import outer layers (`api/`, `cli/`, `adapters/`).
-- `core/ports.py` remains pure Python stdlib (zero FastAPI, SQLAlchemy, or SDK coupling).
-- Bidirectional package import cycles are ratcheted at `<= 13` (reduced from `17` to `11` in `v7.0.0`).
+- `core/` remains 100% pure Python stdlib (zero internal package outgoing edges and zero FastAPI,
+  SQLAlchemy, or SDK coupling).
+- Bidirectional package import cycles are ratcheted at **`0`** (strict layered DAG achieved in
+  `v7.6.0`, down from `17` in `v6.4.0` and `5` in `v7.5.0`).

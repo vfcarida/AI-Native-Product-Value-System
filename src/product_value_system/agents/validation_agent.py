@@ -186,7 +186,7 @@ class ValidationAgent:
         outcome: str,
         success: bool,
     ) -> None:
-        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
+        from product_value_system.harness.trajectory_recorder import get_active_recorder
 
         recorder = get_active_recorder()
         if recorder is not None:

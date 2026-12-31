@@ -19,7 +19,7 @@ from product_value_system.agents.patterns.base_pattern import (
     PatternResult,
     load_prompt_template,
 )
-from product_value_system.evaluation.trajectory import Trajectory, TrajectoryStep
+from product_value_system.harness.trajectory import Trajectory, TrajectoryStep
 
 _FINAL_ANSWER_RE = re.compile(r"(?is)final\s+answer\s*:\s*(.+)$")
 _THOUGHT_RE = re.compile(r"(?is)thought\s*:\s*(.*?)(?=\n\s*(?:action|final\s+answer)\s*:|$)")
@@ -173,6 +173,21 @@ class ReActPattern(BasePattern):
             return " ".join(match.group(1).strip().split())
         return ""
 
+    @staticmethod
+    def _decode_delimited_action(
+        match: re.Match[str],
+    ) -> tuple[str, dict[str, Any]]:
+        tool_name = match.group(1)
+        raw_inner = match.group(2)
+        try:
+            args = _parse_args_payload(raw_inner)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise ValueError(f"Malformed arguments for tool '{tool_name}': {exc}") from exc
+        if tool_name.lower() in {"finish", "final_answer", "answer"}:
+            answer_val = args.get("answer") or args.get("input") or raw_inner.strip()
+            return "final_answer", {"answer": str(answer_val)}
+        return tool_name, args
+
     async def _parse_action(self, llm_output: str) -> tuple[str, dict[str, Any]]:
         """Parse ``Final Answer:`` or ``Action: tool[json]`` / LangChain two-line syntax."""
         text = llm_output.strip()
@@ -190,44 +205,21 @@ class ReActPattern(BasePattern):
         tail = text[action_match.start() :]
         first_line = action_match.group(1).strip()
 
-        # Check multi-line Action: tool \n Action Input: {...}
         input_match = _ACTION_INPUT_RE.search(tail)
         if input_match and "[" not in first_line and "(" not in first_line:
             bare = _BARE_TOOL_RE.match(first_line)
             if not bare:
                 raise ValueError(f"Invalid tool identifier in Action line: {first_line!r}")
-            raw_input = input_match.group(1).strip()
             try:
-                args = _parse_args_payload(raw_input)
+                args = _parse_args_payload(input_match.group(1).strip())
             except (json.JSONDecodeError, ValueError) as exc:
                 raise ValueError(f"Invalid Action Input JSON: {exc}") from exc
             return bare.group(1), args
 
-        bracket_match = _BRACKET_ACTION_RE.match(first_line)
-        if bracket_match:
-            tool_name = bracket_match.group(1)
-            raw_inner = bracket_match.group(2)
-            try:
-                args = _parse_args_payload(raw_inner)
-            except (json.JSONDecodeError, ValueError) as exc:
-                raise ValueError(f"Malformed arguments for tool '{tool_name}': {exc}") from exc
-            if tool_name.lower() in {"finish", "final_answer", "answer"}:
-                answer_val = args.get("answer") or args.get("input") or raw_inner.strip()
-                return "final_answer", {"answer": str(answer_val)}
-            return tool_name, args
-
-        paren_match = _PAREN_ACTION_RE.match(first_line)
-        if paren_match:
-            tool_name = paren_match.group(1)
-            raw_inner = paren_match.group(2)
-            try:
-                args = _parse_args_payload(raw_inner)
-            except (json.JSONDecodeError, ValueError) as exc:
-                raise ValueError(f"Malformed arguments for tool '{tool_name}': {exc}") from exc
-            if tool_name.lower() in {"finish", "final_answer", "answer"}:
-                answer_val = args.get("answer") or args.get("input") or raw_inner.strip()
-                return "final_answer", {"answer": str(answer_val)}
-            return tool_name, args
+        for pattern in (_BRACKET_ACTION_RE, _PAREN_ACTION_RE):
+            matched = pattern.match(first_line)
+            if matched:
+                return self._decode_delimited_action(matched)
 
         bare = _BARE_TOOL_RE.match(first_line)
         if bare:
@@ -260,165 +252,36 @@ class ReActPattern(BasePattern):
                 return True, f"Stopped due to no progress for {stall_window} consecutive steps."
         return False, None
 
-    async def execute(
-        self,
-        task: str,
-        context: dict[str, Any] | None = None,
-    ) -> PatternResult:
-        """Run Thought -> Action -> Observation iterations until solved or stopped."""
-        ctx = dict(context or {})
-        reflections = [str(r) for r in (ctx.get("reflections") or ()) if str(r).strip()]
-        started_at = datetime.now(UTC)
-        started_mono = time.perf_counter()
-        history: list[TrajectoryStep] = []
-        total_tokens = 0
-        parse_errors = 0
-        tool_errors = 0
-        latest_observation = str(ctx.get("initial_observation") or f"Task received: {task}")
-        recorder = self._get_recorder()
-        output = ""
-        success = False
-        error_message: str | None = None
-
-        for step_num in range(1, self.config.max_iterations + 1):
-            step_mono = time.perf_counter()
-            self._last_turn_tokens = 0
-            self._last_turn_latency_ms = 0.0
-            try:
-                raw_output = await self._generate_thought(
-                    latest_observation,
-                    history,
-                    task=task,
-                    reflections=reflections,
-                )
-            except Exception as exc:
-                error_message = f"LLM invocation error ({type(exc).__name__}): {exc}"
-                step = TrajectoryStep(
-                    timestamp=datetime.now(UTC),
-                    step_number=step_num,
-                    observation=latest_observation,
-                    thought="LLM invocation failed while generating next step.",
-                    action="llm_error",
-                    action_input={},
-                    result=None,
-                    duration_ms=(time.perf_counter() - step_mono) * 1000.0,
-                    error=error_message,
-                    is_tool_call=False,
-                )
-                history.append(step)
-                if recorder is not None:
-                    recorder.record_step_sync(
-                        step.observation, step.thought, step.action, {}, None, error=error_message
-                    )
-                break
-
-            total_tokens += self._last_turn_tokens
-            thought = self._extract_thought(raw_output)
-
-            try:
-                action_name, action_input = await self._parse_action(raw_output)
-            except ValueError as parse_exc:
-                parse_errors += 1
-                clarification = (
-                    f"Parse error: {parse_exc} Please retry strictly using "
-                    'Thought: ... / Action: tool_name[{"arg": "val"}] or Final Answer: ...'
-                )
-                step = TrajectoryStep(
-                    timestamp=datetime.now(UTC),
-                    step_number=step_num,
-                    observation=clarification,
-                    thought=thought or raw_output[:160],
-                    action="parse_error",
-                    action_input={"raw_output": raw_output[:200]},
-                    result=clarification,
-                    duration_ms=(time.perf_counter() - step_mono) * 1000.0,
-                    error=f"ParseError: {parse_exc}",
-                    is_tool_call=False,
-                )
-                history.append(step)
-                if recorder is not None:
-                    recorder.record_step_sync(
-                        step.observation,
-                        step.thought,
-                        step.action,
-                        step.action_input,
-                        step.result,
-                        duration_ms=step.duration_ms,
-                        error=step.error,
-                    )
-                latest_observation = clarification
-                should_stop, stop_reason = self._check_stop_condition(history)
-                if should_stop:
-                    error_message = stop_reason
-                    break
-                continue
-
-            if action_name == "final_answer":
-                output = str(action_input.get("answer", ""))
-                success = True
-                step = TrajectoryStep(
-                    timestamp=datetime.now(UTC),
-                    step_number=step_num,
-                    observation=latest_observation,
-                    thought=thought or "Concluding with final answer.",
-                    action="final_answer",
-                    action_input={},
-                    result=output,
-                    duration_ms=(time.perf_counter() - step_mono) * 1000.0,
-                    is_tool_call=False,
-                )
-                history.append(step)
-                if recorder is not None:
-                    recorder.record_step_sync(
-                        step.observation,
-                        step.thought,
-                        step.action,
-                        {},
-                        output,
-                        duration_ms=step.duration_ms,
-                    )
-                break
-
-            tool_result, tool_err = await self._call_tool(action_name, action_input, context=ctx)
-            if tool_err is not None:
-                tool_errors += 1
-                obs_text = f"Tool error ({action_name}): {tool_err}"
-            else:
-                obs_text = (
-                    tool_result
-                    if isinstance(tool_result, str)
-                    else json.dumps(tool_result, sort_keys=True, default=str)
-                )
-
-            step = TrajectoryStep(
-                timestamp=datetime.now(UTC),
-                step_number=step_num,
-                observation=latest_observation,
-                thought=thought or f"Calling tool '{action_name}'.",
-                action=action_name,
-                action_input=action_input,
-                result=tool_result if tool_err is None else obs_text,
-                duration_ms=(time.perf_counter() - step_mono) * 1000.0,
-                error=tool_err,
+    @staticmethod
+    def _append_step(
+        history: list[TrajectoryStep], recorder: Any | None, step: TrajectoryStep
+    ) -> None:
+        history.append(step)
+        if recorder is not None:
+            recorder.record_step_sync(
+                step.observation,
+                step.thought,
+                step.action,
+                step.action_input,
+                step.result,
+                duration_ms=step.duration_ms,
+                error=step.error,
             )
-            history.append(step)
-            if recorder is not None:
-                recorder.record_step_sync(
-                    step.observation,
-                    step.thought,
-                    step.action,
-                    step.action_input,
-                    step.result,
-                    duration_ms=step.duration_ms,
-                    error=step.error,
-                )
-            latest_observation = obs_text
 
-            should_stop, stop_reason = self._check_stop_condition(history)
-            if should_stop:
-                error_message = stop_reason
-                break
-
+    def _build_pattern_result(
+        self,
+        *,
+        task: str,
+        started_at: datetime,
+        started_mono: float,
+        history: list[TrajectoryStep],
+        output: str,
+        success: bool,
+        error_message: str | None,
+        total_tokens: int,
+        parse_errors: int,
+        tool_errors: int,
+    ) -> PatternResult:
         elapsed_ms = (time.perf_counter() - started_mono) * 1000.0
         trajectory = Trajectory(
             steps=history,
@@ -435,10 +298,7 @@ class ReActPattern(BasePattern):
             },
         )
         self._log_completion(
-            success=success,
-            steps=len(history),
-            tokens=total_tokens,
-            latency_ms=elapsed_ms,
+            success=success, steps=len(history), tokens=total_tokens, latency_ms=elapsed_ms
         )
         return PatternResult(
             output=output,
@@ -455,6 +315,223 @@ class ReActPattern(BasePattern):
             },
             pattern_name=self.name(),
             error_message=error_message,
+        )
+
+    def _record_llm_error_step(
+        self,
+        history: list[TrajectoryStep],
+        recorder: Any,
+        *,
+        step_num: int,
+        latest_observation: str,
+        step_mono: float,
+        exc: Exception,
+    ) -> str:
+        """Record an LLM invocation error step and return its formatted message."""
+        error_message = f"LLM invocation error ({type(exc).__name__}): {exc}"
+        self._append_step(
+            history,
+            recorder,
+            TrajectoryStep(
+                timestamp=datetime.now(UTC),
+                step_number=step_num,
+                observation=latest_observation,
+                thought="LLM invocation failed while generating next step.",
+                action="llm_error",
+                action_input={},
+                result=None,
+                duration_ms=(time.perf_counter() - step_mono) * 1000.0,
+                error=error_message,
+                is_tool_call=False,
+            ),
+        )
+        return error_message
+
+    def _record_parse_error_step(
+        self,
+        history: list[TrajectoryStep],
+        recorder: Any,
+        *,
+        step_num: int,
+        thought: str,
+        raw_output: str,
+        step_mono: float,
+        parse_exc: ValueError,
+    ) -> str:
+        """Record a parse-error clarification step and return the next observation."""
+        clarification = (
+            f"Parse error: {parse_exc} Please retry strictly using "
+            'Thought: ... / Action: tool_name[{"arg": "val"}] or Final Answer: ...'
+        )
+        self._append_step(
+            history,
+            recorder,
+            TrajectoryStep(
+                timestamp=datetime.now(UTC),
+                step_number=step_num,
+                observation=clarification,
+                thought=thought or raw_output[:160],
+                action="parse_error",
+                action_input={"raw_output": raw_output[:200]},
+                result=clarification,
+                duration_ms=(time.perf_counter() - step_mono) * 1000.0,
+                error=f"ParseError: {parse_exc}",
+                is_tool_call=False,
+            ),
+        )
+        return clarification
+
+    async def _execute_tool_step(
+        self,
+        history: list[TrajectoryStep],
+        recorder: Any,
+        *,
+        step_num: int,
+        latest_observation: str,
+        thought: str,
+        action_name: str,
+        action_input: dict[str, Any],
+        ctx: dict[str, Any],
+        step_mono: float,
+    ) -> tuple[str, int]:
+        """Execute a tool call, append its trajectory step, and return ``(obs_text, err_inc)``."""
+        tool_result, tool_err = await self._call_tool(action_name, action_input, context=ctx)
+        if tool_err is not None:
+            obs_text = f"Tool error ({action_name}): {tool_err}"
+            err_inc = 1
+        else:
+            obs_text = (
+                tool_result
+                if isinstance(tool_result, str)
+                else json.dumps(tool_result, sort_keys=True, default=str)
+            )
+            err_inc = 0
+
+        self._append_step(
+            history,
+            recorder,
+            TrajectoryStep(
+                timestamp=datetime.now(UTC),
+                step_number=step_num,
+                observation=latest_observation,
+                thought=thought or f"Calling tool '{action_name}'.",
+                action=action_name,
+                action_input=action_input,
+                result=tool_result if tool_err is None else obs_text,
+                duration_ms=(time.perf_counter() - step_mono) * 1000.0,
+                error=tool_err,
+            ),
+        )
+        return obs_text, err_inc
+
+    async def execute(
+        self,
+        task: str,
+        context: dict[str, Any] | None = None,
+    ) -> PatternResult:
+        """Run Thought -> Action -> Observation iterations until solved or stopped."""
+        ctx = dict(context or {})
+        reflections = [str(r) for r in (ctx.get("reflections") or ()) if str(r).strip()]
+        started_at = datetime.now(UTC)
+        started_mono = time.perf_counter()
+        history: list[TrajectoryStep] = []
+        total_tokens = parse_errors = tool_errors = 0
+        latest_observation = str(ctx.get("initial_observation") or f"Task received: {task}")
+        recorder = self._get_recorder()
+        output = ""
+        success = False
+        error_message: str | None = None
+
+        for step_num in range(1, self.config.max_iterations + 1):
+            step_mono = time.perf_counter()
+            self._last_turn_tokens = 0
+            self._last_turn_latency_ms = 0.0
+            try:
+                raw_output = await self._generate_thought(
+                    latest_observation, history, task=task, reflections=reflections
+                )
+            except Exception as exc:
+                error_message = self._record_llm_error_step(
+                    history,
+                    recorder,
+                    step_num=step_num,
+                    latest_observation=latest_observation,
+                    step_mono=step_mono,
+                    exc=exc,
+                )
+                break
+
+            total_tokens += self._last_turn_tokens
+            thought = self._extract_thought(raw_output)
+
+            try:
+                action_name, action_input = await self._parse_action(raw_output)
+            except ValueError as parse_exc:
+                parse_errors += 1
+                latest_observation = self._record_parse_error_step(
+                    history,
+                    recorder,
+                    step_num=step_num,
+                    thought=thought,
+                    raw_output=raw_output,
+                    step_mono=step_mono,
+                    parse_exc=parse_exc,
+                )
+                should_stop, stop_reason = self._check_stop_condition(history)
+                if should_stop:
+                    error_message = stop_reason
+                    break
+                continue
+
+            if action_name == "final_answer":
+                output = str(action_input.get("answer", ""))
+                success = True
+                self._append_step(
+                    history,
+                    recorder,
+                    TrajectoryStep(
+                        timestamp=datetime.now(UTC),
+                        step_number=step_num,
+                        observation=latest_observation,
+                        thought=thought or "Concluding with final answer.",
+                        action="final_answer",
+                        action_input={},
+                        result=output,
+                        duration_ms=(time.perf_counter() - step_mono) * 1000.0,
+                        is_tool_call=False,
+                    ),
+                )
+                break
+
+            latest_observation, err_inc = await self._execute_tool_step(
+                history,
+                recorder,
+                step_num=step_num,
+                latest_observation=latest_observation,
+                thought=thought,
+                action_name=action_name,
+                action_input=action_input,
+                ctx=ctx,
+                step_mono=step_mono,
+            )
+            tool_errors += err_inc
+
+            should_stop, stop_reason = self._check_stop_condition(history)
+            if should_stop:
+                error_message = stop_reason
+                break
+
+        return self._build_pattern_result(
+            task=task,
+            started_at=started_at,
+            started_mono=started_mono,
+            history=history,
+            output=output,
+            success=success,
+            error_message=error_message,
+            total_tokens=total_tokens,
+            parse_errors=parse_errors,
+            tool_errors=tool_errors,
         )
 
 

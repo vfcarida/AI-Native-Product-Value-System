@@ -1,9 +1,9 @@
 # How-To: Deploy with Enterprise OIDC PKCE, PostgreSQL 16 FORCE RLS, and Redis
 
 This task-oriented guide configures multi-pod production isolation for the **AI-Native Product
-Value System v7.0.0**.
+Value System v7.6.0**.
 
-## 1. Apply Cross-Dialect Alembic Migrations (`000 -> 017`)
+## 1. Apply Cross-Dialect Alembic Migrations (`000 -> 019`)
 
 Ensure your runtime database role is non-superuser (`NOBYPASSRLS`) and run migrations:
 
@@ -13,9 +13,10 @@ alembic upgrade head
 alembic current
 ```
 
-Migration `017` (`ab1234567890`) enables `FORCE ROW LEVEL SECURITY` with fail-closed
-`NULLIF(current_setting('app.current_tenant', true), '')` predicates across all **51**
-multi-tenant tables. All PostgreSQL stores share a single unified `asyncpg` pool.
+Migrations `017` (`ab1234567890`) through `019` (`cd3456789012`) enable `FORCE ROW LEVEL SECURITY`
+with fail-closed `NULLIF(current_setting('app.current_tenant', true), '')` predicates across all
+**60** multi-tenant tables (including Wave 25 calibration and Wave 26 PR governance tables). All
+PostgreSQL stores share a single unified `asyncpg` pool.
 
 ## 2. Configure Zero-Token AEAD BFF and OIDC PKCE (`web/`)
 

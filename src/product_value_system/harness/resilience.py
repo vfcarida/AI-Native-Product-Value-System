@@ -238,6 +238,52 @@ class CircuitBreaker:
         )
 
 
+def _remaining_budget(
+    start_ts: float, total_deadline_seconds: float | None, *, label: str
+) -> float | None:
+    if total_deadline_seconds is None:
+        return None
+    remaining = total_deadline_seconds - (time.monotonic() - start_ts)
+    if remaining <= 0:
+        raise TimeoutError(f"{label} ({total_deadline_seconds:.2f}s)")
+    return remaining
+
+
+async def _invoke_once(operation: Callable[[], Awaitable[T] | T], timeout: float | None) -> T:
+    raw = operation()
+    if inspect.isawaitable(raw):
+        return await asyncio.wait_for(raw, timeout=timeout) if timeout is not None else await raw
+    return raw
+
+
+def _record_resilience_success(
+    circuit_breaker: CircuitBreaker | None, retry_bucket: RetryTokenBucket | None
+) -> None:
+    """Record a successful invocation on optional circuit breaker and retry bucket."""
+    if circuit_breaker is not None:
+        circuit_breaker.record_success()
+    if retry_bucket is not None:
+        retry_bucket.record_success()
+
+
+def _compute_retry_delay(
+    attempt: int,
+    *,
+    base_delay_seconds: float,
+    max_delay_seconds: float,
+    start_ts: float,
+    total_deadline_seconds: float | None,
+) -> float:
+    """Compute bounded full-jitter retry delay respecting any total deadline budget."""
+    delay = full_jitter_delay(
+        attempt, base_delay_seconds=base_delay_seconds, max_delay_seconds=max_delay_seconds
+    )
+    left = _remaining_budget(
+        start_ts, total_deadline_seconds, label="Total deadline exhausted before retry"
+    )
+    return min(delay, left) if left is not None else delay
+
+
 async def execute_with_resilience(
     operation: Callable[[], Awaitable[T] | T],
     *,
@@ -260,55 +306,30 @@ async def execute_with_resilience(
             raise CircuitOpenError(
                 f"Circuit breaker '{circuit_breaker.name}' is OPEN; fast-failing request."
             )
-
-        remaining: float | None = None
-        if total_deadline_seconds is not None:
-            remaining = total_deadline_seconds - (time.monotonic() - start_ts)
-            if remaining <= 0:
-                raise TimeoutError(
-                    f"Operation exceeded total deadline budget ({total_deadline_seconds:.2f}s)"
-                )
-
+        remaining = _remaining_budget(
+            start_ts, total_deadline_seconds, label="Operation exceeded total deadline budget"
+        )
         try:
-            raw = operation()
-            if inspect.isawaitable(raw):
-                result: T = (
-                    await asyncio.wait_for(raw, timeout=remaining)
-                    if remaining is not None
-                    else await raw
-                )
-            else:
-                result = raw
-            if circuit_breaker is not None:
-                circuit_breaker.record_success()
-            if retry_bucket is not None:
-                retry_bucket.record_success()
+            result = await _invoke_once(operation, remaining)
+            _record_resilience_success(circuit_breaker, retry_bucket)
             return result
         except Exception as exc:
             last_exc = exc
             retryable = error_classifier(exc)
             if circuit_breaker is not None and retryable:
                 circuit_breaker.record_failure()
-
             if not retryable or attempt >= attempts - 1:
                 raise
-
             if retry_bucket is not None and not retry_bucket.try_consume_retry():
                 logger.warning("RetryTokenBucket exhausted; aborting further retries.")
                 raise
-
-            delay = full_jitter_delay(
+            delay = _compute_retry_delay(
                 attempt,
                 base_delay_seconds=base_delay_seconds,
                 max_delay_seconds=max_delay_seconds,
+                start_ts=start_ts,
+                total_deadline_seconds=total_deadline_seconds,
             )
-            if total_deadline_seconds is not None:
-                left = total_deadline_seconds - (time.monotonic() - start_ts)
-                if left <= 0:
-                    raise TimeoutError(
-                        f"Total deadline ({total_deadline_seconds:.2f}s) exhausted before retry"
-                    ) from exc
-                delay = min(delay, left)
             if delay > 0:
                 await sleep_fn(delay)
 

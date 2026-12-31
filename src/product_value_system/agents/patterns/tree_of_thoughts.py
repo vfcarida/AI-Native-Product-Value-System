@@ -23,7 +23,7 @@ from product_value_system.agents.patterns.base_pattern import (
     PatternResult,
     load_prompt_template,
 )
-from product_value_system.evaluation.trajectory import Trajectory, TrajectoryStep
+from product_value_system.harness.trajectory import Trajectory, TrajectoryStep
 
 _NUMBERED_LINE_RE = re.compile(r"^\s*(?:\d+[\.\):]|[-*•])\s*(.+)$")
 _SCORE_RE = re.compile(r"(?<!\d)(10(?:\.0+)?|[0-9](?:\.\d+)?)\s*(?:/\s*10)?(?!\d)")

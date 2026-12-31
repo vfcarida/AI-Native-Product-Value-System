@@ -70,79 +70,21 @@ class OptimizedCache:
         self.cost_per_1k_tokens_usd = float(cost_per_1k_tokens_usd)
         self.metrics_sink = metrics_sink
 
-        self.l1: L1MemoryCache | None = (
-            l1_cache
-            if l1_cache is not None
-            else (
-                L1MemoryCache(
-                    max_size=int(l1_cfg.get("max_size", caching_cfg.get("max_entries", 10_000))),
-                    default_ttl=int(l1_cfg.get("ttl", 3600)),
-                )
-                if self.l1_enabled
-                else None
-            )
-        )
-        self.l2: L2DiskCache | None = (
-            l2_cache
-            if l2_cache is not None
-            else (
-                L2DiskCache(
-                    path=disk_cache_path or l2_cfg.get("path", "data/cache"),
-                    max_size_mb=float(l2_cfg.get("max_size_mb", 10_240)),
-                    compression=(str(l2_cfg.get("compression", "gzip")).lower() != "none"),
-                    compression_level=int(l2_cfg.get("compression_level", 6)),
-                    default_ttl=int(l2_cfg.get("ttl", 86_400)),
-                    cleanup_interval=int(l2_cfg.get("cleanup_interval", 3600)),
-                )
-                if self.l2_enabled
-                else None
-            )
-        )
-        self.l3: RedisCache | None = (
-            l3_cache
-            if l3_cache is not None
-            else (
-                RedisCache(
-                    url=str(l3_cfg.get("url", "redis://localhost:6379/0")),
-                    password=l3_cfg.get("password"),
-                    max_connections=int(l3_cfg.get("max_connections", 10)),
-                    ttl=int(l3_cfg.get("ttl", 3600)),
-                    key_prefix=str(l3_cfg.get("key_prefix", "llm_cache:")),
-                    compression_threshold=int(l3_cfg.get("compression_threshold", 10_240)),
-                )
-                if self.l3_enabled
-                else None
-            )
-        )
-        self.l4: SemanticCache | None = (
-            l4_cache
-            if l4_cache is not None
-            else (
-                SemanticCache(
-                    db_url=l4_cfg.get("db_url"),
-                    embedding_model=str(l4_cfg.get("embedding_model", "all-MiniLM-L6-v2")),
-                    similarity_threshold=float(
-                        l4_cfg.get(
-                            "similarity_threshold", caching_cfg.get("similarity_threshold", 0.95)
-                        )
-                    ),
-                    max_results=int(l4_cfg.get("max_search_results", 1)),
-                    embedding_cache_size=int(l4_cfg.get("embedding_cache_size", 5000)),
-                )
-                if self.l4_enabled
-                else None
-            )
-        )
+        self.l1: L1MemoryCache | None = self._init_l1_tier(l1_cache, caching_cfg, l1_cfg)
+        self.l2: L2DiskCache | None = self._init_l2_tier(l2_cache, l2_cfg, disk_cache_path)
+        self.l3: RedisCache | None = self._init_l3_tier(l3_cache, l3_cfg)
+        self.l4: SemanticCache | None = self._init_l4_tier(l4_cache, caching_cfg, l4_cfg)
 
-        tiers: dict[str, BaseCache] = {}
-        if self.l1 is not None:
-            tiers["L1"] = self.l1
-        if self.l2 is not None:
-            tiers["L2"] = self.l2
-        if self.l3 is not None:
-            tiers["L3"] = self.l3
-        if self.l4 is not None:
-            tiers["L4"] = self.l4
+        tiers: dict[str, BaseCache] = {
+            name: cache
+            for name, cache in (
+                ("L1", self.l1),
+                ("L2", self.l2),
+                ("L3", self.l3),
+                ("L4", self.l4),
+            )
+            if cache is not None
+        }
         self.invalidator = CacheInvalidator(tiers)
 
         self._hits = 0
@@ -152,6 +94,80 @@ class OptimizedCache:
         self._call_count = 0
         self._tokens_saved = 0
         self._cost_saved_usd = 0.0
+
+    def _init_l1_tier(
+        self,
+        override: L1MemoryCache | None,
+        caching_cfg: dict[str, Any],
+        l1_cfg: dict[str, Any],
+    ) -> L1MemoryCache | None:
+        """Build or adopt the L1 in-memory cache tier."""
+        if override is not None:
+            return override
+        if not self.l1_enabled:
+            return None
+        return L1MemoryCache(
+            max_size=int(l1_cfg.get("max_size", caching_cfg.get("max_entries", 10_000))),
+            default_ttl=int(l1_cfg.get("ttl", 3600)),
+        )
+
+    def _init_l2_tier(
+        self,
+        override: L2DiskCache | None,
+        l2_cfg: dict[str, Any],
+        disk_cache_path: str | Path | None,
+    ) -> L2DiskCache | None:
+        """Build or adopt the L2 persistent disk cache tier."""
+        if override is not None:
+            return override
+        if not self.l2_enabled:
+            return None
+        return L2DiskCache(
+            path=disk_cache_path or l2_cfg.get("path", "data/cache"),
+            max_size_mb=float(l2_cfg.get("max_size_mb", 10_240)),
+            compression=(str(l2_cfg.get("compression", "gzip")).lower() != "none"),
+            compression_level=int(l2_cfg.get("compression_level", 6)),
+            default_ttl=int(l2_cfg.get("ttl", 86_400)),
+            cleanup_interval=int(l2_cfg.get("cleanup_interval", 3600)),
+        )
+
+    def _init_l3_tier(
+        self, override: RedisCache | None, l3_cfg: dict[str, Any]
+    ) -> RedisCache | None:
+        """Build or adopt the L3 Redis cache tier."""
+        if override is not None:
+            return override
+        if not self.l3_enabled:
+            return None
+        return RedisCache(
+            url=str(l3_cfg.get("url", "redis://localhost:6379/0")),
+            password=l3_cfg.get("password"),
+            max_connections=int(l3_cfg.get("max_connections", 10)),
+            ttl=int(l3_cfg.get("ttl", 3600)),
+            key_prefix=str(l3_cfg.get("key_prefix", "llm_cache:")),
+            compression_threshold=int(l3_cfg.get("compression_threshold", 10_240)),
+        )
+
+    def _init_l4_tier(
+        self,
+        override: SemanticCache | None,
+        caching_cfg: dict[str, Any],
+        l4_cfg: dict[str, Any],
+    ) -> SemanticCache | None:
+        """Build or adopt the L4 semantic similarity cache tier."""
+        if override is not None:
+            return override
+        if not self.l4_enabled:
+            return None
+        return SemanticCache(
+            db_url=l4_cfg.get("db_url"),
+            embedding_model=str(l4_cfg.get("embedding_model", "all-MiniLM-L6-v2")),
+            similarity_threshold=float(
+                l4_cfg.get("similarity_threshold", caching_cfg.get("similarity_threshold", 0.95))
+            ),
+            max_results=int(l4_cfg.get("max_search_results", 1)),
+            embedding_cache_size=int(l4_cfg.get("embedding_cache_size", 5000)),
+        )
 
     @staticmethod
     def _load_yaml_config(config_path: str | Path) -> dict[str, Any]:
@@ -255,48 +271,50 @@ class OptimizedCache:
         self._emit_monitoring_event(call_metrics)
         return response, call_metrics
 
+    async def _lookup_exact_tier(
+        self, tier: str, cache: BaseCache, key: str, *, log_error: bool
+    ) -> CacheEntry | None:
+        """Query one exact-key cache tier with fault isolation."""
+        try:
+            return await cache.get(key)
+        except Exception as exc:  # EH-1.1 / EH-1.2
+            log_fn = logger.error if log_error else logger.warning
+            log_fn("caching.facade.%s_failed error=%s", tier.lower(), exc)
+            return None
+
+    async def _lookup_semantic_tier(self, prompt: str) -> tuple[CacheEntry, str, float] | None:
+        """Query the L4 semantic similarity tier with fault isolation."""
+        if not (self.l4_enabled and self.l4 is not None and self.l4.enabled):
+            return None
+        try:
+            found = await self.l4.find_similar(prompt)
+            if found is not None:
+                entry, sim = found
+                return entry, "L4", sim
+        except Exception as exc:  # EH-1.3
+            logger.error("caching.facade.l4_failed error=%s", exc)
+        return None
+
     async def _lookup_tiers(
         self,
         key: str,
         prompt: str,
     ) -> tuple[CacheEntry | None, str | None, float | None]:
-        # L1 Memory
-        if self.l1_enabled and self.l1 is not None:
-            try:
-                entry = await self.l1.get(key)
-                if entry is not None:
-                    return entry, "L1", 1.0
-            except Exception as exc:  # EH-1.1
-                logger.warning("caching.facade.l1_failed error=%s", exc)
+        exact_tiers: tuple[tuple[str, BaseCache | None, bool, bool], ...] = (
+            ("L1", self.l1, self.l1_enabled, False),
+            ("L2", self.l2, self.l2_enabled, False),
+            ("L3", self.l3, bool(self.l3_enabled and self.l3 and self.l3.enabled), True),
+        )
+        for tier, cache, is_active, log_error in exact_tiers:
+            if not is_active or cache is None:
+                continue
+            entry = await self._lookup_exact_tier(tier, cache, key, log_error=log_error)
+            if entry is not None:
+                return entry, tier, 1.0
 
-        # L2 Disk
-        if self.l2_enabled and self.l2 is not None:
-            try:
-                entry = await self.l2.get(key)
-                if entry is not None:
-                    return entry, "L2", 1.0
-            except Exception as exc:  # EH-1.1
-                logger.warning("caching.facade.l2_failed error=%s", exc)
-
-        # L3 Redis
-        if self.l3_enabled and self.l3 is not None and self.l3.enabled:
-            try:
-                entry = await self.l3.get(key)
-                if entry is not None:
-                    return entry, "L3", 1.0
-            except Exception as exc:  # EH-1.2
-                logger.error("caching.facade.l3_failed error=%s", exc)
-
-        # L4 Semantic
-        if self.l4_enabled and self.l4 is not None and self.l4.enabled:
-            try:
-                found = await self.l4.find_similar(prompt)
-                if found is not None:
-                    entry, sim = found
-                    return entry, "L4", sim
-            except Exception as exc:  # EH-1.3
-                logger.error("caching.facade.l4_failed error=%s", exc)
-
+        semantic_hit = await self._lookup_semantic_tier(prompt)
+        if semantic_hit is not None:
+            return semantic_hit
         return None, None, None
 
     async def _promote_entry(self, key: str, entry: CacheEntry, source_tier: str) -> None:

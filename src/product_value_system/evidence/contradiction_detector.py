@@ -156,22 +156,16 @@ Output JSON:
             )
         return None
 
-    def _heuristic_check_contradiction(
-        self,
-        evidence1: Evidence,
-        evidence2: Evidence,
+    @staticmethod
+    def _check_quantitative_conflict(
+        evidence1: Evidence, evidence2: Evidence
     ) -> Contradiction | None:
-        """Deterministic offline detector for quantitative, semantic, and temporal conflicts."""
-        c1, c2 = evidence1.claim, evidence2.claim
-
-        # 1. Quantitative conflict: explicit percentage mismatch or demand vs low adoption (<25%)
         pct1 = _extract_percentage(evidence1)
         pct2 = _extract_percentage(evidence2)
-
         if pct1 is not None and pct2 is not None and abs(pct1 - pct2) >= 25.0:
-            d1 = evidence1.date.replace(tzinfo=None)
-            d2 = evidence2.date.replace(tzinfo=None)
-            days_apart = abs((d1 - d2).days)
+            days_apart = abs(
+                (evidence1.date.replace(tzinfo=None) - evidence2.date.replace(tzinfo=None)).days
+            )
             c_type = "temporal" if days_apart >= 90 else "quantitative"
             severity = min(1.0, 0.55 + abs(pct1 - pct2) / 100.0)
             return Contradiction(
@@ -188,8 +182,6 @@ Output JSON:
                     "Reconcile metric definitions, time windows, and user cohorts across sources."
                 ),
             )
-
-        # Positive demand/preference vs low quantitative adoption (<25%)
         for claim_ev, metric_ev, metric_pct in (
             (evidence1, evidence2, pct2),
             (evidence2, evidence1, pct1),
@@ -215,42 +207,47 @@ Output JSON:
                         "to determine whether qualitative demand generalizes."
                     ),
                 )
-
-        # 2. Semantic polarity conflict across sources on the same topic
-        pos1 = bool(_POSITIVE_DEMAND_RE.search(c1))
-        neg1 = bool(_NEGATIVE_OR_LOW_RE.search(c1))
-        pos2 = bool(_POSITIVE_DEMAND_RE.search(c2))
-        neg2 = bool(_NEGATIVE_OR_LOW_RE.search(c2))
-
-        # Pure positive vs negative (or "not important" negation vs "important/want/must-have")
-        c1_negated = (
-            "not important" in c1.lower() or "no demand" in c1.lower() or (neg1 and not pos1)
-        )
-        c2_negated = (
-            "not important" in c2.lower() or "no demand" in c2.lower() or (neg2 and not pos2)
-        )
-        c1_positive = pos1 and not c1_negated
-        c2_positive = pos2 and not c2_negated
-
-        if (c1_positive and c2_negated) or (c2_positive and c1_negated):
-            severity = 0.78 if evidence1.type != evidence2.type else 0.65
-            return Contradiction(
-                evidence1=evidence1,
-                evidence2=evidence2,
-                contradiction_type="semantic",
-                severity=severity,
-                explanation=(
-                    f"Conflicting conclusions between {evidence1.type.value} ('{c1}') "
-                    f"and {evidence2.type.value} ('{c2}')."
-                ),
-                requires_human_review=severity >= 0.7,
-                suggested_research=(
-                    "Review underlying user segments and run targeted validation tests "
-                    "to resolve disagreement."
-                ),
-            )
-
         return None
+
+    @staticmethod
+    def _claim_polarity(claim: str) -> tuple[bool, bool]:
+        pos = bool(_POSITIVE_DEMAND_RE.search(claim))
+        neg = bool(_NEGATIVE_OR_LOW_RE.search(claim))
+        low = claim.lower()
+        negated = ("not important" in low) or ("no demand" in low) or (neg and not pos)
+        return (pos and not negated), negated
+
+    def _heuristic_check_contradiction(
+        self,
+        evidence1: Evidence,
+        evidence2: Evidence,
+    ) -> Contradiction | None:
+        """Deterministic offline detector for quantitative, semantic, and temporal conflicts."""
+        quant = self._check_quantitative_conflict(evidence1, evidence2)
+        if quant is not None:
+            return quant
+
+        c1_pos, c1_neg = self._claim_polarity(evidence1.claim)
+        c2_pos, c2_neg = self._claim_polarity(evidence2.claim)
+        if not ((c1_pos and c2_neg) or (c2_pos and c1_neg)):
+            return None
+
+        severity = 0.78 if evidence1.type != evidence2.type else 0.65
+        return Contradiction(
+            evidence1=evidence1,
+            evidence2=evidence2,
+            contradiction_type="semantic",
+            severity=severity,
+            explanation=(
+                f"Conflicting conclusions between {evidence1.type.value} ('{evidence1.claim}') "
+                f"and {evidence2.type.value} ('{evidence2.claim}')."
+            ),
+            requires_human_review=severity >= 0.7,
+            suggested_research=(
+                "Review underlying user segments and run targeted validation tests "
+                "to resolve disagreement."
+            ),
+        )
 
 
 def _extract_percentage(evidence: Evidence) -> float | None:

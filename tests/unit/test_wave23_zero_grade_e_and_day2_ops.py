@@ -14,9 +14,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_zero_grade_e_and_max_cc_ceiling_across_entire_codebase() -> None:
-    """Enforce zero Grade-E functions (CC >= 31) and max_cc <= 25 across src/."""
+    """Enforce zero Grade-D/E functions (CC > 20) and max_cc <= 20 across src/."""
     src_root = REPO_ROOT / "src" / "product_value_system"
-    offenders_gt25: list[tuple[str, str, int]] = []
+    offenders_gt20: list[tuple[str, str, int]] = []
     max_cc = 0
     total_funcs = 0
 
@@ -27,12 +27,12 @@ def test_zero_grade_e_and_max_cc_ceiling_across_entire_codebase() -> None:
                 continue
             total_funcs += 1
             max_cc = max(max_cc, block.complexity)
-            if block.complexity > 25:
-                offenders_gt25.append((rel, block.name, block.complexity))
+            if block.complexity > 20:
+                offenders_gt20.append((rel, block.name, block.complexity))
 
     assert total_funcs >= 5000
-    assert offenders_gt25 == [], f"Functions exceeding Wave 23 ceiling (CC > 25): {offenders_gt25}"
-    assert max_cc <= 25
+    assert offenders_gt20 == [], f"Functions exceeding Wave 28 ceiling (CC > 20): {offenders_gt20}"
+    assert max_cc <= 20
 
 
 def test_grafana_ai_fabric_v6_dashboard_is_valid_and_complete() -> None:
@@ -78,7 +78,7 @@ def test_day2_ops_verify_script_passes_end_to_end() -> None:
     for name, check in checks.items():
         assert check["passed"] is True, f"Day-2 check failed: {name} -> {check}"
     assert checks["postgres16_alembic_rls_parity"]["details"]["rls_table_count"] == 60
-    assert checks["zero_grade_e_complexity_gate"]["details"]["max_cc"] <= 25
+    assert checks["zero_grade_e_complexity_gate"]["details"]["max_cc"] <= 20
 
 
 def test_postgres_rls_live_suite_covers_all_51_tables_and_ci_gates() -> None:

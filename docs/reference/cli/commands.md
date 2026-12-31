@@ -118,5 +118,6 @@ pvs validate <artifact_path> --type <problem|outcome|specification|evidence>
 | `pvs worker` | Dedicated durable / Temporal.io worker process (v3.3) | `pvs worker --engine temporal --executor orchestrated --task-queue pvs-value-stream` |
 | `pvs mcp-serve` | Enterprise MCP JSON-RPC 2.0 server (`stdio` / `http`) | `pvs mcp-serve --transport stdio --progressive-only` |
 | `pvs readiness` | 7-pillar repository agent readiness grader (L1–L4) | `pvs readiness --path . --json` |
+| `pvs pr-gov` | Banking-scale PR governance (SARIF triage, readiness, offline attestation verify, GitOps shields) | `pvs pr-gov triage-sarif findings.sarif --vex sbom.cdx.json --json` |
 | `pvs skill` | Context & Skills Registry (`list`, `lint`, `scan`, `eval`, `install`) | `pvs skill list` |
 | `pvs exec` | Headless BYO agent harness federation (`pvs-native`, `claude-code`, `codex`, `cursor-cli`, `antigravity`) | `pvs exec --harness pvs-native --task "Verify readiness" --dry-run --json` |

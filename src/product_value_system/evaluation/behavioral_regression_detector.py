@@ -116,41 +116,11 @@ class BehavioralRegressionDetector:
             return False
         return (now - created) > timedelta(days=self.max_baseline_age_days)
 
-    def detect_sync(
-        self,
-        current: BehavioralProfile,
-        *,
-        now: datetime | None = None,
-    ) -> BehavioralRegression:
-        """Synchronously compare ``current`` against ``self.baseline``."""
-        if self.baseline is None:
-            self.reset_baseline(current)
-            return BehavioralRegression(
-                detected=False,
-                severity="none",
-                test_method=self.statistical_test,
-                explanation=(
-                    f"No baseline existed for agent '{current.agent_type}'; "
-                    "bootstrapped new baseline from current behavioral profile."
-                ),
-                bootstrapped=True,
-                warnings=["Baseline missing: ran in bootstrap mode with no comparison performed."],
-            )
-
-        ref_now = now or datetime.now(UTC)
-        if ref_now.tzinfo is None:
-            ref_now = ref_now.replace(tzinfo=UTC)
-        warnings: list[str] = []
-        stale = self._is_stale(self.baseline, ref_now)
-        if stale:
-            msg = (
-                f"Baseline for '{self.baseline.agent_type}' ({self.baseline.created_at}) is older "
-                f"than {self.max_baseline_age_days} days; consider refreshing it."
-            )
-            warnings.append(msg)
-            logger.warning("behavioral_regression.stale_baseline %s", msg)
-
-        base = self.baseline
+    def _build_metric_checks(
+        self, base: BehavioralProfile, current: BehavioralProfile
+    ) -> list[
+        tuple[str, float, float, Literal["increase", "decrease"], str, list[float], list[float]]
+    ]:
         checks: list[
             tuple[str, float, float, Literal["increase", "decrease"], str, list[float], list[float]]
         ] = [
@@ -221,6 +191,67 @@ class BehavioralRegressionDetector:
                     [],
                 )
             )
+        return checks
+
+    def _classify_single_metric(
+        self,
+        b_val: float,
+        c_val: float,
+        direction: Literal["increase", "decrease"],
+        thresh_key: str,
+        b_dist: list[float],
+        c_dist: list[float],
+    ) -> tuple[str | None, float | None]:
+        threshold = self.thresholds[thresh_key]
+        adverse_delta = (c_val - b_val) if direction == "increase" else (b_val - c_val)
+        pval = _run_distribution_test(
+            b_dist, c_dist, method=self.statistical_test, direction=direction
+        )
+        has_rich_samples = len(b_dist) >= 10 and len(c_dist) >= 10 and pval is not None
+        stat_ok = (not has_rich_samples) or (pval is not None and pval < self.significance_level)
+        if adverse_delta >= threshold - 1e-9 and stat_ok:
+            return "critical", pval
+        if (
+            adverse_delta >= threshold * 0.75
+            and pval is not None
+            and pval < self.significance_level
+        ):
+            return "warning", pval
+        return None, pval
+
+    def detect_sync(
+        self,
+        current: BehavioralProfile,
+        *,
+        now: datetime | None = None,
+    ) -> BehavioralRegression:
+        """Synchronously compare ``current`` against ``self.baseline``."""
+        if self.baseline is None:
+            self.reset_baseline(current)
+            return BehavioralRegression(
+                detected=False,
+                severity="none",
+                test_method=self.statistical_test,
+                explanation=(
+                    f"No baseline existed for agent '{current.agent_type}'; "
+                    "bootstrapped new baseline from current behavioral profile."
+                ),
+                bootstrapped=True,
+                warnings=["Baseline missing: ran in bootstrap mode with no comparison performed."],
+            )
+
+        ref_now = now or datetime.now(UTC)
+        if ref_now.tzinfo is None:
+            ref_now = ref_now.replace(tzinfo=UTC)
+        warnings: list[str] = []
+        stale = self._is_stale(self.baseline, ref_now)
+        if stale:
+            msg = (
+                f"Baseline for '{self.baseline.agent_type}' ({self.baseline.created_at}) is older "
+                f"than {self.max_baseline_age_days} days; consider refreshing it."
+            )
+            warnings.append(msg)
+            logger.warning("behavioral_regression.stale_baseline %s", msg)
 
         changed_metrics: list[str] = []
         critical_hits: list[str] = []
@@ -229,38 +260,21 @@ class BehavioralRegressionDetector:
         deltas: dict[str, float] = {}
         stat_pvals: dict[str, float] = {}
 
-        for metric_name, b_val, c_val, direction, thresh_key, b_dist, c_dist in checks:
-            threshold = self.thresholds[thresh_key]
-            adverse_delta = (c_val - b_val) if direction == "increase" else (b_val - c_val)
-            signed_delta = c_val - b_val
-            pval = _run_distribution_test(
-                b_dist, c_dist, method=self.statistical_test, direction=direction
+        for name, b_val, c_val, direction, thresh_key, b_dist, c_dist in self._build_metric_checks(
+            self.baseline, current
+        ):
+            level, pval = self._classify_single_metric(
+                b_val, c_val, direction, thresh_key, b_dist, c_dist
             )
             if pval is not None:
-                stat_pvals[metric_name] = pval
-
-            has_rich_samples = len(b_dist) >= 10 and len(c_dist) >= 10 and pval is not None
-            stat_confirmed = (
-                True
-                if not has_rich_samples
-                else (pval is not None and pval < self.significance_level)
-            )
-
-            if adverse_delta >= threshold - 1e-9 and stat_confirmed:
-                changed_metrics.append(metric_name)
-                critical_hits.append(metric_name)
-                before_values[metric_name] = b_val
-                after_values[metric_name] = c_val
-                deltas[metric_name] = signed_delta
-            elif (
-                adverse_delta >= threshold * 0.75
-                and pval is not None
-                and pval < self.significance_level
-            ):
-                changed_metrics.append(metric_name)
-                before_values[metric_name] = b_val
-                after_values[metric_name] = c_val
-                deltas[metric_name] = signed_delta
+                stat_pvals[name] = pval
+            if level is not None:
+                changed_metrics.append(name)
+                if level == "critical":
+                    critical_hits.append(name)
+                before_values[name] = b_val
+                after_values[name] = c_val
+                deltas[name] = c_val - b_val
 
         if not changed_metrics:
             return BehavioralRegression(

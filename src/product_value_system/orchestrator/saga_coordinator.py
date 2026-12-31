@@ -1266,6 +1266,30 @@ async def execute_workflow_with_saga(
     )
 
 
+async def _default_saga_runner(
+    saga_id: str,
+    step_specs: Sequence[SagaStep | Mapping[str, Any] | Any],
+    *,
+    coordinator: SagaCoordinator | None = None,
+    telemetry_client: Any | None = None,
+    timeout_per_step: float | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> SagaResult:
+    """Default dependency-inverted saga runner registered for ``harness.enhanced_harness``."""
+    active = coordinator or SagaCoordinator(telemetry_client=telemetry_client)
+    return await execute_workflow_with_saga(
+        active,
+        saga_id,
+        step_specs,
+        timeout_per_step=timeout_per_step,
+        metadata=metadata,
+    )
+
+
+from product_value_system.core.saga_hook import register_saga_runner  # noqa: E402
+
+register_saga_runner(_default_saga_runner)
+
 __all__ = [
     "SAGA_ENABLED_ENV_VAR",
     "SagaCoordinator",

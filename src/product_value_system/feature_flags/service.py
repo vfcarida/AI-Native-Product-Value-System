@@ -265,6 +265,49 @@ class FeatureFlagService:
             self._evaluations.append(evaluation)
         return evaluation
 
+    @staticmethod
+    def _eval_user_id_rule(operator: str, rule: dict[str, Any], user_id: str | None) -> bool:
+        """Evaluate a ``user_id`` targeting rule."""
+        if user_id is None:
+            return False
+        values = rule.get("values", [])
+        if operator == "not_in":
+            return user_id not in values
+        if operator == "equals":
+            return user_id == rule.get("value")
+        return user_id in values
+
+    @staticmethod
+    def _eval_environment_rule(
+        operator: str, rule: dict[str, Any], request_context: dict[str, Any]
+    ) -> bool:
+        """Evaluate an ``environment`` targeting rule."""
+        env = request_context.get("environment")
+        if env is None:
+            return False
+        if operator == "in":
+            return env in rule.get("values", [])
+        if operator == "not_equals":
+            return bool(env != rule.get("value"))
+        return bool(env == rule.get("value"))
+
+    @staticmethod
+    def _eval_attribute_rule(
+        operator: str, rule: dict[str, Any], request_context: dict[str, Any]
+    ) -> bool:
+        """Evaluate an ``attribute`` targeting rule."""
+        attr = str(rule.get("attribute", ""))
+        if not attr or attr not in request_context:
+            return False
+        actual = request_context[attr]
+        if operator == "in":
+            return actual in rule.get("values", [])
+        if operator == "not_in":
+            return actual not in rule.get("values", [])
+        if operator == "not_equals":
+            return bool(actual != rule.get("value"))
+        return bool(actual == rule.get("value"))
+
     def _evaluate_rule(
         self,
         flag_name: str,
@@ -277,45 +320,15 @@ class FeatureFlagService:
         operator = str(rule.get("operator", "equals"))
 
         if rule_type == "user_id":
-            if user_id is None:
-                return False
-            values = rule.get("values", [])
-            if operator == "not_in":
-                return user_id not in values
-            if operator == "equals":
-                return user_id == rule.get("value")
-            return user_id in values
-
+            return self._eval_user_id_rule(operator, rule, user_id)
         if rule_type == "environment":
-            env = request_context.get("environment")
-            if env is None:
-                return False
-            if operator == "in":
-                return env in rule.get("values", [])
-            if operator == "not_equals":
-                return bool(env != rule.get("value"))
-            return bool(env == rule.get("value"))
-
+            return self._eval_environment_rule(operator, rule, request_context)
         if rule_type == "attribute":
-            attr = str(rule.get("attribute", ""))
-            if not attr or attr not in request_context:
-                return False
-            actual = request_context[attr]
-            if operator == "in":
-                return actual in rule.get("values", [])
-            if operator == "not_in":
-                return actual not in rule.get("values", [])
-            if operator == "not_equals":
-                return bool(actual != rule.get("value"))
-            return bool(actual == rule.get("value"))
-
+            return self._eval_attribute_rule(operator, rule, request_context)
         if rule_type == "percentage":
             pct = float(rule.get("value", 0.0))
             identity = user_id or str(request_context.get("request_id") or "")
-            if not identity:
-                return False
-            return self._is_in_rollout_percentage(flag_name, identity, pct)
-
+            return bool(identity) and self._is_in_rollout_percentage(flag_name, identity, pct)
         return False
 
     def _is_in_rollout_percentage(

@@ -353,84 +353,66 @@ class HybridSecretDetector:
         """Return True if any secret finding meets the configured confidence threshold."""
         return len(self.find_secrets(text)) > 0
 
-    def _run_pipeline(self, text: str) -> list[SecretFinding]:
-        findings: list[SecretFinding] = []
-
-        # Phase 1: Regex fast path (always run)
-        regex_findings = self._detect_regex(text)
-
-        if not self.use_ml:
-            findings = [
-                f
-                for f in regex_findings
-                if f.confidence >= self.threshold and not self._is_allowlisted(text, f)
-            ]
-            return self._deduplicate(findings)
-
-        # Phase 2: Presidio ML analysis + confidence fusion (0.4 * regex + 0.6 * ml)
-        detector = self.ml_detector
-        target_entities = (
-            list(self.entity_types)
-            if self.entity_types is not None
-            else list(SUPPORTED_SECRET_ENTITIES)
-        )
-        ml_matches: list[PresidioSpanMatch] = (
-            detector.analyze_text(text, entities=target_entities) if detector is not None else []
-        )
-
-        # Fuse overlapping regex + Presidio ML findings; validate remaining regex matches via ML
-        unmatched_regex: list[SecretFinding] = []
+    def _fuse_regex_with_ml(
+        self,
+        text: str,
+        regex_findings: list[SecretFinding],
+        ml_matches: list[PresidioSpanMatch],
+        detector: Any | None,
+    ) -> tuple[list[SecretFinding], list[SecretFinding]]:
+        fused: list[SecretFinding] = []
+        unmatched: list[SecretFinding] = []
         for finding in regex_findings:
             ml_match = self._find_best_overlap(finding, ml_matches)
-            if ml_match is not None and detector is not None:
-                ctx_start = max(0, finding.start - 50)
-                ctx_end = min(len(text), finding.end + 50)
-                cal = detector.calibrate_presidio_match(
-                    snippet=finding.snippet,
-                    context=text[ctx_start:ctx_end],
-                    entity_type=ml_match.entity_type,
-                    raw_score=ml_match.score,
-                )
-                combined = finding.confidence * 0.4 + cal.confidence * 0.6
-                if combined >= self.threshold:
-                    findings.append(
-                        SecretFinding(
-                            type=cal.entity_type or finding.type,
-                            start=finding.start,
-                            end=finding.end,
-                            confidence=round(min(1.0, combined), 4),
-                            snippet=finding.snippet,
-                            detection_method="hybrid",
-                        )
+            if ml_match is None or detector is None:
+                unmatched.append(finding)
+                continue
+            ctx = text[max(0, finding.start - 50) : min(len(text), finding.end + 50)]
+            cal = detector.calibrate_presidio_match(
+                snippet=finding.snippet,
+                context=ctx,
+                entity_type=ml_match.entity_type,
+                raw_score=ml_match.score,
+            )
+            combined = finding.confidence * 0.4 + cal.confidence * 0.6
+            if combined >= self.threshold:
+                fused.append(
+                    SecretFinding(
+                        type=cal.entity_type or finding.type,
+                        start=finding.start,
+                        end=finding.end,
+                        confidence=round(min(1.0, combined), 4),
+                        snippet=finding.snippet,
+                        detection_method="hybrid",
                     )
-            else:
-                unmatched_regex.append(finding)
+                )
+        return fused, unmatched
 
-        if unmatched_regex:
-            findings.extend(self._validate_with_ml(text, unmatched_regex))
-
-        # Add ML-only findings (e.g., obfuscated secrets or Presidio-only recognizers)
+    def _collect_ml_only_findings(
+        self,
+        text: str,
+        ml_matches: list[PresidioSpanMatch],
+        regex_findings: list[SecretFinding],
+        detector: Any | None,
+    ) -> list[SecretFinding]:
+        ml_only: list[SecretFinding] = []
         for ml_match in ml_matches:
             if self._overlaps_any_finding(ml_match, regex_findings):
                 continue
             snippet = text[ml_match.start : ml_match.end]
-            ctx_start = max(0, ml_match.start - 50)
-            ctx_end = min(len(text), ml_match.end + 50)
             if detector is not None:
+                ctx = text[max(0, ml_match.start - 50) : min(len(text), ml_match.end + 50)]
                 cal = detector.calibrate_presidio_match(
                     snippet=snippet,
-                    context=text[ctx_start:ctx_end],
+                    context=ctx,
                     entity_type=ml_match.entity_type,
                     raw_score=ml_match.score,
                 )
-                score = cal.confidence
-                entity_type = cal.entity_type
+                score, entity_type = cal.confidence, cal.entity_type
             else:
-                score = ml_match.score
-                entity_type = ml_match.entity_type
-
+                score, entity_type = ml_match.score, ml_match.entity_type
             if score >= self.threshold:
-                findings.append(
+                ml_only.append(
                     SecretFinding(
                         type=entity_type,
                         start=ml_match.start,
@@ -440,8 +422,31 @@ class HybridSecretDetector:
                         detection_method="ml",
                     )
                 )
+        return ml_only
 
-        # Phase 3: High-entropy & base64-encoded novel secret scan
+    def _run_pipeline(self, text: str) -> list[SecretFinding]:
+        regex_findings = self._detect_regex(text)
+        if not self.use_ml:
+            kept = [
+                f
+                for f in regex_findings
+                if f.confidence >= self.threshold and not self._is_allowlisted(text, f)
+            ]
+            return self._deduplicate(kept)
+
+        detector = self.ml_detector
+        target_entities = list(
+            self.entity_types if self.entity_types is not None else SUPPORTED_SECRET_ENTITIES
+        )
+        ml_matches: list[PresidioSpanMatch] = (
+            detector.analyze_text(text, entities=target_entities) if detector is not None else []
+        )
+
+        findings, unmatched = self._fuse_regex_with_ml(text, regex_findings, ml_matches, detector)
+        if unmatched:
+            findings.extend(self._validate_with_ml(text, unmatched))
+        findings.extend(self._collect_ml_only_findings(text, ml_matches, regex_findings, detector))
+
         already_covered = [(f.start, f.end) for f in regex_findings] + [
             (m.start, m.end) for m in ml_matches
         ]

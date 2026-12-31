@@ -30,6 +30,37 @@ class DecisionAgentADRIntegration:
         self.adr_manager = adr_manager
         self.llm = llm_callable
 
+    async def _invoke_llm_draft(self, prompt: str) -> str:
+        if self.llm is None:
+            return ""
+        try:
+            raw = self.llm(prompt, temperature=0.3)
+            if inspect.isawaitable(raw):
+                raw = await raw
+            return str(raw or "")
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _fallback_alternatives(
+        alternatives: list[dict[str, Any]], chosen_alternative: str
+    ) -> list[dict[str, str]]:
+        chosen_low = chosen_alternative.lower()
+        return [
+            {
+                "name": str(alt["name"]),
+                "pros": str(alt.get("pros") or alt.get("description") or "Evaluated candidate"),
+                "cons": str(alt.get("cons") or "See trade-off matrix"),
+                "verdict": (
+                    "Selected"
+                    if str(alt["name"]).lower() == chosen_low
+                    else str(alt.get("verdict") or "Rejected in favor of chosen alternative")
+                ),
+            }
+            for alt in alternatives
+            if isinstance(alt, dict) and alt.get("name")
+        ]
+
     async def generate_adr_from_decision(
         self,
         decision_context: dict[str, Any],
@@ -54,70 +85,39 @@ class DecisionAgentADRIntegration:
             chosen_alternative=chosen_alternative,
             experiment_results=exp_results,
         )
-
-        llm_content = ""
-        if self.llm is not None:
-            try:
-                raw = self.llm(prompt, temperature=0.3)
-                if inspect.isawaitable(raw):
-                    raw = await raw
-                llm_content = str(raw or "")
-            except Exception:
-                llm_content = ""
+        llm_content = await self._invoke_llm_draft(prompt)
 
         parsed_context = self.adr_manager._extract_section(llm_content, "Context")
         parsed_decision = self.adr_manager._extract_section(llm_content, "Decision")
-        parsed_alts = self.adr_manager._parse_alternatives(llm_content)
+        parsed_alts = self.adr_manager._parse_alternatives(llm_content) or (
+            self._fallback_alternatives(alternatives, chosen_alternative)
+        )
         parsed_cons = self.adr_manager._parse_consequences(llm_content)
-        parsed_plan = self.adr_manager._extract_section(llm_content, "Implementation Plan")
-        parsed_val = self.adr_manager._parse_validation(llm_content)
-
-        problem = decision_context.get("problem", "Architectural decision required.")
-        goal = decision_context.get("goal", "Select optimal architecture option.")
-        fallback_context = f"**Problem**: {problem}\n\n**Goal**: {goal}"
-        fallback_decision = f"We will adopt **{chosen_alternative}**."
-
-        if not parsed_alts:
-            parsed_alts = [
-                {
-                    "name": str(alt["name"]),
-                    "pros": str(alt.get("pros") or alt.get("description") or "Evaluated candidate"),
-                    "cons": str(alt.get("cons") or "See trade-off matrix"),
-                    "verdict": (
-                        "Selected"
-                        if str(alt["name"]).lower() == chosen_alternative.lower()
-                        else str(alt.get("verdict") or "Rejected in favor of chosen alternative")
-                    ),
-                }
-                for alt in alternatives
-                if isinstance(alt, dict) and alt.get("name")
-            ]
-
         if not any(parsed_cons.values()):
             parsed_cons = {
                 "positive": [f"Adopts {chosen_alternative} aligned with stated goals"],
                 "negative": ["Requires team onboarding and ongoing maintenance"],
                 "neutral": ["Requires human review before transitioning from proposed to accepted"],
             }
+        parsed_plan = self.adr_manager._extract_section(llm_content, "Implementation Plan")
+        parsed_val = self.adr_manager._parse_validation(llm_content) or [
+            f"Verify {chosen_alternative} meets defined non-functional requirements",
+            "Obtain human architect approval before marking ADR as accepted",
+        ]
 
-        references = self._extract_experiment_references(exp_results)
-        if not parsed_val:
-            parsed_val = [
-                f"Verify {chosen_alternative} meets defined non-functional requirements",
-                "Obtain human architect approval before marking ADR as accepted",
-            ]
-
+        problem = decision_context.get("problem", "Architectural decision required.")
+        goal = decision_context.get("goal", "Select optimal architecture option.")
         adr = self.adr_manager.create(
             title=str(decision_context.get("title", f"Adopt {chosen_alternative}")),
             author="decision-agent",
-            context=parsed_context or fallback_context,
-            decision=parsed_decision or fallback_decision,
+            context=parsed_context or f"**Problem**: {problem}\n\n**Goal**: {goal}",
+            decision=parsed_decision or f"We will adopt **{chosen_alternative}**.",
             status=ADRStatus.PROPOSED.value,
             alternatives=parsed_alts,
             consequences=parsed_cons,
             implementation_plan=parsed_plan or f"Implement and validate {chosen_alternative}.",
             validation=parsed_val,
-            references=references,
+            references=self._extract_experiment_references(exp_results),
             related_requirements=related_requirements,
             related_code=related_code,
             tags=list(tags or ["agent-decision"]),

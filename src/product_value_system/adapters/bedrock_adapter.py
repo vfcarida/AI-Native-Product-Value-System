@@ -214,6 +214,63 @@ class BedrockAdapter:
             return NetworkError(f"Bedrock network error: {exc}")
         return ModelError(f"Bedrock invocation failed ({code or type(exc).__name__}): {exc}")
 
+    async def _invoke_converse_with_retry(
+        self, req: dict[str, Any], max_attempts: int
+    ) -> dict[str, Any]:
+        client = self._get_client()
+        last_err: Exception | None = None
+        for attempt in range(max_attempts):
+            try:
+                raw_resp: dict[str, Any] = await asyncio.to_thread(client.converse, **req)
+                return raw_resp
+            except Exception as exc:
+                classified = self._classify_error(exc)
+                last_err = classified
+                if isinstance(classified, (RateLimitError, NetworkError)) and (
+                    attempt + 1 < max_attempts
+                ):
+                    backoff = (0.25 * (2**attempt)) + random.uniform(0.0, 0.1)
+                    await asyncio.sleep(backoff)
+                    continue
+                raise classified from exc
+        raise last_err or ModelError("Bedrock returned empty response")
+
+    @staticmethod
+    def _parse_converse_response(raw_resp: dict[str, Any], model_id: str) -> ModelResponse:
+        output_msg = ((raw_resp.get("output") or {}).get("message")) or {}
+        text_parts: list[str] = []
+        tool_calls: list[ToolCall] = []
+        for block in output_msg.get("content") or []:
+            if "text" in block:
+                text_parts.append(str(block["text"]))
+            elif "toolUse" in block:
+                tu = block["toolUse"]
+                tool_calls.append(
+                    ToolCall(
+                        id=str(tu.get("toolUseId", "")),
+                        name=str(tu.get("name", "")),
+                        arguments=tu.get("input") if tu.get("input") is not None else {},
+                    )
+                )
+
+        usage_raw = raw_resp.get("usage") or {}
+        in_tok = int(usage_raw.get("inputTokens", 0))
+        out_tok = int(usage_raw.get("outputTokens", 0))
+        usage = Usage(
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            total_tokens=int(usage_raw.get("totalTokens", in_tok + out_tok)),
+            cache_read_tokens=int(usage_raw.get("cacheReadInputTokens", 0)),
+            cache_creation_tokens=int(usage_raw.get("cacheWriteInputTokens", 0)),
+        )
+        return ModelResponse(
+            content="\n".join(text_parts),
+            tool_calls=tool_calls,
+            usage=usage,
+            model=model_id,
+            finish_reason=str(raw_resp.get("stopReason") or "end_turn"),
+        )
+
     async def complete(
         self,
         messages: list[Any],
@@ -248,9 +305,8 @@ class BedrockAdapter:
             prompt_variant_prefixes=self.prompt_variant_prefixes,
         )
         model_id = flag_res.model
-        messages = flag_res.messages
         max_attempts = self.max_retries if flag_res.enable_retry_logic else 1
-        system_blocks, converse_msgs = self._normalize_messages(messages)
+        system_blocks, converse_msgs = self._normalize_messages(flag_res.messages)
         inference_cfg: dict[str, Any] = {"temperature": float(temperature)}
         if max_tokens is not None:
             inference_cfg["maxTokens"] = int(max_tokens)
@@ -266,65 +322,8 @@ class BedrockAdapter:
         if tool_cfg is not None:
             req["toolConfig"] = tool_cfg
 
-        client = self._get_client()
-        raw_resp: dict[str, Any] | None = None
-        last_err: Exception | None = None
-
-        for attempt in range(max_attempts):
-            try:
-                raw_resp = await asyncio.to_thread(client.converse, **req)
-                break
-            except Exception as exc:
-                classified = self._classify_error(exc)
-                last_err = classified
-                if isinstance(classified, (RateLimitError, NetworkError)) and (
-                    attempt + 1 < max_attempts
-                ):
-                    backoff = (0.25 * (2**attempt)) + random.uniform(0.0, 0.1)
-                    await asyncio.sleep(backoff)
-                    continue
-                raise classified from exc
-
-        if raw_resp is None:
-            raise last_err or ModelError("Bedrock returned empty response")
-
-        output_msg = ((raw_resp.get("output") or {}).get("message")) or {}
-        text_parts: list[str] = []
-        tool_calls: list[ToolCall] = []
-        for block in output_msg.get("content") or []:
-            if "text" in block:
-                text_parts.append(str(block["text"]))
-            elif "toolUse" in block:
-                tu = block["toolUse"]
-                tool_calls.append(
-                    ToolCall(
-                        id=str(tu.get("toolUseId", "")),
-                        name=str(tu.get("name", "")),
-                        arguments=tu.get("input") if tu.get("input") is not None else {},
-                    )
-                )
-
-        usage_raw = raw_resp.get("usage") or {}
-        usage = Usage(
-            input_tokens=int(usage_raw.get("inputTokens", 0)),
-            output_tokens=int(usage_raw.get("outputTokens", 0)),
-            total_tokens=int(
-                usage_raw.get(
-                    "totalTokens",
-                    int(usage_raw.get("inputTokens", 0))
-                    + int(usage_raw.get("outputTokens", 0)),
-                )
-            ),
-            cache_read_tokens=int(usage_raw.get("cacheReadInputTokens", 0)),
-            cache_creation_tokens=int(usage_raw.get("cacheWriteInputTokens", 0)),
-        )
-        return ModelResponse(
-            content="\n".join(text_parts),
-            tool_calls=tool_calls,
-            usage=usage,
-            model=model_id,
-            finish_reason=str(raw_resp.get("stopReason") or "end_turn"),
-        )
+        raw_resp = await self._invoke_converse_with_retry(req, max_attempts)
+        return self._parse_converse_response(raw_resp, model_id)
 
     async def invoke(
         self,

@@ -92,78 +92,80 @@ class DriftComparator:
     def _is_allowlisted(self, name: str, location: str) -> bool:
         return name in self.allowlist or location in self.allowlist
 
-    def compare_functions(
-        self,
+    @staticmethod
+    def _compare_added_and_removed_params(
         code_sig: FunctionSignature,
         spec_func: SpecFunction,
+        code_params: dict[str, dict[str, Any]],
+        spec_params: dict[str, dict[str, Any]],
+        code_loc: str,
+        spec_loc: str,
     ) -> list[DriftFinding]:
-        """Compare code function signature against its specification contract."""
-        code_loc = f"{code_sig.module}::{code_sig.qualified_name}"
-        spec_loc = f"{spec_func.source_file}:L{spec_func.line_number}"
-        if self._is_allowlisted(code_sig.name, code_loc):
-            return []
-
         findings: list[DriftFinding] = []
-        code_params = {p["name"]: p for p in code_sig.parameters}
-        spec_params = {p["name"]: p for p in spec_func.parameters}
-
-        # 1. Added parameters (in code, absent from spec)
         for param_name, code_param in code_params.items():
-            if param_name not in spec_params:
-                has_default = code_param.get("default") is not None
-                severity = DriftSeverity.MODERATE if has_default else DriftSeverity.MAJOR
-                default_suffix = (
-                    f" = {code_param['default']}" if has_default else ""
-                )
-                findings.append(
-                    DriftFinding(
-                        severity=severity,
-                        category="signature",
-                        description=(
-                            f"Function `{code_sig.name}()` added parameter '{param_name}' "
-                            "not in specification"
-                        ),
-                        code_location=code_loc,
-                        spec_location=spec_loc,
-                        suggestion=(
-                            f"Update spec at `{spec_func.source_file}` line "
-                            f"{spec_func.line_number}: add `{param_name}: "
-                            f"{code_param['type']}{default_suffix}`"
-                        ),
-                        details={
-                            "parameter": param_name,
-                            "type": code_param["type"],
-                            "default": code_param.get("default"),
-                        },
-                    )
-                )
-
-        # 2. Removed parameters (in spec, absent from code)
-        for param_name in spec_params:
-            if param_name not in code_params:
-                findings.append(
-                    DriftFinding(
-                        severity=DriftSeverity.CRITICAL,
-                        category="signature",
-                        description=(
-                            f"Parameter '{param_name}' in `{code_sig.name}()` exists in "
-                            "specification but was removed from code"
-                        ),
-                        code_location=code_loc,
-                        spec_location=spec_loc,
-                        suggestion=(
-                            f"Remove `{param_name}` from `{spec_func.source_file}` line "
-                            f"{spec_func.line_number} or restore in code"
-                        ),
-                        details={"parameter": param_name},
-                    )
-                )
-
-        # 3. Parameter type & default comparisons
-        for param_name, code_param in code_params.items():
-            if param_name not in spec_params:
+            if param_name in spec_params:
                 continue
-            spec_param = spec_params[param_name]
+            has_default = code_param.get("default") is not None
+            severity = DriftSeverity.MODERATE if has_default else DriftSeverity.MAJOR
+            default_suffix = f" = {code_param['default']}" if has_default else ""
+            findings.append(
+                DriftFinding(
+                    severity=severity,
+                    category="signature",
+                    description=(
+                        f"Function `{code_sig.name}()` added parameter '{param_name}' "
+                        "not in specification"
+                    ),
+                    code_location=code_loc,
+                    spec_location=spec_loc,
+                    suggestion=(
+                        f"Update spec at `{spec_func.source_file}` line "
+                        f"{spec_func.line_number}: add `{param_name}: "
+                        f"{code_param['type']}{default_suffix}`"
+                    ),
+                    details={
+                        "parameter": param_name,
+                        "type": code_param["type"],
+                        "default": code_param.get("default"),
+                    },
+                )
+            )
+        for param_name in spec_params:
+            if param_name in code_params:
+                continue
+            findings.append(
+                DriftFinding(
+                    severity=DriftSeverity.CRITICAL,
+                    category="signature",
+                    description=(
+                        f"Parameter '{param_name}' in `{code_sig.name}()` exists in "
+                        "specification but was removed from code"
+                    ),
+                    code_location=code_loc,
+                    spec_location=spec_loc,
+                    suggestion=(
+                        f"Remove `{param_name}` from `{spec_func.source_file}` line "
+                        f"{spec_func.line_number} or restore in code"
+                    ),
+                    details={"parameter": param_name},
+                )
+            )
+        return findings
+
+    @staticmethod
+    def _compare_shared_param_contracts(
+        code_sig: FunctionSignature,
+        spec_func: SpecFunction,
+        code_params: dict[str, dict[str, Any]],
+        spec_params: dict[str, dict[str, Any]],
+        code_loc: str,
+        spec_loc: str,
+    ) -> list[DriftFinding]:
+        findings: list[DriftFinding] = []
+        for param_name, code_param in code_params.items():
+            spec_param = spec_params.get(param_name)
+            if spec_param is None:
+                continue
             code_type = _normalize_type(str(code_param["type"]))
             spec_type = _normalize_type(str(spec_param["type"]))
             if code_type != spec_type and spec_type != "Any":
@@ -214,8 +216,30 @@ class DriftComparator:
                         },
                     )
                 )
+        return findings
 
-        # 4. Return type comparison
+    def compare_functions(
+        self,
+        code_sig: FunctionSignature,
+        spec_func: SpecFunction,
+    ) -> list[DriftFinding]:
+        """Compare code function signature against its specification contract."""
+        code_loc = f"{code_sig.module}::{code_sig.qualified_name}"
+        spec_loc = f"{spec_func.source_file}:L{spec_func.line_number}"
+        if self._is_allowlisted(code_sig.name, code_loc):
+            return []
+
+        code_params = {p["name"]: p for p in code_sig.parameters}
+        spec_params = {p["name"]: p for p in spec_func.parameters}
+        findings = self._compare_added_and_removed_params(
+            code_sig, spec_func, code_params, spec_params, code_loc, spec_loc
+        )
+        findings.extend(
+            self._compare_shared_param_contracts(
+                code_sig, spec_func, code_params, spec_params, code_loc, spec_loc
+            )
+        )
+
         norm_code_ret = _normalize_type(code_sig.return_type)
         norm_spec_ret = _normalize_type(spec_func.returns)
         if norm_code_ret != norm_spec_ret and norm_spec_ret != "Any":
@@ -241,7 +265,6 @@ class DriftComparator:
                 )
             )
 
-        # 5. Optional semantic docstring comparison
         if self.llm is not None and code_sig.docstring and spec_func.description:
             semantic_drift = self._compare_descriptions(
                 code_docstring=code_sig.docstring,

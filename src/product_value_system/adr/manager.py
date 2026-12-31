@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -138,7 +139,9 @@ _No ADRs recorded yet. Create one with `pvs adr new "Title"`._
         slug = re.sub(r"[\s_-]+", "-", slug)
         return slug.strip("-")
 
-    def _write_adr(self, adr: ADR) -> None:
+    @staticmethod
+    def _format_adr_header(adr: ADR) -> list[str]:
+        """Render the ADR title and metadata header lines."""
         lines: list[str] = [
             f"# {adr.metadata.id}: {adr.title}",
             "",
@@ -159,55 +162,50 @@ _No ADRs recorded yet. Create one with `pvs adr new "Title"`._
             lines.append(f"**Related Code**: {code_refs}  ")
         if adr.metadata.related_prs:
             lines.append(f"**Related PRs**: {', '.join(adr.metadata.related_prs)}  ")
+        return lines
 
-        lines.extend(
-            [
-                "",
-                "## Context",
-                "",
-                adr.context,
-                "",
-                "## Decision",
-                "",
-                adr.decision,
-            ]
-        )
+    @staticmethod
+    def _format_alternatives_section(alternatives: list[dict[str, Any]]) -> list[str]:
+        """Render the Alternatives Considered markdown section."""
+        if not alternatives:
+            return []
+        lines: list[str] = ["", "## Alternatives Considered"]
+        for idx, alt in enumerate(alternatives, start=1):
+            lines.extend(["", f"### {idx}. {alt['name']}"])
+            if alt.get("pros"):
+                lines.extend(["", "**Pros**:", alt["pros"]])
+            if alt.get("cons"):
+                lines.extend(["", "**Cons**:", alt["cons"]])
+            if alt.get("verdict"):
+                lines.extend(["", f"**Verdict**: {alt['verdict']}"])
+        return lines
 
-        if adr.alternatives:
-            lines.extend(["", "## Alternatives Considered"])
-            for idx, alt in enumerate(adr.alternatives, start=1):
-                lines.extend(["", f"### {idx}. {alt['name']}"])
-                if alt.get("pros"):
-                    lines.extend(["", "**Pros**:", alt["pros"]])
-                if alt.get("cons"):
-                    lines.extend(["", "**Cons**:", alt["cons"]])
-                if alt.get("verdict"):
-                    lines.extend(["", f"**Verdict**: {alt['verdict']}"])
-
-        lines.extend(["", "## Consequences"])
+    @staticmethod
+    def _format_consequences_section(consequences: dict[str, list[str]]) -> list[str]:
+        """Render the Consequences markdown section grouped by polarity."""
+        lines: list[str] = ["", "## Consequences"]
         for category in ("positive", "negative", "neutral"):
-            items = adr.consequences.get(category, [])
+            items = consequences.get(category, [])
             if items:
                 lines.extend(["", f"### {category.title()}", ""])
-                for item in items:
-                    lines.append(f"- {item}")
+                lines.extend(f"- {item}" for item in items)
+        return lines
+
+    def _write_adr(self, adr: ADR) -> None:
+        lines = self._format_adr_header(adr)
+        lines.extend(["", "## Context", "", adr.context, "", "## Decision", "", adr.decision])
+        lines.extend(self._format_alternatives_section(adr.alternatives))
+        lines.extend(self._format_consequences_section(adr.consequences))
 
         if adr.implementation_plan:
             lines.extend(["", "## Implementation Plan", "", adr.implementation_plan])
-
         if adr.validation:
-            lines.extend(["", "## Validation", ""])
-            for item in adr.validation:
-                lines.append(f"- [ ] {item}")
-
+            lines.extend(["", "## Validation", "", *(f"- [ ] {item}" for item in adr.validation)])
         if adr.references:
-            lines.extend(["", "## References", ""])
-            for ref in adr.references:
-                lines.append(f"- {ref}")
+            lines.extend(["", "## References", "", *(f"- {ref}" for ref in adr.references)])
 
         yaml_block = yaml.safe_dump(adr.metadata.to_dict(), sort_keys=False).strip()
         lines.extend(["", "## Metadata", "", "```yaml", yaml_block, "```", ""])
-
         Path(adr.file_path).write_text("\n".join(lines), encoding="utf-8")
 
     def list_adrs(

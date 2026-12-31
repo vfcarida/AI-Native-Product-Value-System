@@ -265,79 +265,61 @@ class StaticComplexityAnalyzer:
         return results
 
 
-def merge_insights(
-    repo_path: Path | str,
+def _score_modernization_candidate(
+    rel_path: str,
+    hs: Any | None,
+    cx: FileComplexity | None,
     git_insights: GitInsights,
-    static_complexity: dict[str, FileComplexity],
-) -> ModernizationReport:
-    """Merge temporal git history insights with static complexity to rank refactor targets."""
-    hotspot_map = {h.file_path: h for h in git_insights.hotspots}
-    all_candidates = set(hotspot_map.keys()) | set(static_complexity.keys())
+) -> ModernizationPriority | None:
+    """Build a scored :class:`ModernizationPriority` if ``rel_path`` has non-zero churn."""
+    if hs is None and cx is None:
+        return None
+    change_count = hs.change_count if hs is not None else 0
+    if change_count <= 0:
+        return None
 
-    scored: list[ModernizationPriority] = []
-    for rel_path in sorted(all_candidates):
-        hs = hotspot_map.get(rel_path)
-        cx = static_complexity.get(rel_path)
-        if hs is None and cx is None:
-            continue
+    change_freq = hs.change_frequency if hs is not None else 0.0
+    complexity = cx.cyclomatic_complexity if cx is not None else 1
+    loc = cx.lines_of_code if cx is not None else 0
+    own = git_insights.ownership.get(rel_path)
+    bus_factor = own.bus_factor if own is not None else 1
+    is_silo = own.is_knowledge_silo if own is not None else False
+    age = git_insights.file_ages.get(rel_path)
+    stability = age.stability if age is not None else "unknown"
 
-        change_count = hs.change_count if hs is not None else 0
-        change_freq = hs.change_frequency if hs is not None else 0.0
-        complexity = cx.cyclomatic_complexity if cx is not None else 1
-        loc = cx.lines_of_code if cx is not None else 0
-
-        own = git_insights.ownership.get(rel_path)
-        bus_factor = own.bus_factor if own is not None else 1
-        is_silo = own.is_knowledge_silo if own is not None else False
-
-        age = git_insights.file_ages.get(rel_path)
-        stability = age.stability if age is not None else "unknown"
-
-        # Priority score combines churn (change_count) and static complexity,
-        # prioritizing high-churn + high-complexity files over untouched stable files.
-        if change_count > 0:
-            silo_multiplier = 1.25 if is_silo else 1.0
-            priority_score = float(change_count) * float(complexity) * silo_multiplier
-            if is_silo:
-                rec = (
-                    "High-churn complex hotspot with single-author knowledge silo: "
-                    "add characterization tests, pair-refactor, and split responsibilities."
-                )
-            else:
-                rec = (
-                    "High-churn complex hotspot: prioritize modular decomposition "
-                    "and automated regression tests before further feature edits."
-                )
-            scored.append(
-                ModernizationPriority(
-                    file_path=rel_path,
-                    priority_rank=0,
-                    priority_score=priority_score,
-                    change_count=change_count,
-                    change_frequency_per_month=change_freq,
-                    cyclomatic_complexity=complexity,
-                    lines_of_code=loc,
-                    bus_factor=bus_factor,
-                    is_knowledge_silo=is_silo,
-                    stability=stability,
-                    recommendation=rec,
-                )
-            )
-
-    scored.sort(key=lambda p: (-p.priority_score, -p.change_count, p.file_path))
-    for idx, item in enumerate(scored):
-        item.priority_rank = idx + 1
-
-    ownership_risks = sorted(
-        (o for o in git_insights.ownership.values() if o.is_knowledge_silo),
-        key=lambda o: (-o.primary_ownership_pct, o.file_path),
+    silo_multiplier = 1.25 if is_silo else 1.0
+    priority_score = float(change_count) * float(complexity) * silo_multiplier
+    rec = (
+        "High-churn complex hotspot with single-author knowledge silo: "
+        "add characterization tests, pair-refactor, and split responsibilities."
+        if is_silo
+        else (
+            "High-churn complex hotspot: prioritize modular decomposition "
+            "and automated regression tests before further feature edits."
+        )
     )
-    stable_files = sorted(
-        path
-        for path, age in git_insights.file_ages.items()
-        if age.stability == "stable_legacy"
+    return ModernizationPriority(
+        file_path=rel_path,
+        priority_rank=0,
+        priority_score=priority_score,
+        change_count=change_count,
+        change_frequency_per_month=change_freq,
+        cyclomatic_complexity=complexity,
+        lines_of_code=loc,
+        bus_factor=bus_factor,
+        is_knowledge_silo=is_silo,
+        stability=stability,
+        recommendation=rec,
     )
 
+
+def _build_modernization_actions(
+    scored: list[ModernizationPriority],
+    git_insights: GitInsights,
+    ownership_risks: list[Any],
+    stable_files: list[str],
+) -> list[str]:
+    """Assemble prioritized narrative action items for a :class:`ModernizationReport`."""
     actions: list[str] = []
     if scored:
         top = scored[0]
@@ -362,6 +344,38 @@ def merge_insights(
         )
     if not actions:
         actions.append("Codebase shows low churn; continue standard incremental modernization.")
+    return actions
+
+
+def merge_insights(
+    repo_path: Path | str,
+    git_insights: GitInsights,
+    static_complexity: dict[str, FileComplexity],
+) -> ModernizationReport:
+    """Merge temporal git history insights with static complexity to rank refactor targets."""
+    hotspot_map = {h.file_path: h for h in git_insights.hotspots}
+    all_candidates = sorted(set(hotspot_map.keys()) | set(static_complexity.keys()))
+
+    scored: list[ModernizationPriority] = []
+    for rel_path in all_candidates:
+        cand = _score_modernization_candidate(
+            rel_path, hotspot_map.get(rel_path), static_complexity.get(rel_path), git_insights
+        )
+        if cand is not None:
+            scored.append(cand)
+
+    scored.sort(key=lambda p: (-p.priority_score, -p.change_count, p.file_path))
+    for idx, item in enumerate(scored):
+        item.priority_rank = idx + 1
+
+    ownership_risks = sorted(
+        (o for o in git_insights.ownership.values() if o.is_knowledge_silo),
+        key=lambda o: (-o.primary_ownership_pct, o.file_path),
+    )
+    stable_files = sorted(
+        path for path, age in git_insights.file_ages.items() if age.stability == "stable_legacy"
+    )
+    actions = _build_modernization_actions(scored, git_insights, ownership_risks, stable_files)
 
     return ModernizationReport(
         repo_path=str(repo_path),

@@ -938,21 +938,29 @@ class EnhancedAgentLoop:
         metadata: dict[str, Any] | None = None,
     ) -> Any:
         """Optionally execute a sequence of workflow steps under a managed saga (W5-01)."""
-        from product_value_system.orchestrator.saga_coordinator import (
-            SagaCoordinator,
-            execute_workflow_with_saga,
-        )
+        from product_value_system.core.saga_hook import get_saga_runner
 
-        active_coordinator = coordinator or SagaCoordinator(
-            telemetry_client=self.telemetry_client,
-        )
         merged_metadata = {"agent_type": self.agent_type, **dict(metadata or {})}
-        return await execute_workflow_with_saga(
-            active_coordinator,
-            saga_id,
-            steps,
-            timeout_per_step=timeout_per_step,
-            metadata=merged_metadata,
+        runner = get_saga_runner()
+        if runner is not None:
+            return await runner(
+                saga_id,
+                steps,
+                coordinator=coordinator,
+                telemetry_client=self.telemetry_client,
+                timeout_per_step=timeout_per_step,
+                metadata=merged_metadata,
+            )
+        if coordinator is not None and hasattr(coordinator, "execute_saga"):
+            return await coordinator.execute_saga(
+                saga_id,
+                steps,
+                timeout_per_step=timeout_per_step,
+                metadata=merged_metadata,
+            )
+        raise RuntimeError(
+            "No SagaCoordinator registered. Import product_value_system.orchestrator."
+            "saga_coordinator or pass an explicit coordinator instance."
         )
 
     async def execute_conditional_workflow(
@@ -977,7 +985,7 @@ class EnhancedAgentLoop:
             ValueError: If neither ``state_machine`` nor
                 ``self.conditional_state_machine`` is configured.
         """
-        from product_value_system.orchestrator.conditional_state_machine import WorkflowContext
+        from product_value_system.core.workflow_context import WorkflowContext
 
         machine = state_machine or self.conditional_state_machine
         if machine is None:

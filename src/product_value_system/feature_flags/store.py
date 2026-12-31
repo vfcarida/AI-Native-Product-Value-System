@@ -53,41 +53,47 @@ def _parse_dt(value: str | datetime | None) -> datetime | None:
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
-def _targeting_dict_to_rows(targeting: Mapping[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    whitelist = [str(u) for u in (targeting.get("user_whitelist") or ()) if str(u).strip()]
-    if whitelist:
-        rows.append(
-            {"rule_type": "user_whitelist", "rule_data": {"user_ids": whitelist}, "priority": 100}
-        )
-    blacklist = [str(u) for u in (targeting.get("user_blacklist") or ()) if str(u).strip()]
-    if blacklist:
-        rows.append(
-            {"rule_type": "user_blacklist", "rule_data": {"user_ids": blacklist}, "priority": 90}
-        )
+def _cohort_targeting_rows(targeting: Mapping[str, Any]) -> list[dict[str, Any]]:
     cohort_rules = [
         dict(r) for r in (targeting.get("cohort_rules") or ()) if isinstance(r, Mapping)
     ]
-    cohort_logic = str(targeting.get("cohort_logic", "and")).lower()
-    if cohort_rules:
-        if cohort_logic == "or":
-            rows.append(
-                {
-                    "rule_type": "cohort",
-                    "rule_data": {"logic": "or", "rules": cohort_rules},
-                    "priority": 50,
-                }
-            )
-        else:
-            for idx, rule in enumerate(cohort_rules):
-                rows.append({"rule_type": "cohort", "rule_data": rule, "priority": 50 - idx})
+    if not cohort_rules:
+        return []
+    if str(targeting.get("cohort_logic", "and")).lower() == "or":
+        return [
+            {
+                "rule_type": "cohort",
+                "rule_data": {"logic": "or", "rules": cohort_rules},
+                "priority": 50,
+            }
+        ]
+    return [
+        {"rule_type": "cohort", "rule_data": rule, "priority": 50 - idx}
+        for idx, rule in enumerate(cohort_rules)
+    ]
+
+
+def _custom_targeting_rows(targeting: Mapping[str, Any]) -> list[dict[str, Any]]:
     custom_rules = targeting.get("custom_rules") or ()
     if isinstance(custom_rules, Mapping):
-        rows.append({"rule_type": "custom", "rule_data": dict(custom_rules), "priority": 25})
-    elif isinstance(custom_rules, Sequence) and not isinstance(custom_rules, (str, bytes)):
-        for idx, group in enumerate(custom_rules):
-            if isinstance(group, Mapping):
-                rows.append({"rule_type": "custom", "rule_data": dict(group), "priority": 25 - idx})
+        return [{"rule_type": "custom", "rule_data": dict(custom_rules), "priority": 25}]
+    if isinstance(custom_rules, Sequence) and not isinstance(custom_rules, (str, bytes)):
+        return [
+            {"rule_type": "custom", "rule_data": dict(group), "priority": 25 - idx}
+            for idx, group in enumerate(custom_rules)
+            if isinstance(group, Mapping)
+        ]
+    return []
+
+
+def _targeting_dict_to_rows(targeting: Mapping[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for key, prio in (("user_whitelist", 100), ("user_blacklist", 90)):
+        users = [str(u) for u in (targeting.get(key) or ()) if str(u).strip()]
+        if users:
+            rows.append({"rule_type": key, "rule_data": {"user_ids": users}, "priority": prio})
+    rows.extend(_cohort_targeting_rows(targeting))
+    rows.extend(_custom_targeting_rows(targeting))
     return rows
 
 

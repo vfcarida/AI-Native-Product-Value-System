@@ -21,7 +21,7 @@ from product_value_system.agents.patterns.base_pattern import (
     load_prompt_template,
 )
 from product_value_system.agents.patterns.react_pattern import ReActPattern
-from product_value_system.evaluation.trajectory import Trajectory
+from product_value_system.harness.trajectory import Trajectory
 
 logger = logging.getLogger(__name__)
 

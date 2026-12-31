@@ -68,11 +68,15 @@ Core entry points across all 7 platform layers:
    :caption: Diátaxis Guides & ADRs
 
    how-to/enterprise-sso-rls
+   how-to/banking-pr-governance
+   how-to/everydaybench-measurement-science
    reference/cli/commands
    explanation/architecture-and-open-core
    adr/ADR-0007-unified-asyncpg-and-force-rls
    adr/ADR-0008-zero-trust-bff-aead-and-least-agency
    adr/ADR-0009-open-core-protocol-seams
+   adr/ADR-0010-asymmetric-pr-governance-and-four-role-sod
+   adr/ADR-0011-three-route-open-outcome-eval-and-blind-calibration
 
 .. toctree::
    :maxdepth: 2

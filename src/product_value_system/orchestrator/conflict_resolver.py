@@ -206,6 +206,50 @@ class ConflictResolver:
         first = values[0]
         return all(v == first for v in values[1:])
 
+    @staticmethod
+    def _merge_unique_lists(present_vals: list[list[Any]]) -> list[Any]:
+        combined: list[Any] = []
+        for lst in present_vals:
+            for item in lst:
+                if item not in combined:
+                    combined.append(item)
+        return combined
+
+    @staticmethod
+    def _resolve_scalar_conflict(key: str, present: dict[str, Any]) -> Any:
+        present_vals = list(present.values())
+        if key in {"verdict", "gate_decision", "decision"} and all(
+            isinstance(v, str) and v.lower() in _VERDICT_SEVERITY for v in present_vals
+        ):
+            return max(present_vals, key=lambda v: _VERDICT_SEVERITY[str(v).lower()])
+        return present[next(iter(present))]
+
+    def _merge_key(
+        self, otype: str, key: str, present: dict[str, Any]
+    ) -> tuple[Any, list[ConflictRecord]]:
+        present_vals = list(present.values())
+        if len(present_vals) == 1 or self._all_equal(present_vals):
+            return present_vals[0], []
+        if all(isinstance(v, list) for v in present_vals):
+            return self._merge_unique_lists(present_vals), []
+        if all(isinstance(v, dict) for v in present_vals):
+            sub_merged, sub_conflicts = self._merge_group(otype, list(present.keys()), present)
+            for rec in sub_conflicts:
+                rec.key = f"{key}.{rec.key}" if rec.key != "$root" else key
+            return sub_merged, sub_conflicts
+
+        resolved = self._resolve_scalar_conflict(key, present)
+        return resolved, [
+            ConflictRecord(
+                output_type=otype,
+                key=key,
+                agents=list(present.keys()),
+                values=present,
+                strategy=ConflictStrategy.MERGE.value,
+                resolved_value=resolved,
+            )
+        ]
+
     def _merge_group(
         self,
         otype: str,
@@ -232,59 +276,9 @@ class ConflictResolver:
         all_keys: list[str] = sorted({k for v in values for k in v.keys()})
         merged: dict[str, Any] = {}
         recs = []
-
         for key in all_keys:
-            present = {
-                agent: agent_outputs[agent][key]
-                for agent in ranked_agents
-                if key in agent_outputs[agent]
-            }
-            present_vals = list(present.values())
-
-            if len(present_vals) == 1:
-                merged[key] = present_vals[0]
-            elif all(isinstance(v, list) for v in present_vals):
-                combined: list[Any] = []
-                for lst in present_vals:
-                    for item in lst:
-                        if item not in combined:
-                            combined.append(item)
-                merged[key] = combined
-            elif all(isinstance(v, dict) for v in present_vals):
-                sub_merged, sub_conflicts = self._merge_group(
-                    otype,
-                    list(present.keys()),
-                    present,
-                )
-                merged[key] = sub_merged
-                for c in sub_conflicts:
-                    c.key = f"{key}.{c.key}" if c.key != "$root" else key
-                    recs.append(c)
-            elif self._all_equal(present_vals):
-                merged[key] = present_vals[0]
-            else:
-                # Resolve scalar conflict: conservative severity for verdict/status, else priority
-                if key in {"verdict", "gate_decision", "decision"} and all(
-                    isinstance(v, str) and v.lower() in _VERDICT_SEVERITY for v in present_vals
-                ):
-                    resolved_scalar = max(
-                        present_vals,
-                        key=lambda v: _VERDICT_SEVERITY[str(v).lower()],
-                    )
-                else:
-                    top_agent = list(present.keys())[0]
-                    resolved_scalar = present[top_agent]
-
-                merged[key] = resolved_scalar
-                recs.append(
-                    ConflictRecord(
-                        output_type=otype,
-                        key=key,
-                        agents=list(present.keys()),
-                        values=present,
-                        strategy=ConflictStrategy.MERGE.value,
-                        resolved_value=resolved_scalar,
-                    )
-                )
-
+            present = {a: agent_outputs[a][key] for a in ranked_agents if key in agent_outputs[a]}
+            val, key_recs = self._merge_key(otype, key, present)
+            merged[key] = val
+            recs.extend(key_recs)
         return merged, recs

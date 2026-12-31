@@ -123,6 +123,52 @@ class DynamicStageManager:
                 return [s for s in self._stages if wanted.issubset(s.tags)]
             return [s for s in self._stages if not wanted.isdisjoint(s.tags)]
 
+    def _resolve_insert_anchors_unlocked(
+        self, stage_name: str, after: str | None, before: str | None
+    ) -> tuple[int | None, int | None]:
+        if self._find_index_unlocked(stage_name) >= 0:
+            raise ValueError(f"Stage '{stage_name}' already exists in workflow")
+        if after == stage_name or before == stage_name:
+            raise WorkflowCycleError(
+                f"Cannot add self-referential dependency cycle on stage '{stage_name}'",
+                cycle=[stage_name, stage_name],
+                graph_state=self._graph_snapshot_unlocked(),
+            )
+        after_idx = self._find_index_unlocked(after) if after is not None else None
+        if after is not None and (after_idx is None or after_idx < 0):
+            raise KeyError(f"Reference stage after='{after}' not found in workflow")
+        before_idx = self._find_index_unlocked(before) if before is not None else None
+        if before is not None and (before_idx is None or before_idx < 0):
+            raise KeyError(f"Reference stage before='{before}' not found in workflow")
+        return after_idx, before_idx
+
+    def _validate_or_rollback_insert_unlocked(
+        self,
+        stage: Stage,
+        insert_pos: int,
+        prev_stage_deps: list[str],
+        target_before: Stage | None,
+        prev_before_deps: list[str] | None,
+    ) -> None:
+        report = self.validate_workflow()
+        if report.is_valid:
+            return
+        self._stages.pop(insert_pos)
+        stage.depends_on = prev_stage_deps
+        if target_before is not None and prev_before_deps is not None:
+            target_before.depends_on = prev_before_deps
+        logger.error(
+            "workflow.dynamic.add_rejected stage=%s error=%s graph=%s",
+            stage.name,
+            report.error_message,
+            report.graph_state,
+        )
+        raise WorkflowCycleError(
+            f"Adding stage '{stage.name}' rejected: {report.error_message}",
+            cycle=report.cycle,
+            graph_state=report.graph_state,
+        )
+
     def add_stage(
         self,
         stage: Stage,
@@ -133,34 +179,7 @@ class DynamicStageManager:
     ) -> None:
         """Insert ``stage`` dynamically with optional ``after`` / ``before`` ordering edges."""
         with self._lock:
-            if self._find_index_unlocked(stage.name) >= 0:
-                raise ValueError(f"Stage '{stage.name}' already exists in workflow")
-            if after is not None and after == stage.name:
-                raise WorkflowCycleError(
-                    f"Cannot add self-referential dependency cycle on stage '{stage.name}'",
-                    cycle=[stage.name, stage.name],
-                    graph_state=self._graph_snapshot_unlocked(),
-                )
-            if before is not None and before == stage.name:
-                raise WorkflowCycleError(
-                    f"Cannot add self-referential dependency cycle on stage '{stage.name}'",
-                    cycle=[stage.name, stage.name],
-                    graph_state=self._graph_snapshot_unlocked(),
-                )
-
-            after_idx: int | None = None
-            before_idx: int | None = None
-            if after is not None:
-                idx = self._find_index_unlocked(after)
-                if idx < 0:
-                    raise KeyError(f"Reference stage after='{after}' not found in workflow")
-                after_idx = idx
-            if before is not None:
-                idx = self._find_index_unlocked(before)
-                if idx < 0:
-                    raise KeyError(f"Reference stage before='{before}' not found in workflow")
-                before_idx = idx
-
+            after_idx, before_idx = self._resolve_insert_anchors_unlocked(stage.name, after, before)
             prev_stage_deps = list(stage.depends_on)
             target_before = self._stages[before_idx] if before_idx is not None else None
             prev_before_deps = list(target_before.depends_on) if target_before is not None else None
@@ -170,34 +189,17 @@ class DynamicStageManager:
             if target_before is not None and stage.name not in target_before.depends_on:
                 target_before.depends_on.append(stage.name)
 
-            if after_idx is not None:
-                insert_pos = after_idx + 1
-            elif before_idx is not None:
-                insert_pos = before_idx
-            else:
-                insert_pos = len(self._stages)
+            insert_pos = (
+                after_idx + 1
+                if after_idx is not None
+                else (before_idx if before_idx is not None else len(self._stages))
+            )
             self._stages.insert(insert_pos, stage)
 
             if validate:
-                report = self.validate_workflow()
-                if not report.is_valid:
-                    # EH-4.1: roll back addition so graph state stays intact.
-                    self._stages.pop(insert_pos)
-                    stage.depends_on = prev_stage_deps
-                    if target_before is not None and prev_before_deps is not None:
-                        target_before.depends_on = prev_before_deps
-                    logger.error(
-                        "workflow.dynamic.add_rejected stage=%s error=%s graph=%s",
-                        stage.name,
-                        report.error_message,
-                        report.graph_state,
-                    )
-                    raise WorkflowCycleError(
-                        f"Adding stage '{stage.name}' rejected: {report.error_message}",
-                        cycle=report.cycle,
-                        graph_state=report.graph_state,
-                    )
-
+                self._validate_or_rollback_insert_unlocked(
+                    stage, insert_pos, prev_stage_deps, target_before, prev_before_deps
+                )
             logger.info(
                 "workflow.dynamic.stage_added stage=%s after=%s before=%s deps=%s",
                 stage.name,

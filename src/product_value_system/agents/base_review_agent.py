@@ -15,14 +15,14 @@ from typing import Any
 
 from product_value_system.agents.base_agent import BaseAgent
 from product_value_system.contracts.validation import SchemaValidator
-from product_value_system.harness.context import ExecutionContext
-from product_value_system.harness.harness import Harness
-from product_value_system.observability.tracing import traced
-from product_value_system.review.models import (
+from product_value_system.core.review_models import (
     FindingCategory,
     FindingSeverity,
     ReviewFinding,
 )
+from product_value_system.harness.context import ExecutionContext
+from product_value_system.harness.harness import Harness
+from product_value_system.observability.tracing import traced
 
 
 class BaseReviewAgent(BaseAgent):

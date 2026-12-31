@@ -261,18 +261,9 @@ class PatternOrchestrator:
                 timeout=timeout_seconds,
             )
 
-    async def execute(
-        self,
-        task: str,
-        pattern: str = "auto",
-        context: dict[str, Any] | None = None,
-    ) -> PatternResult:
-        """Execute ``task`` using either automatic pattern selection or an explicit pattern."""
-        exec_ctx = dict(context or {})
-        requested = pattern.strip().lower()
-        started_at = datetime.now(UTC)
-        started_mono = time.perf_counter()
-
+    async def _resolve_target_pattern(
+        self, task: str, requested: str, exec_ctx: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]]:
         recommendation: PatternRecommendation | None = None
         selection_latency_ms = 0.0
         auto_selected = requested == "auto"
@@ -310,7 +301,7 @@ class PatternOrchestrator:
             if resolved not in self.patterns:
                 available = ", ".join(self.list_patterns(include_disabled=True))
                 raise ValueError(
-                    f"Unknown reasoning pattern {pattern!r}. Registered patterns: {available}."
+                    f"Unknown reasoning pattern {requested!r}. Registered patterns: {available}."
                 )
             if not self.enabled_patterns.get(resolved, True):
                 raise ValueError(f"Reasoning pattern {resolved!r} is disabled in configuration.")
@@ -331,7 +322,84 @@ class PatternOrchestrator:
             "selection_latency_ms": round(selection_latency_ms, 3),
             "fallback_used": False,
         }
+        return resolved, routing_meta
 
+    async def _run_fallback_pattern(
+        self,
+        *,
+        task: str,
+        resolved: str,
+        primary_error: str,
+        exec_ctx: dict[str, Any],
+        timeout_override: Any,
+        routing_meta: dict[str, Any],
+        started_at: datetime,
+        started_mono: float,
+    ) -> PatternResult:
+        can_fallback = (
+            self.enable_fallback
+            and resolved != self.fallback_pattern
+            and self.fallback_pattern in self.patterns
+            and self.enabled_patterns.get(self.fallback_pattern, True)
+        )
+        if not can_fallback:
+            return _error_result(
+                task=task,
+                pattern_name=resolved,
+                error_message=primary_error,
+                started_at=started_at,
+                elapsed_ms=(time.perf_counter() - started_mono) * 1000.0,
+                metadata=routing_meta,
+            )
+
+        fallback_impl = self.patterns[self.fallback_pattern]
+        fb_timeout = (
+            float(timeout_override)
+            if timeout_override is not None
+            else min(self.default_timeout_seconds, fallback_impl.config.timeout_seconds)
+        )
+        fallback_meta = {
+            **routing_meta,
+            "fallback_used": True,
+            "fallback_pattern": self.fallback_pattern,
+            "primary_pattern": resolved,
+            "primary_error": primary_error,
+        }
+        try:
+            fb_result = await self._run_with_timeout(
+                self.fallback_pattern, fallback_impl, task, exec_ctx, fb_timeout
+            )
+            fb_result.metadata.update(fallback_meta)
+            fb_result.trajectory.metadata["fallback_used"] = True
+            fb_result.trajectory.metadata["primary_error"] = primary_error
+            return fb_result
+        except Exception as fb_exc:
+            combined_err = (
+                f"{primary_error}; fallback '{self.fallback_pattern}' also failed "
+                f"({type(fb_exc).__name__}: {fb_exc})"
+            )
+            return _error_result(
+                task=task,
+                pattern_name=self.fallback_pattern,
+                error_message=combined_err,
+                started_at=started_at,
+                elapsed_ms=(time.perf_counter() - started_mono) * 1000.0,
+                metadata=fallback_meta,
+            )
+
+    async def execute(
+        self,
+        task: str,
+        pattern: str = "auto",
+        context: dict[str, Any] | None = None,
+    ) -> PatternResult:
+        """Execute ``task`` using either automatic pattern selection or an explicit pattern."""
+        exec_ctx = dict(context or {})
+        requested = pattern.strip().lower()
+        started_at = datetime.now(UTC)
+        started_mono = time.perf_counter()
+
+        resolved, routing_meta = await self._resolve_target_pattern(task, requested, exec_ctx)
         primary_impl = self.patterns[resolved]
         timeout_override = exec_ctx.get("timeout_seconds")
         timeout_seconds = (
@@ -342,11 +410,7 @@ class PatternOrchestrator:
 
         try:
             result = await self._run_with_timeout(
-                resolved,
-                primary_impl,
-                task,
-                exec_ctx,
-                timeout_seconds,
+                resolved, primary_impl, task, exec_ctx, timeout_seconds
             )
             result.metadata.update(routing_meta)
             result.trajectory.metadata.setdefault("selected_pattern", resolved)
@@ -360,63 +424,16 @@ class PatternOrchestrator:
                 else f"Pattern '{resolved}' raised {err_kind}: {exc}"
             )
             logger.warning("pattern_orchestrator.execution_failed %s", primary_error)
-
-            can_fallback = (
-                self.enable_fallback
-                and resolved != self.fallback_pattern
-                and self.fallback_pattern in self.patterns
-                and self.enabled_patterns.get(self.fallback_pattern, True)
+            return await self._run_fallback_pattern(
+                task=task,
+                resolved=resolved,
+                primary_error=primary_error,
+                exec_ctx=exec_ctx,
+                timeout_override=timeout_override,
+                routing_meta=routing_meta,
+                started_at=started_at,
+                started_mono=started_mono,
             )
-            if not can_fallback:
-                elapsed_ms = (time.perf_counter() - started_mono) * 1000.0
-                return _error_result(
-                    task=task,
-                    pattern_name=resolved,
-                    error_message=primary_error,
-                    started_at=started_at,
-                    elapsed_ms=elapsed_ms,
-                    metadata=routing_meta,
-                )
-
-            fallback_impl = self.patterns[self.fallback_pattern]
-            fb_timeout = (
-                float(timeout_override)
-                if timeout_override is not None
-                else min(self.default_timeout_seconds, fallback_impl.config.timeout_seconds)
-            )
-            fallback_meta = {
-                **routing_meta,
-                "fallback_used": True,
-                "fallback_pattern": self.fallback_pattern,
-                "primary_pattern": resolved,
-                "primary_error": primary_error,
-            }
-            try:
-                fb_result = await self._run_with_timeout(
-                    self.fallback_pattern,
-                    fallback_impl,
-                    task,
-                    exec_ctx,
-                    fb_timeout,
-                )
-                fb_result.metadata.update(fallback_meta)
-                fb_result.trajectory.metadata["fallback_used"] = True
-                fb_result.trajectory.metadata["primary_error"] = primary_error
-                return fb_result
-            except Exception as fb_exc:
-                elapsed_ms = (time.perf_counter() - started_mono) * 1000.0
-                combined_err = (
-                    f"{primary_error}; fallback '{self.fallback_pattern}' also failed "
-                    f"({type(fb_exc).__name__}: {fb_exc})"
-                )
-                return _error_result(
-                    task=task,
-                    pattern_name=self.fallback_pattern,
-                    error_message=combined_err,
-                    started_at=started_at,
-                    elapsed_ms=elapsed_ms,
-                    metadata=fallback_meta,
-                )
 
 
 __all__ = ["PatternOrchestrator"]

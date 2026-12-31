@@ -7,7 +7,7 @@ from typing import Any
 
 from product_value_system.agents.base_review_agent import BaseReviewAgent
 from product_value_system.contracts.validation import SchemaValidator
-from product_value_system.review.models import FindingCategory
+from product_value_system.core.review_models import FindingCategory
 
 
 class SecurityReviewAgent(BaseReviewAgent):

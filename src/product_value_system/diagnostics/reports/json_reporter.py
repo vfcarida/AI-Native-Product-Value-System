@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any, TextIO
 
@@ -13,6 +14,15 @@ from product_value_system.diagnostics.health_checks.base import (
 )
 from product_value_system.diagnostics.rca_engine import RootCause
 from product_value_system.diagnostics.remediation import RemediationPlan
+
+
+def _resolve_overall_outcome(failed: int, warnings: int) -> tuple[str, int]:
+    """Map aggregate failed and warning counts to status string and exit code."""
+    if failed > 0:
+        return "failed", 1
+    if warnings > 0:
+        return "warning", 2
+    return "passed", 0
 
 
 class JSONReporter:
@@ -33,14 +43,13 @@ class JSONReporter:
         version: str = "unknown",
     ) -> dict[str, Any]:
         """Build a structured JSON-serializable diagnostic report dictionary."""
-        passed = sum(1 for r in results if r.status is HealthCheckStatus.PASSED)
-        failed = sum(1 for r in results if r.status is HealthCheckStatus.FAILED)
-        warnings = sum(1 for r in results if r.status is HealthCheckStatus.WARNING)
-        skipped = sum(1 for r in results if r.status is HealthCheckStatus.SKIPPED)
+        counts = Counter(r.status for r in results)
+        passed = counts[HealthCheckStatus.PASSED]
+        failed = counts[HealthCheckStatus.FAILED]
+        warnings = counts[HealthCheckStatus.WARNING]
+        skipped = counts[HealthCheckStatus.SKIPPED]
         total_ms = round(sum(r.duration_ms for r in results), 2)
-
-        overall_status = "failed" if failed > 0 else "warning" if warnings > 0 else "passed"
-        exit_code = 1 if failed > 0 else (2 if warnings > 0 else 0)
+        overall_status, exit_code = _resolve_overall_outcome(failed, warnings)
 
         return {
             "schema_version": self.SCHEMA_VERSION,
@@ -57,8 +66,8 @@ class JSONReporter:
                 "total_duration_ms": total_ms,
             },
             "results": [r.to_dict() for r in results],
-            "root_causes": [rc.to_dict() for rc in (root_causes or [])],
-            "remediations": [plan.to_dict() for plan in (remediations or [])],
+            "root_causes": [rc.to_dict() for rc in (root_causes or ())],
+            "remediations": [plan.to_dict() for plan in (remediations or ())],
         }
 
     def format_report(

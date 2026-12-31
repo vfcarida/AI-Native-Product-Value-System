@@ -65,6 +65,92 @@ def compare_traces_with_spec(
     return trace_scanner.compare_traces_with_spec(resolved_traces, resolved_specs)
 
 
+def _diff_functions(
+    code_functions: list[FunctionSignature],
+    spec_functions: list[SpecFunction],
+    comparator: DriftComparator,
+) -> list[DriftFinding]:
+    code_by_name: dict[str, list[FunctionSignature]] = {}
+    for sig in code_functions:
+        code_by_name.setdefault(sig.name, []).append(sig)
+        if sig.class_name:
+            code_by_name.setdefault(sig.qualified_name, []).append(sig)
+
+    findings: list[DriftFinding] = []
+    for spec_func in spec_functions:
+        candidates = code_by_name.get(spec_func.name, [])
+        if not candidates:
+            findings.append(
+                DriftFinding(
+                    severity=DriftSeverity.CRITICAL,
+                    category="signature",
+                    description=(
+                        f"Function `{spec_func.name}()` is documented in specification "
+                        "but missing from scanned code"
+                    ),
+                    code_location=f"missing::{spec_func.name}",
+                    spec_location=f"{spec_func.source_file}:L{spec_func.line_number}",
+                    suggestion=(
+                        f"Remove `{spec_func.name}()` from `{spec_func.source_file}` "
+                        f"line {spec_func.line_number} or restore implementation"
+                    ),
+                    details={"function": spec_func.name},
+                )
+            )
+            continue
+        best = min(
+            (comparator.compare_functions(candidate, spec_func) for candidate in candidates),
+            key=len,
+        )
+        findings.extend(best)
+    return findings
+
+
+def _diff_endpoints(
+    code_endpoints: list[APIEndpoint],
+    spec_endpoints: list[SpecEndpoint],
+    comparator: DriftComparator,
+) -> list[DriftFinding]:
+    code_ep_map = {(ep.method.upper(), ep.path): ep for ep in code_endpoints}
+    findings: list[DriftFinding] = []
+    for spec_ep in spec_endpoints:
+        code_ep = code_ep_map.get((spec_ep.method.upper(), spec_ep.path))
+        if code_ep is None:
+            findings.append(
+                DriftFinding(
+                    severity=DriftSeverity.MAJOR,
+                    category="endpoint",
+                    description=(
+                        f"Endpoint {spec_ep.method} {spec_ep.path} documented in OpenAPI "
+                        "specification was removed from code"
+                    ),
+                    code_location=f"missing::{spec_ep.method} {spec_ep.path}",
+                    spec_location=spec_ep.source_file,
+                    suggestion=(
+                        f"Remove {spec_ep.method} {spec_ep.path} from `{spec_ep.source_file}` "
+                        "or restore route handler"
+                    ),
+                    details={"method": spec_ep.method, "path": spec_ep.path},
+                )
+            )
+            continue
+        findings.extend(comparator.compare_endpoints(code_ep, spec_ep))
+    return findings
+
+
+def _diff_behavioral_traces(
+    trace_paths: list[str | Path] | None,
+    behavioral_specs: list[BehavioralSpec],
+) -> list[DriftFinding]:
+    trace_scanner = TraceScanner()
+    all_spans: list[dict[str, Any]] = []
+    for tp in trace_paths or []:
+        all_spans.extend(trace_scanner.load_spans(tp))
+    if not (all_spans and behavioral_specs):
+        return []
+    return trace_scanner.compare_traces_with_spec(all_spans, behavioral_specs)
+
+
 @traced("drift.detect")
 def scan_drift(
     code_paths: list[str | Path],
@@ -103,86 +189,14 @@ def scan_drift(
         spec_endpoints.extend(s_eps)
         behavioral_specs.extend(s_behav)
 
-    findings: list[DriftFinding] = []
-
-    # Index code functions by name (support multiple modules cleanly)
-    code_by_name: dict[str, list[FunctionSignature]] = {}
-    for sig in code_functions:
-        code_by_name.setdefault(sig.name, []).append(sig)
-        if sig.class_name:
-            code_by_name.setdefault(sig.qualified_name, []).append(sig)
-
-    for spec_func in spec_functions:
-        candidates = code_by_name.get(spec_func.name, [])
-        if not candidates:
-            findings.append(
-                DriftFinding(
-                    severity=DriftSeverity.CRITICAL,
-                    category="signature",
-                    description=(
-                        f"Function `{spec_func.name}()` is documented in specification "
-                        "but missing from scanned code"
-                    ),
-                    code_location=f"missing::{spec_func.name}",
-                    spec_location=f"{spec_func.source_file}:L{spec_func.line_number}",
-                    suggestion=(
-                        f"Remove `{spec_func.name}()` from `{spec_func.source_file}` "
-                        f"line {spec_func.line_number} or restore implementation"
-                    ),
-                    details={"function": spec_func.name},
-                )
-            )
-            continue
-        # Compare against the closest matching signature (minimum findings avoids false positives
-        # when multiple unrelated modules define the same generic helper name)
-        best_findings = min(
-            (comparator.compare_functions(candidate, spec_func) for candidate in candidates),
-            key=len,
-        )
-        findings.extend(best_findings)
-
-    # Index code endpoints by (METHOD, path)
-    code_ep_map: dict[tuple[str, str], APIEndpoint] = {
-        (ep.method.upper(), ep.path): ep for ep in code_endpoints
-    }
-    for spec_ep in spec_endpoints:
-        key = (spec_ep.method.upper(), spec_ep.path)
-        code_ep = code_ep_map.get(key)
-        if code_ep is None:
-            findings.append(
-                DriftFinding(
-                    severity=DriftSeverity.MAJOR,
-                    category="endpoint",
-                    description=(
-                        f"Endpoint {spec_ep.method} {spec_ep.path} documented in OpenAPI "
-                        "specification was removed from code"
-                    ),
-                    code_location=f"missing::{spec_ep.method} {spec_ep.path}",
-                    spec_location=spec_ep.source_file,
-                    suggestion=(
-                        f"Remove {spec_ep.method} {spec_ep.path} from `{spec_ep.source_file}` "
-                        "or restore route handler"
-                    ),
-                    details={"method": spec_ep.method, "path": spec_ep.path},
-                )
-            )
-            continue
-        findings.extend(comparator.compare_endpoints(code_ep, spec_ep))
-
-    # Optional behavioral trace comparison (OpenTelemetry spans vs SLA specs)
+    findings = _diff_functions(code_functions, spec_functions, comparator)
+    findings.extend(_diff_endpoints(code_endpoints, spec_endpoints, comparator))
     if include_behavior or trace_paths:
-        trace_scanner = TraceScanner()
-        all_spans: list[dict[str, Any]] = []
-        for tp in trace_paths or []:
-            all_spans.extend(trace_scanner.load_spans(tp))
-        if all_spans and behavioral_specs:
-            findings.extend(trace_scanner.compare_traces_with_spec(all_spans, behavioral_specs))
+        findings.extend(_diff_behavioral_traces(trace_paths, behavioral_specs))
 
-    # Brownfield baseline filtering (ignore pre-existing accepted drift)
     if baseline_path is not None:
         findings = DriftReporter().filter_baseline(findings, baseline_path)
 
-    # Alert when drift count exceeds configured threshold
     if alert_threshold is not None and len(findings) >= alert_threshold and alert_callback:
         alert_callback(
             f"Drift alert: detected {len(findings)} divergence findings "

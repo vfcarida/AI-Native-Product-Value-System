@@ -33,6 +33,8 @@ Each ADR follows a consistent structure:
 | [ADR-0007](ADR-0007-unified-asyncpg-and-force-rls.md) | accepted | 2026-12-23 | Unified `asyncpg` Pooling, 51-Table Fail-Closed `FORCE ROW LEVEL SECURITY`, and Redis Multi-Pod Coordination |
 | [ADR-0008](ADR-0008-zero-trust-bff-aead-and-least-agency.md) | accepted | 2026-12-23 | Zero-Token BFF AES-256-GCM AEAD Sessions, DNS-Resolved SSRF Protection, and Least-Agency Runtime Taint Guard |
 | [ADR-0009](ADR-0009-open-core-protocol-seams.md) | accepted | 2026-12-23 | Open-Core Protocol Seams (`core/ports.py`) and Evolutionary Import-Boundary Fitness Gate |
+| [ADR-0010](ADR-0010-asymmetric-pr-governance-and-four-role-sod.md) | accepted | 2026-12-31 | Banking-Scale Asymmetric PR Governance, 4-Role Separation of Duties, and Runtime Containment Shields |
+| [ADR-0011](ADR-0011-three-route-open-outcome-eval-and-blind-calibration.md) | accepted | 2026-12-31 | Three-Route Open-Outcome Evaluation, Anti-Overclaim Grounding, and Server-Side Blind Calibration |
 <!-- ADR-INDEX-END -->
 
 ## Historical Architecture Decisions

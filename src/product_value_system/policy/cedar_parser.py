@@ -469,6 +469,41 @@ def _extract_atomic_conditions(
     return results
 
 
+def _parse_policy_clauses(
+    cleaned: str, start_pos: int
+) -> tuple[int, list[str], list[str], list[ParsedCondition]]:
+    """Scan ``when { ... }`` and ``unless { ... }`` blocks up to the terminating ``;``."""
+    pos = start_pos
+    when_blocks: list[str] = []
+    unless_blocks: list[str] = []
+    conditions: list[ParsedCondition] = []
+    while pos < len(cleaned):
+        ws_match = re.match(r"\s*", cleaned[pos:])
+        if ws_match:
+            pos += ws_match.end()
+        if pos >= len(cleaned):
+            break
+        if cleaned[pos] == ";":
+            return pos + 1, when_blocks, unless_blocks, conditions
+        clause_match = re.match(r"\b(when|unless)\s*\{", cleaned[pos:])
+        if clause_match is None:
+            raise ValueError(
+                f"Expected 'when', 'unless', or ';' near: {cleaned[pos : pos + 40]!r}"
+            )
+        clause_kind: Literal["when", "unless"] = (
+            "when" if clause_match.group(1) == "when" else "unless"
+        )
+        brace_open = pos + clause_match.end() - 1
+        brace_close = _find_matching_brace(cleaned, brace_open)
+        body = cleaned[brace_open + 1 : brace_close]
+        conditions.extend(_extract_atomic_conditions(body, brace_open + 1, cleaned, clause_kind))
+        norm_body = _normalize_expr(body)
+        if norm_body:
+            (when_blocks if clause_kind == "when" else unless_blocks).append(f"({norm_body})")
+        pos = brace_close + 1
+    raise ValueError("Unterminated Cedar policy statement (missing ';')")
+
+
 def parse_cedar_policies(
     policy_text: str,
     *,
@@ -492,60 +527,19 @@ def parse_cedar_policies(
         if prefix:
             raise ValueError(f"Unexpected Cedar token before policy header: {prefix[:60]!r}")
 
-        explicit_id = match.group(1)
-        effect_raw = match.group(2)
-        effect: Literal["permit", "forbid"] = "permit" if effect_raw == "permit" else "forbid"
+        effect: Literal["permit", "forbid"] = "permit" if match.group(2) == "permit" else "forbid"
         head_parts = _split_top_level(match.group(3), ",")
-        p_raw = head_parts[0] if len(head_parts) > 0 else "principal"
-        a_raw = head_parts[1] if len(head_parts) > 1 else "action"
-        r_raw = head_parts[2] if len(head_parts) > 2 else "resource"
-
-        pos = match.end()
-        when_blocks: list[str] = []
-        unless_blocks: list[str] = []
-        conditions: list[ParsedCondition] = []
-        terminated = False
-
-        while pos < len(cleaned):
-            ws_match = re.match(r"\s*", cleaned[pos:])
-            if ws_match:
-                pos += ws_match.end()
-            if pos >= len(cleaned):
-                break
-            if cleaned[pos] == ";":
-                pos += 1
-                terminated = True
-                break
-            clause_match = re.match(r"\b(when|unless)\s*\{", cleaned[pos:])
-            if clause_match is None:
-                raise ValueError(
-                    f"Expected 'when', 'unless', or ';' near: {cleaned[pos : pos + 40]!r}"
-                )
-            kind_raw = clause_match.group(1)
-            clause_kind: Literal["when", "unless"] = "when" if kind_raw == "when" else "unless"
-            brace_open = pos + clause_match.end() - 1
-            brace_close = _find_matching_brace(cleaned, brace_open)
-            body = cleaned[brace_open + 1 : brace_close]
-            conditions.extend(
-                _extract_atomic_conditions(body, brace_open + 1, cleaned, clause_kind)
-            )
-            norm_body = _normalize_expr(body)
-            if norm_body:
-                if clause_kind == "when":
-                    when_blocks.append(f"({norm_body})")
-                else:
-                    unless_blocks.append(f"({norm_body})")
-            pos = brace_close + 1
-
-        if not terminated:
-            raise ValueError("Unterminated Cedar policy statement (missing ';')")
-
+        p_raw, a_raw, r_raw = (
+            head_parts[0] if len(head_parts) > 0 else "principal",
+            head_parts[1] if len(head_parts) > 1 else "action",
+            head_parts[2] if len(head_parts) > 2 else "resource",
+        )
+        pos, when_blocks, unless_blocks, conditions = _parse_policy_clauses(cleaned, match.end())
         start_line = cleaned.count("\n", 0, match.start()) + 1
         end_line = cleaned.count("\n", 0, max(match.start(), pos - 1)) + 1
-        policy_id = explicit_id or f"{source_name}_policy_{index}"
         policies.append(
             ParsedPolicy(
-                policy_id=policy_id,
+                policy_id=match.group(1) or f"{source_name}_policy_{index}",
                 effect=effect,
                 principal_clause=_normalize_expr(p_raw),
                 action_clause=_normalize_expr(a_raw),
@@ -713,40 +707,42 @@ class _ExprEvaluator:
             self._callback(self._policy_id, expr_text, outcome)
         return outcome
 
-    def _apply_op(self, op: str, left: Any, right: Any) -> bool:
-        if op == "==":
-            if isinstance(left, bool) != isinstance(right, bool):
+    @staticmethod
+    def _is_finite_number(value: Any) -> bool:
+        """Return True when ``value`` is a non-boolean finite int or float."""
+        return (
+            not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and math.isfinite(value)
+        )
+
+    @staticmethod
+    def _apply_membership(left: Any, right: Any) -> bool:
+        """Evaluate Cedar ``in`` membership or fallback equality safely."""
+        if isinstance(right, (list, tuple, set, frozenset, str)):
+            try:
+                return left in right
+            except TypeError:
                 return False
-            return bool(left == right)
-        if op == "!=":
-            if isinstance(left, bool) != isinstance(right, bool):
-                return True
-            return bool(left != right)
+        return bool(left == right)
+
+    def _apply_op(self, op: str, left: Any, right: Any) -> bool:
+        if op in {"==", "!="}:
+            bool_mismatch = isinstance(left, bool) != isinstance(right, bool)
+            if bool_mismatch:
+                return op == "!="
+            return bool(left == right) if op == "==" else bool(left != right)
         if op == "in":
-            if isinstance(right, (list, tuple, set, frozenset, str)):
-                try:
-                    return left in right
-                except TypeError:
-                    return False
-            return bool(left == right)
-        if (
-            left is None
-            or right is None
-            or isinstance(left, bool)
-            or isinstance(right, bool)
-            or not isinstance(left, (int, float))
-            or not isinstance(right, (int, float))
-        ):
+            return self._apply_membership(left, right)
+        if not (self._is_finite_number(left) and self._is_finite_number(right)):
             return False
-        if not (math.isfinite(left) and math.isfinite(right)):
-            return False
-        if op == "<":
-            return bool(left < right)
-        if op == "<=":
-            return bool(left <= right)
-        if op == ">":
-            return bool(left > right)
-        return bool(left >= right)
+        comparators = {
+            "<": left < right,
+            "<=": left <= right,
+            ">": left > right,
+            ">=": left >= right,
+        }
+        return bool(comparators.get(op, left >= right))
 
     def _parse_atom(self) -> Any:
         tok = self._consume()

@@ -49,7 +49,7 @@ from product_value_system.security.input_validator import (
 )
 
 if TYPE_CHECKING:
-    from product_value_system.evaluation.trajectory_capture import TrajectoryCapture
+    from product_value_system.harness.trajectory_capture import TrajectoryCapture
     from product_value_system.routing.advanced_router import AdvancedRouter
     from product_value_system.routing.fallback_handler import AdapterFactory
     from product_value_system.routing.model_router import ModelRouter, RoutingDecision
@@ -143,7 +143,7 @@ class Harness:
         if trajectory_capture is not None:
             self.trajectory_capture: TrajectoryCapture = trajectory_capture
         else:
-            from product_value_system.evaluation.trajectory_capture import TrajectoryCapture
+            from product_value_system.harness.trajectory_capture import TrajectoryCapture
 
             self.trajectory_capture = TrajectoryCapture(enabled=False)
 
@@ -643,7 +643,7 @@ class Harness:
                 policy_decision="ALLOW",
             )
 
-        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
+        from product_value_system.harness.trajectory_recorder import get_active_recorder
 
         active_recorder = get_active_recorder()
         if active_recorder is None:

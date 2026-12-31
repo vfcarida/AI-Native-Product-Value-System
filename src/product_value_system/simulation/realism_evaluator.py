@@ -203,6 +203,40 @@ class RealismEvaluator:
         score = (0.45 * unique_ratio + 0.55 * scaled_dist) * 100.0
         return max(0.0, min(100.0, score))
 
+    @staticmethod
+    def _score_turn_demographics(
+        content: str, persona: Persona
+    ) -> tuple[float, list[str]]:
+        low = content.lower()
+        score = 88.0
+        issues: list[str] = []
+        age = int(persona.demographics.get("age", 35))
+        risk = str(persona.psychographics.get("risk_tolerance", "moderate")).lower()
+        tech = str(persona.psychographics.get("tech_savviness", "intermediate")).lower()
+
+        if (age >= 50 or risk == "conservative") and any(s in low for s in _GENZ_SLANG):
+            score -= 55.0
+            issues.append(
+                f"Persona '{persona.name}' (age {age}, {risk}) "
+                f"used out-of-character slang: '{content[:70]}'"
+            )
+        age_match = _AGE_CLAIM_RE.search(content)
+        if age_match and abs(int(age_match.group(1)) - age) > 3:
+            claimed = int(age_match.group(1))
+            score -= 40.0
+            issues.append(
+                f"Persona '{persona.name}' claimed age {claimed} vs profile age {age}"
+            )
+        bonuses = (
+            (risk == "conservative", _CONSERVATIVE_MARKERS, 8.0),
+            (tech == "novice", _NOVICE_MARKERS, 6.0),
+            (tech == "expert", _EXPERT_MARKERS, 6.0),
+        )
+        for cond, markers, delta in bonuses:
+            if cond and any(m in low for m in markers):
+                score += delta
+        return max(0.0, min(100.0, score)), issues
+
     def _score_demographic_consistency(
         self,
         transcript: Sequence[Mapping[str, Any]],
@@ -217,40 +251,15 @@ class RealismEvaluator:
 
         for turn in transcript:
             content = str(turn.get("content", ""))
-            low = content.lower()
             persona = by_id.get(str(turn.get("persona_id", ""))) or by_name.get(
                 str(turn.get("speaker", ""))
             )
             if persona is None:
                 turn_scores.append(80.0)
                 continue
-
-            score = 88.0
-            age = int(persona.demographics.get("age", 35))
-            risk = str(persona.psychographics.get("risk_tolerance", "moderate")).lower()
-            tech = str(persona.psychographics.get("tech_savviness", "intermediate")).lower()
-
-            if (age >= 50 or risk == "conservative") and any(slang in low for slang in _GENZ_SLANG):
-                score -= 55.0
-                inconsistencies.append(
-                    f"Persona '{persona.name}' (age {age}, {risk}) "
-                    f"used out-of-character slang: '{content[:70]}'"
-                )
-            age_match = _AGE_CLAIM_RE.search(content)
-            if age_match:
-                claimed = int(age_match.group(1))
-                if abs(claimed - age) > 3:
-                    score -= 40.0
-                    inconsistencies.append(
-                        f"Persona '{persona.name}' claimed age {claimed} vs profile age {age}"
-                    )
-            if risk == "conservative" and any(m in low for m in _CONSERVATIVE_MARKERS):
-                score += 8.0
-            if tech == "novice" and any(m in low for m in _NOVICE_MARKERS):
-                score += 6.0
-            if tech == "expert" and any(m in low for m in _EXPERT_MARKERS):
-                score += 6.0
-            turn_scores.append(max(0.0, min(100.0, score)))
+            t_score, t_issues = self._score_turn_demographics(content, persona)
+            turn_scores.append(t_score)
+            inconsistencies.extend(t_issues)
 
         return sum(turn_scores) / len(turn_scores), inconsistencies
 
@@ -308,49 +317,52 @@ class RealismEvaluator:
         penalty = min(30.0, len(hallucinations) * 10.0)
         return max(0.0, (sum(scores) / len(scores)) - penalty), {"good": good, "poor": poor}
 
+    @staticmethod
+    def _find_stance_contradictions(
+        by_speaker: Mapping[str, list[str]],
+    ) -> tuple[int, list[str]]:
+        count = 0
+        inconsistencies: list[str] = []
+        for spk, utterances in by_speaker.items():
+            sentiments = [_classify_sentiment(u) for u in utterances]
+            if not ("positive" in sentiments and "negative" in sentiments):
+                continue
+            for idx in range(len(utterances) - 1):
+                a, b = utterances[idx].lower(), utterances[idx + 1].lower()
+                if ("love" in a and "hate" in b) or ("hate" in a and "love" in b):
+                    count += 1
+                    inconsistencies.append(
+                        f"Speaker '{spk}' contradicted earlier stance "
+                        f"across turns {idx + 1}->{idx + 2}"
+                    )
+        return count, inconsistencies
+
+    @staticmethod
+    def _score_topical_overlap(transcript: Sequence[Mapping[str, Any]]) -> float:
+        non_empty = [t for t in (_tokens(str(x.get("content", ""))) for x in transcript) if t]
+        if len(non_empty) <= 1:
+            return 85.0 if non_empty else 0.0
+        overlaps = [
+            len(non_empty[i] & non_empty[i + 1]) / len(non_empty[i] | non_empty[i + 1])
+            for i in range(len(non_empty) - 1)
+        ]
+        avg_overlap = sum(overlaps) / len(overlaps)
+        if avg_overlap > 0.85:
+            return 50.0
+        return 88.0 if avg_overlap >= 0.05 else 65.0
+
     def _score_coherence(
         self,
         transcript: Sequence[Mapping[str, Any]],
     ) -> tuple[float, list[str]]:
         if not transcript:
             return 0.0, []
-        inconsistencies: list[str] = []
         by_speaker: dict[str, list[str]] = {}
         for turn in transcript:
             spk = str(turn.get("persona_id") or turn.get("speaker") or "unknown")
             by_speaker.setdefault(spk, []).append(str(turn.get("content", "")))
-
-        contradiction_count = 0
-        for spk, utterances in by_speaker.items():
-            sentiments = [_classify_sentiment(u) for u in utterances]
-            if "positive" in sentiments and "negative" in sentiments:
-                # Flag abrupt unqualified flip within short utterances.
-                for idx in range(len(utterances) - 1):
-                    a, b = utterances[idx].lower(), utterances[idx + 1].lower()
-                    if ("love" in a and "hate" in b) or ("hate" in a and "love" in b):
-                        contradiction_count += 1
-                        inconsistencies.append(
-                            f"Speaker '{spk}' contradicted earlier stance "
-                            f"across turns {idx + 1}->{idx + 2}"
-                        )
-
-        all_toks = [_tokens(str(t.get("content", ""))) for t in transcript]
-        non_empty = [t for t in all_toks if t]
-        if len(non_empty) <= 1:
-            base = 85.0 if non_empty else 0.0
-        else:
-            overlaps: list[float] = []
-            for idx in range(len(non_empty) - 1):
-                u = len(non_empty[idx] | non_empty[idx + 1])
-                overlaps.append(len(non_empty[idx] & non_empty[idx + 1]) / u if u else 0.0)
-            avg_overlap = sum(overlaps) / len(overlaps)
-            # Natural multi-turn talks share topical keywords (0.05..0.55) without parroting.
-            if avg_overlap > 0.85:
-                base = 50.0
-            elif avg_overlap >= 0.05:
-                base = 88.0
-            else:
-                base = 65.0
+        contradiction_count, inconsistencies = self._find_stance_contradictions(by_speaker)
+        base = self._score_topical_overlap(transcript)
         score = max(0.0, min(100.0, base - contradiction_count * 25.0))
         return score, inconsistencies
 
@@ -399,6 +411,75 @@ class RealismEvaluator:
             "real_sentiment": {lbl: round(val, 4) for lbl, val in zip(labels, r_dist, strict=True)},
         }
 
+    def _extract_transcript_and_responses(
+        self, simulation_result: Any
+    ) -> tuple[list[Any], list[Persona], list[str]]:
+        transcript = list(getattr(simulation_result, "transcript", ()) or ())
+        personas = list(getattr(simulation_result, "personas", ()) or ())
+        responses = [str(t.get("content", "")) for t in transcript if t.get("content")]
+        if not responses:
+            fb = getattr(simulation_result, "structured_feedback", None) or {}
+            responses = [str(x) for x in fb.get("responses", ()) if x]
+            transcript = [{"speaker": f"p{i}", "content": r} for i, r in enumerate(responses)]
+        return transcript, personas, responses
+
+    def _compute_submetrics(
+        self,
+        transcript: Sequence[Any],
+        personas: Sequence[Persona],
+        responses: Sequence[str],
+        hallucinations: Sequence[str],
+        warnings: list[str],
+    ) -> tuple[dict[str, float], list[str], dict[str, list[str]]]:
+        metric_values: dict[str, float] = {}
+        inconsistencies: list[str] = []
+        examples: dict[str, list[str]] = {"good": [], "poor": []}
+        runners: list[tuple[str, Any]] = [
+            ("response_diversity", lambda: (self._score_diversity(list(responses)), [], None)),
+            (
+                "demographic_consistency",
+                lambda: (*self._score_demographic_consistency(transcript, personas), None),
+            ),
+            (
+                "interaction_plausibility",
+                lambda: (
+                    (res := self._score_plausibility(responses, hallucinations))[0],
+                    [],
+                    res[1],
+                ),
+            ),
+            ("conversational_coherence", lambda: (*self._score_coherence(transcript), None)),
+        ]
+        for name, fn in runners:
+            try:
+                val, inc, ex = fn()
+                metric_values[name] = val
+                inconsistencies.extend(inc)
+                if ex is not None:
+                    examples = ex
+            except Exception as exc:  # pragma: no cover - EH-4.3 graceful sub-metric isolation
+                warnings.append(f"{name} failed: {exc}")
+        return metric_values, inconsistencies, examples
+
+    def _compare_optional_baseline(
+        self,
+        responses: Sequence[str],
+        real_user_baseline: Mapping[str, Any] | Sequence[str] | None,
+        warnings: list[str],
+    ) -> dict[str, Any] | None:
+        if real_user_baseline is None:
+            warnings.append("No real user baseline supplied; baseline comparison skipped.")
+            return None
+        real_list = (
+            list(real_user_baseline.get("responses", ()))
+            if isinstance(real_user_baseline, Mapping)
+            else list(real_user_baseline)
+        )
+        if not real_list:
+            warnings.append("Baseline contained no responses; comparison skipped.")
+            return None
+        return self.compare_to_baseline(responses, [str(x) for x in real_list])
+
     async def evaluate(
         self,
         simulation_result: Any,
@@ -407,66 +488,22 @@ class RealismEvaluator:
         """Compute all realism metrics with graceful degradation on partial or missing inputs."""
         warnings: list[str] = []
         try:
-            transcript = list(getattr(simulation_result, "transcript", ()) or ())
-            personas = list(getattr(simulation_result, "personas", ()) or ())
-            responses = [str(t.get("content", "")) for t in transcript if t.get("content")]
-            if not responses:
-                fb = getattr(simulation_result, "structured_feedback", None) or {}
-                responses = [str(x) for x in fb.get("responses", ()) if x]
-                transcript = [{"speaker": f"p{i}", "content": r} for i, r in enumerate(responses)]
-
+            transcript, personas, responses = self._extract_transcript_and_responses(
+                simulation_result
+            )
             hallucinations = self._detect_hallucinations(responses)
-            metric_values: dict[str, float] = {}
-            inconsistencies: list[str] = []
-            examples: dict[str, list[str]] = {"good": [], "poor": []}
-
-            try:
-                metric_values["response_diversity"] = self._score_diversity(responses)
-            except Exception as exc:  # pragma: no cover - EH-4.3 graceful sub-metric isolation
-                warnings.append(f"response_diversity failed: {exc}")
-
-            try:
-                demo_score, demo_inc = self._score_demographic_consistency(transcript, personas)
-                metric_values["demographic_consistency"] = demo_score
-                inconsistencies.extend(demo_inc)
-            except Exception as exc:  # pragma: no cover
-                warnings.append(f"demographic_consistency failed: {exc}")
-
-            try:
-                plaus_score, examples = self._score_plausibility(responses, hallucinations)
-                metric_values["interaction_plausibility"] = plaus_score
-            except Exception as exc:  # pragma: no cover
-                warnings.append(f"interaction_plausibility failed: {exc}")
-
-            try:
-                coh_score, coh_inc = self._score_coherence(transcript)
-                metric_values["conversational_coherence"] = coh_score
-                inconsistencies.extend(coh_inc)
-            except Exception as exc:  # pragma: no cover
-                warnings.append(f"conversational_coherence failed: {exc}")
-
+            metric_values, inconsistencies, examples = self._compute_submetrics(
+                transcript, personas, responses, hallucinations, warnings
+            )
             active_weight = sum(self.weights[k] for k in metric_values)
             overall = (
                 sum(metric_values[k] * self.weights[k] for k in metric_values) / active_weight
                 if active_weight > 0
                 else 0.0
             )
-
-            baseline_comparison: dict[str, Any] | None = None
-            if real_user_baseline is None:
-                warnings.append("No real user baseline supplied; baseline comparison skipped.")
-            else:
-                real_list = (
-                    list(real_user_baseline.get("responses", ()))
-                    if isinstance(real_user_baseline, Mapping)
-                    else list(real_user_baseline)
-                )
-                if real_list:
-                    baseline_comparison = self.compare_to_baseline(
-                        responses, [str(x) for x in real_list]
-                    )
-                else:
-                    warnings.append("Baseline contained no responses; comparison skipped.")
+            baseline_comparison = self._compare_optional_baseline(
+                responses, real_user_baseline, warnings
+            )
 
             return RealismScore(
                 overall_score=round(overall, 2),

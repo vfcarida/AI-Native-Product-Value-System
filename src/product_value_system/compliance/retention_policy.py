@@ -342,6 +342,59 @@ class QuarterlyAccessReviewer:
     def __init__(self, *, inactive_days_threshold: int = 90) -> None:
         self.inactive_days_threshold = max(1, inactive_days_threshold)
 
+    @staticmethod
+    def _is_privileged(acc: AccessRecord) -> bool:
+        """Return True if an account holds a privileged role or permission."""
+        return acc.role.lower() in _PRIVILEGED_ROLES or bool(
+            set(acc.permissions) & _PRIVILEGED_PERMISSIONS
+        )
+
+    @staticmethod
+    async def _resolve_last_active(
+        acc: AccessRecord, audit_logger: AuditLogger | None
+    ) -> datetime | None:
+        """Resolve an account's latest activity timestamp across record and audit logs."""
+        effective = _ensure_utc(acc.last_active_at) if acc.last_active_at else None
+        if audit_logger is None:
+            return effective
+        recent = await audit_logger.search(user_id=acc.user_id, limit=1)
+        if recent and (effective is None or recent[0].timestamp > effective):
+            return recent[0].timestamp
+        return effective
+
+    def _evaluate_account(
+        self,
+        acc: AccessRecord,
+        *,
+        is_privileged: bool,
+        effective_last_active: datetime | None,
+        stale_cutoff: datetime,
+    ) -> list[AccessReviewFinding]:
+        """Produce access-review findings for one account."""
+        account_findings: list[AccessReviewFinding] = []
+        if is_privileged and not acc.is_service_account and not acc.mfa_enabled:
+            account_findings.append(
+                AccessReviewFinding(
+                    user_id=acc.user_id,
+                    severity="high",
+                    category="privileged_account_no_mfa",
+                    recommendation="Enforce MFA immediately or suspend privileged role.",
+                )
+            )
+        if effective_last_active is None or effective_last_active < stale_cutoff:
+            account_findings.append(
+                AccessReviewFinding(
+                    user_id=acc.user_id,
+                    severity="high" if is_privileged else "medium",
+                    category="dormant_account",
+                    recommendation=(
+                        f"No activity in >= {self.inactive_days_threshold} days; "
+                        "revoke access or require manager recertification."
+                    ),
+                )
+            )
+        return account_findings
+
     async def generate_review_report(
         self,
         accounts: Sequence[AccessRecord],
@@ -360,46 +413,15 @@ class QuarterlyAccessReviewer:
         privileged_count = 0
 
         for acc in accounts:
-            is_privileged = acc.role.lower() in _PRIVILEGED_ROLES or bool(
-                set(acc.permissions) & _PRIVILEGED_PERMISSIONS
+            is_privileged = self._is_privileged(acc)
+            privileged_count += int(is_privileged)
+            effective_last_active = await self._resolve_last_active(acc, audit_logger)
+            account_findings = self._evaluate_account(
+                acc,
+                is_privileged=is_privileged,
+                effective_last_active=effective_last_active,
+                stale_cutoff=stale_cutoff,
             )
-            if is_privileged:
-                privileged_count += 1
-
-            # Enrich last_active_at from AuditLogger when available
-            effective_last_active = _ensure_utc(acc.last_active_at) if acc.last_active_at else None
-            if audit_logger is not None:
-                recent = await audit_logger.search(user_id=acc.user_id, limit=1)
-                if recent and (
-                    effective_last_active is None or recent[0].timestamp > effective_last_active
-                ):
-                    effective_last_active = recent[0].timestamp
-
-            account_findings: list[AccessReviewFinding] = []
-
-            if is_privileged and not acc.is_service_account and not acc.mfa_enabled:
-                account_findings.append(
-                    AccessReviewFinding(
-                        user_id=acc.user_id,
-                        severity="high",
-                        category="privileged_account_no_mfa",
-                        recommendation="Enforce MFA immediately or suspend privileged role.",
-                    )
-                )
-
-            if effective_last_active is None or effective_last_active < stale_cutoff:
-                account_findings.append(
-                    AccessReviewFinding(
-                        user_id=acc.user_id,
-                        severity="high" if is_privileged else "medium",
-                        category="dormant_account",
-                        recommendation=(
-                            f"No activity in >= {self.inactive_days_threshold} days; "
-                            "revoke access or require manager recertification."
-                        ),
-                    )
-                )
-
             if account_findings:
                 findings.extend(account_findings)
             else:

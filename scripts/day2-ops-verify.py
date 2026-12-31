@@ -6,7 +6,7 @@ Deterministically audits production readiness across six pillars:
 3. k6 load / stress / spike / soak threshold readiness
 4. PostgreSQL 16 Alembic migration chain (000->016) & 30-table RLS parity
 5. Live AES-256-GCM encrypted Disaster Recovery backup/restore GameDay drill
-6. Zero Grade-E cyclomatic complexity gate (0 functions CC >= 31, max CC <= 25)
+6. Zero Grade-D/E cyclomatic complexity gate (0 functions CC > 20, max CC <= 20)
 """
 
 from __future__ import annotations
@@ -298,8 +298,8 @@ def check_encrypted_dr_gameday() -> CheckResult:
     return asyncio.run(_run_dr_gameday_async())
 
 
-def check_zero_grade_e_complexity(repo_root: Path, *, max_allowed_cc: int = 25) -> CheckResult:
-    """Confirm zero Grade-E functions (CC >= 31) and max_cc <= 25 across src/."""
+def check_zero_grade_e_complexity(repo_root: Path, *, max_allowed_cc: int = 20) -> CheckResult:
+    """Confirm zero Grade-D/E functions (CC > 20) and max_cc <= 20 across src/."""
     import radon.complexity as rc
     from radon.visitors import Function
 

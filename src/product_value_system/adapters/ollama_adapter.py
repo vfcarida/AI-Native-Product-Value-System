@@ -175,6 +175,48 @@ class OllamaModelAdapter:
 
         raise ModelError("Max retries exceeded for Ollama request")
 
+    @staticmethod
+    def _parse_ndjson_chunk(raw_line: str) -> tuple[ModelChunk | None, bool]:
+        """Parse one Ollama NDJSON line into ``(chunk_or_none, is_done)``."""
+        line = raw_line.strip()
+        if not line:
+            return None, False
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            return None, False
+
+        msg = data.get("message") or {}
+        content_delta = str(msg.get("content") or "")
+        if bool(data.get("done", False)):
+            in_tok = int(data.get("prompt_eval_count") or 0)
+            out_tok = int(data.get("eval_count") or 0)
+            usage = ModelUsage(
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                total_tokens=in_tok + out_tok,
+            )
+            reason = str(data.get("done_reason") or "stop")
+            return ModelChunk(delta=content_delta, finish_reason=reason, usage=usage), True
+        if content_delta:
+            return ModelChunk(delta=content_delta), False
+        return None, False
+
+    async def _check_stream_response_status(
+        self, response: httpx.Response, *, attempt: int, yielded_any: bool
+    ) -> float | None:
+        """Validate HTTP status; return retry sleep seconds on 429 or raise on failure."""
+        if response.status_code == 429:
+            retry_after = float(response.headers.get("Retry-After", 5))
+            if not yielded_any and attempt < self.max_retries - 1:
+                return retry_after
+            raise RateLimitError(retry_after)
+        if response.status_code >= 400:
+            raw_err = (await response.aread()).decode("utf-8", errors="replace")
+            safe_err = self._secret_detector.redact_secrets(raw_err)
+            raise ModelError(f"Ollama stream error: {response.status_code} {safe_err}")
+        return None
+
     async def stream(
         self,
         messages: list[Message] | list[dict[str, Any]],
@@ -192,67 +234,31 @@ class OllamaModelAdapter:
         for attempt in range(self.max_retries):
             yielded_any = False
             yielded_final = False
-            accumulated_usage: ModelUsage | None = None
-            finish_reason: str | None = None
-
             try:
                 async with self._client.stream("POST", "/api/chat", json=payload) as response:
-                    if response.status_code == 429:
-                        retry_after = float(response.headers.get("Retry-After", 5))
-                        if not yielded_any and attempt < self.max_retries - 1:
-                            await asyncio.sleep(retry_after)
-                            continue
-                        raise RateLimitError(retry_after)
-
-                    if response.status_code >= 400:
-                        raw_err = (await response.aread()).decode("utf-8", errors="replace")
-                        safe_err = self._secret_detector.redact_secrets(raw_err)
-                        raise ModelError(f"Ollama stream error: {response.status_code} {safe_err}")
+                    retry_wait = await self._check_stream_response_status(
+                        response, attempt=attempt, yielded_any=yielded_any
+                    )
+                    if retry_wait is not None:
+                        await asyncio.sleep(retry_wait)
+                        continue
 
                     async for raw_line in response.aiter_lines():
-                        line = raw_line.strip()
-                        if not line:
-                            continue
-                        try:
-                            data = json.loads(line)
-                        except json.JSONDecodeError:
-                            continue
-
-                        msg = data.get("message") or {}
-                        content_delta = str(msg.get("content") or "")
-                        done = bool(data.get("done", False))
-
-                        if done:
-                            in_tok = int(data.get("prompt_eval_count") or 0)
-                            out_tok = int(data.get("eval_count") or 0)
-                            accumulated_usage = ModelUsage(
-                                input_tokens=in_tok,
-                                output_tokens=out_tok,
-                                total_tokens=in_tok + out_tok,
-                            )
-                            finish_reason = str(data.get("done_reason") or "stop")
+                        chunk, is_done = self._parse_ndjson_chunk(raw_line)
+                        if chunk is not None:
                             yielded_any = True
-                            yielded_final = True
-                            yield ModelChunk(
-                                delta=content_delta,
-                                finish_reason=finish_reason,
-                                usage=accumulated_usage,
-                            )
+                            yielded_final = is_done
+                            yield chunk
+                        if is_done:
                             break
 
-                        if content_delta:
-                            yielded_any = True
-                            yield ModelChunk(delta=content_delta)
-
-                if not yielded_final and (yielded_any or accumulated_usage is not None):
+                if not yielded_final and yielded_any:
                     yield ModelChunk(
                         delta="",
-                        finish_reason=finish_reason or "stop",
-                        usage=accumulated_usage
-                        or ModelUsage(input_tokens=0, output_tokens=0, total_tokens=0),
+                        finish_reason="stop",
+                        usage=ModelUsage(input_tokens=0, output_tokens=0, total_tokens=0),
                     )
                 return
-
             except httpx.RequestError as exc:
                 if not yielded_any and attempt < self.max_retries - 1:
                     await asyncio.sleep(float(2**attempt))

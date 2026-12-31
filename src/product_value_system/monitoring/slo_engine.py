@@ -152,6 +152,70 @@ def _infer_comparison(raw_slo: dict[str, Any], unit: str) -> ComparisonOp:
     return "gte"
 
 
+def _validate_slo_fields(
+    slo_id: str,
+    category: str,
+    severity: str,
+    unit: str,
+    query: str,
+    target: float,
+) -> None:
+    """Validate category, severity, unit, query, and numeric target bounds for an SLO."""
+    if category not in VALID_CATEGORIES:
+        raise ValueError(f"SLO {slo_id!r}: unsupported category {category!r}")
+    if severity not in VALID_SEVERITIES:
+        raise ValueError(f"SLO {slo_id!r}: unsupported severity {severity!r}")
+    if unit not in VALID_UNITS:
+        raise ValueError(f"SLO {slo_id!r}: unsupported SLI unit {unit!r}")
+    if not query:
+        raise ValueError(f"SLO {slo_id!r}: empty metric_query")
+    if unit == "ratio" and not (0.0 <= target <= 1.0):
+        raise ValueError(f"SLO {slo_id!r}: ratio target {target} outside [0.0, 1.0]")
+    if unit == "seconds" and target <= 0.0:
+        raise ValueError(f"SLO {slo_id!r}: latency target {target} must be > 0")
+
+
+def _parse_slo_item(item: Any, seen_ids: set[str]) -> SLODefinition:
+    """Validate and convert one raw YAML SLO mapping into an ``SLODefinition``."""
+    if not isinstance(item, dict):
+        raise ValueError("Each SLO entry must be a YAML mapping")
+    slo_id = str(item["id"]).strip()
+    if not slo_id or slo_id in seen_ids:
+        raise ValueError(f"Empty or duplicate SLO id: {slo_id!r}")
+    seen_ids.add(slo_id)
+
+    enabled = bool(item.get("enabled", True))
+    category = str(item["category"]).strip()
+    severity = str(item["severity"]).strip()
+    sli = item["sli"]
+    unit = str(sli["unit"]).strip()
+    query = str(sli["metric_query"]).strip()
+    target = float(item["target"])
+    _validate_slo_fields(slo_id, category, severity, unit, query, target)
+
+    budget = dict(item["error_budget"])
+    if "total" not in budget and "tolerance" not in budget:
+        raise ValueError(f"SLO {slo_id!r}: error_budget must declare 'total' or 'tolerance'")
+
+    return SLODefinition(
+        id=slo_id,
+        name=str(item["name"]).strip(),
+        category=category,
+        description=str(item["description"]).strip(),
+        sli_metric_query=query,
+        sli_unit=unit,
+        target=target,
+        measurement_window=parse_window(str(item["measurement_window"])),
+        error_budget=budget,
+        severity=severity,
+        runbook_url=str(item["runbook_url"]).strip(),
+        enabled=enabled,
+        comparison=_infer_comparison(item, unit),
+        recording_rule=str(item.get("recording_rule", "")).strip(),
+        business_impact=str(item.get("business_impact", "")).strip(),
+    )
+
+
 def load_slo_definitions(
     config_path: str | Path, *, include_disabled: bool = False
 ) -> tuple[list[SLODefinition], dict[str, float]]:
@@ -171,57 +235,8 @@ def load_slo_definitions(
     definitions: list[SLODefinition] = []
     seen_ids: set[str] = set()
     for item in raw["slos"]:
-        if not isinstance(item, dict):
-            raise ValueError("Each SLO entry must be a YAML mapping")
-        slo_id = str(item["id"]).strip()
-        if not slo_id or slo_id in seen_ids:
-            raise ValueError(f"Empty or duplicate SLO id: {slo_id!r}")
-        seen_ids.add(slo_id)
-
-        enabled = bool(item.get("enabled", True))
-        category = str(item["category"]).strip()
-        severity = str(item["severity"]).strip()
-        sli = item["sli"]
-        unit = str(sli["unit"]).strip()
-        query = str(sli["metric_query"]).strip()
-        target = float(item["target"])
-
-        if category not in VALID_CATEGORIES:
-            raise ValueError(f"SLO {slo_id!r}: unsupported category {category!r}")
-        if severity not in VALID_SEVERITIES:
-            raise ValueError(f"SLO {slo_id!r}: unsupported severity {severity!r}")
-        if unit not in VALID_UNITS:
-            raise ValueError(f"SLO {slo_id!r}: unsupported SLI unit {unit!r}")
-        if not query:
-            raise ValueError(f"SLO {slo_id!r}: empty metric_query")
-        if unit == "ratio" and not (0.0 <= target <= 1.0):
-            raise ValueError(f"SLO {slo_id!r}: ratio target {target} outside [0.0, 1.0]")
-        if unit == "seconds" and target <= 0.0:
-            raise ValueError(f"SLO {slo_id!r}: latency target {target} must be > 0")
-
-        comparison = _infer_comparison(item, unit)
-        budget = dict(item["error_budget"])
-        if "total" not in budget and "tolerance" not in budget:
-            raise ValueError(f"SLO {slo_id!r}: error_budget must declare 'total' or 'tolerance'")
-
-        definition = SLODefinition(
-            id=slo_id,
-            name=str(item["name"]).strip(),
-            category=category,
-            description=str(item["description"]).strip(),
-            sli_metric_query=query,
-            sli_unit=unit,
-            target=target,
-            measurement_window=parse_window(str(item["measurement_window"])),
-            error_budget=budget,
-            severity=severity,
-            runbook_url=str(item["runbook_url"]).strip(),
-            enabled=enabled,
-            comparison=comparison,
-            recording_rule=str(item.get("recording_rule", "")).strip(),
-            business_impact=str(item.get("business_impact", "")).strip(),
-        )
-        if enabled or include_disabled:
+        definition = _parse_slo_item(item, seen_ids)
+        if definition.enabled or include_disabled:
             definitions.append(definition)
 
     return definitions, policy

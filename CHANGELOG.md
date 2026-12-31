@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.6.0] - 2026-12-31
+
+### Added
+
+- **Pure-Stdlib Core Contracts & Zero-Cycle Layered Architecture (Wave 28A)**:
+  - Extracted pure-stdlib `src/product_value_system/core/review_models.py`, `src/product_value_system/core/workflow_context.py`, and DIP hook `src/product_value_system/core/saga_hook.py` while consolidating trajectory models and recorders canonically under `src/product_value_system/harness/` (`trajectory_capture.py`, `trajectory.py`, `trajectory_recorder.py`) with transparent `sys.modules` compatibility aliases in `review/`, `evaluation/`, and `orchestrator/`.
+  - Tightened `tests/architecture/test_import_boundaries.py` (`MAX_BIDIRECTIONAL_PACKAGE_CYCLES = 0`), verifying **0 bidirectional package import cycles** (down from `17` in `v6.4.0` and `5` in `v7.5.0`) and **0 outgoing internal edges** from `core/`.
+- **Diátaxis Documentation Portal Refresh & Dual-Format ADRs `0010`/`0011` (Wave 28C)**:
+  - Added operational How-To guides `docs/how-to/banking-pr-governance.md` (Waves 26–27 6-gate funnel, SARIF 2.1.0 + CycloneDX VEX, Tetragon/Falco/Envoy/WAFv2 GitOps runtime shields, live PromQL ACA, curated MCP tools, `pvs pr-gov` CLI, and reusable GitHub Action) and `docs/how-to/everydaybench-measurement-science.md` (Wave 25 three-route open-outcome evaluation, anti-overclaim grounding, 11-class trace auditor, Weighted kappa, seeded-fault validation, Cost-Completion Pareto frontier, and server-side anti-anchoring `/calibration` workbench).
+  - Added dual-format MADR + `ADRManager` records `docs/adr/ADR-0010-asymmetric-pr-governance-and-four-role-sod.md` and `docs/adr/ADR-0011-three-route-open-outcome-eval-and-blind-calibration.md`, updated `docs/adr/README.md`, `docs/index.rst`, `docs/how-to/enterprise-sso-rls.md` (`000 -> 019`, `60/60` RLS), `docs/explanation/architecture-and-open-core.md` (`0` cycles), and `docs/reference/cli/commands.md` (`pvs pr-gov`), validated with strict `sphinx -W` (`0` warnings) and `tests/architecture/test_wave28_zero_cycle_and_diataxis_docs.py`.
+
+### Changed
+
+- **Codebase-Wide Cyclomatic Complexity Ratchet (Wave 28B)**:
+  - Refactored all 22 Grade-D (`CC > 20`) hotspots plus 8 `CC 19–20` functions across 26 modules (`orchestrator/conflict_resolver.py`, `agents/brownfield_agent.py`, `adapters/ollama_adapter.py`, `adapters/bedrock_adapter.py`, `evaluation/batch_poller.py`, `diagnostics/reports/console_reporter.py`, `diagnostics/reports/json_reporter.py`, `simulation/realism_evaluator.py`, `security/hybrid_detector.py`, `evidence/contradiction_detector.py`, `orchestrator/dynamic_stage_manager.py`, `orchestrator/pattern_orchestrator.py`, `evaluation/behavioral_regression_detector.py`, `evaluation/judges/error_recovery_judge.py`, `drift/comparator.py`, `drift/detector.py`, `agents/patterns/react_pattern.py`, `routing/config_loader.py`, `policy/cedar_parser.py`, `harness/resilience.py`, `feature_flags/store.py`, `feature_flags/service.py`, `adr/decision_integration.py`, `adr/manager.py`, `monitoring/slo_engine.py`, `compliance/retention_policy.py`, `caching/optimized_cache.py`).
+  - Reduced repository-wide `max_complexity` from `25` to **`19`** (`0` Grade-D/E functions across `6,411` functions), cut `complex(>15)` functions by **43.2%** (`74 -> 42`), lowered estimated technical debt by **10.35 person-days** (`145.25d -> 134.9d`), and tightened the Day-2 Ops complexity ceiling in `scripts/day2-ops-verify.py` and `tests/unit/test_wave23_zero_grade_e_and_day2_ops.py` from `<= 25` to **`<= 20`**.
+
 ## [7.5.0] - 2026-12-31
 
 ### Added

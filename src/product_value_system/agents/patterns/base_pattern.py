@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from product_value_system.adapters.model_adapter import Message, RateLimitError, Role
-from product_value_system.evaluation.trajectory import Trajectory
+from product_value_system.harness.trajectory import Trajectory
 
 logger = logging.getLogger(__name__)
 
@@ -363,7 +363,7 @@ class BasePattern(ABC):
             return None
         if self.recorder is not None:
             return self.recorder if getattr(self.recorder, "enabled", True) else None
-        from product_value_system.orchestrator.trajectory_recorder import get_active_recorder
+        from product_value_system.harness.trajectory_recorder import get_active_recorder
 
         active = get_active_recorder()
         return active if (active is not None and getattr(active, "enabled", True)) else None

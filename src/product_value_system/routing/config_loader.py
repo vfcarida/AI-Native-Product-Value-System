@@ -207,6 +207,53 @@ def is_advanced_routing_enabled(explicit: bool | None = None) -> bool:
     return raw in {"1", "true", "yes", "on"}
 
 
+def _load_optional_schema(
+    path: Path, schema_cls: Any, label: str
+) -> Any | None:
+    if not path.is_file():
+        return None
+    raw = _read_yaml_dict(path)
+    try:
+        return schema_cls.model_validate(raw)
+    except ValidationError as exc:
+        raise RoutingConfigError(f"Invalid {label} ({path}): {exc}") from exc
+
+
+def _load_optional_complexity(config_dir: Path) -> dict[str, Any] | None:
+    comp_path = config_dir / "complexity_thresholds.yaml"
+    if not comp_path.is_file():
+        return None
+    raw_comp = _read_yaml_dict(comp_path)
+    comp_section = raw_comp.get("complexity")
+    if not isinstance(comp_section, dict) or "thresholds" not in comp_section:
+        raise RoutingConfigError(
+            f"Invalid complexity_thresholds.yaml ({comp_path}): missing 'complexity.thresholds'"
+        )
+    return comp_section
+
+
+def _build_models_and_chains(
+    validated_models: ModelMappingsFileSchema,
+) -> tuple[list[ModelMetadata], dict[str, list[str]]]:
+    models = [
+        ModelMetadata(
+            name=m.name,
+            provider=m.provider,
+            complexity_tier=ComplexityTier(m.complexity_tier),
+            cost_per_1k_tokens=m.cost_per_1k_tokens,
+            latency_p95_ms=m.latency_p95_ms,
+            quality_benchmarks=dict(m.quality_benchmarks),
+            enabled=m.enabled,
+            max_tokens=m.max_tokens,
+            supports_streaming=m.supports_streaming,
+            version=m.version,
+        )
+        for m in validated_models.models
+    ]
+    chains = {k: list(v) for k, v in validated_models.fallback_chains.items()}
+    return models, chains
+
+
 def load_routing_bundle(
     config_path: str | Path,
     *,
@@ -220,20 +267,19 @@ def load_routing_bundle(
     Raises :class:`RoutingConfigError` immediately on any schema violation (EH-3.1).
     """
     main_path = Path(config_path)
+    config_dir = main_path if main_path.is_dir() else main_path.parent
     if main_path.is_dir():
-        config_dir = main_path
         main_path = config_dir / "routing_config.yaml"
-    else:
-        config_dir = main_path.parent
 
     raw_main = _read_yaml_dict(main_path)
     env_name = environment or os.environ.get("PVS_ENV") or os.environ.get("ENVIRONMENT")
     if env_name and isinstance(raw_main.get("routing"), dict):
         env_overrides = raw_main["routing"].get("environments", {})
-        if isinstance(env_overrides, Mapping) and env_name in env_overrides:
-            override_block = env_overrides[env_name]
-            if isinstance(override_block, Mapping):
-                raw_main["routing"] = _deep_merge(raw_main["routing"], override_block)
+        override_block = (
+            env_overrides.get(env_name) if isinstance(env_overrides, Mapping) else None
+        )
+        if isinstance(override_block, Mapping):
+            raw_main["routing"] = _deep_merge(raw_main["routing"], override_block)
 
     try:
         validated_main = RoutingConfigFileSchema.model_validate(raw_main)
@@ -243,73 +289,34 @@ def load_routing_bundle(
     bundle: dict[str, Any] = {
         "config_path": str(main_path),
         "routing": validated_main.routing.model_dump(),
-        "complexity": None,
+        "complexity": _load_optional_complexity(config_dir),
         "quality": None,
         "models": None,
         "fallback_chains": None,
         "thompson_sampling": None,
     }
-
-    # Optional sibling: complexity_thresholds.yaml
-    comp_path = config_dir / "complexity_thresholds.yaml"
-    if comp_path.is_file():
-        raw_comp = _read_yaml_dict(comp_path)
-        comp_section = raw_comp.get("complexity")
-        if not isinstance(comp_section, dict) or "thresholds" not in comp_section:
-            raise RoutingConfigError(
-                f"Invalid complexity_thresholds.yaml ({comp_path}): missing 'complexity.thresholds'"
-            )
-        bundle["complexity"] = comp_section
-
-    # Optional sibling: quality_requirements.yaml
-    qual_path = config_dir / "quality_requirements.yaml"
-    if qual_path.is_file():
-        raw_qual = _read_yaml_dict(qual_path)
-        try:
-            validated_qual = QualityRequirementsFileSchema.model_validate(raw_qual)
-        except ValidationError as exc:
-            raise RoutingConfigError(
-                f"Invalid quality_requirements.yaml ({qual_path}): {exc}"
-            ) from exc
+    validated_qual = _load_optional_schema(
+        config_dir / "quality_requirements.yaml",
+        QualityRequirementsFileSchema,
+        "quality_requirements.yaml",
+    )
+    if validated_qual is not None:
         bundle["quality"] = validated_qual.quality.model_dump()
 
-    # Optional sibling: model_mappings.yaml
-    models_path = config_dir / "model_mappings.yaml"
-    if models_path.is_file():
-        raw_models = _read_yaml_dict(models_path)
-        try:
-            validated_models = ModelMappingsFileSchema.model_validate(raw_models)
-        except ValidationError as exc:
-            raise RoutingConfigError(
-                f"Invalid model_mappings.yaml ({models_path}): {exc}"
-            ) from exc
-        bundle["models"] = [
-            ModelMetadata(
-                name=m.name,
-                provider=m.provider,
-                complexity_tier=ComplexityTier(m.complexity_tier),
-                cost_per_1k_tokens=m.cost_per_1k_tokens,
-                latency_p95_ms=m.latency_p95_ms,
-                quality_benchmarks=dict(m.quality_benchmarks),
-                enabled=m.enabled,
-                max_tokens=m.max_tokens,
-                supports_streaming=m.supports_streaming,
-                version=m.version,
-            )
-            for m in validated_models.models
-        ]
-        bundle["fallback_chains"] = {
-            k: list(v) for k, v in validated_models.fallback_chains.items()
-        }
+    validated_models = _load_optional_schema(
+        config_dir / "model_mappings.yaml",
+        ModelMappingsFileSchema,
+        "model_mappings.yaml",
+    )
+    if validated_models is not None:
+        bundle["models"], bundle["fallback_chains"] = _build_models_and_chains(validated_models)
 
-    # Optional sibling: bandit_config.yaml
-    bandit_path = config_dir / "bandit_config.yaml"
-    if bandit_path.is_file():
-        raw_bandit = _read_yaml_dict(bandit_path)
-        try:
-            validated_bandit = BanditConfigFileSchema.model_validate(raw_bandit)
-        except ValidationError as exc:
-            raise RoutingConfigError(f"Invalid bandit_config.yaml ({bandit_path}): {exc}") from exc
+    validated_bandit = _load_optional_schema(
+        config_dir / "bandit_config.yaml",
+        BanditConfigFileSchema,
+        "bandit_config.yaml",
+    )
+    if validated_bandit is not None:
         bundle["thompson_sampling"] = validated_bandit.thompson_sampling.model_dump()
 
     return bundle
